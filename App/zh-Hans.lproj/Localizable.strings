@@ -16,6 +16,7 @@
 "translate.input" = "输入文本";
 "translate.submit" = "翻译";
 "translate.result" = "译文";
+"translate.copy" = "复制译文";
 "dictionary.input" = "输入单词或词形";
 "dictionary.submit" = "查询";
 "dictionary.empty" = "没有找到词条。";
@@ -37,3 +38,4 @@
 "service.unavailable" = "服务暂不可用，请稍后重试。";
 "dictionary.source" = "来源：俄语维基词典（首义摘录）";
 "dictionary.license" = "许可：CC BY-SA 4.0";
+"dictionary.close" = "关闭词解";

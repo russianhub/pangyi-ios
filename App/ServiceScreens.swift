@@ -1,6 +1,7 @@
 import AVFoundation
 import SwiftUI
 import PangyiCore
+import UIKit
 
 struct TranslationScreen: View {
     let api: APIClient
@@ -10,6 +11,7 @@ struct TranslationScreen: View {
     @State private var error: LocalizedStringKey?
     @State private var request: Task<Void, Never>?
     @State private var confirmsTransmission = false
+    @State private var selectedWord: RussianTextToken?
     @StateObject private var speech = SpeechPlayer()
 
     var body: some View {
@@ -60,16 +62,34 @@ struct TranslationScreen: View {
             if let error { Text(error).foregroundStyle(.secondary).accessibilityAddTraits(.updatesFrequently) }
             if let result {
                 Section("translate.result") {
-                    Text(result.translation).textSelection(.enabled)
                     if source.opposite == .russian {
+                        RussianInteractiveText(text: result.translation, selectedToken: selectedWord) {
+                            speech.stop()
+                            selectedWord = $0
+                        }
+                        .contextMenu {
+                            Button("translate.copy", systemImage: "doc.on.doc") {
+                                UIPasteboard.general.string = result.translation
+                            }
+                        }
                         Button("speech.play", systemImage: "speaker.wave.2") {
                             if !speech.play(result.translation) { error = "speech.unavailable" }
                         }
+                    } else {
+                        Text(result.translation).textSelection(.enabled)
                     }
                 }
             }
         }
         .navigationTitle("tab.translate")
+        .sheet(isPresented: Binding(
+            get: { selectedWord != nil },
+            set: { if !$0 { selectedWord = nil } }
+        ), onDismiss: { speech.stop() }) {
+            if let selectedWord, let result {
+                WordLookupSheet(token: selectedWord, contextSentence: result.translation, api: api, onSpeak: speech.play)
+            }
+        }
         .onDisappear {
             request?.cancel()
             request = nil
@@ -223,7 +243,7 @@ private extension Language {
     var label: LocalizedStringKey { self == .chinese ? "language.chinese" : "language.russian" }
 }
 
-private extension Error {
+extension Error {
     var messageKey: LocalizedStringKey {
         switch self as? ServiceError {
         case .unconfigured: "service.unconfigured"

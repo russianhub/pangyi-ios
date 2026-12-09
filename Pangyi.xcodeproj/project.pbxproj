@@ -22,7 +22,9 @@
   000000000000000000000010 /* Strings */ = { isa = PBXVariantGroup; children = (00000000000000000000000E,00000000000000000000000F,); name = Localizable.strings; sourceTree = "<group>"; };
   000000000000000000000011 /* AppProduct */ = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pangyi.app; sourceTree = BUILT_PRODUCTS_DIR; };
   000000000000000000000012 /* TestProduct */ = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PangyiUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-  000000000000000000000013 /* AppGroup */ = { isa = PBXGroup; children = (00000000000000000000000A,00000000000000000000000B,00000000000000000000000C,000000000000000000000010,); path = "App"; sourceTree = "<group>"; };
+  00000000000000000000002A /* RussianInteractiveText */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RussianInteractiveText.swift; sourceTree = "<group>"; };
+  00000000000000000000002B /* WordLookupSheet */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordLookupSheet.swift; sourceTree = "<group>"; };
+  000000000000000000000013 /* AppGroup */ = { isa = PBXGroup; children = (00000000000000000000000A,00000000000000000000000B,00000000000000000000002A,00000000000000000000002B,00000000000000000000000C,000000000000000000000010,); path = "App"; sourceTree = "<group>"; };
   000000000000000000000014 /* UITestGroup */ = { isa = PBXGroup; children = (00000000000000000000000D,); path = "UITests"; sourceTree = "<group>"; };
   000000000000000000000015 /* Products */ = { isa = PBXGroup; children = (000000000000000000000011,000000000000000000000012,); sourceTree = "<group>"; };
   000000000000000000000016 /* Root */ = { isa = PBXGroup; children = (000000000000000000000013,000000000000000000000014,000000000000000000000015,); sourceTree = "<group>"; };
@@ -34,7 +36,9 @@
   00000000000000000000001C /* StringsBuild */ = { isa = PBXBuildFile; fileRef = 000000000000000000000010; };
   00000000000000000000001D /* UITestFileBuild */ = { isa = PBXBuildFile; fileRef = 00000000000000000000000D; };
   00000000000000000000001E /* PackageProductBuild */ = { isa = PBXBuildFile; productRef = 000000000000000000000018; };
-  00000000000000000000001F /* AppSources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000019,00000000000000000000001A,); runOnlyForDeploymentPostprocessing = 0; };
+  00000000000000000000002C /* RussianInteractiveTextBuild */ = { isa = PBXBuildFile; fileRef = 00000000000000000000002A; };
+  00000000000000000000002D /* WordLookupSheetBuild */ = { isa = PBXBuildFile; fileRef = 00000000000000000000002B; };
+  00000000000000000000001F /* AppSources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000019,00000000000000000000001A,00000000000000000000002C,00000000000000000000002D,); runOnlyForDeploymentPostprocessing = 0; };
   000000000000000000000020 /* AppResources */ = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000001B,00000000000000000000001C,); runOnlyForDeploymentPostprocessing = 0; };
   000000000000000000000021 /* AppFrameworks */ = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000001E,); runOnlyForDeploymentPostprocessing = 0; };
   000000000000000000000022 /* TestSources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000001D,); runOnlyForDeploymentPostprocessing = 0; };
