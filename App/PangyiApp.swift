@@ -3,9 +3,21 @@ import PangyiCore
 
 @main
 struct PangyiApp: App {
-    @AppStorage("interfaceLanguage") private var interfaceLanguage = InterfaceLanguage.system
+    @AppStorage("interfaceLanguage", store: PangyiApp.interfaceDefaults)
+    private var interfaceLanguage = InterfaceLanguage.system
     private let api = APIClient(baseURL: (Bundle.main.object(forInfoDictionaryKey: "PangyiAPIBaseURL") as? String)
         .flatMap { URL(string: $0) })
+
+    private static let interfaceDefaults: UserDefaults = {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["PANGYI_UI_TEST_MODE"] == "1",
+           let defaults = UserDefaults(suiteName: "PangyiUITest") {
+            defaults.set(InterfaceLanguage.chinese.rawValue, forKey: "interfaceLanguage")
+            return defaults
+        }
+        #endif
+        return .standard
+    }()
 
     var body: some Scene {
         WindowGroup {

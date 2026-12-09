@@ -4,7 +4,7 @@ final class PangyiUITests: XCTestCase {
     @MainActor
     func testTabsAndRussianInterfaceWithoutBackend() {
         let app = XCUIApplication()
-        app.launchArguments = ["-interfaceLanguage", "chinese"]
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
         app.launch()
 
         let tabs = app.tabBars
