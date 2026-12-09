@@ -64,4 +64,15 @@ final class RussianTextProcessorTests: XCTestCase {
         )
         XCTAssertEqual(tokens.map(\.surface).joined(), mixed)
     }
+
+    func testNonRussianCyrillicExcludedFromRussianWords() {
+        let text = "Москва и Київ — разные города."
+        let tokens = RussianTextProcessor.tokenize(text)
+        let russianWords = tokens.filter { $0.kind == .russianWord }
+
+        // "Київ" 含非俄语字母 ї，不应被识别为可查词的俄语词，也不应被拆成碎片
+        XCTAssertEqual(russianWords.map(\.normalized), ["москва", "и", "разные", "города"])
+        XCTAssertTrue(tokens.contains { $0.surface == "Київ" && $0.kind == .otherWord })
+        XCTAssertEqual(tokens.map(\.surface).joined(), text)
+    }
 }

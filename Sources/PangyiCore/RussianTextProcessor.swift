@@ -3,11 +3,11 @@ import Foundation
 /// 俄语文本处理中识别出的单个文本片段，用于支持翻译结果“句内点词”与高亮定位
 public struct RussianTextToken: Sendable, Equatable, Hashable {
     public enum Kind: Sendable, Equatable, Hashable {
-        /// 俄语西里尔词（支持包含连字符的俄语复合词，如 "кто-то", "по-русски"）
+        /// 纯俄语西里尔词（严格限定现代俄语 33 个字母，支持连字符复合词如 "кто-то", "по-русски"）
         case russianWord
         /// 中文汉字片段
         case chineseText
-        /// 拉丁字母/数字/其他非俄语词元
+        /// 拉丁字母、数字或含非俄语西里尔字母（如 украинский "ї"）的词元
         case otherWord
         /// 空白符与标点符号（保留以无损重建原句与精确计算点击坐标）
         case separator
@@ -103,19 +103,22 @@ public enum RussianTextProcessor {
             let start = i
             let current = chars[i]
 
-            if isCyrillicLetter(current) {
+            if isAnyCyrillicLetter(current) {
                 i += 1
                 while i < chars.count {
                     let ch = chars[i]
-                    if isCyrillicLetter(ch) {
+                    if isAnyCyrillicLetter(ch) {
                         i += 1
-                    } else if isInnerHyphen(ch), i + 1 < chars.count, isCyrillicLetter(chars[i + 1]) {
+                    } else if isInnerHyphen(ch), i + 1 < chars.count, isAnyCyrillicLetter(chars[i + 1]) {
                         i += 1
                     } else {
                         break
                     }
                 }
-                tokens.append(makeToken(chars: chars, start: start, end: i, kind: .russianWord, offsets: utf16Offsets))
+                let slice = chars[start..<i]
+                let isStrictlyRussian = slice.allSatisfy { isRussianCyrillicLetter($0) || isInnerHyphen($0) }
+                let tokenKind: RussianTextToken.Kind = isStrictlyRussian ? .russianWord : .otherWord
+                tokens.append(makeToken(chars: chars, start: start, end: i, kind: tokenKind, offsets: utf16Offsets))
             } else if isChineseCharacter(current) {
                 i += 1
                 while i < chars.count, isChineseCharacter(chars[i]) {
@@ -131,7 +134,7 @@ public enum RussianTextProcessor {
             } else {
                 i += 1
                 while i < chars.count,
-                      !isCyrillicLetter(chars[i]),
+                      !isAnyCyrillicLetter(chars[i]),
                       !isChineseCharacter(chars[i]),
                       !isLatinOrDigit(chars[i]) {
                     i += 1
@@ -185,10 +188,18 @@ public enum RussianTextProcessor {
         return offsets
     }
 
-    private static func isCyrillicLetter(_ ch: Character) -> Bool {
+    /// 判断是否为西里尔字母区块字符（用于完整切分含非俄语西里尔字母的词，避免拆成碎片）
+    private static func isAnyCyrillicLetter(_ ch: Character) -> Bool {
         guard let baseScalar = ch.unicodeScalars.first else { return false }
         let value = baseScalar.value
         return (0x0400...0x04FF).contains(value) && CharacterSet.letters.contains(baseScalar)
+    }
+
+    /// 严格判断是否为现代俄语 33 个字母（А-Я: 0x0410...0x042F, а-я: 0x0430...0x044F, Ё: 0x0401, ё: 0x0451）
+    private static func isRussianCyrillicLetter(_ ch: Character) -> Bool {
+        guard let baseScalar = ch.unicodeScalars.first else { return false }
+        let v = baseScalar.value
+        return (0x0410...0x044F).contains(v) || v == 0x0401 || v == 0x0451
     }
 
     private static func isInnerHyphen(_ ch: Character) -> Bool {
