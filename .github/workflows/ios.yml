@@ -1,0 +1,52 @@
+name: Pangyi iOS Build and Tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pangyi-ios-macos
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    if: github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Show Xcode and choose the installed iPhone simulator
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime in sorted(devices, key=lambda x: tuple(int(p) for p in x.split("iOS-")[-1].split("-") if p.isdigit()), reverse=True):
+              if ".iOS-" not in runtime:
+                  continue
+              for phone in devices[runtime]:
+                  if phone["isAvailable"] and phone["name"].startswith("iPhone"):
+                      print("SIMULATOR_ID=" + phone["udid"])
+                      sys.exit(0)
+          sys.exit("No iOS simulator in this Xcode installation")
+          ' >> "$GITHUB_ENV"
+      - name: Unsigned simulator build
+        run: |
+          set -euo pipefail
+          xcodebuild -project Pangyi.xcodeproj -scheme Pangyi \
+            -destination "id=$SIMULATOR_ID" -derivedDataPath "$RUNNER_TEMP/Pangyi" \
+            CODE_SIGNING_ALLOWED=NO build-for-testing
+      - name: Run Swift core tests
+        run: swift test
+      - name: Run iOS simulator tests
+        run: |
+          set -euo pipefail
+          xcodebuild -project Pangyi.xcodeproj -scheme Pangyi \
+            -destination "id=$SIMULATOR_ID" -derivedDataPath "$RUNNER_TEMP/Pangyi" \
+            -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/Pangyi.xcresult" \
+            CODE_SIGNING_ALLOWED=NO test-without-building

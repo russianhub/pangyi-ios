@@ -1,0 +1,111 @@
+import XCTest
+@testable import PangyiCore
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+final class ServiceTests: XCTestCase {
+    func testTranslationUsesExpectedEndpointAndDirection() async throws {
+        let api = makeAPI()
+        let result = try await TranslationService(api: api).translate("  Привет.  ", from: .russian)
+        XCTAssertEqual(result.translation, "你好。")
+    }
+
+    func testDictionaryDecodesFormsAndStress() async throws {
+        let entries = try await DictionaryService(api: makeAPI()).lookup("книгами")
+        let word = try XCTUnwrap(entries.first)
+        XCTAssertEqual(word.lemma, "книга")
+        XCTAssertEqual(word.stress, "кни́га")
+        XCTAssertEqual(word.forms?.first?.surface, "книгами")
+    }
+
+    func testNoEndpointAndInvalidInput() async {
+        await expect(.unconfigured) {
+            _ = try await TranslationService(api: APIClient(baseURL: nil)).translate("你好", from: .chinese)
+        }
+        await expect(.invalidInput) {
+            _ = try await TranslationService(api: self.makeAPI()).translate("  ", from: .chinese)
+        }
+        await expect(.invalidInput) {
+            _ = try await DictionaryService(api: self.makeAPI()).lookup(String(repeating: "я", count: 121))
+        }
+        XCTAssertFalse(APIClient(baseURL: URL(string: "http://test.invalid")).isConfigured)
+        XCTAssertFalse(APIClient(baseURL: URL(string: "https://name:test@test.invalid")).isConfigured)
+    }
+
+    func testHTTPAndTransportErrors() async {
+        let cases: [(String, ServiceError)] = [
+            ("quota", .quota), ("unavailable", .unavailable), ("invalid", .invalidResponse),
+            ("timeout", .timeout), ("offline", .offline), ("authorization", .authorization)
+        ]
+        for (host, expected) in cases {
+            await expect(expected) {
+                _ = try await TranslationService(api: self.makeAPI(host: host)).translate("你好", from: .chinese)
+            }
+        }
+    }
+
+    func testReviewIntervalsAndReset() {
+        let now = Date(timeIntervalSince1970: 0)
+        let first = ReviewState(dueAt: now).rated(remembered: true, at: now)
+        XCTAssertEqual(first.streak, 1)
+        XCTAssertEqual(first.dueAt.timeIntervalSince(now), 86_400)
+        XCTAssertEqual(first.rated(remembered: true, at: now).dueAt.timeIntervalSince(now), 259_200)
+        XCTAssertEqual(first.rated(remembered: false, at: now).streak, 0)
+    }
+
+    private func makeAPI(host: String = "fixture") -> APIClient {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [FixtureProtocol.self]
+        return APIClient(baseURL: URL(string: "https://\(host).invalid"), session: URLSession(configuration: config))
+    }
+
+    private func expect(_ expected: ServiceError, operation: () async throws -> Void) async {
+        do {
+            try await operation()
+            XCTFail("Expected \(expected)")
+        } catch {
+            XCTAssertEqual(error as? ServiceError, expected)
+        }
+    }
+}
+
+private final class FixtureProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        guard let url = request.url, let host = url.host, let client else { return }
+        if host == "timeout.invalid" || host == "offline.invalid" {
+            let code: URLError.Code = host == "timeout.invalid" ? .timedOut : .notConnectedToInternet
+            client.urlProtocol(self, didFailWithError: URLError(code))
+            return
+        }
+        let status: Int
+        let text: String
+        switch (host, url.path) {
+        case ("quota.invalid", _): (status, text) = (429, "{}")
+        case ("unavailable.invalid", _): (status, text) = (503, "{}")
+        case ("authorization.invalid", _): (status, text) = (401, "{}")
+        case ("invalid.invalid", _): (status, text) = (200, "{}")
+        case ("fixture.invalid", "/v1/translate"):
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+            if let body = request.httpBody, let decoded = try? JSONSerialization.jsonObject(with: body) as? [String: String] {
+                XCTAssertEqual(decoded, ["text": "Привет.", "source": "ru", "target": "zh-Hans"])
+            }
+            (status, text) = (200, #"{"translation":"你好。"}"#)
+        case ("fixture.invalid", "/v1/lookup"):
+            (status, text) = (200, #"{"entries":[{"id":"book","lemma":"книга","stress":"кни́га","gloss":"书","forms":[{"surface":"книгами","label":"工具格复数"}]}]}"#)
+        default:
+            XCTFail("Unexpected request: \(url.path)")
+            (status, text) = (404, "{}")
+        }
+        guard let response = HTTPURLResponse(url: url, statusCode: status,
+                                             httpVersion: "HTTP/1.1", headerFields: nil) else { return }
+        client.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client.urlProtocol(self, didLoad: Data(text.utf8))
+        client.urlProtocolDidFinishLoading(self)
+    }
+}

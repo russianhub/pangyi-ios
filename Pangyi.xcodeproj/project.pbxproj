@@ -1,0 +1,50 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 56;
+ objects = {
+  000000000000000000000001 /* ProjectConfigDebug */ = { isa = XCBuildConfiguration; name = Debug; buildSettings = {IPHONEOS_DEPLOYMENT_TARGET = "17.0";SDKROOT = "iphoneos";SWIFT_VERSION = "5.0";CLANG_ENABLE_MODULES = "YES";ENABLE_USER_SCRIPT_SANDBOXING = "YES";SWIFT_OPTIMIZATION_LEVEL = "-Onone";}; };
+  000000000000000000000002 /* ProjectConfigRelease */ = { isa = XCBuildConfiguration; name = Release; buildSettings = {IPHONEOS_DEPLOYMENT_TARGET = "17.0";SDKROOT = "iphoneos";SWIFT_VERSION = "5.0";CLANG_ENABLE_MODULES = "YES";ENABLE_USER_SCRIPT_SANDBOXING = "YES";}; };
+  000000000000000000000003 /* ProjectConfig */ = { isa = XCConfigurationList; buildConfigurations = (000000000000000000000001,000000000000000000000002,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  000000000000000000000004 /* AppConfigDebug */ = { isa = XCBuildConfiguration; name = Debug; buildSettings = {PRODUCT_NAME = "Pangyi";PRODUCT_BUNDLE_IDENTIFIER = "com.russianhub.pangyi.ios";TARGETED_DEVICE_FAMILY = "1";GENERATE_INFOPLIST_FILE = "YES";INFOPLIST_FILE = "App/Info.plist";INFOPLIST_KEY_CFBundleDisplayName = "\u65c1\u8bd1";INFOPLIST_KEY_UILaunchScreen_Generation = "YES";INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";MARKETING_VERSION = "0.1.0";CURRENT_PROJECT_VERSION = "1";CODE_SIGN_STYLE = "Automatic";SWIFT_EMIT_LOC_STRINGS = "NO";SWIFT_OPTIMIZATION_LEVEL = "-Onone";}; };
+  000000000000000000000005 /* AppConfigRelease */ = { isa = XCBuildConfiguration; name = Release; buildSettings = {PRODUCT_NAME = "Pangyi";PRODUCT_BUNDLE_IDENTIFIER = "com.russianhub.pangyi.ios";TARGETED_DEVICE_FAMILY = "1";GENERATE_INFOPLIST_FILE = "YES";INFOPLIST_FILE = "App/Info.plist";INFOPLIST_KEY_CFBundleDisplayName = "\u65c1\u8bd1";INFOPLIST_KEY_UILaunchScreen_Generation = "YES";INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";MARKETING_VERSION = "0.1.0";CURRENT_PROJECT_VERSION = "1";CODE_SIGN_STYLE = "Automatic";SWIFT_EMIT_LOC_STRINGS = "NO";}; };
+  000000000000000000000006 /* AppConfig */ = { isa = XCConfigurationList; buildConfigurations = (000000000000000000000004,000000000000000000000005,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  000000000000000000000007 /* TestConfigDebug */ = { isa = XCBuildConfiguration; name = Debug; buildSettings = {PRODUCT_NAME = "PangyiUITests";PRODUCT_BUNDLE_IDENTIFIER = "com.russianhub.pangyi.ios.uitests";GENERATE_INFOPLIST_FILE = "YES";TEST_TARGET_NAME = "Pangyi";CODE_SIGN_STYLE = "Automatic";TARGETED_DEVICE_FAMILY = "1";LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";SWIFT_OPTIMIZATION_LEVEL = "-Onone";}; };
+  000000000000000000000008 /* TestConfigRelease */ = { isa = XCBuildConfiguration; name = Release; buildSettings = {PRODUCT_NAME = "PangyiUITests";PRODUCT_BUNDLE_IDENTIFIER = "com.russianhub.pangyi.ios.uitests";GENERATE_INFOPLIST_FILE = "YES";TEST_TARGET_NAME = "Pangyi";CODE_SIGN_STYLE = "Automatic";TARGETED_DEVICE_FAMILY = "1";LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";}; };
+  000000000000000000000009 /* TestConfig */ = { isa = XCConfigurationList; buildConfigurations = (000000000000000000000007,000000000000000000000008,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  00000000000000000000000A /* AppFile */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PangyiApp.swift"; sourceTree = "<group>"; };
+  00000000000000000000000B /* Screens */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ServiceScreens.swift"; sourceTree = "<group>"; };
+  00000000000000000000000C /* Assets */ = { isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
+  00000000000000000000000D /* UITestFile */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PangyiUITests.swift"; sourceTree = "<group>"; };
+  00000000000000000000000E /* zh-Hans */ = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+  00000000000000000000000F /* ru */ = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ru"; path = "ru.lproj/Localizable.strings"; sourceTree = "<group>"; };
+  000000000000000000000010 /* Strings */ = { isa = PBXVariantGroup; children = (00000000000000000000000E,00000000000000000000000F,); name = Localizable.strings; sourceTree = "<group>"; };
+  000000000000000000000011 /* AppProduct */ = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pangyi.app; sourceTree = BUILT_PRODUCTS_DIR; };
+  000000000000000000000012 /* TestProduct */ = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PangyiUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+  000000000000000000000013 /* AppGroup */ = { isa = PBXGroup; children = (00000000000000000000000A,00000000000000000000000B,00000000000000000000000C,000000000000000000000010,); path = "App"; sourceTree = "<group>"; };
+  000000000000000000000014 /* UITestGroup */ = { isa = PBXGroup; children = (00000000000000000000000D,); path = "UITests"; sourceTree = "<group>"; };
+  000000000000000000000015 /* Products */ = { isa = PBXGroup; children = (000000000000000000000011,000000000000000000000012,); sourceTree = "<group>"; };
+  000000000000000000000016 /* Root */ = { isa = PBXGroup; children = (000000000000000000000013,000000000000000000000014,000000000000000000000015,); sourceTree = "<group>"; };
+  000000000000000000000017 /* Package */ = { isa = XCLocalSwiftPackageReference; relativePath = "."; };
+  000000000000000000000018 /* PackageProduct */ = { isa = XCSwiftPackageProductDependency; package = 000000000000000000000017; productName = PangyiCore; };
+  000000000000000000000019 /* AppFileBuild */ = { isa = PBXBuildFile; fileRef = 00000000000000000000000A; };
+  00000000000000000000001A /* ScreensBuild */ = { isa = PBXBuildFile; fileRef = 00000000000000000000000B; };
+  00000000000000000000001B /* AssetsBuild */ = { isa = PBXBuildFile; fileRef = 00000000000000000000000C; };
+  00000000000000000000001C /* StringsBuild */ = { isa = PBXBuildFile; fileRef = 000000000000000000000010; };
+  00000000000000000000001D /* UITestFileBuild */ = { isa = PBXBuildFile; fileRef = 00000000000000000000000D; };
+  00000000000000000000001E /* PackageProductBuild */ = { isa = PBXBuildFile; productRef = 000000000000000000000018; };
+  00000000000000000000001F /* AppSources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000019,00000000000000000000001A,); runOnlyForDeploymentPostprocessing = 0; };
+  000000000000000000000020 /* AppResources */ = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000001B,00000000000000000000001C,); runOnlyForDeploymentPostprocessing = 0; };
+  000000000000000000000021 /* AppFrameworks */ = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000001E,); runOnlyForDeploymentPostprocessing = 0; };
+  000000000000000000000022 /* TestSources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000001D,); runOnlyForDeploymentPostprocessing = 0; };
+  000000000000000000000023 /* TestResources */ = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+  000000000000000000000024 /* TestFrameworks */ = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+  000000000000000000000025 /* Project */ = { isa = PBXProject; attributes = {LastUpgradeCheck = 1640; TargetAttributes = {000000000000000000000029 = {TestTargetID = 000000000000000000000026;};};}; buildConfigurationList = 000000000000000000000003; compatibilityVersion = "Xcode 14.0"; developmentRegion = "zh-Hans"; knownRegions = ("zh-Hans",ru,Base,); hasScannedForEncodings = 0; mainGroup = 000000000000000000000016; packageReferences = (000000000000000000000017,); productRefGroup = 000000000000000000000015; projectDirPath = ""; projectRoot = ""; targets = (000000000000000000000026,000000000000000000000029,); };
+  000000000000000000000026 /* AppTarget */ = { isa = PBXNativeTarget; buildConfigurationList = 000000000000000000000006; buildPhases = (00000000000000000000001F,000000000000000000000021,000000000000000000000020,); buildRules = (); dependencies = (); name = Pangyi; packageProductDependencies = (000000000000000000000018,); productName = Pangyi; productReference = 000000000000000000000011; productType = "com.apple.product-type.application"; };
+  000000000000000000000027 /* Proxy */ = { isa = PBXContainerItemProxy; containerPortal = 000000000000000000000025; proxyType = 1; remoteGlobalIDString = 000000000000000000000026; remoteInfo = Pangyi; };
+  000000000000000000000028 /* Dependency */ = { isa = PBXTargetDependency; target = 000000000000000000000026; targetProxy = 000000000000000000000027; };
+  000000000000000000000029 /* TestTarget */ = { isa = PBXNativeTarget; buildConfigurationList = 000000000000000000000009; buildPhases = (000000000000000000000022,000000000000000000000024,000000000000000000000023,); buildRules = (); dependencies = (000000000000000000000028,); name = PangyiUITests; packageProductDependencies = (); productName = PangyiUITests; productReference = 000000000000000000000012; productType = "com.apple.product-type.bundle.ui-testing"; };
+ };
+ rootObject = 000000000000000000000025;
+}
