@@ -17,6 +17,8 @@ final class ServiceTests: XCTestCase {
         XCTAssertEqual(word.lemma, "книга")
         XCTAssertEqual(word.stress, "кни́га")
         XCTAssertEqual(word.forms?.first?.surface, "книгами")
+        XCTAssertEqual(word.source?.revisionLink?.host, "ru.wiktionary.org")
+        XCTAssertEqual(word.source?.licenseLink?.host, "creativecommons.org")
     }
 
     func testNoEndpointAndInvalidInput() async {
@@ -97,7 +99,7 @@ private final class FixtureProtocol: URLProtocol {
             }
             (status, text) = (200, #"{"translation":"你好。"}"#)
         case ("fixture.invalid", "/v1/lookup"):
-            (status, text) = (200, #"{"entries":[{"id":"book","lemma":"книга","stress":"кни́га","gloss":"书","forms":[{"surface":"книгами","label":"工具格复数"}]}]}"#)
+            (status, text) = (200, #"{"entries":[{"id":"book","lemma":"книга","stress":"кни́га","gloss":"书","forms":[{"surface":"книгами","label":"工具格复数"}],"source":{"revisionURL":"https://ru.wiktionary.org/w/index.php?oldid=15077810","licenseURL":"https://creativecommons.org/licenses/by-sa/4.0/"}}]}"#)
         default:
             XCTFail("Unexpected request: \(url.path)")
             (status, text) = (404, "{}")

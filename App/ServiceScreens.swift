@@ -151,6 +151,14 @@ struct DictionaryScreen: View {
                             .accessibilityLabel("speech.play")
                         }
                         Text(entry.gloss).textSelection(.enabled)
+                        if let source = entry.source {
+                            if let revision = source.revisionLink {
+                                Link("dictionary.source", destination: revision).font(.footnote)
+                            }
+                            if let license = source.licenseLink {
+                                Link("dictionary.license", destination: license).font(.footnote)
+                            }
+                        }
                         if let forms = entry.forms, !forms.isEmpty {
                             DisclosureGroup("dictionary.forms") {
                                 ForEach(forms.indices, id: \.self) { index in

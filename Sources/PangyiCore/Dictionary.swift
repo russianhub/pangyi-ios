@@ -5,6 +5,19 @@ public struct WordForm: Decodable, Sendable {
     public let label: String
 }
 
+public struct LexemeSource: Decodable, Sendable {
+    private let revisionURL: URL
+    private let licenseURL: URL
+
+    public var revisionLink: URL? {
+        revisionURL.scheme == "https" && revisionURL.host == "ru.wiktionary.org" ? revisionURL : nil
+    }
+
+    public var licenseLink: URL? {
+        licenseURL.scheme == "https" && licenseURL.host == "creativecommons.org" ? licenseURL : nil
+    }
+}
+
 public struct Lexeme: Decodable, Identifiable, Sendable {
     public let id: String
     public let lemma: String
@@ -12,6 +25,7 @@ public struct Lexeme: Decodable, Identifiable, Sendable {
     public let gloss: String
     public let forms: [WordForm]?
     public let examples: [String]?
+    public let source: LexemeSource?
 }
 
 public struct DictionaryService: Sendable {

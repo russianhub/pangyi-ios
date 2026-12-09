@@ -35,3 +35,5 @@
 "service.authorization" = "Нет доступа к сервису разработки.";
 "service.response" = "Не удалось прочитать ответ сервиса.";
 "service.unavailable" = "Сервис временно недоступен. Попробуйте позже.";
+"dictionary.source" = "Источник: Викисловарь (сокращённое первое значение)";
+"dictionary.license" = "Лицензия: CC BY-SA 4.0";

@@ -4,3 +4,5 @@ DerivedData/
 xcuserdata/
 .DS_Store
 .swiftpm/
+
+.dev-tls/
