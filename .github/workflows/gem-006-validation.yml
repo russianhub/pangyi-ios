@@ -1,0 +1,25 @@
+name: Validate GEM-006 Swift core on Linux
+
+on:
+  push:
+    branches: [gemini/verify-ru-text-processor]
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ab83b78e7af5b00565944e1de83e5156e6f8fd12
+          persist-credentials: false
+      - name: Verify exact source revision and run Swift tests
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          swift --version
+          swift test
