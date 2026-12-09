@@ -46,6 +46,11 @@ jobs:
             ARCHS="$SIMULATOR_ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build-for-testing
       - name: Run Swift core tests
         run: swift test
+      - name: Boot and wait for the iOS simulator
+        run: |
+          set -euo pipefail
+          xcrun simctl boot "$SIMULATOR_ID" || true
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
       - name: Run iOS simulator tests
         run: |
           set -euo pipefail
