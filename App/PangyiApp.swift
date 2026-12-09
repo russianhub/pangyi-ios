@@ -71,6 +71,7 @@ struct SettingsScreen: View {
                 }
             }
             .pickerStyle(.menu)
+                .accessibilityIdentifier("settings.interfaceLanguage")
             Section("settings.service") {
                 Label(apiAvailable ? "service.configured" : "service.unconfigured",
                       systemImage: apiAvailable ? "network" : "network.slash")
