@@ -35,7 +35,11 @@ public struct APIClient: Sendable {
 
     func post<Input: Encodable, Output: Decodable>(_ path: String, payload: Input) async throws -> Output {
         guard isConfigured, let baseURL else { throw ServiceError.unconfigured }
-        var request = URLRequest(url: baseURL.appendingPathComponent("v1").appendingPathComponent(path))
+        var endpoint = baseURL.appendingPathComponent("v1")
+        for segment in path.split(separator: "/") {
+            endpoint.appendPathComponent(String(segment))
+        }
+        var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

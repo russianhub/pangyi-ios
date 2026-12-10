@@ -34,7 +34,9 @@ public struct DictionaryService: Sendable {
     public init(api: APIClient) { self.api = api }
 
     public func lookup(_ query: String) async throws -> [Lexeme] {
-        let input = query.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping
+        let input = RussianTextProcessor.stripAcuteAccents(from: query)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .precomposedStringWithCanonicalMapping
         guard !input.isEmpty, input.unicodeScalars.count <= 120 else {
             throw ServiceError.invalidInput
         }
