@@ -1,0 +1,217 @@
+import { normalizeRussian, foldYo, rankCandidatesWithContext } from "./disambiguator.mjs";
+
+const MAX_BODY_BYTES = 8192;
+const MAX_QUERY_SCALARS = 120;
+const MAX_CONTEXT_SCALARS = 500;
+const MAX_TRANSLATE_SCALARS = 300;
+
+function jsonResponse(status, body) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store"
+    }
+  });
+}
+
+function scalarLength(str) {
+  return [...str].length;
+}
+
+function todayUTC() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+async function checkAndConsumeDailyQuota(env, endpoint, limit) {
+  const safeLimit = Math.max(0, Number(limit) || 0);
+  if (safeLimit === 0) return false;
+
+  const day = todayUTC();
+  if (env?.DB) {
+    await env.DB.prepare(
+      "INSERT INTO daily_usage (day_utc, endpoint, count) VALUES (?1, ?2, 0) ON CONFLICT(day_utc, endpoint) DO NOTHING"
+    ).bind(day, endpoint).run();
+
+    const updated = await env.DB.prepare(
+      "UPDATE daily_usage SET count = count + 1 WHERE day_utc = ?1 AND endpoint = ?2 AND count < ?3"
+    ).bind(day, endpoint, safeLimit).run();
+
+    return (updated?.meta?.changes ?? 0) > 0;
+  }
+
+  // 内存计数降级（仅用于本地单实例或无 D1 测试隔离）
+  const store = env?._memoryQuota || (env._memoryQuota = new Map());
+  const key = `${day}:${endpoint}`;
+  const current = store.get(key) || 0;
+  if (current >= safeLimit) return false;
+  store.set(key, current + 1);
+  return true;
+}
+
+async function queryLexemesFromStore(env, foldedQuery) {
+  if (env?.DB) {
+    const { results } = await env.DB.prepare(`
+      SELECT
+        l.id AS lexeme_id,
+        l.lemma,
+        l.stressed_lemma,
+        l.pos,
+        l.gloss_zh,
+        l.examples_json,
+        l.revision_url,
+        l.license_url,
+        l.frequency_rank,
+        wf.surface AS matched_surface,
+        wf.stressed_surface AS matched_stressed_surface,
+        wf.form_label_zh,
+        wf.gram_tags_json
+      FROM word_forms wf
+      JOIN lexemes l ON l.id = wf.lexeme_id
+      WHERE wf.folded_surface = ?1
+    `).bind(foldedQuery).all();
+    return results || [];
+  }
+
+  if (typeof env?.lookupRows === "function") {
+    return await env.lookupRows(foldedQuery);
+  }
+  return [];
+}
+
+function assembleCandidates(rows) {
+  const byKey = new Map();
+  for (const row of rows) {
+    const key = `${row.lexeme_id}::${row.form_label_zh}::${row.matched_stressed_surface || ""}`;
+    if (!byKey.has(key)) {
+      let gramTags = [];
+      let examples = [];
+      try { gramTags = JSON.parse(row.gram_tags_json || "[]"); } catch {}
+      try { examples = JSON.parse(row.examples_json || "[]"); } catch {}
+
+      byKey.set(key, {
+        id: `${row.lexeme_id}_${row.form_label_zh}`,
+        lemma: row.lemma,
+        stress: row.matched_stressed_surface || row.stressed_lemma,
+        stressedLemma: row.stressed_lemma,
+        pos: row.pos,
+        gloss: row.gloss_zh,
+        forms: row.matched_surface
+          ? [{ surface: row.matched_surface, label: row.form_label_zh }]
+          : [],
+        examples,
+        source: row.revision_url && row.license_url
+          ? { revisionURL: row.revision_url, licenseURL: row.license_url }
+          : null,
+        frequencyRank: row.frequency_rank,
+        gramTags
+      });
+    }
+  }
+  return [...byKey.values()];
+}
+
+export async function handleRequest(request, env = {}) {
+  const url = new URL(request.url);
+  if (request.method !== "POST") {
+    return jsonResponse(405, { error: "method_not_allowed" });
+  }
+
+  const contentType = request.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    return jsonResponse(400, { error: "invalid_content_type" });
+  }
+
+  const rawBody = await request.text();
+  if (new TextEncoder().encode(rawBody).length > MAX_BODY_BYTES) {
+    return jsonResponse(413, { error: "payload_too_large" });
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    return jsonResponse(400, { error: "invalid_json" });
+  }
+
+  if (!payload || typeof payload !== "object") {
+    return jsonResponse(400, { error: "invalid_payload" });
+  }
+
+  if (url.pathname === "/v1/lookup") {
+    if (typeof payload.query !== "string") {
+      return jsonResponse(422, { error: "invalid_query" });
+    }
+    const cleanQuery = normalizeRussian(payload.query);
+    if (!cleanQuery || scalarLength(cleanQuery) > MAX_QUERY_SCALARS) {
+      return jsonResponse(422, { error: "invalid_query_length" });
+    }
+    if (payload.context !== undefined && payload.context !== null) {
+      if (typeof payload.context !== "string" || scalarLength(payload.context) > MAX_CONTEXT_SCALARS) {
+        return jsonResponse(422, { error: "invalid_context" });
+      }
+    }
+
+    const allowed = await checkAndConsumeDailyQuota(env, "lookup", env.DAILY_LOOKUP_LIMIT ?? 5000);
+    if (!allowed) {
+      return jsonResponse(429, { error: "quota_exceeded" });
+    }
+
+    const folded = foldYo(cleanQuery);
+    const rows = await queryLexemesFromStore(env, folded);
+    const rawCandidates = assembleCandidates(rows);
+    const ranked = rankCandidatesWithContext(rawCandidates, cleanQuery, payload.context || "");
+
+    // 输出严格对齐 iOS DictionaryService.Lookup / Lexeme 解码契约
+    const entries = ranked.map(({ id, lemma, stress, gloss, forms, examples, source }) => ({
+      id,
+      lemma,
+      stress,
+      gloss,
+      forms,
+      examples,
+      source
+    }));
+
+    return jsonResponse(200, { entries });
+  }
+
+  if (url.pathname === "/v1/translate") {
+    const { text, source, target } = payload;
+    if (typeof text !== "string" || !text.trim() || scalarLength(text.trim()) > MAX_TRANSLATE_SCALARS) {
+      return jsonResponse(422, { error: "invalid_text" });
+    }
+    const validLangs = new Set(["zh-Hans", "ru"]);
+    if (!validLangs.has(source) || !validLangs.has(target) || source === target) {
+      return jsonResponse(422, { error: "invalid_direction" });
+    }
+
+    // 未核实云账号免费余量前默认关闭翻译模型，确保 0 增量费用
+    if (String(env.TRANSLATE_ENABLED || "false").toLowerCase() !== "true") {
+      return jsonResponse(429, { error: "translate_disabled_pending_quota_audit" });
+    }
+
+    const allowed = await checkAndConsumeDailyQuota(env, "translate", env.DAILY_TRANSLATE_LIMIT ?? 1000);
+    if (!allowed) {
+      return jsonResponse(429, { error: "quota_exceeded" });
+    }
+
+    if (typeof env.translateProvider === "function") {
+      const translation = await env.translateProvider(text.trim(), source, target);
+      if (!translation || !String(translation).trim()) {
+        return jsonResponse(502, { error: "empty_upstream_translation" });
+      }
+      return jsonResponse(200, { translation: String(translation).trim() });
+    }
+
+    return jsonResponse(503, { error: "provider_unconfigured" });
+  }
+
+  return jsonResponse(404, { error: "not_found" });
+}
+
+export default {
+  async fetch(request, env) {
+    return handleRequest(request, env);
+  }
+};
