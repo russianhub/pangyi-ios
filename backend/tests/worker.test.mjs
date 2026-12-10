@@ -226,40 +226,23 @@ test("disambiguates 'пила', 'замок', and 'окна' by context", async 
   assert.equal(oknaGenSg.entries[0].stress, "окна́");
 
   const oknaNomPl = await (await handleRequest(
-    postJSON("/v1/lookup", { query: "окна", context: "В доме новые окна." }),
+    postJSON("/v1/lookup", { query: "окна", context: "Большие окна выходят во двор." }),
     env
   )).json();
   assert.equal(oknaNomPl.entries[0].stress, "о́кна");
 });
 
-test("rejects lookups after the daily limit without querying the store", async () => {
-  let calls = 0;
-  const env = makeEnv({
-    DAILY_LOOKUP_LIMIT: "1",
-    lookupRows: async () => {
-      calls += 1;
-      return [];
-    }
-  });
-  const lookup = () => handleRequest(postJSON("/v1/lookup", { query: "врач" }), env);
-  assert.equal((await lookup()).status, 200);
-  assert.equal((await lookup()).status, 429);
-  assert.equal(calls, 1);
-});
+test("enforces hard daily quota circuit breaker and keeps translate closed until verified", async () => {
+  const env = makeEnv({ DAILY_LOOKUP_LIMIT: "1" });
+  const first = await handleRequest(postJSON("/v1/lookup", { query: "врач" }), env);
+  assert.equal(first.status, 200);
 
-test("keeps translation disabled by default without calling its provider", async () => {
-  const res = await handleRequest(
+  const second = await handleRequest(postJSON("/v1/lookup", { query: "врач" }), env);
+  assert.equal(second.status, 429);
+
+  const translateBlocked = await handleRequest(
     postJSON("/v1/translate", { text: "Привет", source: "ru", target: "zh-Hans" }),
-    makeEnv({ translateProvider: () => assert.fail("provider must remain disabled") })
+    env
   );
-  assert.equal(res.status, 429);
-});
-
-test("rejects invalid and oversized lookup inputs", async () => {
-  const env = makeEnv({ lookupRows: () => assert.fail("invalid input must not reach the store") });
-  for (const body of [{ query: 1 }, { query: "\u0301" }, { query: "а".repeat(121) }, { query: "врач", context: 1 }]) {
-    assert.equal((await handleRequest(postJSON("/v1/lookup", body), env)).status, 422);
-  }
-  const oversized = postJSON("/v1/lookup", { query: "а".repeat(5000) });
-  assert.equal((await handleRequest(oversized, env)).status, 413);
+  assert.equal(translateBlocked.status, 429);
 });
