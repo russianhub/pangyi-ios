@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { handleRequest } from "../src/worker.mjs";
 import { foldYo } from "../src/disambiguator.mjs";
 
@@ -132,4 +134,57 @@ test("enforces hard daily quota circuit breaker and keeps translate closed until
     env
   );
   assert.equal(translateBlocked.status, 429);
+});
+
+test("routes enabled translation to Workers AI m2m100-1.2b and enforces daily limit", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  db.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
+  const quotaStore = {
+    prepare(sql) {
+      const statement = db.prepare(sql);
+      return {
+        bind(...values) {
+          const params = Object.fromEntries(values.map((value, index) => ["?" + (index + 1), value]));
+          return { run: () => ({ meta: { changes: statement.run(params).changes } }) };
+        }
+      };
+    }
+  };
+  let aiCalls = 0;
+  const env = makeEnv({
+    TRANSLATE_ENABLED: "true",
+    DAILY_TRANSLATE_LIMIT: "1",
+    AI: {
+      run: async (model, input) => {
+        aiCalls += 1;
+        assert.equal(model, "@cf/meta/m2m100-1.2b");
+        assert.equal(input.source_lang, "ru");
+        assert.equal(input.target_lang, "zh");
+        return { translated_text: "你好" };
+      }
+    }
+  });
+
+  const unboundRes = await handleRequest(
+    postJSON("/v1/translate", { text: "Привет", source: "ru", target: "zh-Hans" }),
+    env
+  );
+  assert.equal(unboundRes.status, 503);
+  assert.equal(aiCalls, 0);
+
+  const okRes = await handleRequest(
+    postJSON("/v1/translate", { text: "Привет", source: "ru", target: "zh-Hans" }),
+    { ...env, DB: quotaStore }
+  );
+  assert.equal(okRes.status, 200);
+  assert.equal((await okRes.json()).translation, "你好");
+  assert.equal(aiCalls, 1);
+
+  const blockedRes = await handleRequest(
+    postJSON("/v1/translate", { text: "Спасибо", source: "ru", target: "zh-Hans" }),
+    { ...env, DB: quotaStore }
+  );
+  assert.equal(blockedRes.status, 429);
+  assert.equal(aiCalls, 1);
 });
