@@ -8,3 +8,8 @@
 - **[2026-12-09] Handoff #001 ~ #002**：锁定基线 `20c3518`（25 文件），打通公开仓库 `russianhub/pangyi-ios` 与 `macos-15` Xcode 26.2 无签名编译链路；完成 `GEM-006` 俄语分词与重音处理器 `RussianTextProcessor.swift`（单测 11/11 通过，含非俄语西里尔字母 `ї` 边界隔离）。
 - **[2026-12-09] Handoff #003 ~ #006**：完成全部 25 个基线文件的独立审查（`GEM-001`）；修复模拟器冷启动超时与语言选择器无障碍标识（`PangyiUITests` 1/1 通过）；完成句内俄语点词组件 `RussianInteractiveText.swift` 与半屏词解弹窗 `WordLookupSheet.swift` 集成并验证 iOS 构建通过（`gemini/inline-word-lookup@ea52cca`）。
 - **[2026-12-10] Handoff #007 ~ #008**：合并 `gemini/inline-word-lookup@ea52cca` 至 `main`；升级查词自动剥离 `U+0301` 重音符号、修复 `API.swift` 多级路径拼接，并建立 `docs/API_CONTRACT.md`、`docs/COST_CONTROL.md`、`docs/DATA_LICENSES.md` 与 `docs/AI_HANDOFF.md`。
+
+- **[2026-12-10] Handoff #009 ~ #011**：
+  - 合入 `gemini/core-polish-and-docs@656280d`（`swift test` 12/12）；构建并验证 Cloudflare Worker 俄语词典与上下文消歧后端 `gemini/ru-dictionary-worker@eb0e4ac`（`node --test` 4/4 通过，覆盖 `к врачу` 及 `стали / пила / замок / окна` 歧义，保持 `TRANSLATE_ENABLED=false` 零费用熔断）并合入 `main`。
+  - 实现并验证阶段五生词与原句收藏、每日间隔复习卡片及会话内存历史 `gemini/favorites-and-review@3b0644b`（`macos-15` 无签名构建通过，`swift test` 15/15 通过，`PangyiUITests` 1/1 通过），并合入 `main`。
+  - 建立语料与消歧自动化评测工具 `backend/scripts/eval_morphology.mjs` 与 `backend/scripts/eval_translation_rules.mjs`。
