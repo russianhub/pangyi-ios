@@ -15,7 +15,13 @@ public struct WordLookupSheet: View {
     @State private var errorKey: LocalizedStringKey?
     @State private var speechError = false
     @State private var isFavorited = false
-    @State private var lookupAttempt = 0
+    @State private var lookupAttempt: LookupAttempt?
+
+    private struct LookupAttempt: Equatable {
+        let id = UUID()
+        let query: String
+        let context: String?
+    }
 
     public init(
         token: RussianTextToken,
@@ -92,10 +98,9 @@ public struct WordLookupSheet: View {
                         Label("service.unconfigured", systemImage: "network.slash")
                             .foregroundStyle(.secondary)
                     }
-                } else if lookupAttempt == 0 {
+                } else if lookupAttempt == nil {
                     Section {
-                        Text("privacy.explanation").foregroundStyle(.secondary)
-                        Button("dictionary.submit") { lookupAttempt += 1 }
+                        lookupConsent
                     }
                 } else if isLoading {
                     Section {
@@ -109,8 +114,7 @@ public struct WordLookupSheet: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(errorKey)
                                 .foregroundStyle(.secondary)
-                            Text("privacy.explanation").foregroundStyle(.secondary)
-                            Button("dictionary.submit") { lookupAttempt += 1 }
+                            lookupConsent
                         }
                     }
                 } else if let entry = activeEntry {
@@ -186,7 +190,17 @@ public struct WordLookupSheet: View {
             syncFavoriteState()
         }
         .task(id: lookupAttempt) {
-            if lookupAttempt > 0 { await loadWord() }
+            if let lookupAttempt { await loadWord(lookupAttempt) }
+        }
+    }
+
+    @ViewBuilder
+    private var lookupConsent: some View {
+        let context = contextSentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        Text(context.isEmpty ? "privacy.explanation" : "privacy.lookup.context")
+            .foregroundStyle(.secondary)
+        Button("dictionary.submit") {
+            lookupAttempt = LookupAttempt(query: token.normalized, context: context.isEmpty ? nil : context)
         }
     }
 
@@ -216,7 +230,7 @@ public struct WordLookupSheet: View {
     }
 
     @MainActor
-    private func loadWord() async {
+    private func loadWord(_ attempt: LookupAttempt) async {
         guard api.isConfigured, token.kind == .russianWord, !Task.isCancelled else { return }
         isLoading = true
         errorKey = nil
@@ -224,7 +238,7 @@ public struct WordLookupSheet: View {
         defer { isLoading = false }
 
         do {
-            let result = try await DictionaryService(api: api).lookup(token.normalized)
+            let result = try await DictionaryService(api: api).lookup(attempt.query, context: attempt.context)
             try Task.checkCancellation()
             entries = result
             syncFavoriteState()

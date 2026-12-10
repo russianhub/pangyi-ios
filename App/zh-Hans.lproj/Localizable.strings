@@ -26,6 +26,7 @@
 "speech.unavailable" = "设备没有可用的俄语语音。";
 "privacy.send" = "发送文本？";
 "privacy.explanation" = "文本会发送到已配置的联网服务。请勿提交个人资料。";
+"privacy.lookup.context" = "确认查询后，所选词和所在句子的前 500 个字符将发送到已配置的词典服务，用于区分词义。请勿提交个人资料。";
 "service.configured" = "已设置服务地址";
 "service.unconfigured" = "开发服务尚未接入";
 "service.loading" = "正在请求…";
