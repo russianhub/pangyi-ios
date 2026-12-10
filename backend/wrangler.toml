@@ -3,12 +3,11 @@ main = "src/worker.mjs"
 compatibility_date = "2026-12-01"
 
 [vars]
-TRANSLATE_ENABLED = "false"
+TRANSLATE_ENABLED = "true"
 DAILY_LOOKUP_LIMIT = "5000"
-DAILY_TRANSLATE_LIMIT = "1000"
+DAILY_TRANSLATE_LIMIT = "300"
 
-# 生产/隔离环境绑定前须由项目负责人核实免费额度并填入真实 D1 ID
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "pangyi-ru-dict"
-# database_id = "REPLACE_WITH_VERIFIED_D1_ID"
+[[d1_databases]]
+binding = "DB"
+database_name = "pangyi-ru-dict"
+database_id = "5813dde1-5b77-42c3-9304-b465d8afc850"
