@@ -27,6 +27,12 @@ final class ServiceTests: XCTestCase {
         XCTAssertEqual(word.lemma, "книга")
     }
 
+    func testDictionaryForwardsOptionalContext() async throws {
+        let entries = try await DictionaryService(api: makeAPI())
+            .lookup("стали", context: "Мы стали друзьями.")
+        XCTAssertEqual(entries.first?.lemma, "стать")
+    }
+
     func testNoEndpointAndInvalidInput() async {
         await expect(.unconfigured) {
             _ = try await TranslationService(api: APIClient(baseURL: nil)).translate("你好", from: .chinese)
@@ -109,6 +115,11 @@ private final class FixtureProtocol: URLProtocol {
                let decoded = try? JSONSerialization.jsonObject(with: body) as? [String: String],
                let q = decoded["query"] {
                 XCTAssertFalse(q.unicodeScalars.contains("\u{0301}"))
+                if q == "стали" {
+                    XCTAssertEqual(decoded["context"], "Мы стали друзьями.")
+                    (status, text) = (200, #"{"entries":[{"id":"stat","lemma":"стать","stress":"ста́ли","gloss":"стать"}]}"#)
+                    break
+                }
             }
             (status, text) = (200, #"{"entries":[{"id":"book","lemma":"книга","stress":"кни́га","gloss":"书","forms":[{"surface":"книгами","label":"工具格复数"}],"source":{"revisionURL":"https://ru.wiktionary.org/w/index.php?oldid=15077810","licenseURL":"https://creativecommons.org/licenses/by-sa/4.0/"}}]}"#)
         default:

@@ -33,15 +33,29 @@ public struct DictionaryService: Sendable {
 
     public init(api: APIClient) { self.api = api }
 
-    public func lookup(_ query: String) async throws -> [Lexeme] {
+    public func lookup(_ query: String, context: String? = nil) async throws -> [Lexeme] {
         let input = RussianTextProcessor.stripAcuteAccents(from: query)
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .precomposedStringWithCanonicalMapping
         guard !input.isEmpty, input.unicodeScalars.count <= 120 else {
             throw ServiceError.invalidInput
         }
-        let result: Lookup = try await api.post("lookup", payload: ["query": input])
+        let cleanContext = context?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .precomposedStringWithCanonicalMapping
+        let boundedContext: String? = cleanContext.flatMap { value in
+            value.isEmpty ? nil : String(value.unicodeScalars.prefix(500))
+        }
+        let result: Lookup = try await api.post(
+            "lookup",
+            payload: Request(query: input, context: boundedContext)
+        )
         return result.entries
+    }
+
+    private struct Request: Encodable {
+        let query: String
+        let context: String?
     }
 
     private struct Lookup: Decodable {
