@@ -3,29 +3,19 @@ import { DatabaseSync } from "node:sqlite";
 import { handleRequest } from "../src/worker.mjs";
 import { foldYo, normalizeRussian } from "../src/disambiguator.mjs";
 
-const benchmark = [
-  { query: "врачу", context: "Мне нужно записаться к врачу.", expectedLemma: "врач", expectedStress: "врачу́" },
-  { query: "стали", context: "Они стали студентами ИГУ.", expectedLemma: "стать", expectedStress: "ста́ли" },
-  { query: "стали", context: "Эта деталь сделана из прочной стали.", expectedLemma: "сталь", expectedStress: "ста́ли" },
-  { query: "пила", context: "Она пила горячий чай.", expectedLemma: "пить", expectedStress: "пила́" },
-  { query: "пила", context: "Острая пила лежит в сарае.", expectedLemma: "пила", expectedStress: "пила́" },
-  { query: "замок", context: "Замок сломался, нужен ключ.", expectedLemma: "замок", expectedStress: "замо́к" },
-  { query: "замок", context: "Мы посетили старинный замок.", expectedLemma: "замок", expectedStress: "за́мок" },
-  { query: "окна", context: "Стол стоит у окна.", expectedLemma: "окно", expectedStress: "окна́" },
-  { query: "окна", context: "Большие окна выходят во двор.", expectedLemma: "окно", expectedStress: "о́кна" }
-];
-
 const [headerLine, ...lines] = readFileSync(new URL("../../docs/morphology-cases.tsv", import.meta.url), "utf8")
   .trimEnd().split(/\r?\n/);
 const header = headerLine.split("\t");
-const formIndex = header.indexOf("form");
-if (formIndex < 0) throw new Error("Morphology TSV is missing the form column");
+const fields = ["id", "context", "form", "expected_lemma", "expected_analysis", "expected_stress"];
+if (header.length !== fields.length || fields.some((field) => !header.includes(field))) {
+  throw new Error("Unexpected morphology TSV header");
+}
 const rows = lines.filter(Boolean).map((line) => {
   const cols = line.split("\t");
-  if (cols.length !== header.length || !cols[formIndex]?.trim()) {
+  if (cols.length !== header.length || cols.some((value) => !value.trim())) {
     throw new Error("Invalid morphology TSV row: " + (cols[0] || "(no ID)"));
   }
-  return cols;
+  return Object.fromEntries(header.map((field, index) => [field, cols[index]]));
 });
 
 const db = new DatabaseSync(":memory:");
@@ -33,7 +23,7 @@ db.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
 db.exec(readFileSync(new URL("../seed_verified.sql", import.meta.url), "utf8"));
 
 const hasForm = db.prepare("SELECT 1 FROM word_forms WHERE folded_surface = ? LIMIT 1");
-const coveredInSeed = rows.filter((cols) => hasForm.get(foldYo(normalizeRussian(cols[formIndex])))).length;
+const coveredInSeed = rows.filter((row) => hasForm.get(foldYo(normalizeRussian(row.form)))).length;
 const env = {
   DAILY_LOOKUP_LIMIT: "1000",
   DB: {
@@ -52,26 +42,34 @@ const env = {
   },
 };
 
-let top1Correct = 0;
-let accentCorrect = 0;
-for (const item of benchmark) {
+let lemmaTop1 = 0;
+let stressTop1 = 0;
+let analysisTop1 = 0;
+for (const row of rows) {
   const request = new Request("https://eval.invalid/v1/lookup", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ query: item.query, context: item.context }),
+    body: JSON.stringify({ query: row.form, context: row.context }),
   });
   const response = await handleRequest(request, env);
-  if (!response.ok) throw new Error("Lookup benchmark returned HTTP " + response.status);
+  if (!response.ok) throw new Error("Morphology row " + row.id + " returned HTTP " + response.status);
   const { entries } = await response.json();
-  if (entries[0]?.lemma === item.expectedLemma) top1Correct += 1;
-  if (entries[0]?.stress === item.expectedStress) accentCorrect += 1;
+  const top = entries[0];
+  if (top?.lemma === row.expected_lemma) lemmaTop1 += 1;
+  if (top?.stress === row.expected_stress) stressTop1 += 1;
+  const analysis = row.expected_analysis.split("；");
+  const expectedLabel = analysis.pop();
+  const matchesSense = analysis.every((sense) => top?.gloss.includes(sense.replace(/义$/, "")));
+  if (matchesSense && top?.forms?.some((form) => form.label === expectedLabel)) analysisTop1 += 1;
 }
 db.close();
 
 console.log([
   "MORPHOLOGY_TSV_ROWS=" + rows.length,
-  "HEADER_COLS=" + header.length,
   "SEED_COVERED=" + coveredInSeed + "/" + rows.length,
-  "DISAMBIGUATION_TOP1=" + top1Correct + "/" + benchmark.length,
-  "ACCENT_TOP1=" + accentCorrect + "/" + benchmark.length,
+].join(" "));
+console.log([
+  "LEMMA_TOP1=" + lemmaTop1 + "/" + rows.length,
+  "STRESS_TOP1=" + stressTop1 + "/" + rows.length,
+  "ANALYSIS_TOP1=" + analysisTop1 + "/" + rows.length,
 ].join(" "));

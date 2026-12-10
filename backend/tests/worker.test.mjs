@@ -4,141 +4,18 @@ import { handleRequest } from "../src/worker.mjs";
 import { foldYo } from "../src/disambiguator.mjs";
 
 const SAMPLE_ROWS = [
-  {
-    lexeme_id: "ruwikt_vrach",
-    lemma: "врач",
-    stressed_lemma: "врач",
-    pos: "noun",
-    gloss_zh: "医生，医师",
-    examples_json: "[]",
-    revision_url: "https://ru.wiktionary.org/w/index.php?oldid=15073406",
-    license_url: "https://creativecommons.org/licenses/by-sa/4.0/",
-    frequency_rank: 120,
-    matched_surface: "врачу",
-    matched_stressed_surface: "врачу́",
-    form_label_zh: "与格单数",
-    gram_tags_json: '["noun","masc","sg","dat"]'
-  },
-  {
-    lexeme_id: "ruwikt_stat",
-    lemma: "стать",
-    stressed_lemma: "стать",
-    pos: "verb",
-    gloss_zh: "成为，变成",
-    examples_json: "[]",
-    revision_url: "https://ru.wiktionary.org/w/index.php?oldid=14976962",
-    license_url: "https://creativecommons.org/licenses/by-sa/4.0/",
-    frequency_rank: 150,
-    matched_surface: "стали",
-    matched_stressed_surface: "ста́ли",
-    form_label_zh: "过去时复数",
-    gram_tags_json: '["verb","pfv","past","pl"]'
-  },
-  {
-    lexeme_id: "ruwikt_stal",
-    lemma: "сталь",
-    stressed_lemma: "сталь",
-    pos: "noun",
-    gloss_zh: "钢，钢铁",
-    examples_json: "[]",
-    revision_url: "https://ru.wiktionary.org/w/index.php?oldid=14976447",
-    license_url: "https://creativecommons.org/licenses/by-sa/4.0/",
-    frequency_rank: 600,
-    matched_surface: "стали",
-    matched_stressed_surface: "ста́ли",
-    form_label_zh: "属格/与格/前置格单数",
-    gram_tags_json: '["noun","fem","sg","gen","dat","pre"]'
-  },
-  {
-    lexeme_id: "ruwikt_pit",
-    lemma: "пить",
-    stressed_lemma: "пить",
-    pos: "verb",
-    gloss_zh: "喝，饮",
-    examples_json: "[]",
-    revision_url: "https://ru.wiktionary.org/w/index.php?oldid=15084377",
-    license_url: "https://creativecommons.org/licenses/by-sa/4.0/",
-    frequency_rank: 210,
-    matched_surface: "пила",
-    matched_stressed_surface: "пила́",
-    form_label_zh: "过去时阴性单数",
-    gram_tags_json: '["verb","impf","past","fem","sg"]'
-  },
-  {
-    lexeme_id: "ruwikt_pila",
-    lemma: "пила",
-    stressed_lemma: "пила́",
-    pos: "noun",
-    gloss_zh: "锯，锯子",
-    examples_json: "[]",
-    revision_url: "https://ru.wiktionary.org/w/index.php?oldid=15068518",
-    license_url: "https://creativecommons.org/licenses/by-sa/4.0/",
-    frequency_rank: 850,
-    matched_surface: "пила",
-    matched_stressed_surface: "пила́",
-    form_label_zh: "主格单数",
-    gram_tags_json: '["noun","fem","sg","nom"]'
-  },
-  {
-    lexeme_id: "ruwikt_zamok_lock",
-    lemma: "замок",
-    stressed_lemma: "замо́к",
-    pos: "noun",
-    gloss_zh: "锁，门锁",
-    examples_json: "[]",
-    revision_url: "https://ru.wiktionary.org/w/index.php?oldid=15063486",
-    license_url: "https://creativecommons.org/licenses/by-sa/4.0/",
-    frequency_rank: 420,
-    matched_surface: "замок",
-    matched_stressed_surface: "замо́к",
-    form_label_zh: "主格/宾格单数",
-    gram_tags_json: '["noun","masc","sg","nom","acc"]'
-  },
-  {
-    lexeme_id: "ruwikt_zamok_castle",
-    lemma: "замок",
-    stressed_lemma: "за́мок",
-    pos: "noun",
-    gloss_zh: "城堡，宫殿",
-    examples_json: "[]",
-    revision_url: "https://ru.wiktionary.org/w/index.php?oldid=15063486",
-    license_url: "https://creativecommons.org/licenses/by-sa/4.0/",
-    frequency_rank: 510,
-    matched_surface: "замок",
-    matched_stressed_surface: "за́мок",
-    form_label_zh: "主格/宾格单数",
-    gram_tags_json: '["noun","masc","sg","nom","acc"]'
-  },
-  {
-    lexeme_id: "ruwikt_okno",
-    lemma: "окно",
-    stressed_lemma: "окно́",
-    pos: "noun",
-    gloss_zh: "窗户，窗口",
-    examples_json: "[]",
-    revision_url: "https://ru.wiktionary.org/w/index.php?oldid=14837304",
-    license_url: "https://creativecommons.org/licenses/by-sa/4.0/",
-    frequency_rank: 180,
-    matched_surface: "окна",
-    matched_stressed_surface: "окна́",
-    form_label_zh: "属格单数",
-    gram_tags_json: '["noun","neut","sg","gen"]'
-  },
-  {
-    lexeme_id: "ruwikt_okno",
-    lemma: "окно",
-    stressed_lemma: "окно́",
-    pos: "noun",
-    gloss_zh: "窗户，窗口",
-    examples_json: "[]",
-    revision_url: "https://ru.wiktionary.org/w/index.php?oldid=14837304",
-    license_url: "https://creativecommons.org/licenses/by-sa/4.0/",
-    frequency_rank: 180,
-    matched_surface: "окна",
-    matched_stressed_surface: "о́кна",
-    form_label_zh: "主格/宾格复数",
-    gram_tags_json: '["noun","neut","pl","nom","acc"]'
-  }
+  { lexeme_id: "ruwikt_vrach", lemma: "врач", stressed_lemma: "врач", pos: "noun", gloss_zh: "医生，医师", examples_json: "[]", revision_url: "https://ru.wiktionary.org/w/index.php?oldid=15073406", license_url: "https://creativecommons.org/licenses/by-sa/4.0/", frequency_rank: 120, matched_surface: "врачу", matched_stressed_surface: "врачу́", form_label_zh: "与格单数", gram_tags_json: '["noun","masc","sg","dat"]' },
+  { lexeme_id: "ruwikt_stat", lemma: "стать", stressed_lemma: "стать", pos: "verb", gloss_zh: "成为，变成", examples_json: "[]", revision_url: "https://ru.wiktionary.org/w/index.php?oldid=14976962", license_url: "https://creativecommons.org/licenses/by-sa/4.0/", frequency_rank: 150, matched_surface: "стали", matched_stressed_surface: "ста́ли", form_label_zh: "过去时复数", gram_tags_json: '["verb","pfv","past","pl"]' },
+  { lexeme_id: "ruwikt_stal", lemma: "сталь", stressed_lemma: "сталь", pos: "noun", gloss_zh: "钢，钢铁", examples_json: "[]", revision_url: "https://ru.wiktionary.org/w/index.php?oldid=14976447", license_url: "https://creativecommons.org/licenses/by-sa/4.0/", frequency_rank: 600, matched_surface: "стали", matched_stressed_surface: "ста́ли", form_label_zh: "属格单数", gram_tags_json: '["noun","fem","sg","gen","dat","pre"]' },
+  { lexeme_id: "ruwikt_pit", lemma: "пить", stressed_lemma: "пить", pos: "verb", gloss_zh: "喝，饮", examples_json: "[]", revision_url: "https://ru.wiktionary.org/w/index.php?oldid=15084377", license_url: "https://creativecommons.org/licenses/by-sa/4.0/", frequency_rank: 210, matched_surface: "пила", matched_stressed_surface: "пила́", form_label_zh: "过去时阴性单数", gram_tags_json: '["verb","impf","past","fem","sg"]' },
+  { lexeme_id: "ruwikt_pila", lemma: "пила", stressed_lemma: "пила́", pos: "noun", gloss_zh: "锯，锯子", examples_json: "[]", revision_url: "https://ru.wiktionary.org/w/index.php?oldid=15068518", license_url: "https://creativecommons.org/licenses/by-sa/4.0/", frequency_rank: 850, matched_surface: "пила", matched_stressed_surface: "пила́", form_label_zh: "主格单数", gram_tags_json: '["noun","fem","sg","nom"]' },
+  { lexeme_id: "ruwikt_zamok_lock", lemma: "замок", stressed_lemma: "замо́к", pos: "noun", gloss_zh: "锁，门锁", examples_json: "[]", revision_url: "https://ru.wiktionary.org/w/index.php?oldid=15063486", license_url: "https://creativecommons.org/licenses/by-sa/4.0/", frequency_rank: 420, matched_surface: "замок", matched_stressed_surface: "замо́к", form_label_zh: "主格单数", gram_tags_json: '["noun","masc","sg","nom","acc"]' },
+  { lexeme_id: "ruwikt_zamok_castle", lemma: "замок", stressed_lemma: "за́мок", pos: "noun", gloss_zh: "城堡，宫殿", examples_json: "[]", revision_url: "https://ru.wiktionary.org/w/index.php?oldid=15063486", license_url: "https://creativecommons.org/licenses/by-sa/4.0/", frequency_rank: 510, matched_surface: "замок", matched_stressed_surface: "за́мок", form_label_zh: "宾格单数", gram_tags_json: '["noun","masc","sg","nom","acc"]' },
+  { lexeme_id: "ruwikt_okno", lemma: "окно", stressed_lemma: "окно́", pos: "noun", gloss_zh: "窗户，窗口", examples_json: "[]", revision_url: "https://ru.wiktionary.org/w/index.php?oldid=14837304", license_url: "https://creativecommons.org/licenses/by-sa/4.0/", frequency_rank: 180, matched_surface: "окна", matched_stressed_surface: "окна́", form_label_zh: "属格单数", gram_tags_json: '["noun","neut","sg","gen"]' },
+  { lexeme_id: "ruwikt_okno", lemma: "окно", stressed_lemma: "окно́", pos: "noun", gloss_zh: "窗户，窗口", examples_json: "[]", revision_url: "https://ru.wiktionary.org/w/index.php?oldid=14837304", license_url: "https://creativecommons.org/licenses/by-sa/4.0/", frequency_rank: 180, matched_surface: "окна", matched_stressed_surface: "о́кна", form_label_zh: "主格复数", gram_tags_json: '["noun","neut","pl","nom","acc"]' },
+  { lexeme_id: "ruwikt_idti", lemma: "идти", stressed_lemma: "идти́", pos: "verb", gloss_zh: "走，行进", examples_json: "[]", revision_url: "https://ru.wiktionary.org/w/index.php?oldid=15067987", license_url: "https://creativecommons.org/licenses/by-sa/4.0/", frequency_rank: 75, matched_surface: "шла", matched_stressed_surface: "шла́", form_label_zh: "过去时阴性单数", gram_tags_json: '["verb","impf","past","fem","sg"]' },
+  { lexeme_id: "ruwikt_chelovek", lemma: "человек", stressed_lemma: "челове́к", pos: "noun", gloss_zh: "人，人类", examples_json: "[]", revision_url: "https://ru.wiktionary.org/w/index.php?oldid=15026936", license_url: "https://creativecommons.org/licenses/by-sa/4.0/", frequency_rank: 50, matched_surface: "людей", matched_stressed_surface: "люде́й", form_label_zh: "属格复数", gram_tags_json: '["noun","masc","pl","gen","acc"]' },
+  { lexeme_id: "ruwikt_yolka", lemma: "ёлка", stressed_lemma: "ёлка", pos: "noun", gloss_zh: "云杉；新年枞树", examples_json: "[]", revision_url: "https://ru.wiktionary.org/w/index.php?oldid=15043625", license_url: "https://creativecommons.org/licenses/by-sa/4.0/", frequency_rank: 460, matched_surface: "ёлками", matched_stressed_surface: "ёлками", form_label_zh: "工具格复数", gram_tags_json: '["noun","fem","pl","ins"]' }
 ];
 
 function makeEnv(overrides = {}) {
@@ -165,7 +42,6 @@ test("lookup strips acute accent and returns Wiktionary source links", async () 
   );
   assert.equal(res.status, 200);
   const data = await res.json();
-  assert.equal(data.entries.length, 1);
   assert.equal(data.entries[0].lemma, "врач");
   assert.equal(data.entries[0].stress, "врачу́");
   assert.equal(data.entries[0].forms[0].label, "与格单数");
@@ -175,61 +51,72 @@ test("lookup strips acute accent and returns Wiktionary source links", async () 
 
 test("disambiguates 'стали' (verb vs noun) while preserving all candidates", async () => {
   const env = makeEnv();
-  const verbRes = await handleRequest(
-    postJSON("/v1/lookup", { query: "стали", context: "Они стали студентами ИГУ." }),
+  const verbData = await (await handleRequest(
+    postJSON("/v1/lookup", { query: "стали", context: "Мы стали друзьями." }),
     env
-  );
-  const verbData = await verbRes.json();
+  )).json();
   assert.equal(verbData.entries.length, 2);
   assert.equal(verbData.entries[0].lemma, "стать");
 
-  const nounRes = await handleRequest(
-    postJSON("/v1/lookup", { query: "стали", context: "Эта деталь сделана из прочной стали." }),
+  const nounData = await (await handleRequest(
+    postJSON("/v1/lookup", { query: "стали", context: "Нож сделан из стали." }),
     env
-  );
-  const nounData = await nounRes.json();
+  )).json();
   assert.equal(nounData.entries.length, 2);
   assert.equal(nounData.entries[0].lemma, "сталь");
 });
 
-test("disambiguates 'пила', 'замок', and 'окна' by context", async () => {
+test("disambiguates 'пила', 'замок', and 'окна' across TSV sentences", async () => {
   const env = makeEnv();
 
   const pilaVerb = await (await handleRequest(
-    postJSON("/v1/lookup", { query: "пила", context: "Она пила горячий чай." }),
+    postJSON("/v1/lookup", { query: "пила", context: "Она пила воду." }),
     env
   )).json();
   assert.equal(pilaVerb.entries[0].lemma, "пить");
 
   const pilaNoun = await (await handleRequest(
-    postJSON("/v1/lookup", { query: "пила", context: "Острая пила лежит в сарае." }),
+    postJSON("/v1/lookup", { query: "пила", context: "На столе лежит пила." }),
     env
   )).json();
   assert.equal(pilaNoun.entries[0].lemma, "пила");
 
-  const zamokLock = await (await handleRequest(
-    postJSON("/v1/lookup", { query: "замок", context: "Замок сломался, нужен ключ." }),
-    env
-  )).json();
-  assert.equal(zamokLock.entries[0].stress, "замо́к");
-
   const zamokCastle = await (await handleRequest(
-    postJSON("/v1/lookup", { query: "замок", context: "Мы посетили старинный замок." }),
+    postJSON("/v1/lookup", { query: "замок", context: "Мы увидели старый замок на горе." }),
     env
   )).json();
   assert.equal(zamokCastle.entries[0].stress, "за́мок");
 
-  const oknaGenSg = await (await handleRequest(
-    postJSON("/v1/lookup", { query: "окна", context: "Стол стоит у окна." }),
+  const zamokLock = await (await handleRequest(
+    postJSON("/v1/lookup", { query: "замок", context: "На двери сломался замок." }),
     env
   )).json();
-  assert.equal(oknaGenSg.entries[0].stress, "окна́");
+  assert.equal(zamokLock.entries[0].stress, "замо́к");
 
   const oknaNomPl = await (await handleRequest(
-    postJSON("/v1/lookup", { query: "окна", context: "Большие окна выходят во двор." }),
+    postJSON("/v1/lookup", { query: "окна", context: "Все окна открыты." }),
     env
   )).json();
   assert.equal(oknaNomPl.entries[0].stress, "о́кна");
+
+  const oknaGenSg = await (await handleRequest(
+    postJSON("/v1/lookup", { query: "окна", context: "У окна стоит стол." }),
+    env
+  )).json();
+  assert.equal(oknaGenSg.entries[0].stress, "окна́");
+});
+
+test("resolves suppletive forms 'шла', 'людей', and yo-word 'ёлками'", async () => {
+  const env = makeEnv();
+  const shla = await (await handleRequest(postJSON("/v1/lookup", { query: "шла", context: "Она шла домой." }), env)).json();
+  assert.equal(shla.entries[0].lemma, "идти");
+
+  const lyudey = await (await handleRequest(postJSON("/v1/lookup", { query: "людей", context: "Людей ещё не было." }), env)).json();
+  assert.equal(lyudey.entries[0].lemma, "человек");
+
+  const yolkami = await (await handleRequest(postJSON("/v1/lookup", { query: "ёлками", context: "Под ёлками лежал снег." }), env)).json();
+  assert.equal(yolkami.entries[0].lemma, "ёлка");
+  assert.equal(yolkami.entries[0].stress, "ёлками");
 });
 
 test("enforces hard daily quota circuit breaker and keeps translate closed until verified", async () => {

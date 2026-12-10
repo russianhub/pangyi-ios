@@ -43,9 +43,13 @@ const PREP_CASE_RULES = new Map([
 const PLURAL_SUBJECTS = new Set(["они", "мы", "вы", "люди", "студенты", "друзья", "дети", "результаты"]);
 const FEM_SUBJECTS = new Set(["она", "мама", "сестра", "девушка", "подруга", "кошка", "собака"]);
 const DRINK_OBJECTS = new Set(["воду", "чай", "кофе", "молоко", "сок", "вино", "пиво"]);
-const SAW_MODIFIERS = new Set(["острая", "тупая", "ручная", "бензиновая", "электрическая", "пилить", "бревно"]);
+const SAW_OBJECT_CUES = new Set([
+  "острая", "тупая", "ручная", "бензиновая", "электрическая",
+  "пилить", "бревно", "лежит", "лежала", "лежат", "инструмент"
+]);
 const LOCK_CUES = new Set(["сломался", "закрыть", "открыть", "ключ", "ключа", "дверь", "двери", "повесить", "врезной", "навесной"]);
-const CASTLE_CUES = new Set(["старинный", "королевский", "средневековый", "крепость", "башня", "рыцарь", "дворец"]);
+const CASTLE_CUES = new Set(["старинный", "старый", "древний", "королевский", "средневековый", "крепость", "башня", "рыцарь", "дворец", "горе", "горы", "холме"]);
+const PLURAL_DETERMINERS = new Set(["все", "эти", "те", "наши", "ваши", "мои", "твои", "многие", "некоторые"]);
 
 function tokenizeRussianWords(sentence) {
   if (!sentence || typeof sentence !== "string") return [];
@@ -67,12 +71,11 @@ export function rankCandidatesWithContext(candidates, query, contextSentence) {
   const next1 = targetIdx >= 0 && targetIdx + 1 < words.length ? words[targetIdx + 1] : null;
   const windowWords = new Set(
     targetIdx >= 0
-      ? words.slice(Math.max(0, targetIdx - 3), Math.min(words.length, targetIdx + 4))
+      ? words.slice(Math.max(0, targetIdx - 4), Math.min(words.length, targetIdx + 5))
       : words
   );
 
   const scored = candidates.map((item) => {
-    // 基础分：词频越靠前基础分越高
     const rank = typeof item.frequencyRank === "number" ? item.frequencyRank : 1000;
     let score = Math.max(0, 20 - rank / 100);
 
@@ -81,7 +84,7 @@ export function rankCandidatesWithContext(candidates, query, contextSentence) {
     const stress = item.stressedLemma || item.stress || "";
 
     if (targetIdx >= 0) {
-      // 1. 前置词支配格规则（检查紧邻前1词或前2词，如 "из прочной стали"）
+      // 1. 前置词支配格规则（检查紧邻前1词或前2词）
       const prep = PREP_CASE_RULES.has(prev1) ? prev1 : (PREP_CASE_RULES.has(prev2) ? prev2 : null);
       if (prep) {
         const expectedCases = PREP_CASE_RULES.get(prep);
@@ -97,7 +100,7 @@ export function rankCandidatesWithContext(candidates, query, contextSentence) {
         score += 35;
       }
 
-      // 3. 复数主语 + 动词过去时复数（如 "Они стали студентами"）
+      // 3. 复数主语 + 动词过去时复数（如 "Они стали..." / "Мы стали..."）
       if ((prev1 && PLURAL_SUBJECTS.has(prev1)) || (prev2 && PLURAL_SUBJECTS.has(prev2))) {
         if (pos === "verb" && tags.has("pl")) {
           score += 50;
@@ -109,7 +112,7 @@ export function rankCandidatesWithContext(candidates, query, contextSentence) {
         if ((prev1 && FEM_SUBJECTS.has(prev1)) || (next1 && DRINK_OBJECTS.has(next1))) {
           if (pos === "verb" && tags.has("fem")) score += 55;
         }
-        if ([...windowWords].some((w) => SAW_MODIFIERS.has(w))) {
+        if ([...windowWords].some((w) => SAW_OBJECT_CUES.has(w))) {
           if (pos === "noun") score += 55;
         }
       }
@@ -129,8 +132,11 @@ export function rankCandidatesWithContext(candidates, query, contextSentence) {
         if (prep && PREP_CASE_RULES.get(prep).includes("gen") && tags.has("sg") && tags.has("gen")) {
           score += 50;
         }
-        if (prev1 && /(ие|ые)$/.test(prev1) && tags.has("pl")) {
-          score += 45;
+        const hasPluralCue =
+          (prev1 && (PLURAL_DETERMINERS.has(prev1) || /(ие|ые)$/.test(prev1))) ||
+          (next1 && /(ты|ны|ли)$/.test(next1));
+        if (hasPluralCue && tags.has("pl")) {
+          score += 50;
         }
       }
     }

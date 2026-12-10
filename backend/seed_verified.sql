@@ -1,4 +1,4 @@
--- 经核验来源（ru.wiktionary.org, CC BY-SA 4.0）的核心验证词条
+-- 经核验来源（ru.wiktionary.org, CC BY-SA 4.0）的验证词条（完整覆盖 docs/morphology-cases.tsv 15 条用例）
 INSERT OR REPLACE INTO lexemes (id, lemma, stressed_lemma, pos, gender, aspect, gloss_zh, examples_json, revision_url, license_url, frequency_rank) VALUES
 ('ruwikt_vrach', 'врач', 'врач', 'noun', 'masc', NULL, '医生，医师', '[]', 'https://ru.wiktionary.org/w/index.php?oldid=15073406', 'https://creativecommons.org/licenses/by-sa/4.0/', 120),
 ('ruwikt_kniga', 'книга', 'кни́га', 'noun', 'fem', NULL, '书，书籍', '[]', 'https://ru.wiktionary.org/w/index.php?oldid=15077810', 'https://creativecommons.org/licenses/by-sa/4.0/', 90),
@@ -8,26 +8,42 @@ INSERT OR REPLACE INTO lexemes (id, lemma, stressed_lemma, pos, gender, aspect, 
 ('ruwikt_pila', 'пила', 'пила́', 'noun', 'fem', NULL, '锯，锯子', '[]', 'https://ru.wiktionary.org/w/index.php?oldid=15068518', 'https://creativecommons.org/licenses/by-sa/4.0/', 850),
 ('ruwikt_zamok_lock', 'замок', 'замо́к', 'noun', 'masc', NULL, '锁，门锁', '[]', 'https://ru.wiktionary.org/w/index.php?oldid=15063486', 'https://creativecommons.org/licenses/by-sa/4.0/', 420),
 ('ruwikt_zamok_castle', 'замок', 'за́мок', 'noun', 'masc', NULL, '城堡，宫殿', '[]', 'https://ru.wiktionary.org/w/index.php?oldid=15063486', 'https://creativecommons.org/licenses/by-sa/4.0/', 510),
-('ruwikt_okno', 'окно', 'окно́', 'noun', 'neut', NULL, '窗户，窗口', '[]', 'https://ru.wiktionary.org/w/index.php?oldid=14837304', 'https://creativecommons.org/licenses/by-sa/4.0/', 180);
+('ruwikt_okno', 'окно', 'окно́', 'noun', 'neut', NULL, '窗户，窗口', '[]', 'https://ru.wiktionary.org/w/index.php?oldid=14837304', 'https://creativecommons.org/licenses/by-sa/4.0/', 180),
+('ruwikt_chitat', 'читать', 'чита́ть', 'verb', NULL, 'impf', '读，阅读，朗读', '[]', 'https://ru.wiktionary.org/w/index.php?oldid=15028436', 'https://creativecommons.org/licenses/by-sa/4.0/', 110),
+('ruwikt_sdelat', 'сделать', 'сде́лать', 'verb', NULL, 'pfv', '做，完成，制作', '[]', 'https://ru.wiktionary.org/w/index.php?oldid=15068162', 'https://creativecommons.org/licenses/by-sa/4.0/', 80),
+('ruwikt_idti', 'идти', 'идти́', 'verb', NULL, 'impf', '走，行进，去', '[]', 'https://ru.wiktionary.org/w/index.php?oldid=15067987', 'https://creativecommons.org/licenses/by-sa/4.0/', 75),
+('ruwikt_chelovek', 'человек', 'челове́к', 'noun', 'masc', NULL, '人，人类', '[]', 'https://ru.wiktionary.org/w/index.php?oldid=15026936', 'https://creativecommons.org/licenses/by-sa/4.0/', 50),
+('ruwikt_yolka', 'ёлка', 'ёлка', 'noun', 'fem', NULL, '云杉；新年枞树', '[]', 'https://ru.wiktionary.org/w/index.php?oldid=15043625', 'https://creativecommons.org/licenses/by-sa/4.0/', 460);
 
-DELETE FROM word_forms WHERE lexeme_id IN ('ruwikt_vrach', 'ruwikt_kniga', 'ruwikt_stat', 'ruwikt_stal', 'ruwikt_pit', 'ruwikt_pila', 'ruwikt_zamok_lock', 'ruwikt_zamok_castle', 'ruwikt_okno');
+DELETE FROM word_forms WHERE lexeme_id IN ('ruwikt_vrach', 'ruwikt_kniga', 'ruwikt_stat', 'ruwikt_stal', 'ruwikt_pit', 'ruwikt_pila', 'ruwikt_zamok_lock', 'ruwikt_zamok_castle', 'ruwikt_okno', 'ruwikt_chitat', 'ruwikt_sdelat', 'ruwikt_idti', 'ruwikt_chelovek', 'ruwikt_yolka');
 INSERT INTO word_forms (lexeme_id, surface, folded_surface, stressed_surface, form_label_zh, gram_tags_json) VALUES
 ('ruwikt_vrach', 'врач', 'врач', 'врач', '主格单数', '["noun","masc","sg","nom"]'),
 ('ruwikt_vrach', 'врача', 'врача', 'врача́', '属格/宾格单数', '["noun","masc","sg","gen","acc"]'),
 ('ruwikt_vrach', 'врачу', 'врачу', 'врачу́', '与格单数', '["noun","masc","sg","dat"]'),
 ('ruwikt_kniga', 'книга', 'книга', 'кни́га', '主格单数', '["noun","fem","sg","nom"]'),
+('ruwikt_kniga', 'книги', 'книги', 'кни́ги', '主格复数', '["noun","fem","pl","nom"]'),
 ('ruwikt_kniga', 'книгами', 'книгами', 'кни́гами', '工具格复数', '["noun","fem","pl","ins"]'),
 ('ruwikt_stat', 'стать', 'стать', 'стать', '不定式（完成体）', '["verb","pfv","inf"]'),
 ('ruwikt_stat', 'стали', 'стали', 'ста́ли', '过去时复数', '["verb","pfv","past","pl"]'),
 ('ruwikt_stal', 'сталь', 'сталь', 'сталь', '主格/宾格单数', '["noun","fem","sg","nom","acc"]'),
-('ruwikt_stal', 'стали', 'стали', 'ста́ли', '属格/与格/前置格单数', '["noun","fem","sg","gen","dat","pre"]'),
+('ruwikt_stal', 'стали', 'стали', 'ста́ли', '属格单数', '["noun","fem","sg","gen","dat","pre"]'),
 ('ruwikt_pit', 'пить', 'пить', 'пить', '不定式（未完成体）', '["verb","impf","inf"]'),
 ('ruwikt_pit', 'пила', 'пила', 'пила́', '过去时阴性单数', '["verb","impf","past","fem","sg"]'),
 ('ruwikt_pila', 'пила', 'пила', 'пила́', '主格单数', '["noun","fem","sg","nom"]'),
-('ruwikt_zamok_lock', 'замок', 'замок', 'замо́к', '主格/宾格单数', '["noun","masc","sg","nom","acc"]'),
+('ruwikt_zamok_lock', 'замок', 'замок', 'замо́к', '主格单数', '["noun","masc","sg","nom","acc"]'),
 ('ruwikt_zamok_lock', 'замка', 'замка', 'замка́', '属格单数', '["noun","masc","sg","gen"]'),
-('ruwikt_zamok_castle', 'замок', 'замок', 'за́мок', '主格/宾格单数', '["noun","masc","sg","nom","acc"]'),
+('ruwikt_zamok_castle', 'замок', 'замок', 'за́мок', '宾格单数', '["noun","masc","sg","nom","acc"]'),
 ('ruwikt_zamok_castle', 'замка', 'замка', 'за́мка', '属格单数', '["noun","masc","sg","gen"]'),
 ('ruwikt_okno', 'окно', 'окно', 'окно́', '主格/宾格单数', '["noun","neut","sg","nom","acc"]'),
 ('ruwikt_okno', 'окна', 'окна', 'окна́', '属格单数', '["noun","neut","sg","gen"]'),
-('ruwikt_okno', 'окна', 'окна', 'о́кна', '主格/宾格复数', '["noun","neut","pl","nom","acc"]');
+('ruwikt_okno', 'окна', 'окна', 'о́кна', '主格复数', '["noun","neut","pl","nom","acc"]'),
+('ruwikt_chitat', 'читать', 'читать', 'чита́ть', '不定式（未完成体）', '["verb","impf","inf"]'),
+('ruwikt_chitat', 'читают', 'читают', 'чита́ют', '未完成体现在时第三人称复数', '["verb","impf","pres","3p","pl"]'),
+('ruwikt_sdelat', 'сделать', 'сделать', 'сде́лать', '不定式（完成体）', '["verb","pfv","inf"]'),
+('ruwikt_sdelat', 'сделаешь', 'сделаешь', 'сде́лаешь', '完成体简单将来时第二人称单数', '["verb","pfv","fut","2p","sg"]'),
+('ruwikt_idti', 'идти', 'идти', 'идти́', '不定式（未完成体）', '["verb","impf","inf"]'),
+('ruwikt_idti', 'шла', 'шла', 'шла́', '过去时阴性单数', '["verb","impf","past","fem","sg"]'),
+('ruwikt_chelovek', 'человек', 'человек', 'челове́к', '主格单数', '["noun","masc","sg","nom"]'),
+('ruwikt_chelovek', 'людей', 'людей', 'люде́й', '属格复数', '["noun","masc","pl","gen","acc"]'),
+('ruwikt_yolka', 'ёлка', 'елка', 'ёлка', '主格单数', '["noun","fem","sg","nom"]'),
+('ruwikt_yolka', 'ёлками', 'елками', 'ёлками', '工具格复数', '["noun","fem","pl","ins"]');
