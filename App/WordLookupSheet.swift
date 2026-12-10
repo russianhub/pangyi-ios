@@ -1,13 +1,11 @@
 import SwiftUI
 import PangyiCore
 
-/// 句内点词后的底部半屏词解卡片：
-/// - 自动使用 token.normalized（已剥离 U+0301 重音符）调用 DictionaryService
-/// - 若存在多义/同形歧义（如 "стали" 匹配多个 Lexeme），提供候选切换，不隐瞒次选
 public struct WordLookupSheet: View {
     public let token: RussianTextToken
     public let contextSentence: String
     public let api: APIClient
+    public let studyRepository: StudyRepository
     public let onSpeak: (String) -> Bool
 
     @Environment(\.dismiss) private var dismiss
@@ -16,17 +14,20 @@ public struct WordLookupSheet: View {
     @State private var isLoading = false
     @State private var errorKey: LocalizedStringKey?
     @State private var speechError = false
+    @State private var isFavorited = false
     @State private var lookupAttempt = 0
 
     public init(
         token: RussianTextToken,
         contextSentence: String,
         api: APIClient,
+        studyRepository: StudyRepository,
         onSpeak: @escaping (String) -> Bool
     ) {
         self.token = token
         self.contextSentence = contextSentence
         self.api = api
+        self.studyRepository = studyRepository
         self.onSpeak = onSpeak
     }
 
@@ -45,6 +46,16 @@ public struct WordLookupSheet: View {
                             }
                         }
                         Spacer()
+                        if activeEntry != nil {
+                            Button {
+                                toggleWordFavorite()
+                            } label: {
+                                Image(systemName: isFavorited ? "bookmark.fill" : "bookmark")
+                                    .font(.title3)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("study.favorite")
+                        }
                         Button {
                             let targetWord = activeEntry?.lemma ?? token.normalized
                             speechError = !onSpeak(targetWord)
@@ -83,8 +94,7 @@ public struct WordLookupSheet: View {
                     }
                 } else if lookupAttempt == 0 {
                     Section {
-                        Text("privacy.explanation")
-                            .foregroundStyle(.secondary)
+                        Text("privacy.explanation").foregroundStyle(.secondary)
                         Button("dictionary.submit") { lookupAttempt += 1 }
                     }
                 } else if isLoading {
@@ -99,8 +109,7 @@ public struct WordLookupSheet: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(errorKey)
                                 .foregroundStyle(.secondary)
-                            Text("privacy.explanation")
-                                .foregroundStyle(.secondary)
+                            Text("privacy.explanation").foregroundStyle(.secondary)
                             Button("dictionary.submit") { lookupAttempt += 1 }
                         }
                     }
@@ -109,6 +118,16 @@ public struct WordLookupSheet: View {
                         Text(entry.gloss)
                             .font(.body)
                             .textSelection(.enabled)
+
+                        if !contextSentence.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("study.context")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Text(contextSentence)
+                                    .font(.subheadline)
+                            }
+                        }
 
                         if let forms = entry.forms, !forms.isEmpty {
                             DisclosureGroup("dictionary.forms") {
@@ -163,6 +182,9 @@ public struct WordLookupSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .onAppear {
+            syncFavoriteState()
+        }
         .task(id: lookupAttempt) {
             if lookupAttempt > 0 { await loadWord() }
         }
@@ -171,6 +193,26 @@ public struct WordLookupSheet: View {
     private var activeEntry: Lexeme? {
         guard entries.indices.contains(selectedEntryIndex) else { return nil }
         return entries[selectedEntryIndex]
+    }
+
+    private func buildCandidateItem() -> StudyItem {
+        StudyItem(
+            kind: .word,
+            russianText: token.normalized,
+            stressedText: activeEntry?.stress,
+            lemma: activeEntry?.lemma,
+            chineseMeaning: activeEntry?.gloss ?? "",
+            contextSentence: contextSentence
+        )
+    }
+
+    private func syncFavoriteState() {
+        isFavorited = studyRepository.contains(id: buildCandidateItem().id)
+    }
+
+    private func toggleWordFavorite() {
+        let item = buildCandidateItem()
+        isFavorited = studyRepository.toggleFavorite(item)
     }
 
     @MainActor
@@ -185,8 +227,8 @@ public struct WordLookupSheet: View {
             let result = try await DictionaryService(api: api).lookup(token.normalized)
             try Task.checkCancellation()
             entries = result
+            syncFavoriteState()
         } catch is CancellationError {
-            // Ignore task cancellation on dismiss/switch
         } catch {
             if !Task.isCancelled { errorKey = error.messageKey }
         }

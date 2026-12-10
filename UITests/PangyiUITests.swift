@@ -15,7 +15,7 @@ final class PangyiUITests: XCTestCase {
         tabs.buttons["词典"].tap()
         XCTAssertTrue(app.staticTexts["开发服务尚未接入"].exists)
         tabs.buttons["复习"].tap()
-        XCTAssertTrue(app.staticTexts["复习尚未开放"].exists)
+        XCTAssertTrue(app.staticTexts["暂无复习卡片"].waitForExistence(timeout: 5))
         tabs.buttons["我的"].tap()
         let languagePicker = app.buttons["settings.interfaceLanguage"]
         XCTAssertTrue(languagePicker.waitForExistence(timeout: 5))

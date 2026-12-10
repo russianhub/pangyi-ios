@@ -7,6 +7,14 @@ struct PangyiApp: App {
     private var interfaceLanguage = InterfaceLanguage.system
     private let api = APIClient(baseURL: (Bundle.main.object(forInfoDictionaryKey: "PangyiAPIBaseURL") as? String)
         .flatMap { URL(string: $0) })
+    private let studyRepository: StudyRepository = {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["PANGYI_UI_TEST_MODE"] == "1" {
+            return StudyRepository(persistence: InMemoryStudyPersistence())
+        }
+        #endif
+        return StudyRepository()
+    }()
 
     private static let interfaceDefaults: UserDefaults = {
         #if DEBUG
@@ -23,24 +31,23 @@ struct PangyiApp: App {
         WindowGroup {
             TabView {
                 NavigationStack {
-                    TranslationScreen(api: api)
+                    TranslationScreen(api: api, studyRepository: studyRepository)
                 }
                 .tabItem { Label("tab.translate", systemImage: "character.bubble") }
 
                 NavigationStack {
-                    DictionaryScreen(api: api)
+                    DictionaryScreen(api: api, studyRepository: studyRepository)
                 }
                 .tabItem { Label("tab.dictionary", systemImage: "book") }
 
                 NavigationStack {
-                    ContentUnavailableView("review.pending", systemImage: "calendar",
-                                           description: Text("review.description"))
-                        .navigationTitle("tab.review")
+                    ReviewScreen(api: api, studyRepository: studyRepository)
                 }
                 .tabItem { Label("tab.review", systemImage: "calendar") }
 
                 NavigationStack {
-                    SettingsScreen(language: $interfaceLanguage, apiAvailable: api.isConfigured)
+                    SettingsScreen(language: $interfaceLanguage, apiAvailable: api.isConfigured,
+                                   studyRepository: studyRepository)
                 }
                 .tabItem { Label("tab.profile", systemImage: "person.crop.circle") }
             }
@@ -74,6 +81,8 @@ enum InterfaceLanguage: String, CaseIterable, Identifiable {
 struct SettingsScreen: View {
     @Binding var language: InterfaceLanguage
     let apiAvailable: Bool
+    let studyRepository: StudyRepository
+    @State private var confirmsClear = false
 
     var body: some View {
         Form {
@@ -91,6 +100,15 @@ struct SettingsScreen: View {
             }
             Section("settings.account") {
                 Text("settings.account.pending").foregroundStyle(.secondary)
+            }
+            Section {
+                Button("study.clear.all", role: .destructive) { confirmsClear = true }
+                    .confirmationDialog("study.clear.all", isPresented: $confirmsClear, titleVisibility: .visible) {
+                        Button("study.clear.all", role: .destructive) {
+                            studyRepository.clearAllFavorites()
+                            studyRepository.clearSessionHistory()
+                        }
+                    }
             }
         }
         .navigationTitle("tab.profile")
