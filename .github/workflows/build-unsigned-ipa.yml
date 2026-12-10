@@ -1,0 +1,61 @@
+name: Build Unsigned iOS IPA
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pangyi-ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build unsigned Release .app
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project Pangyi.xcodeproj \
+            -scheme Pangyi \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$RUNNER_TEMP/PangyiBuild" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package Pangyi.ipa
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/PangyiBuild/Build/Products/Release-iphoneos/Pangyi.app"
+          test -d "$APP_PATH"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP_PATH" "$RUNNER_TEMP/ipa/Payload/Pangyi.app"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/Pangyi.ipa" Payload)
+          ls -lh "$GITHUB_WORKSPACE/Pangyi.ipa"
+
+      - name: Upload Pangyi-iOS-IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pangyi-iOS-IPA
+          path: Pangyi.ipa
+          if-no-files-found: error
