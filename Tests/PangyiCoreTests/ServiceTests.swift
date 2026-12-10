@@ -89,6 +89,22 @@ private final class FixtureProtocol: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
 
+    private func requestBody() -> Data? {
+        if let body = request.httpBody { return body }
+        guard let stream = request.httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var body = Data()
+        let bufferSize = 1024
+        var buffer = [UInt8](repeating: 0, count: bufferSize)
+        while true {
+            let count = stream.read(&buffer, maxLength: bufferSize)
+            if count < 0 { return nil }
+            if count == 0 { return body }
+            body.append(contentsOf: buffer.prefix(count))
+        }
+    }
+
     override func startLoading() {
         guard let url = request.url, let host = url.host, let client else { return }
         if host == "timeout.invalid" || host == "offline.invalid" {
@@ -111,7 +127,7 @@ private final class FixtureProtocol: URLProtocol {
             }
             (status, text) = (200, #"{"translation":"你好。"}"#)
         case ("fixture.invalid", "/v1/lookup"):
-            if let body = request.httpBody,
+            if let body = requestBody(),
                let decoded = try? JSONSerialization.jsonObject(with: body) as? [String: String],
                let q = decoded["query"] {
                 XCTAssertFalse(q.unicodeScalars.contains("\u{0301}"))
