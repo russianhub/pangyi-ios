@@ -5,8 +5,19 @@ import PangyiCore
 struct PangyiApp: App {
     @AppStorage("interfaceLanguage", store: PangyiApp.interfaceDefaults)
     private var interfaceLanguage = InterfaceLanguage.system
-    private let api = APIClient(baseURL: (Bundle.main.object(forInfoDictionaryKey: "PangyiAPIBaseURL") as? String)
-        .flatMap { URL(string: $0) })
+    private static let defaultAPIBaseURL = URL(string: "https://pangyi-ios-api.knm376870.workers.dev")!
+    private let api: APIClient = {
+        let raw = (Bundle.main.object(forInfoDictionaryKey: "PangyiAPIBaseURL") as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolved = (raw.flatMap { value -> URL? in
+            guard !value.isEmpty, !value.contains("$("),
+                  let url = URL(string: value), url.scheme == "https", url.host != nil else {
+                return nil
+            }
+            return url
+        }) ?? PangyiApp.defaultAPIBaseURL
+        return APIClient(baseURL: resolved)
+    }()
     private let studyRepository: StudyRepository = {
         #if DEBUG
         if ProcessInfo.processInfo.environment["PANGYI_UI_TEST_MODE"] == "1" {
