@@ -1,0 +1,25 @@
+name: Validate dictionary context on Linux
+
+on:
+  push:
+    branches: [gemini/verify-dictionary-context]
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 12fc3f7052992f16bc00c0b85f0c444f085094b4
+          persist-credentials: false
+      - name: Run Swift tests on the exact revision
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          swift --version
+          swift test
