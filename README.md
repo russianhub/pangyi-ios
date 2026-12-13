@@ -4,7 +4,9 @@
 
 ## 当前状态
 
-四个原生页面支持中文、俄文和系统浅色、深色外观。翻译与查词只会在配置 HTTPS 服务、用户确认发送后请求 API。仓库默认无服务地址。已提供只监听本机的 [联网开发服务](dev/README.md)，由 MyMemory 和俄语维基词典返回公开测试样例的真实数据。未配置时界面会如实显示未接入。系统俄语朗读在真实译文或词条可用时调用。复习和账号展示接入状态，收藏、历史、复习数据持久化及同步进入后续任务。
+四个原生页面支持中文、俄文和系统浅色、深色外观。客户端默认使用项目配置的 HTTPS 服务地址。点击翻译或重新翻译才会发送原文，查词单独确认。请求超时后保留原文，不自动重发。收藏和复习进度保存在本机，翻译记录仅驻留本次会话。账号同步尚未接入。
+
+[联网开发服务](dev/README.md) 只监听本机。自动化翻译回归使用本地模拟响应，不能验证公网访问、线上模型可用性或真实翻译质量。
 
 ## 开发
 
@@ -18,7 +20,7 @@
 | 路径 | 职责 |
 |---|---|
 | `App/PangyiApp.swift` | 四栏导航、双语选择、账号和复习接入状态 |
-| `App/ServiceScreens.swift` | 翻译与查词界面、取消请求、系统语音、用户确认后发送 |
+| `App/ServiceScreens.swift` | 翻译与查词界面、取消请求、系统语音、点击翻译发送、查词单独确认 |
 | `Sources/PangyiCore/API.swift` | HTTPS POST、超时、无缓存与 Cookie 的会话、重定向拒绝、错误映射 |
 | `Sources/PangyiCore/Translation.swift` | 双向翻译服务合同，输入长度与非空返回校验 |
 | `Sources/PangyiCore/Dictionary.swift` | 词典服务合同，原形、重音、词形与例句模型 |
@@ -26,6 +28,6 @@
 | `Tests/`、`UITests/` | 核心服务单测及应用导航/语言切换 UI 测试 |
 | `docs/` | 开发与验收清单、翻译语料、词形测试用例 |
 
-翻译合同 `POST /v1/translate` 接收 `text`、`source`、`target`，返回 `translation`。语言键为 `zh-Hans` 和 `ru`。查词合同 `POST /v1/lookup` 接收 `query`，返回 `entries`。每条含 `id`、`lemma`、`gloss` 与可选 `stress`、`forms`、`examples`。两接口的真实服务接入、语言质量和部署权限待验证。账户域与平台 API 隔离，后续通过独立认证与同步接入。收藏和历史的持久化也单独接入，当前复习排程仅存在于核心模块及测试。
+翻译合同 `POST /v1/translate` 接收 `text`、`source`、`target`，返回 `translation`。语言键为 `zh-Hans` 和 `ru`。查词合同 `POST /v1/lookup` 接收 `query` 和可选的 `context`，返回 `entries`。每条含 `id`、`lemma`、`gloss` 与可选 `stress`、`forms`、`examples`。两接口的真实服务接入、语言质量和部署权限待验证。账户域与平台 API 隔离，后续通过独立认证与同步接入。
 
 图标来自用户现有品牌资产 [旁译 Windows 图标](https://github.com/russianhub/pangyi/blob/a5ff3c2844f1351b4479e2405e3cf331fd6cb045/assets/brand/icon-1024.png)，iOS PNG 使用品牌米色填充透明外缘，保留原图案。项目开源许可证由项目所有者决定。
