@@ -67,6 +67,7 @@ public struct APIClient: Sendable {
             return result
         case 400, 413, 422: throw ServiceError.invalidInput
         case 401, 403: throw ServiceError.authorization
+        case 408, 504, 524: throw ServiceError.timeout
         case 429: throw ServiceError.quota
         case 500...599: throw ServiceError.unavailable
         default: throw ServiceError.invalidResponse

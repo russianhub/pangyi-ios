@@ -50,6 +50,7 @@ final class ServiceTests: XCTestCase {
     func testHTTPAndTransportErrors() async {
         let cases: [(String, ServiceError)] = [
             ("quota", .quota), ("unavailable", .unavailable), ("invalid", .invalidResponse),
+            ("gateway", .timeout), ("edge", .timeout), ("request", .timeout),
             ("timeout", .timeout), ("offline", .offline), ("authorization", .authorization)
         ]
         for (host, expected) in cases {
@@ -115,6 +116,9 @@ private final class FixtureProtocol: URLProtocol {
         let status: Int
         let text: String
         switch (host, url.path) {
+        case ("gateway.invalid", _): (status, text) = (504, "{}")
+        case ("edge.invalid", _): (status, text) = (524, "{}")
+        case ("request.invalid", _): (status, text) = (408, "{}")
         case ("quota.invalid", _): (status, text) = (429, "{}")
         case ("unavailable.invalid", _): (status, text) = (503, "{}")
         case ("authorization.invalid", _): (status, text) = (401, "{}")

@@ -9,6 +9,12 @@ struct PangyiApp: App {
     private let api: APIClient = {
         #if DEBUG
         if ProcessInfo.processInfo.environment["PANGYI_UI_TEST_MODE"] == "1" {
+            if ProcessInfo.processInfo.environment["PANGYI_TEST_TIMEOUT"] == "1" {
+                let config = URLSessionConfiguration.ephemeral
+                config.protocolClasses = [TranslationTimeoutFixture.self]
+                return APIClient(baseURL: URL(string: "https://fixture.invalid"),
+                                 session: URLSession(configuration: config))
+            }
             return APIClient(baseURL: nil)
         }
         #endif
@@ -130,3 +136,14 @@ struct SettingsScreen: View {
         .navigationTitle("tab.profile")
     }
 }
+
+#if DEBUG
+private final class TranslationTimeoutFixture: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+    }
+    override func stopLoading() {}
+}
+#endif

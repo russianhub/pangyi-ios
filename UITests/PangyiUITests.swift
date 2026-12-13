@@ -2,6 +2,25 @@ import XCTest
 
 final class PangyiUITests: XCTestCase {
     @MainActor
+    func testSingleTapTranslationKeepsTextOnTimeout() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_TEST_TIMEOUT"] = "1"
+        app.launch()
+        let input = app.descendants(matching: .any)["translation.input"].firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 10))
+        input.tap()
+        input.typeText("123")
+        let submit = app.buttons["translation.submit"]
+        XCTAssertTrue(submit.isEnabled)
+        submit.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["translation.error"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertEqual(input.value as? String, "123")
+        XCTAssertEqual(submit.label, "重新翻译")
+        XCTAssertTrue(submit.isEnabled)
+    }
+
+    @MainActor
     func testTabsAndRussianInterfaceWithoutBackend() {
         let app = XCUIApplication()
         app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
