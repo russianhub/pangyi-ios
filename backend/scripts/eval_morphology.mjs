@@ -60,7 +60,11 @@ for (const row of rows) {
   const analysis = row.expected_analysis.split("；");
   const expectedLabel = analysis.pop();
   const matchesSense = analysis.every((sense) => top?.gloss.includes(sense.replace(/义$/, "")));
-  if (matchesSense && top?.forms?.some((form) => form.label === expectedLabel)) analysisTop1 += 1;
+  const matchesAnalysis = matchesSense && top?.forms?.some((form) => form.label === expectedLabel);
+  if (matchesAnalysis) analysisTop1 += 1;
+  if (top?.lemma !== row.expected_lemma || top?.stress !== row.expected_stress || !matchesAnalysis) {
+    console.error("Morphology mismatch for " + row.id);
+  }
 }
 db.close();
 
@@ -73,3 +77,8 @@ console.log([
   "STRESS_TOP1=" + stressTop1 + "/" + rows.length,
   "ANALYSIS_TOP1=" + analysisTop1 + "/" + rows.length,
 ].join(" "));
+
+if (new Set(rows.map(row => row.id)).size !== rows.length || rows.length < 15 ||
+    [coveredInSeed, lemmaTop1, stressTop1, analysisTop1].some(count => count !== rows.length)) {
+  throw new Error("Expected complete coverage of at least 15 unique morphology cases");
+}
