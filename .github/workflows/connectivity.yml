@@ -1,0 +1,13 @@
+name: Check translation route without sending text
+on:
+  push:
+    branches: [codex/translation-connectivity]
+permissions: {}
+jobs:
+  route:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check HTTPS reachability without text, credentials or redirects
+        run: |
+          curl -sS --max-time 15 --output /dev/null --write-out 'status=%{http_code} dns=%{time_namelookup} tcp=%{time_connect} tls=%{time_appconnect} total=%{time_total}\n' https://pangyi-ios-api.knm376870.workers.dev/v1/translate
