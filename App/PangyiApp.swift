@@ -7,6 +7,11 @@ struct PangyiApp: App {
     private var interfaceLanguage = InterfaceLanguage.system
     private static let defaultAPIBaseURL = URL(string: "https://pangyi-ios-api.knm376870.workers.dev")!
     private let api: APIClient = {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["PANGYI_UI_TEST_MODE"] == "1" {
+            return APIClient(baseURL: nil)
+        }
+        #endif
         let raw = (Bundle.main.object(forInfoDictionaryKey: "PangyiAPIBaseURL") as? String)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let resolved = (raw.flatMap { value -> URL? in

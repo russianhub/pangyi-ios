@@ -44,6 +44,11 @@ jobs:
           xcodebuild -project Pangyi.xcodeproj -scheme Pangyi \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID,arch=$SIMULATOR_ARCH" -derivedDataPath "$RUNNER_TEMP/Pangyi" \
             ARCHS="$SIMULATOR_ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build-for-testing
+      - name: Test Worker and morphology with local fixtures
+        run: |
+          set -euo pipefail
+          node --test backend/tests/worker.test.mjs
+          node backend/scripts/eval_morphology.mjs
       - name: Run Swift core tests
         run: swift test
       - name: Boot and wait for the iOS simulator

@@ -66,7 +66,20 @@ export async function startLocalE2EServer() {
   const env = {
     DB: db,
     DAILY_LOOKUP_LIMIT: "1000",
-    TRANSLATE_ENABLED: "false"
+    TRANSLATE_ENABLED: "true",
+    DAILY_TRANSLATE_LIMIT: "2",
+    AI: {
+      async run(model, { text, source_lang, target_lang }) {
+        if (model !== "@cf/meta/m2m100-1.2b") throw new Error("Unexpected model");
+        if (source_lang === "zh" && target_lang === "ru" && text === "你好") {
+          return { translated_text: "Привет" };
+        }
+        if (source_lang === "ru" && target_lang === "zh" && text === "Спасибо") {
+          return { translated_text: "谢谢" };
+        }
+        throw new Error("Unexpected translation fixture");
+      }
+    }
   };
 
   const server = https.createServer({ key: tls.key, cert: tls.cert }, async (req, res) => {

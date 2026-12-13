@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { handleRequest } from "../src/worker.mjs";
 import { foldYo } from "../src/disambiguator.mjs";
 
@@ -132,4 +134,88 @@ test("enforces hard daily quota circuit breaker and keeps translate closed until
     env
   );
   assert.equal(translateBlocked.status, 429);
+});
+
+test("routes enabled translation to Workers AI m2m100-1.2b and enforces daily limit", async (t) => {
+  const quotaStore = createQuotaStore(t);
+  let aiCalls = 0;
+  const env = makeEnv({
+    TRANSLATE_ENABLED: "true",
+    DAILY_TRANSLATE_LIMIT: "1",
+    AI: {
+      run: async (model, input) => {
+        aiCalls += 1;
+        assert.equal(model, "@cf/meta/m2m100-1.2b");
+        assert.equal(input.source_lang, "ru");
+        assert.equal(input.target_lang, "zh");
+        return { translated_text: "你好" };
+      }
+    }
+  });
+  const unboundRes = await handleRequest(
+    postJSON("/v1/translate", { text: "Привет", source: "ru", target: "zh-Hans" }),
+    env
+  );
+  assert.equal(unboundRes.status, 503);
+  assert.equal(aiCalls, 0);
+
+  const okRes = await handleRequest(
+    postJSON("/v1/translate", { text: "Привет", source: "ru", target: "zh-Hans" }),
+    { ...env, DB: quotaStore }
+  );
+  assert.equal(okRes.status, 200);
+  assert.equal((await okRes.json()).translation, "你好");
+  assert.equal(aiCalls, 1);
+
+  const blockedRes = await handleRequest(
+    postJSON("/v1/translate", { text: "Спасибо", source: "ru", target: "zh-Hans" }),
+    { ...env, DB: quotaStore }
+  );
+  assert.equal(blockedRes.status, 429);
+  assert.equal(aiCalls, 1);
+});
+
+function createQuotaStore(t) {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  db.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
+  return {
+    prepare(sql) {
+      const statement = db.prepare(sql);
+      return {
+        bind(...values) {
+          const params = Object.fromEntries(values.map((value, index) => ["?" + (index + 1), value]));
+          return { run: () => ({ meta: { changes: statement.run(params).changes } }) };
+        }
+      };
+    }
+  };
+}
+
+test("caps concurrent requests across instances sharing SQLite", async (t) => {
+  const DB = createQuotaStore(t);
+  let calls = 0;
+  const AI = { async run() { calls++; return { translated_text: "Привет" }; } };
+  const responses = await Promise.all(Array.from({ length: 301 }, () => handleRequest(
+    postJSON("/v1/translate", { text: "你好", source: "zh-Hans", target: "ru" }),
+    { DB, AI, TRANSLATE_ENABLED: "true", DAILY_TRANSLATE_LIMIT: "9999" }
+  )));
+  assert.equal(calls, 300);
+  assert.equal(responses.filter(r => r.status === 200).length, 300);
+  assert.equal(responses.filter(r => r.status === 429).length, 1);
+});
+
+test("quota storage failure prevents AI calls and hides database errors", async () => {
+  let calls = 0;
+  const res = await handleRequest(
+    postJSON("/v1/translate", { text: "你好", source: "zh-Hans", target: "ru" }),
+    {
+      TRANSLATE_ENABLED: "true",
+      DB: { prepare() { throw new Error("database details"); } },
+      AI: { async run() { calls++; } }
+    }
+  );
+  assert.equal(calls, 0);
+  assert.equal(res.status, 503);
+  assert.deepEqual(await res.json(), { error: "quota_store_unavailable" });
 });
