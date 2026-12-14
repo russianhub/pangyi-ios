@@ -1,7 +1,7 @@
 import SwiftUI
 import PangyiCore
 
-private enum LearningRoute: Hashable {
+enum LearningRoute: Hashable {
     case hub
     case feature(String)
 }
@@ -20,11 +20,11 @@ private extension LearningFeature {
 }
 
 struct LearningStack<Content: View>: View {
-    @Binding var tab: String
+    @Binding var path: [LearningRoute]
+    let openTab: (String) -> Void
     let api: APIClient
     let store: StudyRepository
     @ViewBuilder let content: () -> Content
-    @State private var path: [LearningRoute] = []
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -44,7 +44,7 @@ struct LearningStack<Content: View>: View {
                         LearningHub(ru: locale.usesRussian) { id in
                             if LearningFeature.directTabs.contains(id) {
                                 path.removeAll()
-                                tab = id
+                                openTab(id)
                             } else {
                                 path.append(.feature(id))
                             }
@@ -61,7 +61,6 @@ struct LearningStack<Content: View>: View {
                     }
                 }
         }
-        .onChange(of: tab) { path.removeAll() }
     }
 }
 

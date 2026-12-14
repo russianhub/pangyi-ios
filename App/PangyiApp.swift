@@ -50,29 +50,41 @@ struct PangyiApp: App {
     }()
 
     @State private var tab = "translate"
+    @State private var routes: [String: [LearningRoute]] = [:]
+
+    private func stack<Content: View>(_ key: String, @ViewBuilder content: @escaping () -> Content) -> some View {
+        let path = Binding<[LearningRoute]>(
+            get: { routes[key] ?? [] },
+            set: { routes[key] = $0 }
+        )
+        return LearningStack(path: path, openTab: { destination in
+            routes[destination] = []
+            tab = destination
+        }, api: api, store: studyRepository, content: content)
+    }
 
     var body: some Scene {
         WindowGroup {
             TabView(selection: $tab) {
-                LearningStack(tab: $tab, api: api, store: studyRepository) {
+                stack("translate") {
                     TranslationScreen(api: api, studyRepository: studyRepository)
                 }
                 .tag("translate")
                 .tabItem { Label("tab.translate", systemImage: "character.bubble") }
 
-                LearningStack(tab: $tab, api: api, store: studyRepository) {
+                stack("dictionary") {
                     DictionaryScreen(api: api, studyRepository: studyRepository)
                 }
                 .tag("dictionary")
                 .tabItem { Label("tab.dictionary", systemImage: "book") }
 
-                LearningStack(tab: $tab, api: api, store: studyRepository) {
+                stack("review") {
                     ReviewScreen(api: api, studyRepository: studyRepository)
                 }
                 .tag("review")
                 .tabItem { Label("tab.review", systemImage: "calendar") }
 
-                LearningStack(tab: $tab, api: api, store: studyRepository) {
+                stack("profile") {
                     SettingsScreen(language: $interfaceLanguage, api: api,
                                    studyRepository: studyRepository)
                 }
