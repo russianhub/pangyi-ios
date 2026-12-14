@@ -67,7 +67,10 @@ struct PangyiApp: App {
         WindowGroup {
             TabView(selection: $tab) {
                 stack("translate") {
-                    TranslationScreen(api: api, studyRepository: studyRepository)
+                    StudyHome(store: studyRepository) { destination in
+                        routes[destination] = []
+                        tab = destination
+                    }
                 }
                 .tag("translate")
                 .tabItem { Label("tab.translate", systemImage: "character.bubble") }

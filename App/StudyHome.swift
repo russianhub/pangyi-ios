@@ -1,0 +1,168 @@
+import SwiftUI
+import PangyiCore
+
+struct StudyHome: View {
+    let store: StudyRepository
+    let openTab: (String) -> Void
+    @Environment(\.locale) private var locale
+
+    @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.scenePhase) private var phase
+    @State private var saved = 0
+    @State private var due = 0
+
+    private var ru: Bool { locale.language.languageCode?.identifier == "ru" }
+    private var large: Bool { size.isAccessibilitySize }
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 6), count: large ? 1 : (ru || size > .xLarge ? 2 : 4))
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                header
+                challenge
+                practice
+                notebook
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: 680)
+            .frame(maxWidth: .infinity)
+        }
+        .background {
+            let base = Color(uiColor: .systemGroupedBackground)
+            ZStack(alignment: .top) {
+                base
+                LinearGradient(colors: [Color(red: 0.16, green: 0.38, blue: 0.89),
+                                        Color(red: 0, green: 0.60, blue: 0.64)],
+                               startPoint: .leading, endPoint: .trailing)
+                    .overlay(LinearGradient(stops: [.init(color: .clear, location: 0.62),
+                                                   .init(color: base, location: 1)],
+                                            startPoint: .top, endPoint: .bottom))
+                    .frame(height: large ? 840 : (ru || size > .xLarge ? 560 : 430))
+            }.ignoresSafeArea()
+        }
+        .navigationTitle(ru ? "Главная" : "旁译")
+        .toolbar(.hidden, for: .navigationBar)
+        .onAppear(perform: refresh)
+        .onChange(of: phase) { if phase == .active { refresh() } }
+    }
+
+    private func refresh() {
+        saved = store.allItems().count
+        due = store.dueItems().count
+    }
+
+    private var header: some View {
+        VStack(spacing: 18) {
+            Button { openTab("dictionary") } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").fontWeight(.semibold)
+                    Text(ru ? "Поиск по словарю" : "查单词，输入俄语或中文")
+                    Spacer(minLength: 0)
+                    Image(systemName: "arrow.right").font(.subheadline)
+                }
+                .foregroundStyle(Color(red: 0.22, green: 0.32, blue: 0.47))
+                .padding(.horizontal, 16).padding(.vertical, 13)
+                .background(.white.opacity(0.96), in: RoundedRectangle(cornerRadius: 17))
+            }.accessibilityIdentifier("home.lookup")
+
+            LazyVGrid(columns: columns, spacing: 16) {
+                shortcut(.feature("translate"), "character.bubble.fill", ru ? "Перевод" : "翻译", "home.translate")
+                shortcut(.feature("listenSample"), "headphones", ru ? "Аудио" : "听读", "home.listen")
+                shortcut(.feature("readingSample"), "book.fill", ru ? "Чтение" : "阅读", "home.read")
+                shortcut(.hub, "square.grid.2x2.fill", ru ? "Все разделы" : "全部功能", "learning.open")
+            }
+            .foregroundStyle(.white)
+        }.padding(.bottom, 3)
+    }
+
+    private func shortcut(_ route: LearningRoute, _ icon: String, _ title: String, _ id: String,
+                          color: Color? = nil) -> some View {
+        NavigationLink(value: route) {
+            VStack(spacing: 7) {
+                Image(systemName: icon)
+                    .font(.system(size: color == nil ? 28 : 23, weight: .semibold))
+                    .foregroundStyle(color ?? .white)
+                    .frame(width: 46, height: color == nil ? 34 : 46)
+                    .background((color ?? .clear).opacity(0.13), in: RoundedRectangle(cornerRadius: 15))
+                Text(title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity).contentShape(Rectangle())
+        }.accessibilityIdentifier(id)
+    }
+
+    private var challenge: some View {
+        NavigationLink(value: LearningRoute.feature("stress")) {
+            HStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 9) {
+                    Text(ru ? "4 вопроса · Демо" : "热身挑战  ·  4 道示例题")
+                        .font(.caption.bold()).foregroundStyle(Color(red: 0.65, green: 0.23, blue: 0.08))
+                    Text(ru ? "Где ударение?" : "重音落在哪？")
+                        .font(.title2.bold())
+                    Text("молоко").font(.system(.title3, design: .rounded, weight: .medium))
+                    Label(ru ? "Начать" : "开始挑战", systemImage: "play.fill")
+                        .font(.subheadline.bold()).foregroundStyle(.white)
+                        .padding(.horizontal, 17).frame(minHeight: 42)
+                        .background(Color(red: 0.83, green: 0.23, blue: 0.09), in: Capsule())
+                }.padding(.leading, 18).padding(.vertical, 17).layoutPriority(1)
+                Spacer(minLength: 0)
+                if !large {
+                    Image("StudyFox").resizable().scaledToFit()
+                        .frame(maxWidth: 180).accessibilityHidden(true)
+                }
+            }
+            .foregroundStyle(Color(red: 0.28, green: 0.15, blue: 0.12))
+            .background(LinearGradient(colors: [Color(red: 1, green: 0.96, blue: 0.85),
+                                                Color(red: 1, green: 0.81, blue: 0.54)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: 23))
+        }.accessibilityIdentifier("quick.stress")
+    }
+
+    private var practice: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(ru ? "Мини-уроки" : "入门练习").font(.headline)
+            LazyVGrid(columns: columns, spacing: 15) {
+                shortcut(.feature("alphabet"), "textformat", ru ? "Алфавит" : "认字母", "quick.alphabet", color: .orange)
+                shortcut(.feature("spelling"), "pencil.and.outline", ru ? "Правописание" : "练拼写", "quick.spelling", color: .blue)
+                shortcut(.feature("grammar"), "text.book.closed.fill", ru ? "Грамматика" : "学语法", "quick.grammar", color: .teal)
+                shortcut(.feature("stress"), "waveform", ru ? "Ударение" : "辨重音", "home.stress", color: .purple)
+            }
+        }.homePanel()
+    }
+
+    private var notebook: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(ru ? "Мои карточки" : "我的学习").font(.headline)
+            let layout = large || ru ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+            layout {
+                NavigationLink(value: LearningRoute.feature("favorites")) {
+                    counter("bookmark.fill", ru ? "Избранное" : "我的收藏", saved, .orange)
+                }
+                Button { openTab("review") } label: {
+                    counter("calendar", ru ? "К повторению" : "待复习", due, .blue)
+                }
+            }
+        }.homePanel()
+    }
+
+    private func counter(_ icon: String, _ title: String, _ count: Int, _ tint: Color) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: icon).foregroundStyle(tint)
+            Text(title).font(.subheadline)
+            Spacer(minLength: 0)
+            Text(String(count)).font(.headline.monospacedDigit())
+        }.padding(12).frame(minHeight: 48).background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+    }
+}
+
+private extension View {
+    func homePanel() -> some View {
+        padding(16)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
+            .shadow(color: .black.opacity(0.035), radius: 6, y: 3)
+    }
+}

@@ -42,7 +42,9 @@ struct LearningStack<Content: View>: View {
                     switch route {
                     case .hub:
                         LearningHub(ru: locale.usesRussian) { id in
-                            if LearningFeature.directTabs.contains(id) {
+                            if id == "translate" {
+                                path = [.feature(id)]
+                            } else if LearningFeature.directTabs.contains(id) {
                                 path.removeAll()
                                 openTab(id)
                             } else {
@@ -50,7 +52,9 @@ struct LearningStack<Content: View>: View {
                             }
                         }
                     case .feature(let id):
-                        if LearningFeature.exercises.contains(id) {
+                        if id == "translate" {
+                            TranslationScreen(api: api, studyRepository: store)
+                        } else if LearningFeature.exercises.contains(id) {
                             LearningPractice(id: id, ru: locale.usesRussian)
                         } else if id == "favorites" {
                             SavedWords(store: store)
@@ -61,42 +65,6 @@ struct LearningStack<Content: View>: View {
                     }
                 }
         }
-    }
-}
-
-struct LearningShortcuts: View {
-    @Environment(\.locale) private var locale
-    @Environment(\.dynamicTypeSize) private var size
-    private let links = ["stress", "listenSample", "readingSample", "grammar"]
-    var body: some View {
-        let ru = locale.usesRussian
-        VStack(spacing: 16) {
-            HStack {
-                Text(ru ? "Мини-уроки" : "随手练习").font(.headline)
-                Spacer()
-                NavigationLink(value: LearningRoute.hub) {
-                    HStack(spacing: 4) {
-                        Text(ru ? "Все разделы" : "全部功能")
-                        Image(systemName: "chevron.right").font(.caption)
-                    }
-                    .font(.subheadline)
-                }.accessibilityIdentifier("learning.all")
-            }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: size.isAccessibilitySize ? 1 : (ru || size > .large ? 2 : 4)), spacing: 16) {
-                ForEach(links, id: \.self) { id in
-                    if let feature = LearningFeature.all.first(where: { $0.id == id }) {
-                        NavigationLink(value: LearningRoute.feature(id)) {
-                            VStack(spacing: 8) {
-                                FeatureIcon(feature: feature)
-                                Text(feature.title(ru)).font(.subheadline).multilineTextAlignment(.center)
-                            }.frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("quick." + id)
-                    }
-                }
-            }
-        }.padding(.horizontal, 4)
     }
 }
 

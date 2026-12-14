@@ -2,16 +2,30 @@ import XCTest
 
 final class PangyiUITests: XCTestCase {
     @MainActor
+    private func openTranslatorFromHome(_ app: XCUIApplication) {
+        let translate = app.buttons["home.translate"].firstMatch
+        XCTAssertTrue(translate.waitForExistence(timeout: 12))
+        translate.tap()
+    }
+
+    @MainActor
     func testLearningDirectoryAndPracticeWithoutNetwork() {
         let app = XCUIApplication()
         app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
         app.launch()
         let hub = app.buttons["learning.open"].firstMatch
         XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        XCTAssertTrue(app.buttons["quick.stress"].firstMatch.waitForExistence(timeout: 5))
+        let home = XCTAttachment(screenshot: app.screenshot())
+        home.name = "Pangyi-Study-Home"
+        home.lifetime = .keepAlways
+        add(home)
         hub.tap()
         let translation = app.buttons["feature.translate"].firstMatch
         XCTAssertTrue(translation.waitForExistence(timeout: 5))
         translation.tap()
+        XCTAssertTrue(app.buttons["translation.submit"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
         let stress = app.buttons["quick.stress"].firstMatch
         XCTAssertTrue(stress.waitForExistence(timeout: 5))
         stress.tap()
@@ -33,6 +47,7 @@ final class PangyiUITests: XCTestCase {
         app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
         app.launchEnvironment["PANGYI_TEST_TIMEOUT"] = "1"
         app.launch()
+        openTranslatorFromHome(app)
         let input = app.descendants(matching: .any)["translation.input"].firstMatch
         XCTAssertTrue(input.waitForExistence(timeout: 10))
         input.tap()
@@ -60,8 +75,9 @@ final class PangyiUITests: XCTestCase {
 
         let tabs = app.tabBars
         XCTAssertTrue(tabs.buttons["翻译"].waitForExistence(timeout: 10))
+        openTranslatorFromHome(app)
         let submit = app.buttons["translation.submit"]
-        XCTAssertTrue(submit.exists)
+        XCTAssertTrue(submit.waitForExistence(timeout: 5))
         XCTAssertFalse(submit.isEnabled)
         tabs.buttons["词典"].tap()
         XCTAssertTrue(app.staticTexts["开发服务尚未接入"].exists)
