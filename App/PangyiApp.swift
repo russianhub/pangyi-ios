@@ -68,7 +68,7 @@ struct PangyiApp: App {
                 .tabItem { Label("tab.review", systemImage: "calendar") }
 
                 NavigationStack {
-                    SettingsScreen(language: $interfaceLanguage, apiAvailable: api.isConfigured,
+                    SettingsScreen(language: $interfaceLanguage, api: api,
                                    studyRepository: studyRepository)
                 }
                 .tabItem { Label("tab.profile", systemImage: "person.crop.circle") }
@@ -102,7 +102,7 @@ enum InterfaceLanguage: String, CaseIterable, Identifiable {
 
 struct SettingsScreen: View {
     @Binding var language: InterfaceLanguage
-    let apiAvailable: Bool
+    let api: APIClient
     let studyRepository: StudyRepository
     @State private var confirmsClear = false
 
@@ -116,8 +116,9 @@ struct SettingsScreen: View {
             .pickerStyle(.menu)
                 .accessibilityIdentifier("settings.interfaceLanguage")
             Section("settings.service") {
-                Label(apiAvailable ? "service.configured" : "service.unconfigured",
-                      systemImage: apiAvailable ? "network" : "network.slash")
+                Label(api.isConfigured ? "service.configured" : "service.unconfigured",
+                      systemImage: api.isConfigured ? "network" : "network.slash")
+                if api.isConfigured { ServiceCheck(api: api) }
                 Text("settings.privacy").foregroundStyle(.secondary)
             }
             Section("settings.account") {
@@ -147,3 +148,62 @@ private final class TranslationTimeoutFixture: URLProtocol {
     override func stopLoading() {}
 }
 #endif
+
+private struct ServiceCheck: View {
+    let api: APIClient
+    @State private var checking = false
+    @State private var results: [APIClient.Route: APIClient.Probe] = [:]
+
+    var body: some View {
+        Button {
+            results.removeAll()
+            checking = true
+        } label: {
+            if checking {
+                ProgressView("check.running")
+            } else {
+                Label("check.start", systemImage: "network")
+            }
+        }
+        .disabled(checking)
+        .accessibilityIdentifier("service.check")
+        .task(id: checking) {
+            guard checking else { return }
+            defer { checking = false }
+            await withTaskGroup(of: (APIClient.Route, APIClient.Probe).self) { group in
+                for route in APIClient.Route.allCases {
+                    group.addTask { [api] in
+                        let probe = try? await api.checkConnection(route)
+                        return (route, probe ?? .unavailable)
+                    }
+                }
+                for await (route, status) in group {
+                    if !Task.isCancelled { results[route] = status }
+                }
+            }
+        }
+        ForEach(APIClient.Route.allCases, id: \.rawValue) { route in
+            if let result = results[route] {
+                LabeledContent {
+                    description(result)
+                } label: {
+                    Text(LocalizedStringKey(route == .translate ? "tab.translate" : "tab.dictionary"))
+                }
+            }
+        }
+        Text("check.note").font(.footnote).foregroundStyle(.secondary)
+    }
+
+    private func description(_ status: APIClient.Probe) -> Text {
+        switch status {
+        case .reachable: Text("check.ok")
+        case .timeout: Text("check.timeout")
+        case .dns: Text("check.dns")
+        case .connection: Text("check.connect")
+        case .offline: Text("check.offline")
+        case .tls: Text("check.tls")
+        case .unexpectedHTTP(let code): Text(verbatim: "HTTP \(code)") + Text(" · ") + Text("check.unexpected")
+        case .unavailable: Text("service.unavailable")
+        }
+    }
+}

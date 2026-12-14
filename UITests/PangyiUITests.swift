@@ -18,6 +18,12 @@ final class PangyiUITests: XCTestCase {
         XCTAssertEqual(input.value as? String, "123")
         XCTAssertEqual(submit.label, "重新翻译")
         XCTAssertTrue(submit.isEnabled)
+
+        app.tabBars.buttons["我的"].tap()
+        let check = app.buttons["service.check"]
+        XCTAssertTrue(check.waitForExistence(timeout: 5))
+        check.tap()
+        XCTAssertTrue(app.staticTexts["连接超时"].firstMatch.waitForExistence(timeout: 5))
     }
 
     @MainActor

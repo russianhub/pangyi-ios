@@ -68,3 +68,13 @@
 "translate.cancel" = "取消";
 "translate.retry" = "重新翻译";
 "translate.tapWord" = "轻点俄语单词查看释义";
+"check.start" = "检查服务连接";
+"check.running" = "正在检查连接…";
+"check.note" = "检查只发送空请求，不含原文。连通仅表示接口可达。若超时，请切换 Wi-Fi 或蜂窝网络后再测。";
+"check.ok" = "接口可达";
+"check.timeout" = "连接超时";
+"check.dns" = "无法解析域名";
+"check.connect" = "无法建立连接";
+"check.offline" = "网络未连接";
+"check.tls" = "安全连接失败";
+"check.unexpected" = "响应异常";

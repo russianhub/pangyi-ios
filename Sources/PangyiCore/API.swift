@@ -22,7 +22,7 @@ public struct APIClient: Sendable {
             config.httpCookieStorage = nil
             config.urlCredentialStorage = nil
             config.timeoutIntervalForRequest = 12
-            config.timeoutIntervalForResource = 15
+            config.timeoutIntervalForResource = 30
             self.session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
         }
     }
@@ -33,7 +33,50 @@ public struct APIClient: Sendable {
             && baseURL.password == nil && baseURL.query == nil && baseURL.fragment == nil
     }
 
-    func post<Input: Encodable, Output: Decodable>(_ path: String, payload: Input) async throws -> Output {
+    public enum Route: String, CaseIterable, Sendable {
+        case translate, lookup
+    }
+
+    public enum Probe: Equatable, Sendable {
+        case reachable
+        case offline
+        case dns
+        case connection
+        case timeout
+        case tls
+        case unexpectedHTTP(Int)
+        case unavailable
+    }
+
+    // Empty JSON fails input validation before quota accounting or inference.
+    public func checkConnection(_ route: Route) async throws -> Probe {
+        var request = try makeRequest(route.rawValue)
+        request.timeoutInterval = 8
+        request.httpBody = Data("{}".utf8)
+        do {
+            let (data, response) = try await session.data(for: request)
+            try Task.checkCancellation()
+            guard let http = response as? HTTPURLResponse else { return .unavailable }
+            let expected = route == .translate ? "invalid_text" : "invalid_query"
+            guard http.statusCode == 422,
+                  let body = try? JSONDecoder().decode([String: String].self, from: data),
+                  body["error"] == expected else { return .unexpectedHTTP(http.statusCode) }
+            return .reachable
+        } catch let error as URLError {
+            if Task.isCancelled || error.code == .cancelled { throw CancellationError() }
+            switch error.code {
+            case .timedOut: return .timeout
+            case .notConnectedToInternet, .networkConnectionLost: return .offline
+            case .cannotFindHost, .dnsLookupFailed: return .dns
+            case .cannotConnectToHost: return .connection
+            case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
+                 .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid: return .tls
+            default: return .unavailable
+            }
+        }
+    }
+
+    private func makeRequest(_ path: String) throws -> URLRequest {
         guard isConfigured, let baseURL else { throw ServiceError.unconfigured }
         var endpoint = baseURL.appendingPathComponent("v1")
         for segment in path.split(separator: "/") {
@@ -44,6 +87,12 @@ public struct APIClient: Sendable {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return request
+    }
+
+    func post<Input: Encodable, Output: Decodable>(_ path: String, payload: Input) async throws -> Output {
+        var request = try makeRequest(path)
+        request.timeoutInterval = path == "translate" ? 25 : 12
         request.httpBody = try JSONEncoder().encode(payload)
 
         let data: Data
