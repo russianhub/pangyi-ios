@@ -63,6 +63,9 @@ struct TranslationScreen: View {
                     }
                     .translationCard()
                 }
+                if !editing, request == nil, result == nil, trimmedInput.isEmpty {
+                    LearningShortcuts()
+                }
                 if !sessionHistory.isEmpty, !editing {
                     history
                 }

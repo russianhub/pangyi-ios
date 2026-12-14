@@ -2,6 +2,26 @@ import XCTest
 
 final class PangyiUITests: XCTestCase {
     @MainActor
+    func testLearningDirectoryAndPracticeWithoutNetwork() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launch()
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+        let translation = app.buttons["feature.translate"].firstMatch
+        XCTAssertTrue(translation.waitForExistence(timeout: 5))
+        translation.tap()
+        let stress = app.buttons["quick.stress"].firstMatch
+        XCTAssertTrue(stress.waitForExistence(timeout: 5))
+        stress.tap()
+        let answer = app.buttons["lesson.answer.0"].firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 5))
+        answer.tap()
+        XCTAssertTrue(app.buttons["lesson.next"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testSingleTapTranslationKeepsTextOnTimeout() {
         let app = XCUIApplication()
         app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"

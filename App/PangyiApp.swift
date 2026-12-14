@@ -49,28 +49,34 @@ struct PangyiApp: App {
         return .standard
     }()
 
+    @State private var tab = "translate"
+
     var body: some Scene {
         WindowGroup {
-            TabView {
-                NavigationStack {
+            TabView(selection: $tab) {
+                LearningStack(tab: $tab, api: api, store: studyRepository) {
                     TranslationScreen(api: api, studyRepository: studyRepository)
                 }
+                .tag("translate")
                 .tabItem { Label("tab.translate", systemImage: "character.bubble") }
 
-                NavigationStack {
+                LearningStack(tab: $tab, api: api, store: studyRepository) {
                     DictionaryScreen(api: api, studyRepository: studyRepository)
                 }
+                .tag("dictionary")
                 .tabItem { Label("tab.dictionary", systemImage: "book") }
 
-                NavigationStack {
+                LearningStack(tab: $tab, api: api, store: studyRepository) {
                     ReviewScreen(api: api, studyRepository: studyRepository)
                 }
+                .tag("review")
                 .tabItem { Label("tab.review", systemImage: "calendar") }
 
-                NavigationStack {
+                LearningStack(tab: $tab, api: api, store: studyRepository) {
                     SettingsScreen(language: $interfaceLanguage, api: api,
                                    studyRepository: studyRepository)
                 }
+                .tag("profile")
                 .tabItem { Label("tab.profile", systemImage: "person.crop.circle") }
             }
             .tint(Color("PangyiAccent"))
@@ -184,10 +190,10 @@ private struct ServiceCheck: View {
         }
         ForEach(APIClient.Route.allCases, id: \.rawValue) { route in
             if let result = results[route] {
-                LabeledContent {
-                    description(result)
-                } label: {
+                HStack {
                     Text(LocalizedStringKey(route == .translate ? "tab.translate" : "tab.dictionary"))
+                    Spacer()
+                    description(result).foregroundStyle(.secondary)
                 }
             }
         }
