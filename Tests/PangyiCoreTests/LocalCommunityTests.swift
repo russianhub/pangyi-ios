@@ -3,7 +3,7 @@ import XCTest
 
 final class LocalCommunityTests: XCTestCase {
     func testLocalBackupAndRankingAreDeviceOnly() {
-        let items = [StudyItem(id: "w1", kind: .word, sourceText: "мир", targetText: "世界")]
+        let items = [StudyItem(id: "w1", kind: .word, russianText: "мир", chineseMeaning: "世界")]
         let snap = LocalBackupSummary.make(items: items, checkInDates: ["2026-12-15"])
         XCTAssertTrue(snap.deviceOnly)
         XCTAssertEqual(snap.savedItemsCount, 1)

@@ -86,7 +86,7 @@ public enum RussianSyntaxAnalyzer {
             .filter { !$0.isEmpty }
 
         return rawTokens.enumerated().map { index, raw in
-            let lower = RussianTextProcessor.stripStressMarks(raw).lowercased()
+            let lower = RussianTextProcessor.stripAcuteAccents(from: raw).lowercased()
             let (role, detail): (String, String)
             if subjectPronouns.contains(lower) {
                 role = "人称代词（主语候选）"
@@ -133,7 +133,7 @@ public enum RussianWritingChecker {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
         var issues: [WritingIssue] = []
-        let normalized = RussianTextProcessor.stripStressMarks(trimmed)
+        let normalized = RussianTextProcessor.stripAcuteAccents(from: trimmed)
         let lower = normalized.lowercased()
 
         if let first = trimmed.first, first.isLetter && first.isLowercase {

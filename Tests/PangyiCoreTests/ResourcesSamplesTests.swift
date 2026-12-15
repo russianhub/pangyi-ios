@@ -13,7 +13,7 @@ final class ResourcesSamplesTests: XCTestCase {
         )
         let item = word.makeFavoriteStudyItem()
         XCTAssertEqual(item.id, "word:resource:fw-1")
-        XCTAssertEqual(item.sourceText, "договорились")
-        XCTAssertEqual(item.targetText, "说好了")
+        XCTAssertEqual(item.russianText, "договорились")
+        XCTAssertEqual(item.chineseMeaning, "说好了")
     }
 }

@@ -90,8 +90,10 @@ public enum StudyRecordsEngine {
     ) -> StudyStatisticsSummary {
         let words = items.filter { $0.kind == .word }.count
         let sentences = items.filter { $0.kind == .sentence }.count
-        let mastered = items.filter { $0.reviewCount >= 3 }.count
-        let totalReviews = items.reduce(0) { $0 + $1.reviewCount }
+        let mastered = items.filter { $0.reviewState.streak >= 3 }.count
+        let totalReviews = items.reduce(into: 0) { partial, item in
+            partial += item.reviewState.streak
+        }
         let streak = currentStreak(dates: checkInDates, today: today, calendar: calendar)
         return StudyStatisticsSummary(
             totalSaved: items.count,
