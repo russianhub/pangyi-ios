@@ -49,6 +49,16 @@ jobs:
           set -euo pipefail
           node --test backend/tests/worker.test.mjs
           node backend/scripts/eval_morphology.mjs
+      - name: Stage local Worker response for the unsigned simulator only
+        run: |
+          node --input-type=module <<'NODE' > "$RUNNER_TEMP/Pangyi/Build/Products/Debug-iphonesimulator/Pangyi.app/AlphabetFixture.json"
+          import { handleRequest } from "./backend/src/worker.mjs";
+          const response = await handleRequest(new Request("https://fixture.invalid/v1/alphabet", {
+            method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"
+          }));
+          if (!response.ok) throw new Error("Missing alphabet fixture");
+          console.log(await response.text());
+          NODE
       - name: Run Swift core tests
         run: swift test
       - name: Boot and wait for the iOS simulator

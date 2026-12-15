@@ -54,6 +54,10 @@ struct LearningStack<Content: View>: View {
                     case .feature(let id):
                         if id == "translate" {
                             TranslationScreen(api: api, studyRepository: store)
+                        } else if id == "alphabet" {
+                            AlphabetCourse(api: api, ru: locale.usesRussian)
+                        } else if id == "alphabetDemo" {
+                            LearningPractice(id: "alphabet", ru: locale.usesRussian)
                         } else if LearningFeature.exercises.contains(id) {
                             LearningPractice(id: id, ru: locale.usesRussian)
                         } else if id == "favorites" {
@@ -140,7 +144,7 @@ private struct LearningHub: View {
                 Text(item.detail(ru)).font(.footnote).foregroundStyle(.secondary)
                 if !item.available {
                     Text(ru ? "В планах" : "规划中").font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                } else if LearningFeature.exercises.contains(item.id) || item.id.hasSuffix("Sample") {
+                } else if item.id != "alphabet" && (LearningFeature.exercises.contains(item.id) || item.id.hasSuffix("Sample")) {
                     Text(ru ? "Демо" : "示例体验").font(.caption.weight(.medium)).foregroundStyle(Color("PangyiAccent"))
                 }
             }

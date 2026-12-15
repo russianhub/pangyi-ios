@@ -135,3 +135,19 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate, @unchecked Se
         completionHandler(nil)
     }
 }
+
+extension APIClient {
+    public func alphabet() async throws -> [RussianLetter] {
+        let course: RussianAlphabetDataset = try await post("alphabet", payload: [String: String]())
+        let letters = course.letters.sorted { $0.order < $1.order }
+        guard course.language == "ru", course.version == 1,
+              letters.map(\.uppercase) == RussianAlphabet.canonicalUppercaseOrder,
+              Set(letters.map(\.id)).count == letters.count,
+              letters.enumerated().allSatisfy({ index, letter in
+                  letter.order == index + 1 && letter.lowercase == letter.uppercase.lowercased()
+                      && letter.examples.count >= 3
+                      && Set(letter.examples.map(\.id)).count == letter.examples.count
+              }) else { throw ServiceError.invalidResponse }
+        return letters
+    }
+}

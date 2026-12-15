@@ -219,3 +219,14 @@ test("quota storage failure prevents AI calls and hides database errors", async 
   assert.equal(res.status, 503);
   assert.deepEqual(await res.json(), { error: "quota_store_unavailable" });
 });
+
+test("alphabet serves the complete course without database or AI bindings", async () => {
+  const response = await handleRequest(postJSON("/v1/alphabet", {}), {});
+  assert.equal(response.status, 200);
+  const {version, language, letters} = await response.json();
+  assert.equal(version, 1);
+  assert.equal(language, "ru");
+  assert.equal(letters.map(letter => letter.uppercase).join(""), "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ");
+  assert.equal(new Set(letters.map(letter => letter.id)).size, 33);
+  assert.ok(letters.every((letter, index) => letter.order === index + 1 && letter.examples.length >= 3));
+});

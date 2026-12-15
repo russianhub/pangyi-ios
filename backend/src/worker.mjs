@@ -1,5 +1,7 @@
 import { normalizeRussian, foldYo, rankCandidatesWithContext } from "./disambiguator.mjs";
 
+import alphabet from "../data/russian-alphabet.json" with { type: "json" };
+
 const MAX_BODY_BYTES = 8192;
 const MAX_QUERY_SCALARS = 120;
 const MAX_CONTEXT_SCALARS = 500;
@@ -140,6 +142,10 @@ export async function handleRequest(request, env = {}) {
 
   if (!payload || typeof payload !== "object") {
     return jsonResponse(400, { error: "invalid_payload" });
+  }
+
+  if (url.pathname === "/v1/alphabet") {
+    return jsonResponse(200, alphabet);
   }
 
   if (url.pathname === "/v1/lookup") {

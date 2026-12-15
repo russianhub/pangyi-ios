@@ -2,6 +2,25 @@ import XCTest
 
 final class PangyiUITests: XCTestCase {
     @MainActor
+    func testAlphabetCourse() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_TEST_ALPHABET"] = "1"
+        app.launch()
+        let alphabet = app.buttons["quick.alphabet"].firstMatch
+        XCTAssertTrue(alphabet.waitForExistence(timeout: 12))
+        alphabet.tap()
+        let first = app.buttons["alphabet.letter.1"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        let home = XCTAttachment(screenshot: app.screenshot())
+        home.name = "Alphabet"
+        home.lifetime = .keepAlways
+        add(home)
+        first.tap()
+        XCTAssertTrue(app.navigationBars["1 / 33"].waitForExistence(timeout: 6))
+    }
+
+    @MainActor
     private func openTranslatorFromHome(_ app: XCUIApplication) {
         let translate = app.buttons["home.translate"].firstMatch
         XCTAssertTrue(translate.waitForExistence(timeout: 12))

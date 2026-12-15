@@ -15,6 +15,12 @@ struct PangyiApp: App {
                 return APIClient(baseURL: URL(string: "https://fixture.invalid"),
                                  session: URLSession(configuration: config))
             }
+            if ProcessInfo.processInfo.environment["PANGYI_TEST_ALPHABET"] == "1" {
+                let config = URLSessionConfiguration.ephemeral
+                config.protocolClasses = [AlphabetFixture.self]
+                return APIClient(baseURL: URL(string: "https://fixture.invalid"),
+                                 session: URLSession(configuration: config))
+            }
             return APIClient(baseURL: nil)
         }
         #endif
@@ -160,6 +166,25 @@ struct SettingsScreen: View {
 }
 
 #if DEBUG
+private final class AlphabetFixture: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        guard let url = request.url, url.path == "/v1/alphabet", request.httpMethod == "POST",
+              let file = Bundle.main.url(forResource: "AlphabetFixture", withExtension: "json"),
+              let data = try? Data(contentsOf: file),
+              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)
+        else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            return
+        }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
 private final class TranslationTimeoutFixture: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }

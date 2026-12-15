@@ -83,7 +83,13 @@ struct StudyHome: View {
                           color: Color? = nil) -> some View {
         NavigationLink(value: route) {
             VStack(spacing: 7) {
-                Image(systemName: icon)
+                Group {
+                    if id == "quick.alphabet" {
+                        Text("Ая").font(.system(.title2, design: .rounded, weight: .bold))
+                    } else {
+                        Image(systemName: icon)
+                    }
+                }
                     .font(.system(size: color == nil ? 28 : 23, weight: .semibold))
                     .foregroundStyle(color ?? .white)
                     .frame(width: 46, height: color == nil ? 34 : 46)
