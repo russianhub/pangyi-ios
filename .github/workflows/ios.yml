@@ -51,13 +51,17 @@ jobs:
           node backend/scripts/eval_morphology.mjs
       - name: Stage local Worker response for the unsigned simulator only
         run: |
-          node --input-type=module <<'NODE' > "$RUNNER_TEMP/Pangyi/Build/Products/Debug-iphonesimulator/Pangyi.app/AlphabetFixture.json"
+          node --input-type=module <<'NODE'
+          import { writeFile } from "node:fs/promises";
           import { handleRequest } from "./backend/src/worker.mjs";
-          const response = await handleRequest(new Request("https://fixture.invalid/v1/alphabet", {
-            method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"
-          }));
-          if (!response.ok) throw new Error("Missing alphabet fixture");
-          console.log(await response.text());
+          const app = process.env.RUNNER_TEMP + "/Pangyi/Build/Products/Debug-iphonesimulator/Pangyi.app";
+          for (const route of ["alphabet", "wordbooks"]) {
+            const response = await handleRequest(new Request("https://fixture.invalid/v1/" + route, {
+              method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"
+            }));
+            if (!response.ok) throw new Error("Missing fixture: " + route);
+            await writeFile(app + "/" + route + ".json", await response.text());
+          }
           NODE
       - name: Run Swift core tests
         run: swift test

@@ -143,6 +143,18 @@ struct StudyHome: View {
     private var notebook: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(ru ? "Мои карточки" : "我的学习").font(.headline)
+            NavigationLink(value: LearningRoute.feature("wordbooks")) {
+                HStack(spacing: 12) {
+                    Image(systemName: "books.vertical.fill").font(.title2).foregroundStyle(.indigo)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(ru ? "Мои наборы слов" : "我的词书").font(.headline)
+                        Text(ru ? "A1 · 60 слов · Карточки и тесты" : "A1 · 60 词 · 翻卡记忆与自测")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
+                }.padding(12).background(Color.indigo.opacity(0.09), in: RoundedRectangle(cornerRadius: 14))
+            }.accessibilityIdentifier("home.wordbooks")
             let layout = large || ru ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
             layout {
                 NavigationLink(value: LearningRoute.feature("favorites")) {

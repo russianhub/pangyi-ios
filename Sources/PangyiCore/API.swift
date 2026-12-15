@@ -91,6 +91,23 @@ public struct APIClient: Sendable {
     }
 
     func post<Input: Encodable, Output: Decodable>(_ path: String, payload: Input) async throws -> Output {
+        let data = try await postData(path, payload: payload)
+        guard let result = try? JSONDecoder().decode(Output.self, from: data) else {
+            throw ServiceError.invalidResponse
+        }
+        return result
+    }
+
+    public func wordBooks() async throws -> [WordBook] {
+        let data = try await postData("wordbooks", payload: [String: String]())
+        guard let dataset = try? WordBookDataset.decode(from: data),
+              dataset.version == 1, dataset.language == "ru" else {
+            throw ServiceError.invalidResponse
+        }
+        return dataset.books
+    }
+
+    private func postData<Input: Encodable>(_ path: String, payload: Input) async throws -> Data {
         var request = try makeRequest(path)
         request.timeoutInterval = path == "translate" ? 25 : 12
         request.httpBody = try JSONEncoder().encode(payload)
@@ -110,10 +127,7 @@ public struct APIClient: Sendable {
         guard let http = response as? HTTPURLResponse else { throw ServiceError.invalidResponse }
         switch http.statusCode {
         case 200...299:
-            guard let result = try? JSONDecoder().decode(Output.self, from: data) else {
-                throw ServiceError.invalidResponse
-            }
-            return result
+            return data
         case 400, 413, 422: throw ServiceError.invalidInput
         case 401, 403: throw ServiceError.authorization
         case 408, 504, 524: throw ServiceError.timeout

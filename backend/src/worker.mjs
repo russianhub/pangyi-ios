@@ -1,5 +1,6 @@
 import { normalizeRussian, foldYo, rankCandidatesWithContext } from "./disambiguator.mjs";
 
+import wordbooks from "../data/wordbooks.json" with { type: "json" };
 import alphabet from "../data/russian-alphabet.json" with { type: "json" };
 
 const MAX_BODY_BYTES = 8192;
@@ -142,6 +143,10 @@ export async function handleRequest(request, env = {}) {
 
   if (!payload || typeof payload !== "object") {
     return jsonResponse(400, { error: "invalid_payload" });
+  }
+
+  if (url.pathname === "/v1/wordbooks") {
+    return jsonResponse(200, wordbooks);
   }
 
   if (url.pathname === "/v1/alphabet") {

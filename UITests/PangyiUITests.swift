@@ -2,6 +2,34 @@ import XCTest
 
 final class PangyiUITests: XCTestCase {
     @MainActor
+    func testWordBookFlashcardsResume() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_TEST_WORDBOOKS"] = "1"
+        app.launch()
+        func tap(_ id: String) {
+            let button = app.buttons[id].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 12))
+            if !button.isHittable { app.swipeUp() }
+            button.tap()
+        }
+        tap("home.wordbooks")
+        XCTAssertTrue(app.buttons["wordbooks.start"].firstMatch.waitForExistence(timeout: 10))
+        let shelf = XCTAttachment(screenshot: app.screenshot())
+        shelf.name = "WordBooks"
+        shelf.lifetime = .keepAlways
+        add(shelf)
+        tap("wordbooks.start")
+        tap("wordbooks.reveal")
+        tap("wordbooks.known")
+        let second = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "本轮第 2 /")).firstMatch
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        tap("wordbooks.start")
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testAlphabetCourse() {
         let app = XCUIApplication()
         app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"

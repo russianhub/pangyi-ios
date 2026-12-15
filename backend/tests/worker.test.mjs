@@ -230,3 +230,14 @@ test("alphabet serves the complete course without database or AI bindings", asyn
   assert.equal(new Set(letters.map(letter => letter.id)).size, 33);
   assert.ok(letters.every((letter, index) => letter.order === index + 1 && letter.examples.length >= 3));
 });
+
+test("wordbooks exposes three A1 courses without DB or inference", async () => {
+  const response = await handleRequest(postJSON("/v1/wordbooks", {}), {});
+  assert.equal(response.status, 200);
+  const { version, language, books } = await response.json();
+  assert.equal(version, 1);
+  assert.equal(language, "ru");
+  assert.deepEqual(books.map(b => b.id).sort(), ["campus", "daily", "travel"]);
+  assert.ok(books.every(b => b.level === "A1" && b.words.length === 20));
+  assert.equal(new Set(books.flatMap(b => b.words.map(w => w.id))).size, 60);
+});
