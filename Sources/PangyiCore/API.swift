@@ -143,6 +143,11 @@ public struct APIClient: Sendable {
         return course
     }
 
+    public func speaking() async throws -> SpeakingCourse {
+        let data = try await postData("speaking", payload: [String: String]())
+        return try SpeakingCourse.decode(from: data)
+    }
+
     public func listening() async throws -> ListeningCourse {
         let data = try await postData("listening", payload: [String: String]())
         guard let course = try? ListeningCourse.decode(from: data),

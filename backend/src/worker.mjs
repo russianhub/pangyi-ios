@@ -6,6 +6,7 @@ import alphabet from "../data/russian-alphabet.json" with { type: "json" };
 import morphology from "../data/morphology-course.json" with { type: "json" };
 import listening from "../data/listening-course.json" with { type: "json" };
 import reading from "../data/reading-articles.json" with { type: "json" };
+import speaking from "../data/speaking-course.json" with { type: "json" };
 
 const MAX_BODY_BYTES = 8192;
 const MAX_QUERY_SCALARS = 120;
@@ -189,6 +190,10 @@ export async function handleRequest(request, env = {}) {
 
   if (url.pathname === "/v1/listening") {
     return jsonResponse(200, listening);
+  }
+
+  if (url.pathname === "/v1/speaking") {
+    return jsonResponse(200, speaking);
   }
 
   if (url.pathname === "/v1/reading/list") {

@@ -4,5 +4,9 @@
 <dict>
   <key>PangyiAPIBaseURL</key>
   <string>$(PANGYI_API_BASE_URL)</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>旁译仅在本机使用麦克风进行口语跟读与听写识别，录音绝不上传至任何服务器。</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>旁译仅使用系统本机离线语音识别（requiresOnDeviceRecognition）来评测俄语发音与辅助语音对译。</string>
 </dict>
 </plist>

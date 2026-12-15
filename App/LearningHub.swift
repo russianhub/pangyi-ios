@@ -18,6 +18,7 @@ private extension LearningFeature {
             || [
                 "readingSample", "articles", "notes", "news",
                 "listenSample", "playlist", "dictation", "mixedSpeech",
+                "scenario", "pronunciation", "interpret", "simultaneous",
                 "favorites", "wordbooks", "grammar", "knowledge", "forms", "lookup"
             ].contains(id)
     }
@@ -33,6 +34,7 @@ struct LearningStack<Content: View>: View {
     let morphology: MorphologySession
     let listening: ListeningSession
     let reading: ReadingSession
+    let speaking: SpeakingSession
     @ViewBuilder let content: () -> Content
     @Environment(\.locale) private var locale
 
@@ -99,6 +101,14 @@ struct LearningStack<Content: View>: View {
                             ReadingNotesView(ru: locale.usesRussian, api: api, store: store, session: reading)
                         } else if id == "news" {
                             NewsReadingView(ru: locale.usesRussian, api: api, store: store, session: reading)
+                        } else if id == "scenario" {
+                            SpeakingScenarioView(ru: locale.usesRussian, api: api, session: speaking)
+                        } else if id == "pronunciation" {
+                            PronunciationPracticeView(ru: locale.usesRussian, api: api, session: speaking)
+                        } else if id == "interpret" {
+                            VoiceInterpretView(ru: locale.usesRussian, api: api)
+                        } else if id == "simultaneous" {
+                            SimultaneousRehearsalView(ru: locale.usesRussian, api: api, session: speaking)
                         }
                     }
                 }

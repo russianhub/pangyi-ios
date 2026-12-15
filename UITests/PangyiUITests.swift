@@ -306,4 +306,35 @@ final class PangyiUITests: XCTestCase {
         articles.tap()
         XCTAssertTrue(app.buttons["article.a1-morning-tea"].firstMatch.waitForExistence(timeout: 10))
     }
+
+    @MainActor
+    func testSpeakingFourEntriesOpen() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_TEST_SPEAKING"] = "1"
+        app.launch()
+
+        let entries: [(String, String)] = [
+            ("feature.scenario", "screen.scenario"),
+            ("feature.pronunciation", "screen.pronunciation"),
+            ("feature.interpret", "screen.interpret"),
+            ("feature.simultaneous", "screen.simultaneous")
+        ]
+
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+
+        for (featureID, screenID) in entries {
+            let button = app.buttons[featureID].firstMatch
+            for _ in 0..<8 {
+                if button.waitForExistence(timeout: 1) && button.isHittable { break }
+                app.swipeUp()
+            }
+            XCTAssertTrue(button.exists, "Missing entry \(featureID)")
+            button.tap()
+            XCTAssertTrue(app.otherElements[screenID].waitForExistence(timeout: 8) || app.tables[screenID].waitForExistence(timeout: 8) || app.collectionViews[screenID].waitForExistence(timeout: 8))
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
 }

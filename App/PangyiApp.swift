@@ -20,7 +20,8 @@ struct PangyiApp: App {
                 ProcessInfo.processInfo.environment["PANGYI_TEST_WORDBOOKS"] == "1" ||
                 ProcessInfo.processInfo.environment["PANGYI_TEST_MORPHOLOGY"] == "1" ||
                 ProcessInfo.processInfo.environment["PANGYI_TEST_LISTENING"] == "1" ||
-                ProcessInfo.processInfo.environment["PANGYI_TEST_READING"] == "1" {
+                ProcessInfo.processInfo.environment["PANGYI_TEST_READING"] == "1" ||
+                ProcessInfo.processInfo.environment["PANGYI_TEST_SPEAKING"] == "1" {
                 let config = URLSessionConfiguration.ephemeral
                 config.protocolClasses = [CourseFixture.self]
                 return APIClient(baseURL: URL(string: "https://fixture.invalid"),
@@ -65,6 +66,7 @@ struct PangyiApp: App {
     @StateObject private var morphology = MorphologySession()
     @StateObject private var listening = ListeningSession()
     @StateObject private var reading = ReadingSession()
+    @StateObject private var speaking = SpeakingSession()
     @State private var tab = "translate"
     @State private var routes: [String: [LearningRoute]] = [:]
 
@@ -76,7 +78,7 @@ struct PangyiApp: App {
         return LearningStack(path: path, openTab: { destination in
             routes[destination] = []
             tab = destination
-        }, api: api, store: studyRepository, wordBooks: wordBooks, grammar: grammar, morphology: morphology, listening: listening, reading: reading, content: content)
+        }, api: api, store: studyRepository, wordBooks: wordBooks, grammar: grammar, morphology: morphology, listening: listening, reading: reading, speaking: speaking, content: content)
     }
 
     var body: some Scene {
@@ -184,7 +186,7 @@ private final class CourseFixture: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
         }
-        if ["/v1/alphabet", "/v1/wordbooks", "/v1/grammar", "/v1/morphology", "/v1/listening"].contains(url.path),
+        if ["/v1/alphabet", "/v1/wordbooks", "/v1/grammar", "/v1/morphology", "/v1/listening", "/v1/speaking"].contains(url.path),
            let file = Bundle.main.url(forResource: url.lastPathComponent, withExtension: "json"),
            let data = try? Data(contentsOf: file),
            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) {
