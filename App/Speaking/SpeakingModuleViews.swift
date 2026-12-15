@@ -767,6 +767,7 @@ struct VoiceInterpretView: View {
         activeTask?.cancel()
         isTranslating = true
         diagnostic = nil
+        let target = sourceLanguage.opposite
         let service = TranslationService(api: api)
 
         // 单次显式触发，不设置任何超时自动重试循环

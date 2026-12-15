@@ -19,6 +19,15 @@ private extension LearningFeature {
                 "readingSample", "articles", "notes", "news",
                 "listenSample", "playlist", "dictation", "mixedSpeech",
                 "scenario", "pronunciation", "interpret", "simultaneous",
+                "mock", "pastPapers", "topics", "mistakes", "scanQuestion",
+                "camera", "alternatives", "document", "media",
+                "plan", "drills", "games", "spelling",
+                "phonics", "typing", "cursive", "names", "dialects", "transcription",
+                "roots", "context", "accentMark",
+                "aiTranslate", "syntax", "writing", "tutor", "dialogue", "slavic",
+                "library", "videos", "filmWords", "podcasts",
+                "statistics", "checkIn", "rewards", "widgets",
+                "sync", "ranking", "teams",
                 "favorites", "wordbooks", "grammar", "knowledge", "forms", "lookup"
             ].contains(id)
     }
@@ -35,6 +44,11 @@ struct LearningStack<Content: View>: View {
     let listening: ListeningSession
     let reading: ReadingSession
     let speaking: SpeakingSession
+    let exams: ExamsSession
+    let studyLoop: StudyLoopSession
+    let lexiconExtensions: LexiconExtensionsSession
+    let assist: AssistSession
+    let resources: ResourcesSession
     @ViewBuilder let content: () -> Content
     @Environment(\.locale) private var locale
 
@@ -79,6 +93,8 @@ struct LearningStack<Content: View>: View {
                             AlphabetCourse(api: api, ru: locale.usesRussian)
                         } else if id == "alphabetDemo" {
                             LearningPractice(id: "alphabet", ru: locale.usesRussian)
+                        } else if id == "spelling" {
+                            SpellingTrainerView(ru: locale.usesRussian, api: api, store: store, openReview: { path.removeAll(); openTab("review") }, session: studyLoop)
                         } else if LearningFeature.exercises.contains(id) {
                             LearningPractice(id: id, ru: locale.usesRussian)
                         } else if id == "lookup" {
@@ -109,6 +125,82 @@ struct LearningStack<Content: View>: View {
                             VoiceInterpretView(ru: locale.usesRussian, api: api)
                         } else if id == "simultaneous" {
                             SimultaneousRehearsalView(ru: locale.usesRussian, api: api, session: speaking)
+                        } else if id == "mock" {
+                            MockExamView(ru: locale.usesRussian, api: api, session: exams)
+                        } else if id == "pastPapers" {
+                            PastPapersView(ru: locale.usesRussian, api: api, session: exams)
+                        } else if id == "topics" {
+                            GrammarTopicsExamView(ru: locale.usesRussian, api: api, session: exams)
+                        } else if id == "mistakes" {
+                            MistakesReviewView(ru: locale.usesRussian, api: api, session: exams)
+                        } else if id == "scanQuestion" {
+                            ScanQuestionView(ru: locale.usesRussian, api: api, session: exams)
+                        } else if id == "camera" {
+                            CameraTranslateView(ru: locale.usesRussian, api: api)
+                        } else if id == "alternatives" {
+                            TranslationAlternativesView(ru: locale.usesRussian, api: api)
+                        } else if id == "document" {
+                            DocumentTranslateView(ru: locale.usesRussian, api: api)
+                        } else if id == "media" {
+                            MediaTranslateView(ru: locale.usesRussian, api: api)
+                        } else if id == "plan" {
+                            StudyPlanView(ru: locale.usesRussian, api: api, store: store, openReview: { path.removeAll(); openTab("review") }, session: studyLoop)
+                        } else if id == "drills" {
+                            VocabDrillsView(ru: locale.usesRussian, api: api, store: store, openReview: { path.removeAll(); openTab("review") }, session: studyLoop)
+                        } else if id == "games" {
+                            WordGamesView(ru: locale.usesRussian, api: api, store: store, openReview: { path.removeAll(); openTab("review") }, session: studyLoop)
+                        } else if id == "phonics" {
+                            PhonicsPracticeView(ru: locale.usesRussian)
+                        } else if id == "typing" {
+                            RussianTypingView(ru: locale.usesRussian)
+                        } else if id == "cursive" {
+                            CursivePreviewView(ru: locale.usesRussian)
+                        } else if id == "names" {
+                            NameTransliterationView(ru: locale.usesRussian)
+                        } else if id == "dialects" {
+                            DialectsMapView(ru: locale.usesRussian)
+                        } else if id == "transcription" {
+                            TranscriptionSyllablesView(ru: locale.usesRussian)
+                        } else if id == "roots" {
+                            WordRootsView(ru: locale.usesRussian, api: api, store: store, session: lexiconExtensions)
+                        } else if id == "context" {
+                            ContextDisambiguationView(ru: locale.usesRussian, api: api, store: store, session: lexiconExtensions)
+                        } else if id == "accentMark" {
+                            AccentMarkView(ru: locale.usesRussian, api: api, session: lexiconExtensions)
+                        } else if id == "aiTranslate" {
+                            AITranslateAssistView(ru: locale.usesRussian, api: api)
+                        } else if id == "syntax" {
+                            SyntaxAnalysisView(ru: locale.usesRussian, api: api)
+                        } else if id == "writing" {
+                            WritingCorrectionView(ru: locale.usesRussian, api: api)
+                        } else if id == "tutor" {
+                            GrammarTutorView(ru: locale.usesRussian, api: api, session: assist)
+                        } else if id == "dialogue" {
+                            DialoguePartnerView(ru: locale.usesRussian, api: api, session: assist)
+                        } else if id == "slavic" {
+                            SlavicComparisonView(ru: locale.usesRussian, api: api, session: assist)
+                        } else if id == "library" {
+                            ResourceLibraryView(ru: locale.usesRussian, api: api, store: store, session: resources)
+                        } else if id == "videos" {
+                            ResourceVideosView(ru: locale.usesRussian, api: api, store: store, session: resources)
+                        } else if id == "filmWords" {
+                            ResourceFilmWordsView(ru: locale.usesRussian, api: api, store: store, session: resources)
+                        } else if id == "podcasts" {
+                            ResourcePodcastsView(ru: locale.usesRussian, api: api, store: store, session: resources)
+                        } else if id == "statistics" {
+                            StudyStatisticsView(ru: locale.usesRussian, store: store)
+                        } else if id == "checkIn" {
+                            CheckInView(ru: locale.usesRussian, store: store)
+                        } else if id == "rewards" {
+                            RewardsView(ru: locale.usesRussian, store: store)
+                        } else if id == "widgets" {
+                            WidgetsPreviewView(ru: locale.usesRussian, store: store)
+                        } else if id == "sync" {
+                            LocalSyncDemoView(ru: locale.usesRussian, store: store)
+                        } else if id == "ranking" {
+                            LocalRankingDemoView(ru: locale.usesRussian, store: store)
+                        } else if id == "teams" {
+                            LocalTeamsDemoView(ru: locale.usesRussian, store: store)
                         }
                     }
                 }
@@ -188,7 +280,7 @@ private struct LearningHub: View {
                 Text(item.detail(ru)).font(.footnote).foregroundStyle(.secondary)
                 if !item.available {
                     Text(ru ? "В планах" : "规划中").font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                } else if item.id != "alphabet" && item.id != "stress" && item.id != "listenSample" && item.id != "readingSample" && (LearningFeature.exercises.contains(item.id) || item.id.hasSuffix("Sample")) {
+                } else if item.id != "alphabet" && item.id != "stress" && item.id != "listenSample" && item.id != "readingSample" && item.id != "spelling" && (LearningFeature.exercises.contains(item.id) || item.id.hasSuffix("Sample")) {
                     Text(ru ? "Демо" : "示例体验").font(.caption.weight(.medium)).foregroundStyle(Color("PangyiAccent"))
                 }
             }

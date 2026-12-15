@@ -143,6 +143,26 @@ public struct APIClient: Sendable {
         return course
     }
 
+    public func exams() async throws -> ExamCourse {
+        let data = try await postData("exams", payload: [String: String]())
+        return try ExamCourse.decode(from: data)
+    }
+
+    public func lexiconExtensions() async throws -> LexiconExtensionDataset {
+        let data = try await postData("lexicon", payload: [String: String]())
+        return try LexiconExtensionDataset.decode(from: data)
+    }
+
+    public func assist() async throws -> AssistCourseDataset {
+        let data = try await postData("assist", payload: [String: String]())
+        return try AssistCourseDataset.decode(from: data)
+    }
+
+    public func resources() async throws -> ResourcesSampleDataset {
+        let data = try await postData("resources", payload: [String: String]())
+        return try ResourcesSampleDataset.decode(from: data)
+    }
+
     public func speaking() async throws -> SpeakingCourse {
         let data = try await postData("speaking", payload: [String: String]())
         return try SpeakingCourse.decode(from: data)

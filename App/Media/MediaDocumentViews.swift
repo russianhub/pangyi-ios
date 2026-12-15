@@ -1,0 +1,594 @@
+import SwiftUI
+import PhotosUI
+import Vision
+import PDFKit
+import AVFoundation
+import Speech
+import UniformTypeIdentifiers
+import UIKit
+import PangyiCore
+
+// MARK: - 1. camera (拍照翻译：本机 Vision 识别 -> 核对文字确认 -> 现有 /v1/translate)
+
+struct CameraTranslateView: View {
+    let ru: Bool
+    let api: APIClient
+
+    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var extractedText = ""
+    @State private var sourceLanguage: Language = .russian
+    @State private var translatedText: String?
+    @State private var isOCRRunning = false
+    @State private var isTranslating = false
+    @State private var errorText: String?
+    @State private var translateTask: Task<Void, Never>?
+
+    var body: some View {
+        List {
+            Section {
+                Label {
+                    Text(ru ? "Фото обрабатывается только на устройстве (Vision OCR) и не загружается. Проверьте текст и нажмите кнопку для перевода." : "拍照与图片文字提取仅在本机完成（原图绝不上传），请先核对识别出的文字，再点击确认按钮调用现有翻译接口。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } icon: {
+                    Image(systemName: "camera.viewfinder")
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+
+                PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                    Label(ru ? "Выбрать фото с текстом" : "选择图片进行本机识字", systemImage: "photo")
+                }
+                .onChange(of: selectedPhoto) { _, item in
+                    guard let item else { return }
+                    extractTextOnDevice(item: item)
+                }
+
+                Picker(ru ? "Направление" : "翻译方向", selection: $sourceLanguage) {
+                    Text(ru ? "Русский → Китайский" : "俄语 → 中文").tag(Language.russian)
+                    Text(ru ? "Китайский → Русский" : "中文 → 俄语").tag(Language.chinese)
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Section(ru ? "Шаг 1 · Проверьте распознанный текст" : "第一步 · 核对并修改本机识别文字") {
+                if isOCRRunning {
+                    HStack {
+                        ProgressView()
+                        Text(ru ? "Распознавание на устройстве…" : "正在本机识别文字…").font(.footnote)
+                    }
+                }
+                TextField(ru ? "Текст с фото появится здесь…" : "识别结果将显示在此，也可手动编辑…", text: $extractedText, axis: .vertical)
+                    .lineLimit(3...6)
+
+                HStack {
+                    Button {
+                        confirmTranslate()
+                    } label: {
+                        if isTranslating {
+                            ProgressView()
+                        } else {
+                            Label(ru ? "Подтвердить и перевести" : "确认文字并翻译", systemImage: "checkmark.circle.fill")
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isTranslating || extractedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                    if isTranslating {
+                        Spacer()
+                        Button(ru ? "Отмена" : "取消", role: .cancel) {
+                            translateTask?.cancel()
+                            isTranslating = false
+                        }
+                    }
+                }
+                if let errorText {
+                    Text(errorText).font(.footnote).foregroundStyle(.orange)
+                }
+            }
+
+            if let translatedText {
+                Section(ru ? "Перевод" : "翻译结果") {
+                    Text(translatedText).textSelection(.enabled)
+                }
+            }
+        }
+        .navigationTitle(ru ? "Перевод по фото" : "拍照翻译")
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("screen.camera")
+        .onDisappear { translateTask?.cancel() }
+    }
+
+    private func extractTextOnDevice(item: PhotosPickerItem) {
+        isOCRRunning = true
+        errorText = nil
+        Task {
+            defer { isOCRRunning = false }
+            guard let data = try? await item.loadTransferable(type: Data.self),
+                  let uiImage = UIImage(data: data),
+                  let cgImage = uiImage.cgImage else {
+                errorText = ru ? "Не удалось открыть фото." : "无法读取所选图片。"
+                return
+            }
+            let text = await Task.detached(priority: .userInitiated) { () -> String? in
+                let req = VNRecognizeTextRequest()
+                req.recognitionLevel = .accurate
+                req.recognitionLanguages = ["ru-RU", "zh-Hans"]
+                let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+                try? handler.perform([req])
+                return (req.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+            }.value
+            if let text, !text.isEmpty {
+                extractedText = String(text.prefix(280))
+            } else {
+                errorText = ru ? "Текст не найден, введите вручную." : "未识别到文字，请手动输入。"
+            }
+        }
+    }
+
+    private func confirmTranslate() {
+        let clean = extractedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        translateTask?.cancel()
+        isTranslating = true
+        errorText = nil
+        let service = TranslationService(api: api)
+        translateTask = Task {
+            defer { isTranslating = false }
+            do {
+                let res = try await service.translateDetailed(clean, from: sourceLanguage)
+                guard !Task.isCancelled else { return }
+                switch res {
+                case .success(let t): translatedText = t.translation
+                case .failure(let diag): errorText = diag.label(ru: ru)
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                errorText = ru ? "Ошибка перевода." : "翻译失败，请手动重试。"
+            }
+        }
+    }
+}
+
+// MARK: - 2. alternatives (译文对照：直译 + 本地可解释规则意译，不另调模型)
+
+struct TranslationAlternativesView: View {
+    let ru: Bool
+    let api: APIClient
+
+    @State private var sourceLanguage: Language = .russian
+    @State private var inputText = "Принесите, пожалуйста, тёплый чай."
+    @State private var literalText = "请给我来一杯热茶。"
+    @State private var isTranslating = false
+    @State private var errorText: String?
+    @State private var translateTask: Task<Void, Never>?
+
+    private var comparison: AlternativeRewrite {
+        TranslationAlternativesEngine.generate(
+            source: inputText,
+            literal: literalText,
+            target: sourceLanguage.opposite
+        )
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Text(ru ? "Сравнение буквального и свободного перевода. Свободный вариант строится локальными объяснимыми правилами без вызова новой облачной модели." : "译文对照：直译可由现有翻译接口确认获取（或手动输入），意译栏由本地可解释规则生成语气与表达改写，不另行调用云端模型。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+
+                Picker(ru ? "Направление" : "方向", selection: $sourceLanguage) {
+                    Text(ru ? "Русский → Китайский" : "俄语 → 中文").tag(Language.russian)
+                    Text(ru ? "Китайский → Русский" : "中文 → 俄语").tag(Language.chinese)
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Section(ru ? "Исходный текст" : "原文（确认后再调用翻译）") {
+                TextField(ru ? "Введите фразу…" : "输入待对照的句子…", text: $inputText, axis: .vertical)
+                    .lineLimit(2...4)
+                Button {
+                    confirmLiteralTranslation()
+                } label: {
+                    if isTranslating { ProgressView() }
+                    else { Label(ru ? "Подтвердить и получить прямой перевод" : "确认原文并获取直译", systemImage: "arrow.left.arrow.right") }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(isTranslating || inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if let errorText { Text(errorText).font(.footnote).foregroundStyle(.orange) }
+            }
+
+            Section(ru ? "Две колонки: прямой и свободный перевод" : "直译 vs 意译对照") {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(ru ? "Прямой (буквальный)" : "直译栏")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.secondary)
+                            Text(comparison.literal.isEmpty ? "—" : comparison.literal)
+                                .font(.body)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(ru ? "Свободный (правила)" : "意译栏（本地规则）")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(Color("PangyiAccent"))
+                            Text(comparison.idiomatic.isEmpty ? "—" : comparison.idiomatic)
+                                .font(.body)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                        .background(Color("PangyiAccent").opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                    }
+
+                    ForEach(comparison.rules(ru: ru), id: \.self) { rule in
+                        Label(rule, systemImage: "info.circle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+        }
+        .navigationTitle(ru ? "Варианты перевода" : "译文对照")
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("screen.alternatives")
+        .onDisappear { translateTask?.cancel() }
+    }
+
+    private func confirmLiteralTranslation() {
+        let clean = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        translateTask?.cancel()
+        isTranslating = true
+        errorText = nil
+        let service = TranslationService(api: api)
+        translateTask = Task {
+            defer { isTranslating = false }
+            do {
+                let res = try await service.translateDetailed(clean, from: sourceLanguage)
+                guard !Task.isCancelled else { return }
+                switch res {
+                case .success(let t): literalText = t.translation
+                case .failure(let diag): errorText = diag.label(ru: ru)
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                errorText = ru ? "Не удалось перевести." : "翻译失败，请手动重试。"
+            }
+        }
+    }
+}
+
+// MARK: - 3. document (文档翻译：仅读用户当场选择的本地 TXT/MD/PDF，原文件不上传)
+
+struct DocumentTranslateView: View {
+    let ru: Bool
+    let api: APIClient
+
+    @State private var showingImporter = false
+    @State private var fileName = ""
+    @State private var chunks: [String] = []
+    @State private var selectedChunkIndex = 0
+    @State private var sourceLanguage: Language = .russian
+    @State private var translatedText: String?
+    @State private var isTranslating = false
+    @State private var errorText: String?
+    @State private var translateTask: Task<Void, Never>?
+
+    private var currentChunk: String {
+        guard chunks.indices.contains(selectedChunkIndex) else { return "" }
+        return chunks[selectedChunkIndex]
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Label {
+                    Text(ru ? "Файл (TXT, MD, PDF) читается только локально и не загружается. Вы выбираете фрагмент, проверяете текст и подтверждаете перевод." : "本机文档读取：支持当场选择本机 TXT、MD 或 PDF，原文件绝不上传；本机抽出文字并分段后，需您核对并点击确认才翻译。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } icon: {
+                    Image(systemName: "doc.text.fill")
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+
+                Button {
+                    showingImporter = true
+                } label: {
+                    Label(ru ? "Выбрать документ (TXT / MD / PDF)" : "选择本机文档（TXT / MD / PDF）", systemImage: "folder")
+                }
+
+                if !fileName.isEmpty {
+                    Text("\(ru ? "Файл:" : "当前文件：") \(fileName) · \(chunks.count) \(ru ? "фрагм." : "段")")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Picker(ru ? "Направление" : "翻译方向", selection: $sourceLanguage) {
+                    Text(ru ? "Русский → Китайский" : "俄语 → 中文").tag(Language.russian)
+                    Text(ru ? "Китайский → Русский" : "中文 → 俄语").tag(Language.chinese)
+                }
+                .pickerStyle(.segmented)
+            }
+
+            if !chunks.isEmpty {
+                Section(ru ? "Фрагмент \(selectedChunkIndex + 1)/\(chunks.count) — проверьте перед переводом" : "第 \(selectedChunkIndex + 1)/\(chunks.count) 段 · 核对文字后确认翻译") {
+                    Text(currentChunk).font(.body)
+                    HStack {
+                        Button {
+                            if selectedChunkIndex > 0 { selectedChunkIndex -= 1; translatedText = nil }
+                        } label: { Image(systemName: "chevron.left") }
+                        .disabled(selectedChunkIndex == 0)
+
+                        Spacer()
+
+                        Button {
+                            confirmTranslateChunk()
+                        } label: {
+                            if isTranslating { ProgressView() }
+                            else { Label(ru ? "Подтвердить и перевести" : "确认本段并翻译", systemImage: "checkmark.circle.fill") }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(isTranslating)
+
+                        Spacer()
+
+                        Button {
+                            if selectedChunkIndex + 1 < chunks.count { selectedChunkIndex += 1; translatedText = nil }
+                        } label: { Image(systemName: "chevron.right") }
+                        .disabled(selectedChunkIndex + 1 >= chunks.count)
+                    }
+                }
+            }
+
+            if let errorText {
+                Section { Text(errorText).font(.footnote).foregroundStyle(.orange) }
+            }
+
+            if let translatedText {
+                Section(ru ? "Перевод фрагмента" : "译文结果") {
+                    Text(translatedText).textSelection(.enabled)
+                }
+            }
+        }
+        .navigationTitle(ru ? "Перевод документов" : "文档翻译")
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("screen.document")
+        .fileImporter(
+            isPresented: $showingImporter,
+            allowedContentTypes: [.plainText, .pdf],
+            allowsMultipleSelection: false
+        ) { result in
+            handleImportedFile(result)
+        }
+        .onDisappear { translateTask?.cancel() }
+    }
+
+    private func handleImportedFile(_ result: Result<[URL], Error>) {
+        errorText = nil
+        translatedText = nil
+        guard case .success(let urls) = result, let url = urls.first else {
+            errorText = ru ? "Не удалось открыть выбранный файл." : "未能打开所选文件。"
+            return
+        }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+
+        fileName = url.lastPathComponent
+        let extracted: String
+        if url.pathExtension.lowercased() == "pdf" {
+            extracted = PDFDocument(url: url)?.string ?? ""
+        } else {
+            extracted = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        }
+        let split = DocumentTextChunker.splitForConfirmation(extracted)
+        if split.isEmpty {
+            chunks = []
+            errorText = ru ? "В документе не найден извлекаемый текст." : "未能从该文档中提取到可读文本。"
+        } else {
+            chunks = split
+            selectedChunkIndex = 0
+        }
+    }
+
+    private func confirmTranslateChunk() {
+        let clean = currentChunk.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        translateTask?.cancel()
+        isTranslating = true
+        errorText = nil
+        let service = TranslationService(api: api)
+        translateTask = Task {
+            defer { isTranslating = false }
+            do {
+                let res = try await service.translateDetailed(clean, from: sourceLanguage)
+                guard !Task.isCancelled else { return }
+                switch res {
+                case .success(let t): translatedText = t.translation
+                case .failure(let diag): errorText = diag.label(ru: ru)
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                errorText = ru ? "Ошибка перевода." : "翻译失败，请手动重试。"
+            }
+        }
+    }
+}
+
+// MARK: - 4. media (音视频转写翻译：用户自选短片段 <= 60s，本机离线转写，禁止网络识别)
+
+struct MediaTranslateView: View {
+    let ru: Bool
+    let api: APIClient
+
+    @State private var showingImporter = false
+    @State private var fileName = ""
+    @State private var sourceLanguage: Language = .russian
+    @State private var transcript = ""
+    @State private var translatedText: String?
+    @State private var isTranscribing = false
+    @State private var isTranslating = false
+    @State private var errorText: String?
+    @State private var translateTask: Task<Void, Never>?
+
+    var body: some View {
+        List {
+            Section {
+                Label {
+                    Text(ru ? "Ограничение: только выбранные вами короткие аудио/видео фрагменты до 60 сек. Распознавание строго на устройстве (requiresOnDeviceRecognition = true), файл не загружается." : "使用限制：仅支持您当场选择的 60 秒以内本机短音视频片段；采用系统本机离线转写（强制 requiresOnDeviceRecognition = true），原文件绝不上传。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } icon: {
+                    Image(systemName: "film.stack")
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+
+                Picker(ru ? "Язык дорожки" : "音轨语言", selection: $sourceLanguage) {
+                    Text(ru ? "Русский → Китайский" : "俄语 → 中文").tag(Language.russian)
+                    Text(ru ? "Китайский → Русский" : "中文 → 俄语").tag(Language.chinese)
+                }
+                .pickerStyle(.segmented)
+
+                Button {
+                    showingImporter = true
+                } label: {
+                    Label(ru ? "Выбрать короткий аудио/видео файл (≤60 с)" : "选择本机短音视频（≤60 秒）", systemImage: "waveform.and.magnifyingglass")
+                }
+
+                if !fileName.isEmpty {
+                    Text(fileName).font(.caption).foregroundStyle(.secondary)
+                }
+                if isTranscribing {
+                    HStack {
+                        ProgressView()
+                        Text(ru ? "Локальная расшифровка на устройстве…" : "正在本机离线转写…").font(.footnote)
+                    }
+                }
+                if let errorText {
+                    Text(errorText).font(.footnote).foregroundStyle(.orange)
+                }
+            }
+
+            Section(ru ? "Расшифрованный текст (проверьте перед переводом)" : "转写文本（核对后再确认翻译）") {
+                TextField(ru ? "Текст расшифровки появится здесь…" : "本机转写文字将显示在此…", text: $transcript, axis: .vertical)
+                    .lineLimit(3...6)
+                Button {
+                    confirmTranslateTranscript()
+                } label: {
+                    if isTranslating { ProgressView() }
+                    else { Label(ru ? "Подтвердить и перевести" : "确认转写文字并翻译", systemImage: "checkmark.circle.fill") }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(isTranslating || transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+
+            if let translatedText {
+                Section(ru ? "Перевод" : "翻译结果") {
+                    Text(translatedText).textSelection(.enabled)
+                }
+            }
+        }
+        .navigationTitle(ru ? "Аудио и видео перевод" : "音视频转写翻译")
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("screen.media")
+        .fileImporter(
+            isPresented: $showingImporter,
+            allowedContentTypes: [.audio, .movie],
+            allowsMultipleSelection: false
+        ) { result in
+            handleImportedMedia(result)
+        }
+        .onDisappear { translateTask?.cancel() }
+    }
+
+    private func handleImportedMedia(_ result: Result<[URL], Error>) {
+        errorText = nil
+        translatedText = nil
+        guard case .success(let urls) = result, let url = urls.first else {
+            errorText = ru ? "Не удалось выбрать медиафайл." : "未能读取所选音视频文件。"
+            return
+        }
+        fileName = url.lastPathComponent
+        isTranscribing = true
+
+        Task {
+            defer { isTranscribing = false }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+
+            let asset = AVURLAsset(url: url)
+            let durationCM = (try? await asset.load(.duration)) ?? .zero
+            let seconds = CMTimeGetSeconds(durationCM)
+            guard MediaDurationPolicy.isAllowed(durationSeconds: seconds) else {
+                errorText = ru
+                    ? "Файл превышает лимит 60 секунд или длительность не определена."
+                    : "该音视频超过 60 秒时长限制（或无法读取时长），请裁剪短片段后重试。"
+                return
+            }
+
+            let localeID = sourceLanguage == .russian ? "ru-RU" : "zh-Hans-CN"
+            guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: localeID)),
+                  recognizer.isAvailable,
+                  recognizer.supportsOnDeviceRecognition else {
+                errorText = ru
+                    ? "Локальное распознавание на устройстве недоступно; сетевое распознавание запрещено."
+                    : "本机离线语音识别当前不可用，已禁止改走网络识别。"
+                return
+            }
+
+            let req = SFSpeechURLRecognitionRequest(url: url)
+            req.requiresOnDeviceRecognition = true
+            req.shouldReportPartialResults = false
+
+            let text: String? = await withCheckedContinuation { cont in
+                var resumed = false
+                recognizer.recognitionTask(with: req) { res, err in
+                    guard !resumed else { return }
+                    if let res, res.isFinal {
+                        resumed = true
+                        cont.resume(returning: res.bestTranscription.formattedString)
+                    } else if err != nil {
+                        resumed = true
+                        cont.resume(returning: nil)
+                    }
+                }
+            }
+            if let text, !text.isEmpty {
+                transcript = String(text.prefix(280))
+            } else {
+                errorText = ru ? "Не удалось расшифровать фрагмент локально." : "本机离线转写未能识别到有效语音。"
+            }
+        }
+    }
+
+    private func confirmTranslateTranscript() {
+        let clean = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        translateTask?.cancel()
+        isTranslating = true
+        errorText = nil
+        let service = TranslationService(api: api)
+        translateTask = Task {
+            defer { isTranslating = false }
+            do {
+                let res = try await service.translateDetailed(clean, from: sourceLanguage)
+                guard !Task.isCancelled else { return }
+                switch res {
+                case .success(let t): translatedText = t.translation
+                case .failure(let diag): errorText = diag.label(ru: ru)
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                errorText = ru ? "Ошибка перевода." : "翻译失败，请手动重试。"
+            }
+        }
+    }
+}

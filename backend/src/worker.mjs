@@ -7,6 +7,10 @@ import morphology from "../data/morphology-course.json" with { type: "json" };
 import listening from "../data/listening-course.json" with { type: "json" };
 import reading from "../data/reading-articles.json" with { type: "json" };
 import speaking from "../data/speaking-course.json" with { type: "json" };
+import exams from "../data/exams-course.json" with { type: "json" };
+import lexicon from "../data/lexicon-extensions.json" with { type: "json" };
+import assist from "../data/assist-course.json" with { type: "json" };
+import resources from "../data/resources-samples.json" with { type: "json" };
 
 const MAX_BODY_BYTES = 8192;
 const MAX_QUERY_SCALARS = 120;
@@ -194,6 +198,22 @@ export async function handleRequest(request, env = {}) {
 
   if (url.pathname === "/v1/speaking") {
     return jsonResponse(200, speaking);
+  }
+
+  if (url.pathname === "/v1/exams") {
+    return jsonResponse(200, exams);
+  }
+
+  if (url.pathname === "/v1/lexicon") {
+    return jsonResponse(200, lexicon);
+  }
+
+  if (url.pathname === "/v1/assist") {
+    return jsonResponse(200, assist);
+  }
+
+  if (url.pathname === "/v1/resources") {
+    return jsonResponse(200, resources);
   }
 
   if (url.pathname === "/v1/reading/list") {

@@ -5,6 +5,7 @@ struct StudyHome: View {
     let store: StudyRepository
     let openTab: (String) -> Void
     @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
 
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.scenePhase) private var phase
@@ -14,12 +15,12 @@ struct StudyHome: View {
     private var ru: Bool { locale.language.languageCode?.identifier == "ru" }
     private var large: Bool { size.isAccessibilitySize }
     private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 6), count: large ? 1 : (ru || size > .xLarge ? 2 : 4))
+        Array(repeating: GridItem(.flexible(), spacing: 8), count: large ? 1 : (ru || size > .xLarge ? 2 : 4))
     }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 14) {
+            VStack(spacing: 16) {
                 header
                 challenge
                 practice
@@ -27,7 +28,8 @@ struct StudyHome: View {
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.top, 14)
+            .padding(.bottom, 24)
             .frame(maxWidth: 680)
             .frame(maxWidth: .infinity)
         }
@@ -38,7 +40,7 @@ struct StudyHome: View {
                 LinearGradient(colors: [Color(red: 0.16, green: 0.38, blue: 0.89),
                                         Color(red: 0, green: 0.60, blue: 0.64)],
                                startPoint: .leading, endPoint: .trailing)
-                    .overlay(LinearGradient(stops: [.init(color: .clear, location: 0.62),
+                    .overlay(LinearGradient(stops: [.init(color: .clear, location: 0.58),
                                                    .init(color: base, location: 1)],
                                             startPoint: .top, endPoint: .bottom))
                     .frame(height: large ? 840 : (ru || size > .xLarge ? 560 : 430))
@@ -64,9 +66,18 @@ struct StudyHome: View {
                     Spacer(minLength: 0)
                     Image(systemName: "arrow.right").font(.subheadline)
                 }
-                .foregroundStyle(Color(red: 0.22, green: 0.32, blue: 0.47))
+                .foregroundStyle(colorScheme == .dark ? Color.primary : Color(red: 0.22, green: 0.32, blue: 0.47))
                 .padding(.horizontal, 16).padding(.vertical, 13)
-                .background(.white.opacity(0.96), in: RoundedRectangle(cornerRadius: 17))
+                .background(
+                    colorScheme == .dark
+                        ? Color(uiColor: .secondarySystemGroupedBackground).opacity(0.95)
+                        : Color.white.opacity(0.96),
+                    in: RoundedRectangle(cornerRadius: 17)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 17)
+                        .stroke(Color.white.opacity(colorScheme == .dark ? 0.14 : 0), lineWidth: 1)
+                )
             }.accessibilityIdentifier("home.lookup")
 
             LazyVGrid(columns: columns, spacing: 16) {
@@ -76,7 +87,7 @@ struct StudyHome: View {
                 shortcut(.hub, "square.grid.2x2.fill", ru ? "Все разделы" : "全部功能", "learning.open")
             }
             .foregroundStyle(.white)
-        }.padding(.bottom, 3)
+        }.padding(.bottom, 4)
     }
 
     private func shortcut(_ route: LearningRoute, _ icon: String, _ title: String, _ id: String,
@@ -93,7 +104,7 @@ struct StudyHome: View {
                     .font(.system(size: color == nil ? 28 : 23, weight: .semibold))
                     .foregroundStyle(color ?? .white)
                     .frame(width: 46, height: color == nil ? 34 : 46)
-                    .background((color ?? .clear).opacity(0.13), in: RoundedRectangle(cornerRadius: 15))
+                    .background((color ?? .clear).opacity(colorScheme == .dark ? 0.22 : 0.13), in: RoundedRectangle(cornerRadius: 15))
                 Text(title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity).contentShape(Rectangle())
@@ -105,7 +116,8 @@ struct StudyHome: View {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 9) {
                     Text(ru ? "Контекст · Ударение и формы" : "语境训练  ·  重音与词形")
-                        .font(.caption.bold()).foregroundStyle(Color(red: 0.65, green: 0.23, blue: 0.08))
+                        .font(.caption.bold())
+                        .foregroundStyle(colorScheme == .dark ? Color(red: 1.0, green: 0.78, blue: 0.52) : Color(red: 0.65, green: 0.23, blue: 0.08))
                     Text(ru ? "Где ударение?" : "重音落在哪？")
                         .font(.title2.bold())
                     Text("замок").font(.system(.title3, design: .rounded, weight: .medium))
@@ -120,11 +132,20 @@ struct StudyHome: View {
                         .frame(maxWidth: 180).accessibilityHidden(true)
                 }
             }
-            .foregroundStyle(Color(red: 0.28, green: 0.15, blue: 0.12))
-            .background(LinearGradient(colors: [Color(red: 1, green: 0.96, blue: 0.85),
-                                                Color(red: 1, green: 0.81, blue: 0.54)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing),
-                        in: RoundedRectangle(cornerRadius: 23))
+            .foregroundStyle(colorScheme == .dark ? Color.white : Color(red: 0.28, green: 0.15, blue: 0.12))
+            .background(
+                LinearGradient(
+                    colors: colorScheme == .dark
+                        ? [Color(red: 0.34, green: 0.20, blue: 0.13), Color(red: 0.24, green: 0.15, blue: 0.11)]
+                        : [Color(red: 1, green: 0.96, blue: 0.85), Color(red: 1, green: 0.81, blue: 0.54)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ),
+                in: RoundedRectangle(cornerRadius: 23)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 23)
+                    .stroke(Color.orange.opacity(colorScheme == .dark ? 0.28 : 0), lineWidth: 1)
+            )
         }.accessibilityIdentifier("quick.stress")
     }
 
@@ -137,7 +158,7 @@ struct StudyHome: View {
                 shortcut(.feature("grammar"), "text.book.closed.fill", ru ? "Грамматика" : "学语法", "quick.grammar", color: .teal)
                 shortcut(.feature("stress"), "waveform", ru ? "Ударение" : "辨重音", "home.stress", color: .purple)
             }
-        }.homePanel()
+        }.homePanel(dark: colorScheme == .dark)
     }
 
     private var notebook: some View {
@@ -153,7 +174,7 @@ struct StudyHome: View {
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
-                }.padding(12).background(Color.indigo.opacity(0.09), in: RoundedRectangle(cornerRadius: 14))
+                }.padding(12).background(Color.indigo.opacity(colorScheme == .dark ? 0.20 : 0.09), in: RoundedRectangle(cornerRadius: 14))
             }.accessibilityIdentifier("home.wordbooks")
             let layout = large || ru ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
             layout {
@@ -164,7 +185,7 @@ struct StudyHome: View {
                     counter("calendar", ru ? "К повторению" : "待复习", due, .blue)
                 }
             }
-        }.homePanel()
+        }.homePanel(dark: colorScheme == .dark)
     }
 
     private func counter(_ icon: String, _ title: String, _ count: Int, _ tint: Color) -> some View {
@@ -173,14 +194,21 @@ struct StudyHome: View {
             Text(title).font(.subheadline)
             Spacer(minLength: 0)
             Text(String(count)).font(.headline.monospacedDigit())
-        }.padding(12).frame(minHeight: 48).background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+        }
+        .padding(12)
+        .frame(minHeight: 48)
+        .background(tint.opacity(colorScheme == .dark ? 0.18 : 0.10), in: RoundedRectangle(cornerRadius: 14))
     }
 }
 
 private extension View {
-    func homePanel() -> some View {
+    func homePanel(dark: Bool) -> some View {
         padding(16)
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
-            .shadow(color: .black.opacity(0.035), radius: 6, y: 3)
+            .overlay(
+                RoundedRectangle(cornerRadius: 22)
+                    .stroke(Color.primary.opacity(dark ? 0.12 : 0.04), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(dark ? 0.18 : 0.035), radius: 6, y: 3)
     }
 }

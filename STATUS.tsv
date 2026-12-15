@@ -1,0 +1,63 @@
+id	batch	title_zh	status	files	notes
+translate	基线	中俄互译	已实现但尚未测试	App/ServiceScreens.swift; Sources/PangyiCore/Translation.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+alternatives	F	译文对照	已实现但尚未测试	App/Media/MediaDocumentViews.swift; Sources/PangyiCore/MediaDocumentTools.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+camera	F	拍照翻译	已实现但尚未测试	App/Media/MediaDocumentViews.swift; Sources/PangyiCore/MediaDocumentTools.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+document	F	文档翻译	已实现但尚未测试	App/Media/MediaDocumentViews.swift; Sources/PangyiCore/MediaDocumentTools.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+media	F	音视频转写翻译	已实现但尚未测试	App/Media/MediaDocumentViews.swift; Sources/PangyiCore/MediaDocumentTools.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+interpret	D	语音对译	已实现但尚未测试	App/Speaking/SpeakingModuleViews.swift; Sources/PangyiCore/Translation.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+syntax	J	句子解析	已实现但尚未测试	App/Assist/AssistLanguageViews.swift; Sources/PangyiCore/AssistLanguageEngine.swift	本地规则/原创对照，页面标明不调用新云端模型；待 Xcode 验证
+writing	J	写作纠错	已实现但尚未测试	App/Assist/AssistLanguageViews.swift; Sources/PangyiCore/AssistLanguageEngine.swift	本地规则/原创对照，页面标明不调用新云端模型；待 Xcode 验证
+simultaneous	D	同声传译	已实现但尚未测试	App/Speaking/SpeakingModuleViews.swift; Sources/PangyiCore/SpeakingCourse.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+aiTranslate	J	AI 翻译	已实现但尚未测试	App/Assist/AssistLanguageViews.swift; Sources/PangyiCore/AssistLanguageEngine.swift	本地规则/原创对照，页面标明不调用新云端模型；待 Xcode 验证
+dictionary	基线	中俄词典	已实现但尚未测试	App/ServiceScreens.swift; Sources/PangyiCore/Dictionary.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+forms	基线	变格与变位	已实现但尚未测试	App/MorphologyCourseView.swift; Sources/PangyiCore/MorphologyCourse.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+roots	I	同根词	已实现但尚未测试	App/Dictionary/LexiconExtensionViews.swift; Sources/PangyiCore/LexiconExtensions.swift; backend/data/lexicon-extensions.json	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+context	I	语境辨义	已实现但尚未测试	App/Dictionary/LexiconExtensionViews.swift; Sources/PangyiCore/LexiconExtensions.swift; backend/data/lexicon-extensions.json	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+lookup	基线	快捷查词	已实现但尚未测试	App/ServiceScreens.swift; App/WordLookupSheet.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+accentMark	I	重音标注	已实现但尚未测试	App/Dictionary/LexiconExtensionViews.swift; Sources/PangyiCore/LexiconExtensions.swift; backend/data/lexicon-extensions.json	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+review	基线	今日复习	已实现但尚未测试	App/ReviewScreen.swift; Sources/PangyiCore/StudyStore.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+favorites	基线	我的收藏	已实现但尚未测试	App/ServiceScreens.swift; Sources/PangyiCore/StudyStore.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+alphabet	基线	俄语字母	已实现但尚未测试	App/AlphabetCourse.swift; Sources/PangyiCore/RussianAlphabet.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+stress	基线	重音练习	已实现但尚未测试	App/MorphologyCourseView.swift; Sources/PangyiCore/MorphologyCourse.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+grammar	基线	语法练习	已实现但尚未测试	App/GrammarCourseView.swift; Sources/PangyiCore/GrammarCourse.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+spelling	G	拼写练习	已实现但尚未测试	App/StudyLoop/StudyLoopViews.swift; Sources/PangyiCore/StudyLoopEngine.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+wordbooks	基线	我的词书	已实现但尚未测试	App/WordBookCourse.swift; Sources/PangyiCore/WordBook.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+plan	G	学习计划	已实现但尚未测试	App/StudyLoop/StudyLoopViews.swift; Sources/PangyiCore/StudyLoopEngine.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+drills	G	词汇精练	已实现但尚未测试	App/StudyLoop/StudyLoopViews.swift; Sources/PangyiCore/StudyLoopEngine.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+games	G	单词闯关	已实现但尚未测试	App/StudyLoop/StudyLoopViews.swift; Sources/PangyiCore/StudyLoopEngine.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+phonics	H	书写与拼读	已实现但尚未测试	App/Tools/AlphabetWritingViews.swift; Sources/PangyiCore/RussianToolsEngine.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+tutor	J	俄语问答	已实现但尚未测试	App/Assist/AssistLanguageViews.swift; Sources/PangyiCore/AssistLanguageEngine.swift; backend/data/assist-course.json	本地规则/原创对照，页面标明不调用新云端模型；待 Xcode 验证
+listenSample	B	逐句听读	已实现但尚未测试	App/Listening/ListeningModuleViews.swift; Sources/PangyiCore/ListeningCourse.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+playlist	B	循环听词	已实现但尚未测试	App/Listening/ListeningModuleViews.swift; Sources/PangyiCore/ListeningCourse.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+podcasts	K	电台与播客	已实现但尚未测试	App/Resources/ResourcesSampleViews.swift; Sources/PangyiCore/ResourcesSamples.swift; backend/data/resources-samples.json	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+dictation	B	单词与整句听写	已实现但尚未测试	App/Listening/ListeningModuleViews.swift; Sources/PangyiCore/ListeningCourse.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+pronunciation	D	跟读评分	已实现但尚未测试	App/Speaking/SpeakingModuleViews.swift; Sources/PangyiCore/SpeakingCourse.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+dialogue	J	AI 语伴	已实现但尚未测试	App/Assist/AssistLanguageViews.swift; Sources/PangyiCore/AssistLanguageEngine.swift; backend/data/assist-course.json	本地规则/原创对照，页面标明不调用新云端模型；待 Xcode 验证
+scenario	D	情景口语	已实现但尚未测试	App/Speaking/SpeakingModuleViews.swift; Sources/PangyiCore/SpeakingCourse.swift; backend/data/speaking-course.json	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+readingSample	C	阅读点词	已实现但尚未测试	App/Reading/ReadingModuleViews.swift; Sources/PangyiCore/ReadingCourse.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+articles	C	分级阅读	已实现但尚未测试	App/Reading/ReadingModuleViews.swift; Sources/PangyiCore/ReadingCourse.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+library	K	课本与有声书	已实现但尚未测试	App/Resources/ResourcesSampleViews.swift; Sources/PangyiCore/ResourcesSamples.swift; backend/data/resources-samples.json	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+videos	K	视频课程与影视	已实现但尚未测试	App/Resources/ResourcesSampleViews.swift; Sources/PangyiCore/ResourcesSamples.swift; backend/data/resources-samples.json	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+notes	C	阅读笔记	已实现但尚未测试	App/Reading/ReadingModuleViews.swift; Sources/PangyiCore/ReadingCourse.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+mock	E	模拟考试	已实现但尚未测试	App/Exams/ExamsModuleViews.swift; Sources/PangyiCore/ExamsCourse.swift; backend/data/exams-course.json	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+pastPapers	E	历年试题	已实现但尚未测试	App/Exams/ExamsModuleViews.swift; Sources/PangyiCore/ExamsCourse.swift; backend/data/exams-course.json	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+topics	E	语法专项	已实现但尚未测试	App/Exams/ExamsModuleViews.swift; Sources/PangyiCore/ExamsCourse.swift; backend/data/exams-course.json	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+mistakes	E	错题回练	已实现但尚未测试	App/Exams/ExamsModuleViews.swift; Sources/PangyiCore/ExamsCourse.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+scanQuestion	E	拍照搜题	已实现但尚未测试	App/Exams/ExamsModuleViews.swift; Sources/PangyiCore/ExamsCourse.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+typing	H	俄语打字	已实现但尚未测试	App/Tools/AlphabetWritingViews.swift; Sources/PangyiCore/RussianToolsEngine.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+cursive	H	手写体预览	已实现但尚未测试	App/Tools/AlphabetWritingViews.swift; Sources/PangyiCore/RussianToolsEngine.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+names	H	姓名音译	已实现但尚未测试	App/Tools/AlphabetWritingViews.swift; Sources/PangyiCore/RussianToolsEngine.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+dialects	H	方言地图	已实现但尚未测试	App/Tools/AlphabetWritingViews.swift; Sources/PangyiCore/RussianToolsEngine.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+widgets	L	主题与小组件	已实现但尚未测试	App/Records/StudyRecordsViews.swift; Sources/PangyiCore/StudyRecordsEngine.swift	App 内小组件预览与数据出口已实现，系统 Widget Extension 尚未接入；待 Xcode 验证
+statistics	L	学习统计	已实现但尚未测试	App/Records/StudyRecordsViews.swift; Sources/PangyiCore/StudyRecordsEngine.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+mixedSpeech	B	中俄混合朗读	已实现但尚未测试	App/Listening/ListeningModuleViews.swift; Sources/PangyiCore/ListeningCourse.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+knowledge	基线	搜知识点	已实现但尚未测试	App/GrammarCourseView.swift; Sources/PangyiCore/GrammarCourse.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+ranking	M	学习排行	已实现但尚未测试	App/Community/LocalCommunityViews.swift; Sources/PangyiCore/LocalCommunityModels.swift	本机演示，页面标明「未连接服务器，数据不出这台手机」；待 Xcode 验证
+sync	M	多端进度同步	已实现但尚未测试	App/Community/LocalCommunityViews.swift; Sources/PangyiCore/LocalCommunityModels.swift	本机演示，页面标明「未连接服务器，数据不出这台手机」；待 Xcode 验证
+transcription	H	音标与音节	已实现但尚未测试	App/Tools/AlphabetWritingViews.swift; Sources/PangyiCore/RussianToolsEngine.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+slavic	J	斯拉夫语互译	已实现但尚未测试	App/Assist/AssistLanguageViews.swift; Sources/PangyiCore/AssistLanguageEngine.swift; backend/data/assist-course.json	本地规则/原创对照，页面标明不调用新云端模型；待 Xcode 验证
+news	C	时事阅读	已实现但尚未测试	App/Reading/ReadingModuleViews.swift; Sources/PangyiCore/ReadingCourse.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+filmWords	K	影视原声背词	已实现但尚未测试	App/Resources/ResourcesSampleViews.swift; Sources/PangyiCore/ResourcesSamples.swift; backend/data/resources-samples.json	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+checkIn	L	学习打卡	已实现但尚未测试	App/Records/StudyRecordsViews.swift; Sources/PangyiCore/StudyRecordsEngine.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+rewards	L	任务与奖励	已实现但尚未测试	App/Records/StudyRecordsViews.swift; Sources/PangyiCore/StudyRecordsEngine.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
+teams	M	组队学习	已实现但尚未测试	App/Community/LocalCommunityViews.swift; Sources/PangyiCore/LocalCommunityModels.swift	本机演示，页面标明「未连接服务器，数据不出这台手机」；待 Xcode 验证

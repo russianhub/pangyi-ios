@@ -1,0 +1,513 @@
+import PangyiCore
+import SwiftUI
+
+@MainActor
+final class AssistSession: ObservableObject {
+    @Published private(set) var dataset: AssistCourseDataset?
+    @Published private(set) var isLoading = false
+    @Published var errorMessage: String?
+
+    func load(api: APIClient, ru: Bool) async {
+        if dataset != nil || isLoading { return }
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            dataset = try await api.assist()
+            errorMessage = nil
+        } catch {
+            errorMessage = ru ? "Не удалось загрузить учебные материалы." : "暂时无法加载辅助表达语料。"
+        }
+    }
+}
+
+private struct CloudModelNoticeBanner: View {
+    let text: String
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "cpu")
+                .foregroundStyle(.secondary)
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+struct AITranslateAssistView: View {
+    let ru: Bool
+    let api: APIClient
+
+    @State private var inputText = "Я каждый день изучаю русский язык в библиотеке."
+    @State private var direction: TranslationDirection = .ruToZh
+    @State private var confirmedText = ""
+    @State private var translatedResult = ""
+    @State private var isTranslating = false
+    @State private var errorText: String?
+
+    private var hints: [SyntaxTokenAnalysis] {
+        direction == .ruToZh ? RussianSyntaxAnalyzer.analyze(inputText) : []
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                CloudModelNoticeBanner(
+                    text: ru
+                        ? "Новые облачные модели не вызываются. Используется существующий лимит перевода после подтверждения."
+                        : "当前不调用新的云端模型。翻译复用现有接口（每日 300 次额度），需确认文本后再发送，失败不自动重发。"
+                )
+
+                Picker(ru ? "Направление" : "翻译方向", selection: $direction) {
+                    Text(ru ? "Рус → Кит" : "俄 → 中").tag(TranslationDirection.ruToZh)
+                    Text(ru ? "Кит → Рус" : "中 → 俄").tag(TranslationDirection.zhToRu)
+                }
+                .pickerStyle(.segmented)
+
+                TextEditor(text: $inputText)
+                    .frame(minHeight: 96)
+                    .padding(8)
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
+
+                Button {
+                    confirmedText = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    Task { await runTranslate() }
+                } label: {
+                    Label(ru ? "Подтвердить текст и перевести" : "确认以上文本并调用翻译", systemImage: "checkmark.circle.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(isTranslating || inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                if isTranslating {
+                    ProgressView(ru ? "Перевод..." : "翻译中…")
+                }
+
+                if let errorText {
+                    Text(errorText).font(.footnote).foregroundStyle(.red)
+                }
+
+                if !translatedResult.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(ru ? "Результат перевода" : "译文结果")
+                            .font(.headline)
+                        Text(translatedResult)
+                            .textSelection(.enabled)
+                        if !confirmedText.isEmpty {
+                            Text(ru ? "Подтверждённый оригинал: \(confirmedText)" : "已确认原文：\(confirmedText)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                }
+
+                if !hints.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(ru ? "Локальный разбор структуры" : "本地句法提示（零云端消耗）")
+                            .font(.headline)
+                        ForEach(hints.prefix(8)) { item in
+                            HStack(alignment: .top) {
+                                Text(item.token).bold().frame(width: 96, alignment: .leading)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.roleZh).font(.subheadline.weight(.medium))
+                                    Text(item.detailZh).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                    .padding()
+                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                }
+            }
+            .padding()
+        }
+        .navigationTitle(ru ? "Умный перевод" : "辅助翻译")
+        .accessibilityIdentifier("screen.aiTranslate")
+    }
+
+    private func runTranslate() async {
+        guard !confirmedText.isEmpty else { return }
+        isTranslating = true
+        errorText = nil
+        defer { isTranslating = false }
+        do {
+            let service = TranslationService(api: api)
+            translatedResult = try await service.translate(confirmedText, direction: direction)
+        } catch {
+            errorText = ru ? "Ошибка перевода. Повторная отправка не выполняется автоматически." : "翻译失败，未自动重发，请稍后手动重试。"
+        }
+    }
+}
+
+struct SyntaxAnalysisView: View {
+    let ru: Bool
+    let api: APIClient
+
+    @State private var inputText = "Студент пишет письмо другу в библиотеке."
+    @State private var translation = ""
+    @State private var isTranslating = false
+    @State private var errorText: String?
+
+    private var tokens: [SyntaxTokenAnalysis] {
+        RussianSyntaxAnalyzer.analyze(inputText)
+    }
+
+    var body: some View {
+        List {
+            Section {
+                CloudModelNoticeBanner(
+                    text: ru
+                        ? "Локальный разбор по правилам. Новые облачные модели не вызываются."
+                        : "本页使用本地规则做俄语句法成分提示，当前不调用新的云端模型。"
+                )
+                TextEditor(text: $inputText)
+                    .frame(minHeight: 72)
+                Button {
+                    Task { await confirmAndTranslate() }
+                } label: {
+                    Label(ru ? "Подтвердить и перевести фразу" : "确认句子并调用现有翻译", systemImage: "character.book.closed")
+                }
+                .disabled(isTranslating || inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if !translation.isEmpty {
+                    Text(translation).font(.subheadline).foregroundStyle(.primary)
+                }
+                if let errorText {
+                    Text(errorText).font(.caption).foregroundStyle(.red)
+                }
+            }
+
+            Section(ru ? "Разбор по словам" : "逐词本地解析") {
+                ForEach(tokens) { item in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(item.token).font(.headline)
+                            Spacer()
+                            Text(item.roleZh).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Text(item.detailZh).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+        }
+        .navigationTitle(ru ? "Разбор предложения" : "句子解析")
+        .accessibilityIdentifier("screen.syntax")
+    }
+
+    private func confirmAndTranslate() async {
+        let clean = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        isTranslating = true
+        errorText = nil
+        defer { isTranslating = false }
+        do {
+            let service = TranslationService(api: api)
+            translation = try await service.translate(clean, direction: .ruToZh)
+        } catch {
+            errorText = ru ? "Не удалось перевести." : "翻译失败，未自动重发。"
+        }
+    }
+}
+
+struct WritingCorrectionView: View {
+    let ru: Bool
+    let api: APIClient
+
+    @State private var draft = "сегодня я пишу письмо в шкoле и жыву в общежитии"
+    @State private var translation = ""
+    @State private var isTranslating = false
+    @State private var errorText: String?
+
+    private var issues: [WritingIssue] {
+        RussianWritingChecker.check(draft)
+    }
+
+    var body: some View {
+        List {
+            Section {
+                CloudModelNoticeBanner(
+                    text: ru
+                        ? "Проверка орфографии и пунктуации работает локально. Новые облачные модели не вызываются."
+                        : "写作纠错由本地正字法与标点规则完成，当前不调用新的云端模型。"
+                )
+                TextEditor(text: $draft)
+                    .frame(minHeight: 88)
+                Button {
+                    Task { await translateDraft() }
+                } label: {
+                    Label(ru ? "Подтвердить текст и перевести" : "确认草稿并核对译文", systemImage: "checkmark.seal")
+                }
+                .disabled(isTranslating || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if !translation.isEmpty {
+                    Text(translation).font(.subheadline)
+                }
+                if let errorText {
+                    Text(errorText).font(.caption).foregroundStyle(.red)
+                }
+            }
+
+            Section(ru ? "Найденные замечания" : "本地规则检查结果") {
+                if issues.isEmpty {
+                    Label(ru ? "Явных ошибок по локальным правилам не найдено." : "未发现明显的基础拼写或格式问题。", systemImage: "checkmark.circle")
+                        .foregroundStyle(.green)
+                } else {
+                    ForEach(issues) { issue in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(issue.severity)
+                                    .font(.caption2.bold())
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(.orange.opacity(0.2), in: Capsule())
+                                Text(issue.titleZh).font(.subheadline.weight(.semibold))
+                            }
+                            Text(issue.suggestionZh).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
+        }
+        .navigationTitle(ru ? "Проверка письма" : "写作纠错")
+        .accessibilityIdentifier("screen.writing")
+    }
+
+    private func translateDraft() async {
+        let clean = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        isTranslating = true
+        errorText = nil
+        defer { isTranslating = false }
+        do {
+            let service = TranslationService(api: api)
+            translation = try await service.translate(clean, direction: .ruToZh)
+        } catch {
+            errorText = ru ? "Не удалось перевести." : "翻译失败，未自动重发。"
+        }
+    }
+}
+
+struct GrammarTutorView: View {
+    let ru: Bool
+    let api: APIClient
+    @ObservedObject var session: AssistSession
+
+    @State private var query = ""
+    @StateObject private var speech = BilingualSpeechEngine()
+
+    private var filteredQA: [TutorQAItem] {
+        LocalTutorMatcher.search(query: query, items: session.dataset?.tutorQA ?? [])
+    }
+
+    var body: some View {
+        List {
+            Section {
+                CloudModelNoticeBanner(
+                    text: session.dataset?.cloudModelNotice ?? "当前不调用新的云端模型，问答内容来自本地规则与内置语法知识。"
+                )
+            }
+            if session.isLoading && session.dataset == nil {
+                ProgressView()
+            } else if let error = session.errorMessage, session.dataset == nil {
+                Text(error).foregroundStyle(.secondary)
+            } else {
+                Section(ru ? "Частые вопросы (оригинальные примеры)" : "语法问答（旁译原创示例）") {
+                    if filteredQA.isEmpty {
+                        Text(ru ? "Ничего не найдено. Попробуйте ключевые слова: падеж, вид, ударение." : "未匹配到相关条目，可尝试搜索：六格、体、重音、运动动词。")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(filteredQA) { item in
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(item.questionZh).font(.headline)
+                                Text(item.answerZh).font(.subheadline).foregroundStyle(.secondary)
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(item.exampleRu).font(.subheadline.weight(.medium))
+                                        Text(item.exampleZh).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Button {
+                                        _ = speech.speakRussian(item.exampleRu, lineID: item.id, rate: 0.45, ru: ru)
+                                    } label: {
+                                        Image(systemName: "speaker.wave.2.fill")
+                                    }
+                                    .buttonStyle(.borderless)
+                                }
+                                .padding(.top, 2)
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
+                }
+            }
+        }
+        .searchable(text: $query, prompt: ru ? "Поиск по грамматике" : "搜索语法问题（如：六格、完成体）")
+        .navigationTitle(ru ? "Вопросы и ответы" : "语法问答")
+        .accessibilityIdentifier("screen.tutor")
+        .task { await session.load(api: api, ru: ru) }
+        .onDisappear { speech.stop() }
+    }
+}
+
+struct DialoguePartnerView: View {
+    let ru: Bool
+    let api: APIClient
+    @ObservedObject var session: AssistSession
+
+    @State private var selectedIndex = 0
+    @State private var userReply = ""
+    @State private var showFollowUp = false
+    @StateObject private var speech = BilingualSpeechEngine()
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                CloudModelNoticeBanner(
+                    text: ru
+                        ? "Диалог работает по локальным сценариям. Новые облачные модели не вызываются."
+                        : "当前不调用新的云端模型，语伴练习由本地情景规则与原创范例驱动。"
+                )
+
+                if let prompts = session.dataset?.dialoguePrompts, !prompts.isEmpty {
+                    let current = prompts[min(selectedIndex, prompts.count - 1)]
+                    Picker(ru ? "Тема" : "场景", selection: $selectedIndex) {
+                        ForEach(prompts.indices, id: \.self) { idx in
+                            Text(prompts[idx].topicZh).tag(idx)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .onChange(of: selectedIndex) { _, _ in
+                        userReply = ""
+                        showFollowUp = false
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text(ru ? "Собеседник" : "对方说").font(.caption.bold()).foregroundStyle(.secondary)
+                            Spacer()
+                            Button {
+                                _ = speech.speakRussian(current.partnerRu, lineID: current.id + "-p", rate: 0.45, ru: ru)
+                            } label: {
+                                Label(ru ? "Слушать" : "朗读", systemImage: "speaker.wave.2.fill").font(.caption)
+                            }
+                        }
+                        Text(current.partnerRu).font(.headline)
+                        Text(current.partnerZh).font(.subheadline).foregroundStyle(.secondary)
+                        Text(current.hintZh).font(.caption).foregroundStyle(.teal)
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+
+                    TextField(ru ? "Введите ваш ответ по-русски" : "输入你的俄语回复", text: $userReply)
+                        .textFieldStyle(.roundedBorder)
+
+                    HStack {
+                        Button(ru ? "Подставить пример" : "填入参考回复") {
+                            userReply = current.sampleReplyRu
+                        }
+                        .buttonStyle(.bordered)
+
+                        Button(ru ? "Ответить" : "提交回复") {
+                            showFollowUp = true
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(userReply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+
+                    if showFollowUp {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(ru ? "Ответ собеседника" : "情景回应").font(.caption.bold()).foregroundStyle(.secondary)
+                            Text(current.followUpRu).font(.headline)
+                            Text(current.followUpZh).font(.subheadline).foregroundStyle(.secondary)
+                            Divider()
+                            Text(ru ? "Образец: \(current.sampleReplyRu)" : "参考表达：\(current.sampleReplyRu)")
+                                .font(.footnote)
+                            Text(current.sampleReplyZh).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .padding()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.green.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                    }
+                } else if session.isLoading {
+                    ProgressView()
+                } else if let error = session.errorMessage {
+                    Text(error).foregroundStyle(.secondary)
+                }
+            }
+            .padding()
+        }
+        .navigationTitle(ru ? "Речевой партнёр" : "语伴对话")
+        .accessibilityIdentifier("screen.dialogue")
+        .task { await session.load(api: api, ru: ru) }
+        .onDisappear { speech.stop() }
+    }
+}
+
+struct SlavicComparisonView: View {
+    let ru: Bool
+    let api: APIClient
+    @ObservedObject var session: AssistSession
+    @StateObject private var speech = BilingualSpeechEngine()
+
+    var body: some View {
+        List {
+            Section {
+                CloudModelNoticeBanner(
+                    text: ru
+                        ? "Оригинальные примеры Pangyi. Внешние переводчики не подключаются."
+                        : "旁译原创示例 · 仅展示内置斯拉夫语对照短句，不接入外部翻译器，不调用新的云端模型。"
+                )
+            }
+            if let phrases = session.dataset?.slavicPhrases {
+                ForEach(phrases) { item in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text(item.category)
+                                .font(.caption2.bold())
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(.blue.opacity(0.15), in: Capsule())
+                            Text(item.zh).font(.headline)
+                            Spacer()
+                            Button {
+                                _ = speech.speakRussian(item.ru, lineID: item.id, rate: 0.45, ru: ru)
+                            } label: {
+                                Image(systemName: "speaker.wave.2.fill")
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                        slavicRow("俄语 (RU)", item.ru)
+                        slavicRow("波兰语 (PL)", item.pl)
+                        slavicRow("捷克语 (CS)", item.cs)
+                        slavicRow("塞尔维亚语 (SR)", item.sr)
+                        slavicRow("保加利亚语 (BG)", item.bg)
+                        Text(item.noteZh).font(.caption).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+                }
+            } else if session.isLoading {
+                ProgressView()
+            } else if let error = session.errorMessage {
+                Text(error).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle(ru ? "Славянские языки" : "斯拉夫语对照")
+        .accessibilityIdentifier("screen.slavic")
+        .task { await session.load(api: api, ru: ru) }
+        .onDisappear { speech.stop() }
+    }
+
+    private func slavicRow(_ lang: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Text(lang).font(.caption).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
+            Text(text).font(.subheadline)
+        }
+    }
+}

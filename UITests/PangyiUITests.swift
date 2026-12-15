@@ -337,4 +337,122 @@ final class PangyiUITests: XCTestCase {
             app.navigationBars.buttons.firstMatch.tap()
         }
     }
+
+    @MainActor
+    func testExamFiveEntriesOpen() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_TEST_EXAMS"] = "1"
+        app.launch()
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+        for id in ["mock", "pastPapers", "topics", "mistakes", "scanQuestion"] {
+            let btn = app.buttons["feature." + id].firstMatch
+            for _ in 0..<10 { if btn.waitForExistence(timeout: 1) && btn.isHittable { break }; app.swipeUp() }
+            XCTAssertTrue(btn.exists)
+            btn.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["screen." + id].waitForExistence(timeout: 8))
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
+    @MainActor
+    func testMediaAndDocumentFourEntriesOpen() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launch()
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+        for id in ["camera", "alternatives", "document", "media"] {
+            let btn = app.buttons["feature." + id].firstMatch
+            for _ in 0..<10 { if btn.waitForExistence(timeout: 1) && btn.isHittable { break }; app.swipeUp() }
+            XCTAssertTrue(btn.exists)
+            btn.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["screen." + id].waitForExistence(timeout: 8))
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
+    @MainActor
+    func testStudyLoopFourEntriesOpen() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launch()
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+        for id in ["plan", "drills", "games", "spelling"] {
+            let btn = app.buttons["feature." + id].firstMatch
+            for _ in 0..<10 { if btn.waitForExistence(timeout: 1) && btn.isHittable { break }; app.swipeUp() }
+            XCTAssertTrue(btn.exists)
+            btn.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["screen." + id].waitForExistence(timeout: 8))
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
+    @MainActor
+    func testAlphabetToolsSixEntriesOpen() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launch()
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+        for id in ["phonics", "typing", "cursive", "names", "dialects", "transcription"] {
+            let btn = app.buttons["feature." + id].firstMatch
+            for _ in 0..<12 { if btn.waitForExistence(timeout: 1) && btn.isHittable { break }; app.swipeUp() }
+            XCTAssertTrue(btn.exists)
+            btn.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["screen." + id].waitForExistence(timeout: 8))
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
+    func testLexiconExtensionEntriesOpen() {
+        let app = launchApp()
+        for id in ["roots", "context", "accentMark"] {
+            openLearningFeature(app, id: id)
+            XCTAssertTrue(app.descendants(matching: .any)["screen.\(id)"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+    }
+
+    func testAssistEntriesOpen() {
+        let app = launchApp()
+        for id in ["aiTranslate", "syntax", "writing", "tutor", "dialogue", "slavic"] {
+            openLearningFeature(app, id: id)
+            XCTAssertTrue(app.descendants(matching: .any)["screen.\(id)"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+    }
+
+    func testResourcesEntriesOpen() {
+        let app = launchApp()
+        for id in ["library", "videos", "filmWords", "podcasts"] {
+            openLearningFeature(app, id: id)
+            XCTAssertTrue(app.descendants(matching: .any)["screen.\(id)"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+    }
+
+    func testRecordsEntriesOpen() {
+        let app = launchApp()
+        for id in ["statistics", "checkIn", "rewards", "widgets"] {
+            openLearningFeature(app, id: id)
+            XCTAssertTrue(app.descendants(matching: .any)["screen.\(id)"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+    }
+
+    func testCommunityEntriesOpen() {
+        let app = launchApp()
+        for id in ["sync", "ranking", "teams"] {
+            openLearningFeature(app, id: id)
+            XCTAssertTrue(app.descendants(matching: .any)["screen.\(id)"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+    }
 }
