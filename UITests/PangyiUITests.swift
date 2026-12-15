@@ -14,6 +14,7 @@ final class PangyiUITests: XCTestCase {
 
         let start = app.buttons["morphology.start"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 10))
+        if !start.isHittable { app.swipeUp() }
         let practiceShot = XCTAttachment(screenshot: app.screenshot())
         practiceShot.name = "MorphologyPractice"
         practiceShot.lifetime = .keepAlways

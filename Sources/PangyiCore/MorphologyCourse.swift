@@ -244,8 +244,7 @@ public enum MorphologyCourseError: Error, LocalizedError, Equatable, Sendable {
 }
 
 public struct MorphologyCourse: Codable, Sendable, Equatable {
-    public static let acuteAccent: Character = "\u{0301}"
-    public static let acuteAccentScalar: String = "\u{0301}"
+    private static let acuteAccentScalar: Unicode.Scalar = "\u{0301}"
     private static let russianVowels: Set<Character> = Set("аеёиоуыэюяАЕЁИОУЫЭЮЯ")
 
     public let version: Int
@@ -397,7 +396,7 @@ public struct MorphologyCourse: Codable, Sendable, Equatable {
             guard question.options.indices.contains(question.answerIndex) else {
                 throw MorphologyCourseError.invalidQuestion(id: question.id, reason: "answerIndex out of bounds")
             }
-            if question.kind == .stress, question.context.contains(Self.acuteAccentScalar) {
+            if question.kind == .stress, question.context.unicodeScalars.contains(Self.acuteAccentScalar) {
                 throw MorphologyCourseError.leakedStressInContext(questionID: question.id)
             }
         }
@@ -439,7 +438,7 @@ public struct MorphologyCourse: Codable, Sendable, Equatable {
                 count + (russianVowels.contains(ch) ? 1 : 0)
             }
             if vowelCount >= 2 {
-                let hasAcute = token.contains(acuteAccentScalar)
+                let hasAcute = token.unicodeScalars.contains(acuteAccentScalar)
                 let hasYo = stripped.contains("ё") || stripped.contains("Ё")
                 if !hasAcute && !hasYo {
                     return false

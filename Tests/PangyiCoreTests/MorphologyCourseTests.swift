@@ -177,6 +177,7 @@ final class MorphologyCourseTests: XCTestCase {
             let matches = course.searchParadigms(query: query)
             let zamokMatches = matches.filter { $0.lemma == "замок" }
             XCTAssertEqual(zamokMatches.count, 2, "Expected both замок paradigms for query '\(query)'")
+            guard zamokMatches.count == 2 else { continue }
             XCTAssertNotEqual(zamokMatches[0].id, zamokMatches[1].id)
             XCTAssertNotEqual(zamokMatches[0].meaningZh, zamokMatches[1].meaningZh)
         }
