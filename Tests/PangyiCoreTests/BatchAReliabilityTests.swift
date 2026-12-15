@@ -34,7 +34,7 @@ final class BatchAReliabilityTests: XCTestCase {
     func testMinimizeContextExtractsSingleContainingSentence() {
         let paragraph = "Вчера был дождь. Мы увидели старый замок на горе! Потом мы вернулись домой."
         let minimized = DictionaryService.minimizeContext(paragraph, around: "замок")
-        XCTAssertEqual(minimized, "Мы увидели старый замок на горе")
+        XCTAssertEqual(minimized, "Мы увидели старый замок на горе!")
 
         let bounded = DictionaryService.minimizeContext(String(repeating: "а", count: 700), around: "а", maxScalars: 500)
         XCTAssertEqual(bounded?.unicodeScalars.count, 500)

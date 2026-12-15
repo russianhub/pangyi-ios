@@ -87,10 +87,7 @@ public struct DictionaryService: Sendable {
         let cleanWord = RussianTextProcessor.foldYoToYe(
             RussianTextProcessor.normalizeRussianWord(word)
         )
-        let sentences = raw
-            .split(whereSeparator: { ".!?\n;".contains($0) })
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
+        let sentences = sentenceSpans(in: raw)
 
         let chosen: String
         if !cleanWord.isEmpty,
@@ -104,6 +101,23 @@ public struct DictionaryService: Sendable {
             chosen = sentences.first ?? raw
         }
         return String(chosen.unicodeScalars.prefix(max(1, maxScalars)))
+    }
+
+    /// Keeps the closing punctuation so a one-sentence lookup still forwards the original sentence.
+    private static func sentenceSpans(in text: String) -> [String] {
+        var sentences: [String] = []
+        var current = ""
+        for character in text {
+            current.append(character)
+            if ".!?\n;".contains(character) {
+                let piece = current.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !piece.isEmpty { sentences.append(piece) }
+                current = ""
+            }
+        }
+        let tail = current.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !tail.isEmpty { sentences.append(tail) }
+        return sentences
     }
 
     public func lookup(_ query: String, context: String? = nil) async throws -> [Lexeme] {
