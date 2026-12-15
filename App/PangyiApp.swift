@@ -22,7 +22,10 @@ struct PangyiApp: App {
                 ProcessInfo.processInfo.environment["PANGYI_TEST_LISTENING"] == "1" ||
                 ProcessInfo.processInfo.environment["PANGYI_TEST_READING"] == "1" ||
                 ProcessInfo.processInfo.environment["PANGYI_TEST_SPEAKING"] == "1" ||
-                ProcessInfo.processInfo.environment["PANGYI_TEST_EXAMS"] == "1" {
+                ProcessInfo.processInfo.environment["PANGYI_TEST_EXAMS"] == "1" ||
+                ProcessInfo.processInfo.environment["PANGYI_TEST_LEXICON"] == "1" ||
+                ProcessInfo.processInfo.environment["PANGYI_TEST_ASSIST"] == "1" ||
+                ProcessInfo.processInfo.environment["PANGYI_TEST_RESOURCES"] == "1" {
                 let config = URLSessionConfiguration.ephemeral
                 config.protocolClasses = [CourseFixture.self]
                 return APIClient(baseURL: URL(string: "https://fixture.invalid"),
@@ -40,7 +43,9 @@ struct PangyiApp: App {
             }
             return url
         }) ?? PangyiApp.defaultAPIBaseURL
-        return APIClient(baseURL: resolved)
+        let config = URLSessionConfiguration.default
+        config.protocolClasses = [OfflineCourseFallbackProtocol.self] + (config.protocolClasses ?? [])
+        return APIClient(baseURL: resolved, session: URLSession(configuration: config))
     }()
     private let studyRepository: StudyRepository = {
         #if DEBUG
@@ -320,5 +325,141 @@ private struct ServiceCheck: View {
         case .unexpectedHTTP(let code): Text(verbatim: "HTTP \(code)") + Text(" · ") + Text("check.unexpected")
         case .unavailable: Text("service.unavailable")
         }
+    }
+}
+
+
+private enum OfflineCourseBundle {
+    static let staticPaths: Set<String> = [
+        "/v1/alphabet", "/v1/wordbooks", "/v1/grammar", "/v1/morphology",
+        "/v1/listening", "/v1/speaking", "/v1/exams", "/v1/lexicon",
+        "/v1/assist", "/v1/resources"
+    ]
+
+    static func canServe(path: String) -> Bool {
+        staticPaths.contains(path) || path == "/v1/reading/list" || path == "/v1/reading/article" || path == "/v1/reading/news"
+    }
+
+    static func data(for url: URL, requestBody: Data?) -> Data? {
+        if staticPaths.contains(url.path),
+           let file = Bundle.main.url(forResource: url.lastPathComponent, withExtension: "json"),
+           let data = try? Data(contentsOf: file) {
+            return data
+        }
+        if url.path.hasPrefix("/v1/reading/"),
+           let file = Bundle.main.url(forResource: "reading-articles", withExtension: "json"),
+           let raw = try? Data(contentsOf: file),
+           let json = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] {
+            let out: [String: Any]?
+            if url.path == "/v1/reading/news" {
+                out = ["version": 1, "language": "ru", "items": json["newsItems"] ?? []]
+            } else if url.path == "/v1/reading/list",
+                      let sample = json["sampleArticle"] as? [String: Any],
+                      let articles = json["articles"] as? [[String: Any]] {
+                let summarize: ([String: Any]) -> [String: Any] = { item in
+                    let paragraphs = (item["paragraphs"] as? [[String: Any]]) ?? []
+                    let sentenceCount = paragraphs.reduce(0) { $0 + (((($1["sentences"] as? [[String: Any]]) ?? []).count)) }
+                    return [
+                        "id": item["id"] ?? "",
+                        "version": item["version"] ?? 1,
+                        "level": item["level"] ?? "A1",
+                        "topicRu": item["topicRu"] ?? "",
+                        "topicZh": item["topicZh"] ?? "",
+                        "titleRu": item["titleRu"] ?? "",
+                        "titleZh": item["titleZh"] ?? "",
+                        "summaryRu": item["summaryRu"] ?? "",
+                        "summaryZh": item["summaryZh"] ?? "",
+                        "estimatedMinutes": item["estimatedMinutes"] ?? 2,
+                        "paragraphCount": paragraphs.count,
+                        "sentenceCount": sentenceCount,
+                        "questionCount": ((item["questions"] as? [[String: Any]]) ?? []).count
+                    ]
+                }
+                out = ["version": 1, "language": "ru", "sampleSummary": summarize(sample), "articles": articles.map(summarize)]
+            } else if url.path == "/v1/reading/article" {
+                let reqBody = (requestBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }) ?? [:]
+                let targetID = (reqBody["id"] as? String) ?? "sample-clinic"
+                let sample = json["sampleArticle"] as? [String: Any]
+                let articles = (json["articles"] as? [[String: Any]]) ?? []
+                let matched = (sample?["id"] as? String == targetID) ? sample : articles.first { ($0["id"] as? String) == targetID }
+                out = matched.map { ["version": 1, "language": "ru", "article": $0] }
+            } else {
+                out = nil
+            }
+            if let out {
+                return try? JSONSerialization.data(withJSONObject: out)
+            }
+        }
+        return nil
+    }
+}
+
+private final class OfflineCourseFallbackProtocol: URLProtocol, @unchecked Sendable {
+    private static let handledKey = "com.russianhub.pangyi.offlineFallbackHandled"
+    private var activeTask: URLSessionDataTask?
+
+    override class func canInit(with request: URLRequest) -> Bool {
+        guard URLProtocol.property(forKey: handledKey, in: request) == nil,
+              request.httpMethod == "POST",
+              let path = request.url?.path else {
+            return false
+        }
+        return OfflineCourseBundle.canServe(path: path)
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let url = request.url else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+            return
+        }
+        let mutable = (request as NSURLRequest).mutableCopy() as? NSMutableURLRequest ?? NSMutableURLRequest(url: url)
+        URLProtocol.setProperty(true, forKey: Self.handledKey, in: mutable)
+        mutable.timeoutInterval = min(request.timeoutInterval, 6)
+        let bodyCopy = Self.readBody(from: request)
+
+        let session = URLSession(configuration: .ephemeral)
+        activeTask = session.dataTask(with: mutable as URLRequest) { [weak self] data, response, error in
+            guard let self else { return }
+            if let http = response as? HTTPURLResponse, http.statusCode == 200, let data, !data.isEmpty {
+                self.client?.urlProtocol(self, didReceive: http, cacheStoragePolicy: .notAllowed)
+                self.client?.urlProtocol(self, didLoad: data)
+                self.client?.urlProtocolDidFinishLoading(self)
+                return
+            }
+            if let fallbackData = OfflineCourseBundle.data(for: url, requestBody: bodyCopy),
+               let ok = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"]) {
+                self.client?.urlProtocol(self, didReceive: ok, cacheStoragePolicy: .notAllowed)
+                self.client?.urlProtocol(self, didLoad: fallbackData)
+                self.client?.urlProtocolDidFinishLoading(self)
+                return
+            }
+            if let error {
+                self.client?.urlProtocol(self, didFailWithError: error)
+            } else {
+                self.client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            }
+        }
+        activeTask?.resume()
+    }
+
+    override func stopLoading() {
+        activeTask?.cancel()
+        activeTask = nil
+    }
+
+    private static func readBody(from request: URLRequest) -> Data? {
+        if let data = request.httpBody { return data }
+        guard let stream = request.httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var result = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count > 0 { result.append(buffer, count: count) } else { break }
+        }
+        return result.isEmpty ? nil : result
     }
 }

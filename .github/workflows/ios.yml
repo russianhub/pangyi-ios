@@ -58,7 +58,7 @@ jobs:
           import { writeFile } from "node:fs/promises";
           import { handleRequest } from "./backend/src/worker.mjs";
           const app = process.env.RUNNER_TEMP + "/Pangyi/Build/Products/Debug-iphonesimulator/Pangyi.app";
-          for (const route of ["alphabet", "wordbooks", "grammar", "morphology", "listening", "speaking"]) {
+          for (const route of ["alphabet", "wordbooks", "grammar", "morphology", "listening", "speaking", "exams", "lexicon", "assist", "resources"]) {
             const response = await handleRequest(new Request("https://fixture.invalid/v1/" + route, {
               method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"
             }));
