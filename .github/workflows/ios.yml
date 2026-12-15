@@ -2,6 +2,9 @@ name: Pangyi iOS Build and Tests
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - "cursor/**"
 
 permissions:
   contents: read
@@ -47,7 +50,7 @@ jobs:
       - name: Test Worker and morphology with local fixtures
         run: |
           set -euo pipefail
-          node --test backend/tests/worker.test.mjs backend/tests/morphology-course.test.mjs
+          node --test backend/tests/worker.test.mjs backend/tests/morphology-course.test.mjs backend/tests/batch_a_reliability.test.mjs backend/tests/listening-course.test.mjs backend/tests/reading-course.test.mjs
           node backend/scripts/eval_morphology.mjs
       - name: Stage local Worker response for the unsigned simulator only
         run: |
@@ -55,13 +58,15 @@ jobs:
           import { writeFile } from "node:fs/promises";
           import { handleRequest } from "./backend/src/worker.mjs";
           const app = process.env.RUNNER_TEMP + "/Pangyi/Build/Products/Debug-iphonesimulator/Pangyi.app";
-          for (const route of ["alphabet", "wordbooks", "grammar", "morphology"]) {
+          for (const route of ["alphabet", "wordbooks", "grammar", "morphology", "listening"]) {
             const response = await handleRequest(new Request("https://fixture.invalid/v1/" + route, {
               method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"
             }));
             if (!response.ok) throw new Error("Missing fixture: " + route);
             await writeFile(app + "/" + route + ".json", await response.text());
           }
+          const { readFile } = await import("node:fs/promises");
+          await writeFile(app + "/reading-articles.json", await readFile("backend/data/reading-articles.json"));
           NODE
       - name: Run Swift core tests
         run: swift test

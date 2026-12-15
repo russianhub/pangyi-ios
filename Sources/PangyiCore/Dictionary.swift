@@ -1,13 +1,23 @@
 import Foundation
 
-public struct WordForm: Decodable, Sendable {
+public struct WordForm: Decodable, Equatable, Sendable {
     public let surface: String
     public let label: String
+
+    public init(surface: String, label: String) {
+        self.surface = surface
+        self.label = label
+    }
 }
 
-public struct LexemeSource: Decodable, Sendable {
+public struct LexemeSource: Decodable, Equatable, Sendable {
     private let revisionURL: URL
     private let licenseURL: URL
+
+    public init(revisionURL: URL, licenseURL: URL) {
+        self.revisionURL = revisionURL
+        self.licenseURL = licenseURL
+    }
 
     public var revisionLink: URL? {
         revisionURL.scheme == "https" && revisionURL.host == "ru.wiktionary.org" ? revisionURL : nil
@@ -18,7 +28,7 @@ public struct LexemeSource: Decodable, Sendable {
     }
 }
 
-public struct Lexeme: Decodable, Identifiable, Sendable {
+public struct Lexeme: Decodable, Identifiable, Equatable, Sendable {
     public let id: String
     public let lemma: String
     public let stress: String?
@@ -26,12 +36,75 @@ public struct Lexeme: Decodable, Identifiable, Sendable {
     public let forms: [WordForm]?
     public let examples: [String]?
     public let source: LexemeSource?
+
+    public init(
+        id: String,
+        lemma: String,
+        stress: String? = nil,
+        gloss: String,
+        forms: [WordForm]? = nil,
+        examples: [String]? = nil,
+        source: LexemeSource? = nil
+    ) {
+        self.id = id
+        self.lemma = lemma
+        self.stress = stress
+        self.gloss = gloss
+        self.forms = forms
+        self.examples = examples
+        self.source = source
+    }
+}
+
+public extension StudyItem {
+    /// Builds a sense-specific StudyItem so polysemous entries (e.g. за́мок vs замо́к) do not collide in favorites.
+    static func fromLexeme(_ entry: Lexeme, surface: String? = nil, contextSentence: String? = nil) -> StudyItem {
+        let trimmedID = entry.id.trimmingCharacters(in: .whitespacesAndNewlines)
+        let senseID = trimmedID.isEmpty ? nil : "word:lexeme:\(trimmedID)"
+        return StudyItem(
+            id: senseID,
+            kind: .word,
+            russianText: surface ?? entry.lemma,
+            stressedText: entry.stress,
+            lemma: entry.lemma,
+            chineseMeaning: entry.gloss,
+            contextSentence: contextSentence
+        )
+    }
 }
 
 public struct DictionaryService: Sendable {
     private let api: APIClient
 
     public init(api: APIClient) { self.api = api }
+
+    /// Extracts only the single sentence containing `word` to minimize transmitted context scope.
+    public static func minimizeContext(_ context: String?, around word: String, maxScalars: Int = 500) -> String? {
+        guard let raw = context?.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping,
+              !raw.isEmpty else {
+            return nil
+        }
+        let cleanWord = RussianTextProcessor.foldYoToYe(
+            RussianTextProcessor.normalizeRussianWord(word)
+        )
+        let sentences = raw
+            .split(whereSeparator: { ".!?\n;".contains($0) })
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+
+        let chosen: String
+        if !cleanWord.isEmpty,
+           let matched = sentences.first(where: {
+               RussianTextProcessor.foldYoToYe(
+                   RussianTextProcessor.stripAcuteAccents(from: $0).lowercased()
+               ).contains(cleanWord)
+           }) {
+            chosen = matched
+        } else {
+            chosen = sentences.first ?? raw
+        }
+        return String(chosen.unicodeScalars.prefix(max(1, maxScalars)))
+    }
 
     public func lookup(_ query: String, context: String? = nil) async throws -> [Lexeme] {
         let input = RussianTextProcessor.stripAcuteAccents(from: query)
@@ -40,12 +113,7 @@ public struct DictionaryService: Sendable {
         guard !input.isEmpty, input.unicodeScalars.count <= 120 else {
             throw ServiceError.invalidInput
         }
-        let cleanContext = context?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .precomposedStringWithCanonicalMapping
-        let boundedContext: String? = cleanContext.flatMap { value in
-            value.isEmpty ? nil : String(value.unicodeScalars.prefix(500))
-        }
+        let boundedContext = Self.minimizeContext(context, around: input, maxScalars: 500)
         let result: Lookup = try await api.post(
             "lookup",
             payload: Request(query: input, context: boundedContext)
@@ -60,5 +128,86 @@ public struct DictionaryService: Sendable {
 
     private struct Lookup: Decodable {
         let entries: [Lexeme]
+    }
+}
+
+/// Session-only in-memory dictionary cache with in-flight request coalescing (no disk persistence).
+public actor DictionaryLookupSession {
+    public typealias Fetcher = @Sendable (_ query: String, _ context: String?) async throws -> [Lexeme]
+
+    private struct CacheKey: Hashable {
+        let normalizedQuery: String
+        let normalizedContext: String
+    }
+
+    private let fetcher: Fetcher
+    private var cache: [CacheKey: [Lexeme]] = [:]
+    private var inFlight: [CacheKey: Task<[Lexeme], Error>] = [:]
+    private let maxEntries: Int
+
+    public init(api: APIClient, maxEntries: Int = 120) {
+        let service = DictionaryService(api: api)
+        self.fetcher = { query, context in
+            try await service.lookup(query, context: context)
+        }
+        self.maxEntries = max(1, maxEntries)
+    }
+
+    public init(maxEntries: Int = 120, fetcher: @escaping Fetcher) {
+        self.fetcher = fetcher
+        self.maxEntries = max(1, maxEntries)
+    }
+
+    public var cachedCount: Int {
+        cache.count
+    }
+
+    public func clearCache() {
+        cache.removeAll()
+        for task in inFlight.values {
+            task.cancel()
+        }
+        inFlight.removeAll()
+    }
+
+    public func lookup(_ query: String, context: String? = nil) async throws -> [Lexeme] {
+        let cleanQuery = RussianTextProcessor.stripAcuteAccents(from: query)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .precomposedStringWithCanonicalMapping
+        guard !cleanQuery.isEmpty, cleanQuery.unicodeScalars.count <= 120 else {
+            throw ServiceError.invalidInput
+        }
+        let boundedContext = DictionaryService.minimizeContext(context, around: cleanQuery, maxScalars: 500)
+        let key = CacheKey(
+            normalizedQuery: RussianTextProcessor.foldYoToYe(cleanQuery.lowercased()),
+            normalizedContext: boundedContext ?? ""
+        )
+
+        if let cached = cache[key] {
+            return cached
+        }
+
+        if let existingTask = inFlight[key] {
+            return try await existingTask.value
+        }
+
+        let fetch = fetcher
+        let task = Task<[Lexeme], Error> {
+            try await fetch(cleanQuery, boundedContext)
+        }
+        inFlight[key] = task
+
+        do {
+            let entries = try await task.value
+            inFlight[key] = nil
+            if cache.count >= maxEntries {
+                cache.removeAll()
+            }
+            cache[key] = entries
+            return entries
+        } catch {
+            inFlight[key] = nil
+            throw error
+        }
     }
 }

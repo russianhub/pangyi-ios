@@ -4,12 +4,36 @@ import grammar from "../data/grammar.json" with { type: "json" };
 import wordbooks from "../data/wordbooks.json" with { type: "json" };
 import alphabet from "../data/russian-alphabet.json" with { type: "json" };
 import morphology from "../data/morphology-course.json" with { type: "json" };
+import listening from "../data/listening-course.json" with { type: "json" };
+import reading from "../data/reading-articles.json" with { type: "json" };
 
 const MAX_BODY_BYTES = 8192;
 const MAX_QUERY_SCALARS = 120;
 const MAX_CONTEXT_SCALARS = 500;
 const MAX_TRANSLATE_SCALARS = 300;
 const DAILY_LIMITS = { lookup: 5000, translate: 300 };
+
+function summarizeArticle(article) {
+  const sentenceCount = (article.paragraphs || []).reduce(
+    (sum, p) => sum + ((p.sentences && p.sentences.length) || 0),
+    0
+  );
+  return {
+    id: article.id,
+    version: article.version,
+    level: article.level,
+    topicRu: article.topicRu,
+    topicZh: article.topicZh,
+    titleRu: article.titleRu,
+    titleZh: article.titleZh,
+    summaryRu: article.summaryRu,
+    summaryZh: article.summaryZh,
+    estimatedMinutes: article.estimatedMinutes,
+    paragraphCount: (article.paragraphs || []).length,
+    sentenceCount,
+    questionCount: (article.questions || []).length
+  };
+}
 
 function jsonResponse(status, body) {
   return new Response(JSON.stringify(body), {
@@ -161,6 +185,45 @@ export async function handleRequest(request, env = {}) {
 
   if (url.pathname === "/v1/morphology") {
     return jsonResponse(200, morphology);
+  }
+
+  if (url.pathname === "/v1/listening") {
+    return jsonResponse(200, listening);
+  }
+
+  if (url.pathname === "/v1/reading/list") {
+    return jsonResponse(200, {
+      version: reading.version,
+      language: reading.language,
+      sampleSummary: summarizeArticle(reading.sampleArticle),
+      articles: (reading.articles || []).map(summarizeArticle)
+    });
+  }
+
+  if (url.pathname === "/v1/reading/article") {
+    const id = typeof payload.id === "string" ? payload.id.trim() : "";
+    if (!id || id.length > 64) {
+      return jsonResponse(422, { error: "invalid_article_id" });
+    }
+    const match = reading.sampleArticle?.id === id
+      ? reading.sampleArticle
+      : (reading.articles || []).find((item) => item.id === id);
+    if (!match) {
+      return jsonResponse(404, { error: "article_not_found" });
+    }
+    return jsonResponse(200, {
+      version: reading.version,
+      language: reading.language,
+      article: match
+    });
+  }
+
+  if (url.pathname === "/v1/reading/news") {
+    return jsonResponse(200, {
+      version: reading.version,
+      language: reading.language,
+      items: reading.newsItems || []
+    });
   }
 
   if (url.pathname === "/v1/lookup") {

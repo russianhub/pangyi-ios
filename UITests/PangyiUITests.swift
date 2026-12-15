@@ -234,4 +234,76 @@ final class PangyiUITests: XCTestCase {
         app.buttons["俄语"].tap()
         XCTAssertTrue(tabs.buttons["Профиль"].waitForExistence(timeout: 5))
     }
+
+    @MainActor
+    func testQuickLookupConsentAndManualQuery() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launch()
+
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+
+        let lookup = app.buttons["feature.lookup"].firstMatch
+        for _ in 0..<4 {
+            if lookup.waitForExistence(timeout: 2) && lookup.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(lookup.exists)
+        lookup.tap()
+
+        let wordField = app.textFields["lookup.wordInput"].firstMatch
+        XCTAssertTrue(wordField.waitForExistence(timeout: 6))
+        let searchButton = app.buttons["lookup.searchButton"].firstMatch
+        XCTAssertTrue(searchButton.waitForExistence(timeout: 6))
+        XCTAssertFalse(searchButton.isEnabled)
+    }
+
+    @MainActor
+    func testListeningDictationAndMixedSpeechRoutes() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_TEST_LISTENING"] = "1"
+        app.launch()
+
+        let listen = app.buttons["home.listen"].firstMatch
+        XCTAssertTrue(listen.waitForExistence(timeout: 12))
+        listen.tap()
+        XCTAssertTrue(app.buttons["listening.dialogue.dlg-clinic"].firstMatch.waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 8))
+        hub.tap()
+        let dictation = app.buttons["feature.dictation"].firstMatch
+        for _ in 0..<5 {
+            if dictation.waitForExistence(timeout: 2) && dictation.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(dictation.exists)
+        dictation.tap()
+        XCTAssertTrue(app.buttons["dictation.play"].firstMatch.waitForExistence(timeout: 6))
+    }
+
+    @MainActor
+    func testReadingArticlesNotesAndNewsRoutes() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_TEST_READING"] = "1"
+        app.launch()
+
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+
+        let articles = app.buttons["feature.articles"].firstMatch
+        for _ in 0..<5 {
+            if articles.waitForExistence(timeout: 2) && articles.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(articles.exists)
+        articles.tap()
+        XCTAssertTrue(app.buttons["article.a1-morning-tea"].firstMatch.waitForExistence(timeout: 10))
+    }
 }
