@@ -12,30 +12,15 @@ struct WordFlashcardView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
 
-    @State private var round: WordFlashcardRound
+    private var round: WordFlashcardRound {
+        get { session.activeRound(for: book.id) ?? WordFlashcardRound(bookID: book.id, words: []) }
+        nonmutating set { session.updateFlashcardRound(newValue) }
+    }
     @State private var isCurrentWordFavorited = false
     @State private var wordAudioTrigger = 0
     @State private var exampleAudioTrigger = 0
 
     private let warmButtonColor = Color(red: 0.80, green: 0.27, blue: 0.13)
-
-    init(
-        ru: Bool,
-        book: WordBook,
-        studyRepository: StudyRepository,
-        session: WordBooksSession,
-        speechPlayer: SpeechPlayer,
-        onStartQuiz: @escaping ([WordEntry]?) -> Void
-    ) {
-        self.ru = ru
-        self.book = book
-        self.studyRepository = studyRepository
-        self.session = session
-        self.speechPlayer = speechPlayer
-        self.onStartQuiz = onStartQuiz
-        let initialRound = session.activeRound(for: book.id) ?? WordFlashcardRound(bookID: book.id, words: [])
-        self._round = State(initialValue: initialRound)
-    }
 
     var body: some View {
         Group {
@@ -60,7 +45,6 @@ struct WordFlashcardView: View {
         }
         .onDisappear {
             speechPlayer.stop()
-            session.updateFlashcardRound(round)
         }
     }
 
@@ -253,7 +237,6 @@ struct WordFlashcardView: View {
             Button {
                 withAnimation(.snappy(duration: 0.25)) {
                     round.reveal()
-                    session.updateFlashcardRound(round)
                 }
             } label: {
                 Label(ru ? "Показать ответ" : "翻看释义与例句", systemImage: "eye.fill")
@@ -348,7 +331,7 @@ struct WordFlashcardView: View {
 
                     Button {
                         withAnimation(.snappy(duration: 0.25)) {
-                            round = session.startNewFlashcardRound(for: book, roundSize: session.preferredRoundSize)
+                            _ = session.startNewFlashcardRound(for: book, roundSize: session.preferredRoundSize)
                         }
                     } label: {
                         Label(ru ? "Следующий раунд" : "再背一轮（\(session.preferredRoundSize.title(ru: ru))）", systemImage: "arrow.clockwise")
@@ -414,7 +397,6 @@ struct WordFlashcardView: View {
         withAnimation(.snappy(duration: 0.25)) {
             if let word = round.markKnown() {
                 session.markWordKnown(bookID: book.id, wordID: word.id)
-                session.updateFlashcardRound(round)
             }
         }
     }
@@ -424,7 +406,6 @@ struct WordFlashcardView: View {
         withAnimation(.snappy(duration: 0.25)) {
             if let word = round.markAgain() {
                 session.markWordAgain(bookID: book.id, wordID: word.id)
-                session.updateFlashcardRound(round)
             }
         }
     }

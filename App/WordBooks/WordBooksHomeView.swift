@@ -5,6 +5,8 @@ import PangyiCore
 final class WordBooksSession: ObservableObject {
     @Published var state = WordBooksMemoryState()
 
+    @Published var quizzes: [String: WordQuizSession] = [:]
+
     init() {}
 
     var shelfBookIDs: [String] {
@@ -124,13 +126,6 @@ struct WordBookCoverView: View {
     }
 }
 
-struct WordQuizDestination: Identifiable, Hashable {
-    let id = UUID()
-    let book: WordBook
-    let focusWords: [WordEntry]?
-    let questionCount: Int
-}
-
 struct WordBooksHomeView: View {
     let ru: Bool
     let books: [WordBook]
@@ -144,7 +139,7 @@ struct WordBooksHomeView: View {
     @State private var selectedThemeID: String?
     @State private var pendingRemovalBook: WordBook?
     @State private var activeFlashcardBook: WordBook?
-    @State private var activeQuizDestination: WordQuizDestination?
+    @State private var activeQuizDestination: WordBook?
 
     private let warmButtonColor = Color(red: 0.80, green: 0.27, blue: 0.13)
 
@@ -204,19 +199,13 @@ struct WordBooksHomeView: View {
                 session: session,
                 speechPlayer: speechPlayer
             ) { quizWords in
-                activeQuizDestination = WordQuizDestination(
-                    book: book,
-                    focusWords: quizWords,
-                    questionCount: min(session.preferredRoundSize.rawValue, max(1, (quizWords ?? book.words).count))
-                )
+                beginQuiz(book, focus: quizWords)
             }
         }
         .navigationDestination(item: $activeQuizDestination) { destination in
             WordQuizView(
                 ru: ru,
-                book: destination.book,
-                focusWords: destination.focusWords,
-                questionCount: destination.questionCount,
+                book: destination,
                 studyRepository: studyRepository,
                 session: session,
                 speechPlayer: speechPlayer
@@ -491,19 +480,27 @@ struct WordBooksHomeView: View {
         activeFlashcardBook = book
     }
 
+    private func beginQuiz(_ book: WordBook, focus: [WordEntry]?) {
+        if session.quizzes[book.id]?.isFinished != false {
+            session.quizzes[book.id] = WordQuizEngine.generateSession(
+                from: book.words, focusWords: focus,
+                questionCount: min(session.preferredRoundSize.rawValue, (focus ?? book.words).count),
+                ru: ru
+            )
+        }
+        activeQuizDestination = book
+    }
+
     private func startQuizButton(book: WordBook) -> some View {
         let wrongWords = session.progress(for: book.id).wrongWords(in: book)
+        let resuming = session.quizzes[book.id]?.isFinished == false
         return Button {
-            activeQuizDestination = WordQuizDestination(
-                book: book,
-                focusWords: wrongWords.isEmpty ? nil : wrongWords,
-                questionCount: min(session.preferredRoundSize.rawValue, wrongWords.isEmpty ? book.words.count : wrongWords.count)
-            )
+            beginQuiz(book, focus: wrongWords.isEmpty ? nil : wrongWords)
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "checklist")
                 Text(
-                    wrongWords.isEmpty
+                    resuming ? (ru ? "Продолжить тест" : "继续自测") : wrongWords.isEmpty
                         ? (ru ? "Тренировка" : "单词练习")
                         : (ru ? "Тренировка · \(wrongWords.count)" : "单词练习 · \(wrongWords.count)错词")
                 )

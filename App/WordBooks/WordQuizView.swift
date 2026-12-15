@@ -4,8 +4,6 @@ import PangyiCore
 struct WordQuizView: View {
     let ru: Bool
     let book: WordBook
-    let focusWords: [WordEntry]?
-    let questionCount: Int
     let studyRepository: StudyRepository
     @ObservedObject var session: WordBooksSession
     @ObservedObject var speechPlayer: SpeechPlayer
@@ -13,7 +11,10 @@ struct WordQuizView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
 
-    @State private var quizSession: WordQuizSession
+    private var quizSession: WordQuizSession {
+        get { session.quizzes[book.id] ?? WordQuizSession(questions: []) }
+        nonmutating set { session.quizzes[book.id] = newValue }
+    }
     @State private var preparedID: String?
     @State private var spellingInput = ""
     @State private var audioPlaybackFailed = false
@@ -21,32 +22,6 @@ struct WordQuizView: View {
     @State private var isCurrentWordFavorited = false
 
     private let warmButtonColor = Color(red: 0.80, green: 0.27, blue: 0.13)
-
-    init(
-        ru: Bool,
-        book: WordBook,
-        focusWords: [WordEntry]? = nil,
-        questionCount: Int = 10,
-        studyRepository: StudyRepository,
-        session: WordBooksSession,
-        speechPlayer: SpeechPlayer
-    ) {
-        self.ru = ru
-        self.book = book
-        self.focusWords = focusWords
-        self.questionCount = questionCount
-        self.studyRepository = studyRepository
-        self.session = session
-        self.speechPlayer = speechPlayer
-
-        let initialSession = WordQuizEngine.generateSession(
-            from: book.words,
-            focusWords: focusWords,
-            questionCount: questionCount,
-            ru: ru
-        )
-        self._quizSession = State(initialValue: initialSession)
-    }
 
     var body: some View {
         Group {
