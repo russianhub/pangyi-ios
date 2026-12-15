@@ -1,0 +1,76 @@
+import Foundation
+import XCTest
+@testable import PangyiCore
+
+final class ListeningCourseTests: XCTestCase {
+    private func repoRootURL() -> URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+    }
+
+    func testDecodeRealListeningCourseHasSixDialoguesWithSixPlusLines() throws {
+        let url = repoRootURL()
+            .appendingPathComponent("backend")
+            .appendingPathComponent("data")
+            .appendingPathComponent("listening-course.json")
+        let data = try Data(contentsOf: url)
+        let course = try ListeningCourse.decode(from: data)
+        XCTAssertEqual(course.version, 1)
+        XCTAssertEqual(course.language, "ru")
+        XCTAssertEqual(course.dialogues.count, 6)
+        XCTAssertTrue(course.dialogues.allSatisfy { $0.lines.count >= 6 })
+    }
+
+    func testDictationEvaluatorHandlesAccentsPunctuationAndStrictVsLenientYo() {
+        let strictPass = DictationEvaluator.evaluate(
+            expected: "Всё будет готово!",
+            actual: "  всё   будет готово  ",
+            yoPolicy: .strict
+        )
+        XCTAssertTrue(strictPass.isCorrect)
+
+        let strictFail = DictationEvaluator.evaluate(
+            expected: "зелёный",
+            actual: "зеленый",
+            yoPolicy: .strict
+        )
+        XCTAssertFalse(strictFail.isCorrect)
+        XCTAssertTrue(strictFail.diff.contains { $0.kind == .missing || $0.kind == .extra })
+
+        let lenientPass = DictationEvaluator.evaluate(
+            expected: "зелёный",
+            actual: "зеле\u{0301}ный",
+            yoPolicy: .lenient
+        )
+        XCTAssertTrue(lenientPass.isCorrect)
+    }
+
+    func testMixedSpeechSegmenterPreservesOrderDigitsAndPunctuation() {
+        let segments = MixedSpeechSegmenter.segment("今天学 2 个词：за́мок 和 замо́к！")
+        XCTAssertEqual(segments.count, 4)
+        XCTAssertEqual(segments[0].language, .chinese)
+        XCTAssertTrue(segments[0].text.contains("2"))
+        XCTAssertEqual(segments[1].language, .russian)
+        XCTAssertEqual(segments[2].language, .chinese)
+        XCTAssertEqual(segments[3].language, .russian)
+    }
+
+    func testWordPlaylistQueueLoopAndNavigation() {
+        var queue = WordPlaylistQueue(
+            items: [
+                PlaylistWordItem(id: "1", russian: "книга", meaningZh: "书"),
+                PlaylistWordItem(id: "2", russian: "окно", meaningZh: "窗户")
+            ],
+            isLooping: true
+        )
+        XCTAssertEqual(queue.currentItem?.id, "1")
+        XCTAssertEqual(queue.next()?.id, "2")
+        XCTAssertEqual(queue.next()?.id, "1")
+        XCTAssertEqual(queue.previous()?.id, "2")
+
+        queue.isLooping = false
+        XCTAssertNil(queue.next())
+    }
+}

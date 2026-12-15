@@ -1,0 +1,649 @@
+import AVFoundation
+import SwiftUI
+import PangyiCore
+
+@MainActor
+final class ListeningSession: ObservableObject {
+    @Published var selectedDialogueID: String?
+    @Published var revealedLineIDs: Set<String> = []
+    @Published var speechRate: Float = AVSpeechUtteranceDefaultSpeechRate
+    @Published var dictationYoPolicy: DictationYoPolicy = .strict
+    @Published var wrongDictationItems: [DictationItem] = []
+
+    init() {}
+}
+
+@MainActor
+final class BilingualSpeechEngine: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
+    @Published var isSpeaking = false
+    @Published var activeLineID: String?
+    @Published var missingVoiceMessage: String?
+
+    private let synthesizer = AVSpeechSynthesizer()
+    private var interruptionObserver: NSObjectProtocol?
+
+    override init() {
+        super.init()
+        synthesizer.delegate = self
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.stop()
+            }
+        }
+    }
+
+    deinit {
+        if let observer = interruptionObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    @discardableResult
+    func speakRussian(_ text: String, lineID: String? = nil, rate: Float = AVSpeechUtteranceDefaultSpeechRate, ru: Bool) -> Bool {
+        let plain = RussianTextProcessor.stripAcuteAccents(from: text)
+        guard let voice = AVSpeechSynthesisVoice(language: "ru-RU") else {
+            missingVoiceMessage = ru
+                ? "Системный русский голос (ru-RU) недоступен на устройстве."
+                : "当前设备未安装系统俄语语音（ru-RU），无法合成朗读。"
+            return false
+        }
+        stop()
+        missingVoiceMessage = nil
+        activeLineID = lineID
+        isSpeaking = true
+        let utterance = AVSpeechUtterance(string: plain)
+        utterance.voice = voice
+        utterance.rate = min(max(rate, 0.25), 0.65)
+        synthesizer.speak(utterance)
+        return true
+    }
+
+    @discardableResult
+    func speakMixed(_ segments: [MixedSpeechSegment], rate: Float = AVSpeechUtteranceDefaultSpeechRate, ru: Bool) -> Bool {
+        guard !segments.isEmpty else { return false }
+        stop()
+        missingVoiceMessage = nil
+
+        var missingLangs: [String] = []
+        var utterances: [AVSpeechUtterance] = []
+        for seg in segments {
+            let langCode = seg.language.rawValue
+            guard let voice = AVSpeechSynthesisVoice(language: langCode) else {
+                if !missingLangs.contains(langCode) { missingLangs.append(langCode) }
+                continue
+            }
+            let text = seg.language == .russian ? RussianTextProcessor.stripAcuteAccents(from: seg.text) : seg.text
+            let utterance = AVSpeechUtterance(string: text)
+            utterance.voice = voice
+            utterance.rate = min(max(rate, 0.25), 0.65)
+            utterances.append(utterance)
+        }
+
+        if !missingLangs.isEmpty {
+            missingVoiceMessage = ru
+                ? "Отсутствует системный голос: \(missingLangs.joined(separator: ", "))."
+                : "缺少系统语音音色：\(missingLangs.joined(separator: "、"))，请在系统设置中下载。"
+        }
+        guard !utterances.isEmpty else { return false }
+        isSpeaking = true
+        for utterance in utterances {
+            synthesizer.speak(utterance)
+        }
+        return true
+    }
+
+    func stop() {
+        synthesizer.stopSpeaking(at: .immediate)
+        isSpeaking = false
+        activeLineID = nil
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        Task { @MainActor in
+            if !synthesizer.isSpeaking {
+                self.isSpeaking = false
+                self.activeLineID = nil
+            }
+        }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        Task { @MainActor in
+            self.isSpeaking = false
+            self.activeLineID = nil
+        }
+    }
+}
+
+// MARK: - 1. listenSample 逐句精听
+
+struct ListeningCourseView: View {
+    let api: APIClient
+    let ru: Bool
+    let store: StudyRepository
+    @ObservedObject var session: ListeningSession
+
+    @State private var course: ListeningCourse?
+    @State private var failure: LocalizedStringKey?
+    @State private var attempt = 0
+    @State private var slowSpeed = false
+    @State private var repeatCurrent = false
+    @State private var selectedWord: SelectedListeningWord?
+    @StateObject private var speech = BilingualSpeechEngine()
+
+    private struct SelectedListeningWord: Identifiable {
+        let id = UUID()
+        let token: RussianTextToken
+        let sentence: String
+    }
+
+    var body: some View {
+        Group {
+            if let course {
+                dialogueList(course)
+            } else if let failure {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        Image(systemName: "headphones").font(.largeTitle)
+                        Text(ru ? "Не удалось загрузить диалоги" : "暂时无法加载精听课程").font(.headline)
+                        Text(failure).foregroundStyle(.secondary)
+                        Button(ru ? "Повторить" : "重新加载") {
+                            self.failure = nil
+                            attempt += 1
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    .padding()
+                }
+            } else {
+                ProgressView("service.loading")
+            }
+        }
+        .navigationTitle(ru ? "По предложениям" : "逐句精听")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $selectedWord, onDismiss: { speech.stop() }) { item in
+            WordLookupSheet(
+                token: item.token,
+                contextSentence: item.sentence,
+                api: api,
+                studyRepository: store,
+                onSpeak: { speech.speakRussian($0, ru: ru) }
+            )
+        }
+        .onDisappear { speech.stop() }
+        .task(id: attempt) {
+            guard course == nil, failure == nil else { return }
+            do {
+                let loaded = try await api.listening()
+                try Task.checkCancellation()
+                course = loaded
+                if session.selectedDialogueID == nil {
+                    session.selectedDialogueID = loaded.dialogues.first?.id
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                switch error as? ServiceError {
+                case .timeout: failure = "service.timeout"
+                case .offline: failure = "service.offline"
+                case .unconfigured: failure = "service.unconfigured"
+                default: failure = "service.unavailable"
+                }
+            }
+        }
+    }
+
+    private func dialogueList(_ course: ListeningCourse) -> some View {
+        let activeDialogue = course.dialogues.first { $0.id == session.selectedDialogueID } ?? course.dialogues.first
+        return List {
+            Section {
+                Label(
+                    ru ? "Синтезированная системная речь iOS · Нажмите слово для поиска" : "系统合成语音朗读 · 支持慢速/常速/复读与句内点词",
+                    systemImage: "waveform"
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(course.dialogues) { dlg in
+                            let selected = dlg.id == activeDialogue?.id
+                            Button {
+                                speech.stop()
+                                session.selectedDialogueID = dlg.id
+                            } label: {
+                                Text("\(dlg.level) · \(ru ? dlg.titleRu : dlg.titleZh)")
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(Capsule().fill(selected ? Color("PangyiAccent") : Color(.tertiarySystemGroupedBackground)))
+                                    .foregroundStyle(selected ? .white : .primary)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("listening.dialogue.\(dlg.id)")
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                HStack(spacing: 12) {
+                    Toggle(ru ? "Медленно" : "慢速", isOn: $slowSpeed)
+                        .accessibilityIdentifier("listening.slowToggle")
+                    Toggle(ru ? "Повтор" : "重复", isOn: $repeatCurrent)
+                }
+                .font(.footnote)
+
+                if let msg = speech.missingVoiceMessage {
+                    Text(msg).font(.footnote).foregroundStyle(.orange)
+                }
+            }
+
+            if let dlg = activeDialogue {
+                ForEach(dlg.lines) { line in
+                    let isPlayingLine = speech.activeLineID == line.id && speech.isSpeaking
+                    let isRevealed = session.revealedLineIDs.contains(line.id)
+                    Section {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text(ru ? line.speakerRu : line.speakerZh)
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(Color("PangyiAccent"))
+                                Spacer()
+                                if isPlayingLine {
+                                    Label(ru ? "Идёт озвучка" : "正在朗读", systemImage: "speaker.wave.3.fill")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(Color("PangyiAccent"))
+                                }
+                            }
+
+                            RussianInteractiveText(text: line.stressedRu) { token in
+                                speech.stop()
+                                selectedWord = SelectedListeningWord(token: token, sentence: line.ruText)
+                            }
+
+                            if isRevealed {
+                                Text(line.zhText)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            HStack(spacing: 12) {
+                                Button {
+                                    if isPlayingLine {
+                                        speech.stop()
+                                    } else {
+                                        let rate: Float = slowSpeed ? 0.36 : 0.50
+                                        _ = speech.speakRussian(line.ruText, lineID: line.id, rate: rate, ru: ru)
+                                    }
+                                } label: {
+                                    Label(
+                                        isPlayingLine ? (ru ? "Стоп" : "停止") : (ru ? "Слушать" : "朗读"),
+                                        systemImage: isPlayingLine ? "stop.fill" : "play.fill"
+                                    )
+                                }
+                                .accessibilityIdentifier("listening.play.\(line.id)")
+
+                                Spacer()
+
+                                Button {
+                                    if isRevealed {
+                                        session.revealedLineIDs.remove(line.id)
+                                    } else {
+                                        session.revealedLineIDs.insert(line.id)
+                                    }
+                                } label: {
+                                    Text(isRevealed ? (ru ? "Скрыть перевод" : "隐藏译文") : (ru ? "Показать перевод" : "显示译文"))
+                                }
+                            }
+                            .font(.footnote.weight(.semibold))
+                            .buttonStyle(.borderless)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - 2. playlist 循环听词
+
+struct WordPlaylistView: View {
+    let ru: Bool
+    let store: StudyRepository
+
+    @State private var queue = WordPlaylistQueue(items: [])
+    @State private var isPlaying = false
+    @State private var timerMinutes = 0
+    @State private var playbackTask: Task<Void, Never>?
+    @StateObject private var speech = BilingualSpeechEngine()
+
+    var body: some View {
+        List {
+            Section {
+                Text(ru ? "Источник: избранные слова (синтезированная речь)" : "词源：已明确收藏的单词（系统合成语音）")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+
+                if queue.items.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(ru ? "Список слов пуст" : "当前循环词表为空").font(.headline)
+                        Text(ru ? "Добавьте слова в избранное в словаре или загрузите демонстрационный набор." : "请先在词典/阅读中收藏单词，或点击下方加载基础词组恢复练习。")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        Button(ru ? "Загрузить базовые слова" : "加载基础词组") {
+                            queue = WordPlaylistQueue(items: [
+                                PlaylistWordItem(id: "base-1", russian: "книга", stressed: "кни\u{0301}га", meaningZh: "书"),
+                                PlaylistWordItem(id: "base-2", russian: "окно", stressed: "окно\u{0301}", meaningZh: "窗户"),
+                                PlaylistWordItem(id: "base-3", russian: "говорить", stressed: "говори\u{0301}ть", meaningZh: "说话")
+                            ])
+                        }
+                        .accessibilityIdentifier("playlist.loadStarter")
+                    }
+                    .padding(.vertical, 6)
+                } else if let current = queue.currentItem {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(current.stressed ?? current.russian).font(.title2.bold())
+                        Text(current.meaningZh).font(.subheadline).foregroundStyle(.secondary)
+                        HStack(spacing: 18) {
+                            Button {
+                                _ = queue.previous()
+                                if isPlaying { speakCurrent() }
+                            } label: {
+                                Image(systemName: "backward.fill")
+                            }
+                            Button {
+                                isPlaying ? stopPlayback() : startPlayback()
+                            } label: {
+                                Label(isPlaying ? (ru ? "Пауза" : "暂停") : (ru ? "Играть" : "播放"), systemImage: isPlaying ? "pause.fill" : "play.fill")
+                            }
+                            .accessibilityIdentifier("playlist.toggle")
+                            Button {
+                                _ = queue.next()
+                                if isPlaying { speakCurrent() }
+                            } label: {
+                                Image(systemName: "forward.fill")
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    .padding(.vertical, 6)
+                }
+            }
+
+            Section(ru ? "Настройки воспроизведения" : "播放设置") {
+                Toggle(ru ? "Повтор по кругу" : "列表循环", isOn: $queue.isLooping)
+                Toggle(ru ? "Случайный порядок" : "随机顺序", isOn: $queue.isShuffled)
+                Stepper(
+                    ru ? "Интервал: \(String(format: "%.1f", queue.intervalSeconds)) с" : "间隔：\(String(format: "%.1f", queue.intervalSeconds)) 秒",
+                    value: $queue.intervalSeconds,
+                    in: 0.5...5.0,
+                    step: 0.5
+                )
+                Picker(ru ? "Таймер сна" : "定时停止", selection: $timerMinutes) {
+                    Text(ru ? "Без таймера" : "不定时").tag(0)
+                    Text(ru ? "5 мин" : "5 分钟").tag(5)
+                    Text(ru ? "15 мин" : "15 分钟").tag(15)
+                }
+            }
+
+            if let msg = speech.missingVoiceMessage {
+                Section { Text(msg).font(.footnote).foregroundStyle(.orange) }
+            }
+        }
+        .navigationTitle(ru ? "Слова на повторе" : "循环听词")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            let favorites = store.allItems().filter { $0.kind == .word }.map {
+                PlaylistWordItem(id: $0.id, russian: $0.russianText, stressed: $0.stressedText, meaningZh: $0.chineseMeaning)
+            }
+            if !favorites.isEmpty {
+                queue = WordPlaylistQueue(items: favorites)
+            }
+        }
+        .onDisappear { stopPlayback() }
+    }
+
+    private func speakCurrent() {
+        guard let item = queue.currentItem else { return }
+        let segments = MixedSpeechSegmenter.segment("\(item.russian) \(item.meaningZh)")
+        _ = speech.speakMixed(segments, rate: 0.46, ru: ru)
+    }
+
+    private func startPlayback() {
+        guard !queue.items.isEmpty else { return }
+        stopPlayback()
+        isPlaying = true
+        let deadline = timerMinutes > 0 ? Date().addingTimeInterval(Double(timerMinutes * 60)) : nil
+        playbackTask = Task {
+            while !Task.isCancelled && isPlaying {
+                if let deadline, Date() >= deadline {
+                    stopPlayback()
+                    break
+                }
+                speakCurrent()
+                try? await Task.sleep(nanoseconds: UInt64((queue.intervalSeconds + 2.2) * 1_000_000_000))
+                guard !Task.isCancelled && isPlaying else { break }
+                if queue.next() == nil {
+                    stopPlayback()
+                    break
+                }
+            }
+        }
+    }
+
+    private func stopPlayback() {
+        isPlaying = false
+        playbackTask?.cancel()
+        playbackTask = nil
+        speech.stop()
+    }
+}
+
+// MARK: - 3. dictation 单词与整句听写
+
+struct DictationPracticeView: View {
+    let ru: Bool
+    @ObservedObject var session: ListeningSession
+
+    @State private var items: [DictationItem] = [
+        DictationItem(id: "dic-1", mode: .word, russianTarget: "зелёный", hintZh: "绿色的", hintRu: "цвет травы"),
+        DictationItem(id: "dic-2", mode: .word, russianTarget: "ёлка", hintZh: "冷杉树 / 圣诞树", hintRu: "хвойное дерево"),
+        DictationItem(id: "dic-3", mode: .sentence, russianTarget: "Мне нужно записаться к врачу.", hintZh: "我需要预约看医生。", hintRu: "Фраза о визите в поликлинику"),
+        DictationItem(id: "dic-4", mode: .sentence, russianTarget: "Всё будет готово через десять минут.", hintZh: "十分钟后全部上齐。", hintRu: "Фраза официанта в кафе")
+    ]
+    @State private var index = 0
+    @State private var input = ""
+    @State private var evaluation: DictationEvaluation?
+    @State private var wrongItems: [DictationItem] = []
+    @StateObject private var speech = BilingualSpeechEngine()
+
+    private var currentItem: DictationItem? {
+        items.indices.contains(index) ? items[index] : nil
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Picker(ru ? "Правило для «ё / е»" : "ё / е 判定规则", selection: $session.dictationYoPolicy) {
+                    Text(ru ? "Строго (ё ≠ е)" : "严格区分 ё / е").tag(DictationYoPolicy.strict)
+                    Text(ru ? "Мягко (ё = е)" : "宽松（允许 е 替 ё）").tag(DictationYoPolicy.lenient)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("dictation.yoPolicy")
+            }
+
+            if let item = currentItem {
+                Section {
+                    HStack {
+                        Text(ru ? "Задание \(index + 1) / \(items.count)" : "第 \(index + 1) / \(items.count) 题")
+                            .font(.subheadline.bold())
+                        Spacer()
+                        Button {
+                            _ = speech.speakRussian(item.russianTarget, rate: 0.44, ru: ru)
+                        } label: {
+                            Label(ru ? "Прослушать" : "播放 / 重播", systemImage: "speaker.wave.2.fill")
+                        }
+                        .accessibilityIdentifier("dictation.play")
+                    }
+
+                    Text(ru ? item.hintRu : item.hintZh)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+
+                    TextField(ru ? "Введите услышанное по-русски" : "输入听到的俄语（提交前不显示答案）", text: $input, axis: .vertical)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .disabled(evaluation != nil)
+                        .accessibilityIdentifier("dictation.input")
+
+                    if evaluation == nil {
+                        Button(ru ? "Проверить" : "提交听写") {
+                            let eval = DictationEvaluator.evaluate(
+                                expected: item.russianTarget,
+                                actual: input,
+                                yoPolicy: session.dictationYoPolicy
+                            )
+                            evaluation = eval
+                            if !eval.isCorrect && !wrongItems.contains(where: { $0.id == item.id }) {
+                                wrongItems.append(item)
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier("dictation.submit")
+                    }
+                }
+
+                if let eval = evaluation {
+                    Section(ru ? "Результат и разбор" : "批改与逐字差异") {
+                        Label(
+                            eval.isCorrect ? (ru ? "Отлично, всё верно!" : "听写完全正确！") : (ru ? "Есть расхождения" : "存在拼写差异"),
+                            systemImage: eval.isCorrect ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
+                        )
+                        .foregroundStyle(eval.isCorrect ? .green : .orange)
+
+                        Text((ru ? "Эталон: " : "参考答案：") + item.russianTarget)
+                            .font(.subheadline.weight(.semibold))
+
+                        HStack(spacing: 2) {
+                            ForEach(eval.diff) { span in
+                                Text(span.text)
+                                    .font(.body.monospaced())
+                                    .foregroundStyle(
+                                        span.kind == .match ? Color.primary :
+                                            (span.kind == .missing ? Color.green : Color.red)
+                                    )
+                                    .underline(span.kind == .missing)
+                                    .strikethrough(span.kind == .extra)
+                            }
+                        }
+
+                        Button(index + 1 < items.count ? (ru ? "Следующее" : "下一题") : (ru ? "Завершить" : "完成本轮")) {
+                            if index + 1 < items.count {
+                                index += 1
+                            } else {
+                                index = items.count
+                            }
+                            input = ""
+                            evaluation = nil
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("dictation.next")
+                    }
+                }
+            } else {
+                Section {
+                    Text(ru ? "Диктант завершён! Ошибок: \(wrongItems.count)" : "本轮听写完成！错题数：\(wrongItems.count)")
+                        .font(.headline)
+                    if !wrongItems.isEmpty {
+                        Button(ru ? "Повторить ошибки" : "只练错题（\(wrongItems.count) 题）") {
+                            items = wrongItems
+                            wrongItems = []
+                            index = 0
+                            input = ""
+                            evaluation = nil
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                }
+            }
+        }
+        .navigationTitle(ru ? "Диктант" : "单词与整句听写")
+        .navigationBarTitleDisplayMode(.inline)
+        .onDisappear { speech.stop() }
+    }
+}
+
+// MARK: - 4. mixedSpeech 中俄混合朗读
+
+struct MixedSpeechView: View {
+    let ru: Bool
+
+    @State private var text = "今天学 2 个词：за́мок（城堡）和 замо́к（门锁）。"
+    @State private var rate: Float = 0.48
+    @StateObject private var speech = BilingualSpeechEngine()
+
+    private var segments: [MixedSpeechSegment] {
+        MixedSpeechSegmenter.segment(text)
+    }
+
+    var body: some View {
+        List {
+            Section {
+                TextField(ru ? "Введите текст на русском и китайском" : "输入中俄混排文本（仅本地系统语音朗读，不上传）", text: $text, axis: .vertical)
+                    .lineLimit(3...6)
+                    .accessibilityIdentifier("mixedSpeech.input")
+
+                Slider(value: $rate, in: 0.30...0.60) {
+                    Text(ru ? "Скорость" : "语速")
+                }
+                HStack {
+                    Button {
+                        _ = speech.speakMixed(segments, rate: rate, ru: ru)
+                    } label: {
+                        Label(ru ? "Озвучить по порядку" : "按序混合朗读", systemImage: "play.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(segments.isEmpty)
+                    .accessibilityIdentifier("mixedSpeech.play")
+
+                    if speech.isSpeaking {
+                        Button(ru ? "Стоп" : "停止") {
+                            speech.stop()
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+
+                Text(ru ? "Озвучка выполняется локально через iOS AVSpeechSynthesizer и никуда не отправляется." : "仅使用本机系统语音分段朗读，绝不把朗读文本发送给任何外部服务。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                if let msg = speech.missingVoiceMessage {
+                    Text(msg).font(.footnote).foregroundStyle(.orange)
+                }
+            }
+
+            Section(ru ? "Распознанные фрагменты (\(segments.count))" : "自动分段预览（\(segments.count) 段）") {
+                ForEach(segments) { seg in
+                    HStack {
+                        Text(seg.language == .russian ? "RU" : "ZH")
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(Color("PangyiAccent").opacity(0.15)))
+                        Text(seg.text)
+                            .font(.subheadline)
+                    }
+                }
+            }
+        }
+        .navigationTitle(ru ? "Смешанная озвучка" : "中俄混合朗读")
+        .navigationBarTitleDisplayMode(.inline)
+        .onDisappear { speech.stop() }
+    }
+}

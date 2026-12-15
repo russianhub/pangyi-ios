@@ -58,7 +58,8 @@ function generateEphemeralCert() {
   }
 }
 
-export async function startLocalE2EServer() {
+export async function startLocalE2EServer(options = {}) {
+  const { delayMs = 0, failMode = null } = options;
   const tls = generateEphemeralCert();
   const db = createD1DatabaseFromSQL();
   let apiRequestCount = 0;
@@ -107,7 +108,19 @@ export async function startLocalE2EServer() {
         body: req.method === "GET" || req.method === "HEAD" ? undefined : bodyBuffer
       });
 
-      const webResponse = await handleRequest(webRequest, env);
+      if (delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+      let webResponse;
+      if (failMode === "d1" && url.pathname === "/v1/translate") {
+        webResponse = new Response(JSON.stringify({ error: "quota_store_unavailable" }), { status: 503, headers: { "Content-Type": "application/json" } });
+      } else if (failMode === "model" && url.pathname === "/v1/translate") {
+        webResponse = new Response(JSON.stringify({ error: "upstream_translation_failed" }), { status: 502, headers: { "Content-Type": "application/json" } });
+      } else if (failMode === "429" && url.pathname === "/v1/translate") {
+        webResponse = new Response(JSON.stringify({ error: "quota_exceeded" }), { status: 429, headers: { "Content-Type": "application/json" } });
+      } else {
+        webResponse = await handleRequest(webRequest, env);
+      }
       const respBytes = Buffer.from(await webResponse.arrayBuffer());
       const respHeaders = {};
       webResponse.headers.forEach((value, key) => {

@@ -98,6 +98,33 @@ public struct APIClient: Sendable {
         return result
     }
 
+    func postDataDetailed<Input: Encodable>(_ path: String, payload: Input) async throws -> Result<Data, TranslationDiagnostic> {
+        guard isConfigured else {
+            return .failure(TranslationDiagnostic(category: .unconfigured, serviceError: .unconfigured))
+        }
+        var request = try makeRequest(path)
+        request.timeoutInterval = path == "translate" ? 25 : 12
+        request.httpBody = try JSONEncoder().encode(payload)
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch let error as URLError {
+            if Task.isCancelled || error.code == .cancelled { throw CancellationError() }
+            return .failure(TranslationDiagnostic.classify(urlErrorCode: error.code))
+        }
+        try Task.checkCancellation()
+        guard let http = response as? HTTPURLResponse else {
+            return .failure(TranslationDiagnostic(category: .api, serviceError: .invalidResponse))
+        }
+        if (200...299).contains(http.statusCode) {
+            return .success(data)
+        }
+        let serverCode = (try? JSONDecoder().decode([String: String].self, from: data))?["error"]
+        return .failure(TranslationDiagnostic.classify(httpStatus: http.statusCode, serverErrorCode: serverCode))
+    }
+
     public func grammar() async throws -> GrammarCourse {
         let data = try await postData("grammar", payload: [String: String]())
         guard let course = try? GrammarCourse.decode(from: data),
@@ -114,6 +141,57 @@ public struct APIClient: Sendable {
             throw ServiceError.invalidResponse
         }
         return course
+    }
+
+    public func exams() async throws -> ExamCourse {
+        let data = try await postData("exams", payload: [String: String]())
+        return try ExamCourse.decode(from: data)
+    }
+
+    public func lexiconExtensions() async throws -> LexiconExtensionDataset {
+        let data = try await postData("lexicon", payload: [String: String]())
+        return try LexiconExtensionDataset.decode(from: data)
+    }
+
+    public func assist() async throws -> AssistCourseDataset {
+        let data = try await postData("assist", payload: [String: String]())
+        return try AssistCourseDataset.decode(from: data)
+    }
+
+    public func resources() async throws -> ResourcesSampleDataset {
+        let data = try await postData("resources", payload: [String: String]())
+        return try ResourcesSampleDataset.decode(from: data)
+    }
+
+    public func speaking() async throws -> SpeakingCourse {
+        let data = try await postData("speaking", payload: [String: String]())
+        return try SpeakingCourse.decode(from: data)
+    }
+
+    public func listening() async throws -> ListeningCourse {
+        let data = try await postData("listening", payload: [String: String]())
+        guard let course = try? ListeningCourse.decode(from: data),
+              course.version == 1, course.language == "ru" else {
+            throw ServiceError.invalidResponse
+        }
+        return course
+    }
+
+    public func readingList() async throws -> ReadingListPayload {
+        let data = try await postData("reading/list", payload: [String: String]())
+        return try ReadingListPayload.decode(from: data)
+    }
+
+    public func readingArticle(id: String) async throws -> ReadingArticle {
+        let cleanID = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanID.isEmpty else { throw ServiceError.invalidInput }
+        let data = try await postData("reading/article", payload: ["id": cleanID])
+        return try ReadingArticlePayload.decode(from: data).article
+    }
+
+    public func readingNews() async throws -> [ReadingNewsItem] {
+        let data = try await postData("reading/news", payload: [String: String]())
+        return try ReadingNewsPayload.decode(from: data).items
     }
 
     public func wordBooks() async throws -> [WordBook] {

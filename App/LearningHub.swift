@@ -15,7 +15,21 @@ private extension LearningFeature {
     static let exercises: Set<String> = ["alphabet", "stress", "spelling"]
     var available: Bool {
         Self.directTabs.contains(id) || Self.exercises.contains(id)
-            || ["readingSample", "listenSample", "favorites", "wordbooks", "grammar", "knowledge", "forms"].contains(id)
+            || [
+                "readingSample", "articles", "notes", "news",
+                "listenSample", "playlist", "dictation", "mixedSpeech",
+                "scenario", "pronunciation", "interpret", "simultaneous",
+                "mock", "pastPapers", "topics", "mistakes", "scanQuestion",
+                "camera", "alternatives", "document", "media",
+                "plan", "drills", "games", "spelling",
+                "phonics", "typing", "cursive", "names", "dialects", "transcription",
+                "roots", "context", "accentMark",
+                "aiTranslate", "syntax", "writing", "tutor", "dialogue", "slavic",
+                "library", "videos", "filmWords", "podcasts",
+                "statistics", "checkIn", "rewards", "widgets",
+                "sync", "ranking", "teams",
+                "favorites", "wordbooks", "grammar", "knowledge", "forms", "lookup"
+            ].contains(id)
     }
 }
 
@@ -27,6 +41,14 @@ struct LearningStack<Content: View>: View {
     let wordBooks: WordBooksSession
     let grammar: GrammarSession
     let morphology: MorphologySession
+    let listening: ListeningSession
+    let reading: ReadingSession
+    let speaking: SpeakingSession
+    let exams: ExamsSession
+    let studyLoop: StudyLoopSession
+    let lexiconExtensions: LexiconExtensionsSession
+    let assist: AssistSession
+    let resources: ResourcesSession
     @ViewBuilder let content: () -> Content
     @Environment(\.locale) private var locale
 
@@ -71,13 +93,114 @@ struct LearningStack<Content: View>: View {
                             AlphabetCourse(api: api, ru: locale.usesRussian)
                         } else if id == "alphabetDemo" {
                             LearningPractice(id: "alphabet", ru: locale.usesRussian)
+                        } else if id == "spelling" {
+                            SpellingTrainerView(ru: locale.usesRussian, api: api, store: store, openReview: { path.removeAll(); openTab("review") }, session: studyLoop)
                         } else if LearningFeature.exercises.contains(id) {
                             LearningPractice(id: id, ru: locale.usesRussian)
+                        } else if id == "lookup" {
+                            QuickLookupScreen(api: api, studyRepository: store, ru: locale.usesRussian)
                         } else if id == "favorites" {
                             SavedWords(store: store)
-                        } else if id == "readingSample" || id == "listenSample" {
-                            SentenceLesson(listening: id == "listenSample", ru: locale.usesRussian,
-                                           api: api, store: store)
+                        } else if id == "listenSample" {
+                            ListeningCourseView(api: api, ru: locale.usesRussian, store: store, session: listening)
+                        } else if id == "playlist" {
+                            WordPlaylistView(ru: locale.usesRussian, store: store)
+                        } else if id == "dictation" {
+                            DictationPracticeView(ru: locale.usesRussian, session: listening)
+                        } else if id == "mixedSpeech" {
+                            MixedSpeechView(ru: locale.usesRussian)
+                        } else if id == "readingSample" {
+                            ReadingSampleView(ru: locale.usesRussian, api: api, store: store, session: reading)
+                        } else if id == "articles" {
+                            GradedArticlesView(ru: locale.usesRussian, api: api, store: store, session: reading)
+                        } else if id == "notes" {
+                            ReadingNotesView(ru: locale.usesRussian, api: api, store: store, session: reading)
+                        } else if id == "news" {
+                            NewsReadingView(ru: locale.usesRussian, api: api, store: store, session: reading)
+                        } else if id == "scenario" {
+                            SpeakingScenarioView(ru: locale.usesRussian, api: api, session: speaking)
+                        } else if id == "pronunciation" {
+                            PronunciationPracticeView(ru: locale.usesRussian, api: api, session: speaking)
+                        } else if id == "interpret" {
+                            VoiceInterpretView(ru: locale.usesRussian, api: api)
+                        } else if id == "simultaneous" {
+                            SimultaneousRehearsalView(ru: locale.usesRussian, api: api, session: speaking)
+                        } else if id == "mock" {
+                            MockExamView(ru: locale.usesRussian, api: api, session: exams)
+                        } else if id == "pastPapers" {
+                            PastPapersView(ru: locale.usesRussian, api: api, session: exams)
+                        } else if id == "topics" {
+                            GrammarTopicsExamView(ru: locale.usesRussian, api: api, session: exams)
+                        } else if id == "mistakes" {
+                            MistakesReviewView(ru: locale.usesRussian, api: api, session: exams)
+                        } else if id == "scanQuestion" {
+                            ScanQuestionView(ru: locale.usesRussian, api: api, session: exams)
+                        } else if id == "camera" {
+                            CameraTranslateView(ru: locale.usesRussian, api: api)
+                        } else if id == "alternatives" {
+                            TranslationAlternativesView(ru: locale.usesRussian, api: api)
+                        } else if id == "document" {
+                            DocumentTranslateView(ru: locale.usesRussian, api: api)
+                        } else if id == "media" {
+                            MediaTranslateView(ru: locale.usesRussian, api: api)
+                        } else if id == "plan" {
+                            StudyPlanView(ru: locale.usesRussian, api: api, store: store, openReview: { path.removeAll(); openTab("review") }, session: studyLoop)
+                        } else if id == "drills" {
+                            VocabDrillsView(ru: locale.usesRussian, api: api, store: store, openReview: { path.removeAll(); openTab("review") }, session: studyLoop)
+                        } else if id == "games" {
+                            WordGamesView(ru: locale.usesRussian, api: api, store: store, openReview: { path.removeAll(); openTab("review") }, session: studyLoop)
+                        } else if id == "phonics" {
+                            PhonicsPracticeView(ru: locale.usesRussian)
+                        } else if id == "typing" {
+                            RussianTypingView(ru: locale.usesRussian)
+                        } else if id == "cursive" {
+                            CursivePreviewView(ru: locale.usesRussian)
+                        } else if id == "names" {
+                            NameTransliterationView(ru: locale.usesRussian)
+                        } else if id == "dialects" {
+                            DialectsMapView(ru: locale.usesRussian)
+                        } else if id == "transcription" {
+                            TranscriptionSyllablesView(ru: locale.usesRussian)
+                        } else if id == "roots" {
+                            WordRootsView(ru: locale.usesRussian, api: api, store: store, session: lexiconExtensions)
+                        } else if id == "context" {
+                            ContextDisambiguationView(ru: locale.usesRussian, api: api, store: store, session: lexiconExtensions)
+                        } else if id == "accentMark" {
+                            AccentMarkView(ru: locale.usesRussian, api: api, session: lexiconExtensions)
+                        } else if id == "aiTranslate" {
+                            AITranslateAssistView(ru: locale.usesRussian, api: api)
+                        } else if id == "syntax" {
+                            SyntaxAnalysisView(ru: locale.usesRussian, api: api)
+                        } else if id == "writing" {
+                            WritingCorrectionView(ru: locale.usesRussian, api: api)
+                        } else if id == "tutor" {
+                            GrammarTutorView(ru: locale.usesRussian, api: api, session: assist)
+                        } else if id == "dialogue" {
+                            DialoguePartnerView(ru: locale.usesRussian, api: api, session: assist)
+                        } else if id == "slavic" {
+                            SlavicComparisonView(ru: locale.usesRussian, api: api, session: assist)
+                        } else if id == "library" {
+                            ResourceLibraryView(ru: locale.usesRussian, api: api, store: store, session: resources)
+                        } else if id == "videos" {
+                            ResourceVideosView(ru: locale.usesRussian, api: api, store: store, session: resources)
+                        } else if id == "filmWords" {
+                            ResourceFilmWordsView(ru: locale.usesRussian, api: api, store: store, session: resources)
+                        } else if id == "podcasts" {
+                            ResourcePodcastsView(ru: locale.usesRussian, api: api, store: store, session: resources)
+                        } else if id == "statistics" {
+                            StudyStatisticsView(ru: locale.usesRussian, store: store)
+                        } else if id == "checkIn" {
+                            CheckInView(ru: locale.usesRussian, store: store)
+                        } else if id == "rewards" {
+                            RewardsView(ru: locale.usesRussian, store: store)
+                        } else if id == "widgets" {
+                            WidgetsPreviewView(ru: locale.usesRussian, store: store)
+                        } else if id == "sync" {
+                            LocalSyncDemoView(ru: locale.usesRussian, store: store)
+                        } else if id == "ranking" {
+                            LocalRankingDemoView(ru: locale.usesRussian, store: store)
+                        } else if id == "teams" {
+                            LocalTeamsDemoView(ru: locale.usesRussian, store: store)
                         }
                     }
                 }
@@ -157,7 +280,7 @@ private struct LearningHub: View {
                 Text(item.detail(ru)).font(.footnote).foregroundStyle(.secondary)
                 if !item.available {
                     Text(ru ? "В планах" : "规划中").font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                } else if item.id != "alphabet" && item.id != "stress" && (LearningFeature.exercises.contains(item.id) || item.id.hasSuffix("Sample")) {
+                } else if item.id != "alphabet" && item.id != "stress" && item.id != "listenSample" && item.id != "readingSample" && item.id != "spelling" && (LearningFeature.exercises.contains(item.id) || item.id.hasSuffix("Sample")) {
                     Text(ru ? "Демо" : "示例体验").font(.caption.weight(.medium)).foregroundStyle(Color("PangyiAccent"))
                 }
             }
@@ -198,71 +321,5 @@ private struct SavedWords: View {
         }
         .navigationTitle("study.saved.list")
         .searchable(text: $query, prompt: Text("study.search"))
-    }
-}
-
-private struct SentenceLesson: View {
-    let listening: Bool
-    let ru: Bool
-    let api: APIClient
-    let store: StudyRepository
-    @StateObject private var speech = SpeechPlayer()
-    @State private var selected: Word?
-    @State private var revealed: Set<Int> = []
-    @State private var speechFailed = false
-    private struct Word: Identifiable {
-        let id = UUID()
-        let token: RussianTextToken
-        let sentence: String
-    }
-    private let lines = [
-        ("Утром я проснулся с болью в горле.", "早上醒来时，我觉得喉咙疼。"),
-        ("Мне нужно записаться к врачу.", "我需要预约看医生。"),
-        ("Я позвонил в поликлинику.", "我给门诊部打了电话。"),
-        ("Меня записали на три часа дня.", "他们给我约了下午三点。")
-    ]
-
-    var body: some View {
-        List {
-            Section {
-                Text(ru ? "Запись к врачу" : "预约看医生").font(.title2.bold())
-                Text(ru ? "Демо · Нажмите на слово для поиска. Озвучка системным голосом." : "示例体验 · 点词在线查义，使用系统语音朗读。")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                if speechFailed { Text("speech.unavailable") }
-            }
-            ForEach(lines.indices, id: \.self) { index in
-                let pair = lines[index]
-                Section {
-                    if !listening || revealed.contains(index) {
-                        RussianInteractiveText(text: pair.0) { token in
-                            speech.stop()
-                            selected = Word(token: token, sentence: pair.0)
-                        }
-                    }
-                    if revealed.contains(index) { Text(pair.1).foregroundStyle(.secondary) }
-                    HStack {
-                        Button {
-                            speechFailed = !speech.play(pair.0)
-                        } label: {
-                            Label((ru ? "Фраза " : "朗读 ") + String(index + 1), systemImage: "speaker.wave.2")
-                        }
-                        Spacer()
-                        Button {
-                            if revealed.contains(index) { revealed.remove(index) } else { revealed.insert(index) }
-                        } label: {
-                            Text(revealed.contains(index) ? (ru ? "Скрыть" : "收起") :
-                                 (ru ? "Показать" : (listening ? "显示原文和译文" : "显示译文")))
-                        }
-                    }.buttonStyle(.borderless)
-                }
-            }
-        }
-        .navigationTitle(listening ? (ru ? "Аудирование" : "逐句听读") : (ru ? "Чтение" : "阅读点词"))
-        .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $selected, onDismiss: { speech.stop() }) { word in
-            WordLookupSheet(token: word.token, contextSentence: word.sentence, api: api,
-                            studyRepository: store, onSpeak: { speech.play($0) })
-        }
-        .onDisappear { speech.stop() }
     }
 }

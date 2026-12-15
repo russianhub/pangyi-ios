@@ -234,4 +234,254 @@ final class PangyiUITests: XCTestCase {
         app.buttons["俄语"].tap()
         XCTAssertTrue(tabs.buttons["Профиль"].waitForExistence(timeout: 5))
     }
+
+    @MainActor
+    func testQuickLookupConsentAndManualQuery() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launch()
+
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+
+        let lookup = app.buttons["feature.lookup"].firstMatch
+        for _ in 0..<4 {
+            if lookup.waitForExistence(timeout: 2) && lookup.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(lookup.exists)
+        lookup.tap()
+
+        let wordField = app.textFields["lookup.wordInput"].firstMatch
+        XCTAssertTrue(wordField.waitForExistence(timeout: 6))
+        let searchButton = app.buttons["lookup.searchButton"].firstMatch
+        XCTAssertTrue(searchButton.waitForExistence(timeout: 6))
+        XCTAssertFalse(searchButton.isEnabled)
+    }
+
+    @MainActor
+    func testListeningDictationAndMixedSpeechRoutes() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_TEST_LISTENING"] = "1"
+        app.launch()
+
+        let listen = app.buttons["home.listen"].firstMatch
+        XCTAssertTrue(listen.waitForExistence(timeout: 12))
+        listen.tap()
+        XCTAssertTrue(app.buttons["listening.dialogue.dlg-clinic"].firstMatch.waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 8))
+        hub.tap()
+        let dictation = app.buttons["feature.dictation"].firstMatch
+        for _ in 0..<5 {
+            if dictation.waitForExistence(timeout: 2) && dictation.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(dictation.exists)
+        dictation.tap()
+        XCTAssertTrue(app.buttons["dictation.play"].firstMatch.waitForExistence(timeout: 6))
+    }
+
+    @MainActor
+    func testReadingArticlesNotesAndNewsRoutes() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_TEST_READING"] = "1"
+        app.launch()
+
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+
+        let articles = app.buttons["feature.articles"].firstMatch
+        for _ in 0..<5 {
+            if articles.waitForExistence(timeout: 2) && articles.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(articles.exists)
+        articles.tap()
+        XCTAssertTrue(app.buttons["article.a1-morning-tea"].firstMatch.waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testSpeakingFourEntriesOpen() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_TEST_SPEAKING"] = "1"
+        app.launch()
+
+        let entries: [(String, String)] = [
+            ("feature.scenario", "screen.scenario"),
+            ("feature.pronunciation", "screen.pronunciation"),
+            ("feature.interpret", "screen.interpret"),
+            ("feature.simultaneous", "screen.simultaneous")
+        ]
+
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+
+        for (featureID, screenID) in entries {
+            let button = app.buttons[featureID].firstMatch
+            for _ in 0..<8 {
+                if button.waitForExistence(timeout: 1) && button.isHittable { break }
+                app.swipeUp()
+            }
+            XCTAssertTrue(button.exists, "Missing entry \(featureID)")
+            button.tap()
+            XCTAssertTrue(app.otherElements[screenID].waitForExistence(timeout: 8) || app.tables[screenID].waitForExistence(timeout: 8) || app.collectionViews[screenID].waitForExistence(timeout: 8))
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
+    @MainActor
+    func testExamFiveEntriesOpen() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_TEST_EXAMS"] = "1"
+        app.launch()
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+        for id in ["mock", "pastPapers", "topics", "mistakes", "scanQuestion"] {
+            let btn = app.buttons["feature." + id].firstMatch
+            for _ in 0..<10 { if btn.waitForExistence(timeout: 1) && btn.isHittable { break }; app.swipeUp() }
+            XCTAssertTrue(btn.exists)
+            btn.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["screen." + id].waitForExistence(timeout: 8))
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
+    @MainActor
+    func testMediaAndDocumentFourEntriesOpen() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launch()
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+        for id in ["camera", "alternatives", "document", "media"] {
+            let btn = app.buttons["feature." + id].firstMatch
+            for _ in 0..<10 { if btn.waitForExistence(timeout: 1) && btn.isHittable { break }; app.swipeUp() }
+            XCTAssertTrue(btn.exists)
+            btn.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["screen." + id].waitForExistence(timeout: 8))
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
+    @MainActor
+    func testStudyLoopFourEntriesOpen() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launch()
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+        for id in ["plan", "drills", "games", "spelling"] {
+            let btn = app.buttons["feature." + id].firstMatch
+            for _ in 0..<10 { if btn.waitForExistence(timeout: 1) && btn.isHittable { break }; app.swipeUp() }
+            XCTAssertTrue(btn.exists)
+            btn.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["screen." + id].waitForExistence(timeout: 8))
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
+    @MainActor
+    func testAlphabetToolsSixEntriesOpen() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launch()
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+        for id in ["phonics", "typing", "cursive", "names", "dialects", "transcription"] {
+            let btn = app.buttons["feature." + id].firstMatch
+            for _ in 0..<12 { if btn.waitForExistence(timeout: 1) && btn.isHittable { break }; app.swipeUp() }
+            XCTAssertTrue(btn.exists)
+            btn.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["screen." + id].waitForExistence(timeout: 8))
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
+    @MainActor
+    private func launchApp() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launch()
+        return app
+    }
+
+    @MainActor
+    private func openLearningFeature(_ app: XCUIApplication, id: String) {
+        let feature = app.buttons["feature.\(id)"].firstMatch
+        if !feature.exists {
+            let hub = app.buttons["learning.open"].firstMatch
+            XCTAssertTrue(hub.waitForExistence(timeout: 12))
+            hub.tap()
+        }
+        for _ in 0..<12 {
+            if feature.waitForExistence(timeout: 1), feature.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(feature.exists)
+        feature.tap()
+    }
+
+    @MainActor
+    func testLexiconExtensionEntriesOpen() {
+        let app = launchApp()
+        for id in ["roots", "context", "accentMark"] {
+            openLearningFeature(app, id: id)
+            XCTAssertTrue(app.descendants(matching: .any)["screen.\(id)"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+    }
+
+    @MainActor
+    func testAssistEntriesOpen() {
+        let app = launchApp()
+        for id in ["aiTranslate", "syntax", "writing", "tutor", "dialogue", "slavic"] {
+            openLearningFeature(app, id: id)
+            XCTAssertTrue(app.descendants(matching: .any)["screen.\(id)"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+    }
+
+    @MainActor
+    func testResourcesEntriesOpen() {
+        let app = launchApp()
+        for id in ["library", "videos", "filmWords", "podcasts"] {
+            openLearningFeature(app, id: id)
+            XCTAssertTrue(app.descendants(matching: .any)["screen.\(id)"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+    }
+
+    @MainActor
+    func testRecordsEntriesOpen() {
+        let app = launchApp()
+        for id in ["statistics", "checkIn", "rewards", "widgets"] {
+            openLearningFeature(app, id: id)
+            XCTAssertTrue(app.descendants(matching: .any)["screen.\(id)"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+    }
+
+    @MainActor
+    func testCommunityEntriesOpen() {
+        let app = launchApp()
+        for id in ["sync", "ranking", "teams"] {
+            openLearningFeature(app, id: id)
+            XCTAssertTrue(app.descendants(matching: .any)["screen.\(id)"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+    }
 }
