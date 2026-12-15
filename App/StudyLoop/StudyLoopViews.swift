@@ -181,61 +181,27 @@ struct VocabDrillsView: View {
         let questions = StudyLoopEngine.buildDrillQuestions(from: session.pool(store: store), limit: 12)
         List {
             if questions.isEmpty {
-                Section {
-                    ContentUnavailableView {
-                        Label(ru ? "Недостаточно слов для тренировки" : "词池不足（需至少 4 词）", systemImage: "books.vertical")
-                    } description: {
-                        Text(ru ? "Загрузите наборы слов или сохраните слова в избранное." : "请先加载词书或在词典中收藏至少 4 个单词。")
-                    } actions: {
-                        Button(ru ? "Загрузить словари" : "加载词书") {
-                            session.reloadWordBooks(using: api)
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
+                DrillEmptySection(ru: ru) {
+                    session.reloadWordBooks(using: api)
                 }
             } else {
-                let q = questions[min(index, questions.count - 1)]
-                Section(ru ? "Задание \(index + 1)/\(questions.count) · \(q.target.sourceTag)" : "第 \(index + 1)/\(questions.count) 题 · 来源：\(q.target.sourceTag)") {
-                    HStack {
-                        Text(q.target.stressed).font(.title2.bold())
-                        Spacer()
-                        Button {
-                            _ = speech.speakRussian(q.target.russian, lineID: q.id, ru: ru)
-                        } label: {
-                            Image(systemName: "speaker.wave.2.fill")
-                        }
-                        .buttonStyle(.bordered)
-                    }
-
-                    ForEach(Array(q.choices.enumerated()), id: \.offset) { idx, opt in
-                        let isRight = idx == q.correctIndex
-                        let isPicked = pickedIndex == idx
-                        Button {
-                            pickedIndex = idx
-                            if isRight { session.recordDrill() }
-                        } label: {
-                            HStack {
-                                Image(systemName: pickedIndex == nil ? "circle" : (isRight ? "checkmark.circle.fill" : (isPicked ? "xmark.circle.fill" : "circle")))
-                                    .foregroundStyle(pickedIndex == nil ? .secondary : (isRight ? .green : (isPicked ? .red : .secondary)))
-                                Text(opt.meaningZh).foregroundStyle(.primary)
-                                Spacer()
-                            }
-                            .padding(.vertical, 6)
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    HStack {
-                        Button(ru ? "Следующее" : "下一题") {
-                            pickedIndex = nil
-                            index = (index + 1) % questions.count
-                        }
-                        .buttonStyle(.borderedProminent)
-                        Spacer()
-                        Button(ru ? "К повторению" : "去今日复习") { openReview() }
-                            .font(.caption)
-                    }
-                }
+                DrillQuestionSection(
+                    ru: ru,
+                    question: questions[min(index, questions.count - 1)],
+                    position: index + 1,
+                    total: questions.count,
+                    pickedIndex: pickedIndex,
+                    onPick: { idx, isRight in
+                        pickedIndex = idx
+                        if isRight { session.recordDrill() }
+                    },
+                    onSpeak: { speech.speakRussian($0, lineID: $1, ru: ru) },
+                    onNext: {
+                        pickedIndex = nil
+                        index = (index + 1) % questions.count
+                    },
+                    openReview: openReview
+                )
             }
         }
         .navigationTitle(ru ? "Тренировка слов" : "词汇精练")
@@ -243,6 +209,112 @@ struct VocabDrillsView: View {
         .accessibilityIdentifier("screen.drills")
         .onAppear { session.loadWordBooksIfNeeded(using: api) }
         .onDisappear { speech.stop() }
+    }
+}
+
+private struct DrillEmptySection: View {
+    let ru: Bool
+    let reload: () -> Void
+
+    var body: some View {
+        Section {
+            ContentUnavailableView {
+                Label(ru ? "Недостаточно слов для тренировки" : "词池不足（需至少 4 词）", systemImage: "books.vertical")
+            } description: {
+                Text(ru ? "Загрузите наборы слов или сохраните слова в избранное." : "请先加载词书或在词典中收藏至少 4 个单词。")
+            } actions: {
+                Button(ru ? "Загрузить словари" : "加载词书", action: reload)
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+}
+
+private struct DrillQuestionSection: View {
+    let ru: Bool
+    let question: VocabDrillQuestion
+    let position: Int
+    let total: Int
+    let pickedIndex: Int?
+    let onPick: (Int, Bool) -> Void
+    let onSpeak: (String, String) -> Bool
+    let onNext: () -> Void
+    let openReview: () -> Void
+
+    var body: some View {
+        Section(sectionTitle) {
+            HStack {
+                Text(question.target.stressed).font(.title2.bold())
+                Spacer()
+                Button {
+                    _ = onSpeak(question.target.russian, question.id)
+                } label: {
+                    Image(systemName: "speaker.wave.2.fill")
+                }
+                .buttonStyle(.bordered)
+            }
+
+            ForEach(Array(question.choices.enumerated()), id: \.offset) { idx, opt in
+                DrillChoiceButton(
+                    meaning: opt.meaningZh,
+                    isRight: idx == question.correctIndex,
+                    isPicked: pickedIndex == idx,
+                    revealed: pickedIndex != nil
+                ) {
+                    onPick(idx, idx == question.correctIndex)
+                }
+            }
+
+            HStack {
+                Button(ru ? "Следующее" : "下一题", action: onNext)
+                    .buttonStyle(.borderedProminent)
+                Spacer()
+                Button(ru ? "К повторению" : "去今日复习", action: openReview)
+                    .font(.caption)
+            }
+        }
+    }
+
+    private var sectionTitle: String {
+        if ru {
+            return "Задание \(position)/\(total) · \(question.target.sourceTag)"
+        }
+        return "第 \(position)/\(total) 题 · 来源：\(question.target.sourceTag)"
+    }
+}
+
+private struct DrillChoiceButton: View {
+    let meaning: String
+    let isRight: Bool
+    let isPicked: Bool
+    let revealed: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Image(systemName: iconName)
+                    .foregroundStyle(iconColor)
+                Text(meaning).foregroundStyle(.primary)
+                Spacer()
+            }
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var iconName: String {
+        guard revealed else { return "circle" }
+        if isRight { return "checkmark.circle.fill" }
+        if isPicked { return "xmark.circle.fill" }
+        return "circle"
+    }
+
+    private var iconColor: Color {
+        guard revealed else { return .secondary }
+        if isRight { return .green }
+        if isPicked { return .red }
+        return .secondary
     }
 }
 

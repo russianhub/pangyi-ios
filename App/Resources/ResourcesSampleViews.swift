@@ -106,7 +106,7 @@ struct ResourceLibraryView: View {
                 contextSentence: item.sentence,
                 api: api,
                 studyRepository: store,
-                onSpeak: { _ = speech.speakRussian($0, ru: ru) }
+                onSpeak: { speech.speakRussian($0, ru: ru) }
             )
         }
         .task { await session.load(api: api, ru: ru) }
@@ -181,7 +181,7 @@ struct ResourceVideosView: View {
                 contextSentence: item.sentence,
                 api: api,
                 studyRepository: store,
-                onSpeak: { _ = speech.speakRussian($0, ru: ru) }
+                onSpeak: { speech.speakRussian($0, ru: ru) }
             )
         }
         .task { await session.load(api: api, ru: ru) }
@@ -251,7 +251,7 @@ struct ResourceFilmWordsView: View {
                 contextSentence: item.sentence,
                 api: api,
                 studyRepository: store,
-                onSpeak: { _ = speech.speakRussian($0, ru: ru) }
+                onSpeak: { speech.speakRussian($0, ru: ru) }
             )
         }
         .task { await session.load(api: api, ru: ru) }
@@ -336,7 +336,7 @@ struct ResourcePodcastsView: View {
                 contextSentence: item.sentence,
                 api: api,
                 studyRepository: store,
-                onSpeak: { _ = speech.speakRussian($0, ru: ru) }
+                onSpeak: { speech.speakRussian($0, ru: ru) }
             )
         }
         .task { await session.load(api: api, ru: ru) }
