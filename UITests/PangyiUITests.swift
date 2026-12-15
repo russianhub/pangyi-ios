@@ -411,6 +411,31 @@ final class PangyiUITests: XCTestCase {
         }
     }
 
+    @MainActor
+    private func launchApp() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launch()
+        return app
+    }
+
+    @MainActor
+    private func openLearningFeature(_ app: XCUIApplication, id: String) {
+        let feature = app.buttons["feature.\(id)"].firstMatch
+        if !feature.exists {
+            let hub = app.buttons["learning.open"].firstMatch
+            XCTAssertTrue(hub.waitForExistence(timeout: 12))
+            hub.tap()
+        }
+        for _ in 0..<12 {
+            if feature.waitForExistence(timeout: 1), feature.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(feature.exists)
+        feature.tap()
+    }
+
+    @MainActor
     func testLexiconExtensionEntriesOpen() {
         let app = launchApp()
         for id in ["roots", "context", "accentMark"] {
@@ -420,6 +445,7 @@ final class PangyiUITests: XCTestCase {
         }
     }
 
+    @MainActor
     func testAssistEntriesOpen() {
         let app = launchApp()
         for id in ["aiTranslate", "syntax", "writing", "tutor", "dialogue", "slavic"] {
@@ -429,6 +455,7 @@ final class PangyiUITests: XCTestCase {
         }
     }
 
+    @MainActor
     func testResourcesEntriesOpen() {
         let app = launchApp()
         for id in ["library", "videos", "filmWords", "podcasts"] {
@@ -438,6 +465,7 @@ final class PangyiUITests: XCTestCase {
         }
     }
 
+    @MainActor
     func testRecordsEntriesOpen() {
         let app = launchApp()
         for id in ["statistics", "checkIn", "rewards", "widgets"] {
@@ -447,6 +475,7 @@ final class PangyiUITests: XCTestCase {
         }
     }
 
+    @MainActor
     func testCommunityEntriesOpen() {
         let app = launchApp()
         for id in ["sync", "ranking", "teams"] {
