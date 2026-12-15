@@ -4,11 +4,17 @@
 |---|---|
 | Swift 核心 | Linux Swift 6.2.3 实际编译。服务单测覆盖双向请求合同、词条解码、错配地址、空输入、离线/超时/配额/服务异常及复习排程 |
 | Apple target 源码 | Swift frontend 用 arm64-apple-ios17.0 目标做语法解析。OpenStep 工程文件与共享 scheme 做结构验证 |
-| iOS App 编译和模拟器 | 待运行。当前环境无 Xcode，GitHub 创建仓库返回 integration 权限不足。CI 要求实际 build-for-testing 成功与 test-without-building 结果 |
+| iOS App 编译和模拟器 | [c4eea4c 的 macos-15 / Xcode 26.2 无签名构建及模拟器测试](https://github.com/russianhub/pangyi-ios/actions/runs/48491198538) 已通过。每次集成须按新提交重新验收 |
 | iOS UI | UI 测试覆盖四个标签、服务未配置时按钮禁用及中俄切换。系统明暗、字号和发音需在模拟器或真机复核 |
 | 翻译质量 | translation-corpus.tsv 有 100 条方向明确的测试项，源自 50 对自编句子。五个类别每类 20 条，中转俄、俄转中各 50 条。引用译文为评审参考，允许不同正确译法。以盲评标注语义、数字、专名、否定和语体。当前未全量调用 |
 | 词形和重音 | morphology-cases.tsv 包含 15 条。在隔离 Linux 环境使用 pymorphy3 2.0.6 对单词调用，15/15 目标原形在前三候选中。该次测试未使用上下文打分，也未验证重音生成。另测 стали、пила、замок、окна 的上下文消歧，以及格、变位、重音，与表中人工预期逐一对照 |
 | 离线与失败 | 同时验证断网、重连、取消请求和 HTTP 429/503。界面明确显示失败，不能显示预置译文。验证后端预算耗尽后零增量供应商调用 |
 | 隐私和构建产物 | 发布前扫描整个拟提交内容。仓库保存测试数据，无真实用户原文、凭据或证书。应用默认不写入输入与结果，也不在无明确操作时发送 |
+
+## 隔离回归
+
+在仓库根目录使用 Node 24 和 OpenSSL。执行 `node --test backend/tests/worker.test.mjs` 检查 Worker 路由、SQLite 配额与存储失败。执行 `node backend/scripts/eval_morphology.mjs` 检查 15 条固定用例。执行 `node backend/scripts/local_e2e_server.mjs --self-test` 检查本机 HTTPS 消歧。
+
+macOS 上的 `swift test` 还会启动临时 HTTPS 服务，通过真实 Swift 客户端和 SQLite 测试中俄双向翻译及第三次请求的 429 映射。模型返回固定测试文本，不能用于评价译文质量。模拟器 UI 测试使用无后端模式。
 
 运行记录须区分语法检查、Linux 核心编译、Xcode 模拟器编译、UI 测试和真机。完成后记录提交 SHA、runner、Xcode 版本和结果链接。

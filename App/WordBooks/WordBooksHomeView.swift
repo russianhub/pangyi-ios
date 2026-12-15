@@ -1,0 +1,796 @@
+import SwiftUI
+import PangyiCore
+
+@MainActor
+final class WordBooksSession: ObservableObject {
+    @Published var state = WordBooksMemoryState()
+
+    @Published var quizzes: [String: WordQuizSession] = [:]
+
+    init() {}
+
+    var shelfBookIDs: [String] {
+        state.shelfBookIDs
+    }
+
+    var activeBookID: String? {
+        state.activeBookID
+    }
+
+    var preferredRoundSize: WordRoundSize {
+        get { state.preferredRoundSize }
+        set { state.preferredRoundSize = newValue }
+    }
+
+    func isInShelf(bookID: String) -> Bool {
+        state.isInShelf(bookID: bookID)
+    }
+
+    func progress(for bookID: String) -> WordBookProgress {
+        state.progress(for: bookID)
+    }
+
+    func activeRound(for bookID: String) -> WordFlashcardRound? {
+        state.activeRound(for: bookID)
+    }
+
+    func addBook(_ bookID: String) {
+        state.addBook(bookID)
+    }
+
+    func selectActiveBook(_ bookID: String) {
+        state.selectActiveBook(bookID)
+    }
+
+    func removeBook(_ bookID: String) {
+        state.removeBook(bookID)
+    }
+
+    func ensureFlashcardRound(for book: WordBook, roundSize: WordRoundSize? = nil) -> WordFlashcardRound {
+        state.ensureFlashcardRound(for: book, roundSize: roundSize)
+    }
+
+    @discardableResult
+    func startNewFlashcardRound(for book: WordBook, roundSize: WordRoundSize) -> WordFlashcardRound {
+        state.startNewFlashcardRound(for: book, roundSize: roundSize)
+    }
+
+    func updateFlashcardRound(_ round: WordFlashcardRound) {
+        state.updateFlashcardRound(round)
+    }
+
+    func markWordKnown(bookID: String, wordID: String) {
+        state.markWordKnown(bookID: bookID, wordID: wordID)
+    }
+
+    func markWordAgain(bookID: String, wordID: String) {
+        state.markWordAgain(bookID: bookID, wordID: wordID)
+    }
+
+    func recordQuizOutcome(bookID: String, wordID: String, isCorrect: Bool) {
+        state.recordQuizOutcome(bookID: bookID, wordID: wordID, isCorrect: isCorrect)
+    }
+}
+
+struct WordBookCoverView: View {
+    let book: WordBook
+    var size: CGFloat = 62
+
+    private var palette: (Color, Color, String) {
+        switch book.id {
+        case "daily":
+            return (Color(red: 0.96, green: 0.52, blue: 0.28), Color(red: 0.90, green: 0.35, blue: 0.32), "Д")
+        case "campus":
+            return (Color(red: 0.16, green: 0.49, blue: 0.92), Color(red: 0.26, green: 0.36, blue: 0.84), "У")
+        case "travel":
+            return (Color(red: 0.08, green: 0.66, blue: 0.62), Color(red: 0.10, green: 0.50, blue: 0.72), "П")
+        default:
+            let initial = book.titleRu.first.map { String($0).uppercased() } ?? "А"
+            return (Color("PangyiAccent"), Color(red: 0.12, green: 0.48, blue: 0.82), initial)
+        }
+    }
+
+    var body: some View {
+        let colors = palette
+        ZStack {
+            LinearGradient(
+                colors: [colors.0, colors.1],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
+            Circle()
+                .fill(.white.opacity(0.18))
+                .frame(width: size * 0.72, height: size * 0.72)
+                .offset(x: size * 0.26, y: -size * 0.24)
+
+            RoundedRectangle(cornerRadius: size * 0.16, style: .continuous)
+                .fill(.white.opacity(0.14))
+                .frame(width: size * 0.52, height: size * 0.22)
+                .rotationEffect(.degrees(-14))
+                .offset(x: -size * 0.22, y: size * 0.28)
+
+            VStack(spacing: 2) {
+                Text(colors.2)
+                    .font(.system(size: size * 0.42, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                Text(book.level)
+                    .font(.system(size: max(9, size * 0.16), weight: .bold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.92))
+            }
+        }
+        .frame(width: size, height: size * 1.18)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+        .shadow(color: colors.1.opacity(0.25), radius: 6, y: 3)
+        .accessibilityHidden(true)
+    }
+}
+
+struct WordBooksHomeView: View {
+    let ru: Bool
+    let books: [WordBook]
+    let studyRepository: StudyRepository
+    @ObservedObject var session: WordBooksSession
+
+    @StateObject private var speechPlayer = SpeechPlayer()
+    @Environment(\.colorScheme) private var colorScheme
+
+    @State private var searchQuery = ""
+    @State private var selectedThemeID: String?
+    @State private var pendingRemovalBook: WordBook?
+    @State private var activeFlashcardBook: WordBook?
+    @State private var activeQuizDestination: WordBook?
+
+    private let warmButtonColor = Color(red: 0.80, green: 0.27, blue: 0.13)
+
+    init(
+        ru: Bool,
+        books: [WordBook],
+        studyRepository: StudyRepository,
+        session: WordBooksSession
+    ) {
+        self.ru = ru
+        self.books = books
+        self.studyRepository = studyRepository
+        self.session = session
+    }
+
+    private var shelfBooks: [WordBook] {
+        session.shelfBookIDs.compactMap { id in
+            books.first(where: { $0.id == id })
+        }
+    }
+
+    private var activeBook: WordBook? {
+        if let activeID = session.activeBookID,
+           let matched = books.first(where: { $0.id == activeID && session.isInShelf(bookID: $0.id) }) {
+            return matched
+        }
+        return shelfBooks.first
+    }
+
+    private var filteredCatalogBooks: [WordBook] {
+        WordBookShelfHelper.filterBooks(books, query: searchQuery, themeID: selectedThemeID)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                featuredStudySection
+
+                if !shelfBooks.isEmpty {
+                    myShelfSection
+                }
+
+                catalogSection
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 32)
+        }
+        .background(pageBackground.ignoresSafeArea())
+        .navigationTitle(ru ? "Мои словари" : "我的词书")
+        .navigationBarTitleDisplayMode(.large)
+        .navigationDestination(item: $activeFlashcardBook) { book in
+            WordFlashcardView(
+                ru: ru,
+                book: book,
+                studyRepository: studyRepository,
+                session: session,
+                speechPlayer: speechPlayer
+            ) { quizWords in
+                beginQuiz(book, focus: quizWords)
+            }
+        }
+        .navigationDestination(item: $activeQuizDestination) { destination in
+            WordQuizView(
+                ru: ru,
+                book: destination,
+                studyRepository: studyRepository,
+                session: session,
+                speechPlayer: speechPlayer
+            )
+        }
+        .confirmationDialog(
+            ru ? "Удалить книгу с полки?" : "移出词书架？",
+            isPresented: Binding(
+                get: { pendingRemovalBook != nil },
+                set: { if !$0 { pendingRemovalBook = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingRemovalBook
+        ) { book in
+            Button(ru ? "Удалить с полки" : "确认移出", role: .destructive) {
+                withAnimation(.snappy(duration: 0.25)) {
+                    session.removeBook(book.id)
+                }
+                pendingRemovalBook = nil
+            }
+            Button(ru ? "Отмена" : "取消", role: .cancel) {
+                pendingRemovalBook = nil
+            }
+        } message: { book in
+            Text(
+                ru
+                    ? "«\(book.titleRu)» будет убрана с полки. Избранные слова сохранятся."
+                    : "将「\(book.titleZh)」移出书架，不会删除你已收藏的单词。"
+            )
+        }
+        .onDisappear {
+            speechPlayer.stop()
+        }
+    }
+
+    private var pageBackground: some View {
+        ZStack(alignment: .top) {
+            Color(.systemGroupedBackground)
+
+            LinearGradient(
+                colors: colorScheme == .dark
+                    ? [Color(red: 0.08, green: 0.25, blue: 0.42).opacity(0.65), Color.clear]
+                    : [Color(red: 0.11, green: 0.47, blue: 0.90).opacity(0.24), Color("PangyiAccent").opacity(0.14), Color.clear],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .frame(height: 260)
+        }
+    }
+
+    @ViewBuilder
+    private var featuredStudySection: some View {
+        if let book = activeBook {
+            let bookProgress = session.progress(for: book.id)
+            let mastered = bookProgress.masteredCount(in: book)
+            let total = book.wordCount
+            let hasInProgressRound = (session.activeRound(for: book.id) != nil)
+
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top, spacing: 14) {
+                    WordBookCoverView(book: book, size: 64)
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Text(ru ? "Текущая книга" : "正在学习")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(warmButtonColor)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(warmButtonColor.opacity(colorScheme == .dark ? 0.25 : 0.12))
+                                .clipShape(Capsule())
+
+                            Text(book.level)
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Text(book.localizedTitle(ru: ru))
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Text(
+                            ru
+                                ? "Изучено \(mastered) из \(total) · \(bookProgress.completionPercentage(in: book))%"
+                                : "已掌握 \(mastered) / \(total) 词 · \(bookProgress.completionPercentage(in: book))%"
+                        )
+                        .font(.subheadline.weight(.medium).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    }
+
+                    Spacer(minLength: 4)
+                }
+
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.10))
+                        Capsule()
+                            .fill(warmButtonColor)
+                            .frame(
+                                width: max(
+                                    proxy.size.width * bookProgress.completionFraction(in: book),
+                                    mastered > 0 ? 10 : 0
+                                )
+                            )
+                            .animation(.spring(response: 0.4, dampingFraction: 0.85), value: mastered)
+                    }
+                }
+                .frame(height: 8)
+
+                roundSizeSelector
+
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        startStudyButton(book: book, resuming: hasInProgressRound)
+                        startQuizButton(book: book)
+                    }
+                    VStack(spacing: 10) {
+                        startStudyButton(book: book, resuming: hasInProgressRound)
+                        startQuizButton(book: book)
+                    }
+                }
+
+                Label(
+                    ru ? "Прогресс сохраняется только в этой сессии" : "学习进度与错词仅在本次会话内保留",
+                    systemImage: "clock.arrow.circlepath"
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            .padding(18)
+            .background(warmBannerBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .strokeBorder(warmButtonColor.opacity(colorScheme == .dark ? 0.30 : 0.16), lineWidth: 1)
+            )
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.25 : 0.06), radius: 12, y: 5)
+        } else {
+            emptyShelfBanner
+        }
+    }
+
+    private var warmBannerBackground: some View {
+        LinearGradient(
+            colors: colorScheme == .dark
+                ? [Color(red: 0.24, green: 0.18, blue: 0.13), Color(red: 0.18, green: 0.15, blue: 0.13)]
+                : [Color(red: 1.00, green: 0.96, blue: 0.86), Color(red: 1.00, green: 0.89, blue: 0.72)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    private var emptyShelfBanner: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: "books.vertical.fill")
+                    .font(.title2)
+                    .foregroundStyle(warmButtonColor)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(ru ? "Полка пока пуста" : "书架还是空的")
+                        .font(.headline)
+                    Text(
+                        ru
+                            ? "Выберите одну или несколько книг ниже, чтобы начать учить слова."
+                            : "从下方词书库挑选 1 本或多本词书加入书架，立即开始背词。"
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            if let firstBook = books.first {
+                Button {
+                    withAnimation(.snappy(duration: 0.25)) {
+                        session.selectActiveBook(firstBook.id)
+                    }
+                    beginCards(firstBook)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "play.fill")
+                        Text(ru ? "Начать с «\(firstBook.titleRu)»" : "直接开始「\(firstBook.titleZh)」")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(warmButtonColor)
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("wordbooks.start")
+            }
+
+            Label(
+                ru ? "Прогресс сохраняется только в этой сессии" : "学习进度与错词仅在本次会话内保留",
+                systemImage: "clock.arrow.circlepath"
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(warmBannerBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    private var roundSizeSelector: some View {
+        HStack(spacing: 8) {
+            Text(ru ? "Слов в раунде" : "每轮词数")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            Spacer()
+
+            ForEach(WordRoundSize.allCases) { size in
+                let isSelected = (session.preferredRoundSize == size)
+                Button {
+                    session.preferredRoundSize = size
+                } label: {
+                    Text(size.title(ru: ru))
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(isSelected ? .white : .primary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            isSelected
+                                ? AnyShapeStyle(Color("PangyiAccent"))
+                                : AnyShapeStyle(Color(.secondarySystemGroupedBackground).opacity(0.85))
+                        )
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func startStudyButton(book: WordBook, resuming: Bool) -> some View {
+        Button {
+            session.selectActiveBook(book.id)
+            beginCards(book)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "play.fill")
+                Text(
+                    resuming
+                        ? (ru ? "Продолжить" : "继续学习")
+                        : (ru ? "Учить слова" : "继续学习")
+                )
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+            }
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .padding(.horizontal, 14)
+            .background(warmButtonColor)
+            .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(book.words.isEmpty)
+        .accessibilityIdentifier("wordbooks.start")
+    }
+
+    private func beginCards(_ book: WordBook) {
+        _ = session.ensureFlashcardRound(for: book)
+        activeFlashcardBook = book
+    }
+
+    private func beginQuiz(_ book: WordBook, focus: [WordEntry]?) {
+        if session.quizzes[book.id]?.isFinished != false {
+            session.quizzes[book.id] = WordQuizEngine.generateSession(
+                from: book.words, focusWords: focus,
+                questionCount: min(session.preferredRoundSize.rawValue, (focus ?? book.words).count),
+                ru: ru
+            )
+        }
+        activeQuizDestination = book
+    }
+
+    private func startQuizButton(book: WordBook) -> some View {
+        let wrongWords = session.progress(for: book.id).wrongWords(in: book)
+        let resuming = session.quizzes[book.id]?.isFinished == false
+        return Button {
+            beginQuiz(book, focus: wrongWords.isEmpty ? nil : wrongWords)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "checklist")
+                Text(
+                    resuming ? (ru ? "Продолжить тест" : "继续自测") : wrongWords.isEmpty
+                        ? (ru ? "Тренировка" : "单词练习")
+                        : (ru ? "Тренировка · \(wrongWords.count)" : "单词练习 · \(wrongWords.count)错词")
+                )
+                .lineLimit(1)
+                .minimumScaleFactor(0.82)
+            }
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(Color("PangyiAccent"))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .padding(.horizontal, 12)
+            .background(Color(.secondarySystemGroupedBackground))
+            .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(book.words.isEmpty)
+    }
+
+    private var myShelfSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(ru ? "На моей полке (\(shelfBooks.count))" : "我的书架（\(shelfBooks.count)）")
+                    .font(.headline)
+                Spacer()
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(shelfBooks) { book in
+                        let isCurrent = (activeBook?.id == book.id)
+                        let bookProgress = session.progress(for: book.id)
+                        let mastered = bookProgress.masteredCount(in: book)
+
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .top, spacing: 10) {
+                                WordBookCoverView(book: book, size: 46)
+
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(book.localizedTitle(ru: ru))
+                                        .font(.subheadline.weight(.bold))
+                                        .lineLimit(2)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Text("\(mastered)/\(book.wordCount)")
+                                        .font(.caption.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
+
+                                Spacer(minLength: 4)
+
+                                Button {
+                                    pendingRemovalBook = book
+                                } label: {
+                                    Image(systemName: "minus.circle.fill")
+                                        .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(ru ? "Убрать «\(book.titleRu)»" : "移出 \(book.titleZh)")
+                            }
+
+                            ProgressView(value: bookProgress.completionFraction(in: book))
+                                .tint(isCurrent ? warmButtonColor : Color("PangyiAccent"))
+
+                            HStack {
+                                Text(
+                                    isCurrent
+                                        ? (ru ? "Активна" : "当前学习")
+                                        : (ru ? "Переключить" : "设为当前")
+                                )
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(isCurrent ? warmButtonColor : Color("PangyiAccent"))
+
+                                Spacer()
+
+                                Text("\(bookProgress.completionPercentage(in: book))%")
+                                    .font(.caption.weight(.bold).monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(12)
+                        .frame(width: 220)
+                        .background(Color(.secondarySystemGroupedBackground))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .strokeBorder(
+                                    isCurrent ? warmButtonColor.opacity(0.6) : Color(.separator).opacity(0.25),
+                                    lineWidth: isCurrent ? 1.5 : 1
+                                )
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .onTapGesture {
+                            withAnimation(.snappy(duration: 0.2)) {
+                                session.selectActiveBook(book.id)
+                            }
+                        }
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        }
+    }
+
+    private var catalogSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(ru ? "Выбор словарей" : "词书库")
+                .font(.headline)
+
+            searchBar
+            themeFilterBar
+
+            if filteredCatalogBooks.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+                    Text(ru ? "Подходящие словари не найдены" : "未找到匹配的词书")
+                        .font(.subheadline.weight(.semibold))
+                    if !searchQuery.isEmpty || selectedThemeID != nil {
+                        Button(ru ? "Сбросить фильтр" : "清除筛选") {
+                            searchQuery = ""
+                            selectedThemeID = nil
+                        }
+                        .font(.caption.weight(.semibold))
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 28)
+                .background(Color(.secondarySystemGroupedBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            } else {
+                VStack(spacing: 12) {
+                    ForEach(filteredCatalogBooks) { book in
+                        catalogBookCard(book: book)
+                    }
+                }
+            }
+        }
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+            TextField(
+                ru ? "Поиск темы или слова..." : "搜索词书主题或单词…",
+                text: $searchQuery
+            )
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled(true)
+
+            if !searchQuery.isEmpty {
+                Button {
+                    searchQuery = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(ru ? "Очистить поиск" : "清空搜索")
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(Capsule())
+        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.16 : 0.04), radius: 6, y: 2)
+    }
+
+    private var themeFilterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                themePill(id: nil, title: ru ? "Все темы" : "全部主题")
+                ForEach(books) { book in
+                    themePill(id: book.id, title: book.localizedTitle(ru: ru))
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    private func themePill(id: String?, title: String) -> some View {
+        let isSelected = (selectedThemeID == id)
+        return Button {
+            withAnimation(.snappy(duration: 0.2)) {
+                selectedThemeID = id
+            }
+        } label: {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(isSelected ? .white : .primary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(
+                    isSelected
+                        ? AnyShapeStyle(Color("PangyiAccent"))
+                        : AnyShapeStyle(Color(.secondarySystemGroupedBackground))
+                )
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func catalogBookCard(book: WordBook) -> some View {
+        let inShelf = session.isInShelf(bookID: book.id)
+        let bookProgress = session.progress(for: book.id)
+        let mastered = bookProgress.masteredCount(in: book)
+
+        return HStack(spacing: 14) {
+            WordBookCoverView(book: book, size: 54)
+
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Text(book.localizedTitle(ru: ru))
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(book.level)
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(Color("PangyiAccent"))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Color("PangyiAccent").opacity(0.14))
+                        .clipShape(Capsule())
+                }
+
+                Text(
+                    ru
+                        ? "\(book.titleZh) · \(mastered)/\(book.wordCount) изучено"
+                        : "\(book.titleRu) · 已学 \(mastered)/\(book.wordCount) 词"
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+
+                ProgressView(value: bookProgress.completionFraction(in: book))
+                    .tint(Color("PangyiAccent"))
+            }
+
+            Spacer(minLength: 6)
+
+            if inShelf {
+                VStack(spacing: 6) {
+                    Button {
+                        session.selectActiveBook(book.id)
+                        beginCards(book)
+                    } label: {
+                        Text(ru ? "Учить" : "去学习")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(Color("PangyiAccent"))
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        pendingRemovalBook = book
+                    } label: {
+                        Text(ru ? "Убрать" : "移出")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                Button {
+                    withAnimation(.snappy(duration: 0.25)) {
+                        session.addBook(book.id)
+                    }
+                } label: {
+                    Label(ru ? "Добавить" : "加入书架", systemImage: "plus")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Color("PangyiAccent"))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Color("PangyiAccent").opacity(colorScheme == .dark ? 0.22 : 0.12))
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.18 : 0.04), radius: 8, y: 3)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            session.selectActiveBook(book.id)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("wordbooks.book.\(book.id)")
+    }
+}

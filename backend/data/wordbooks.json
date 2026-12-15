@@ -1,0 +1,630 @@
+{
+  "version": 1,
+  "language": "ru",
+  "books": [
+    {
+      "id": "daily",
+      "titleZh": "日常生活",
+      "titleRu": "Повседневная жизнь",
+      "level": "A1",
+      "words": [
+        {
+          "id": "daily-01",
+          "lemma": "утро",
+          "stressed": "у́тро",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "早晨",
+          "exampleRu": "Доброе утро! Пора вставать.",
+          "exampleZh": "早上好！该起床了。"
+        },
+        {
+          "id": "daily-02",
+          "lemma": "вечер",
+          "stressed": "ве́чер",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "傍晚；晚上",
+          "exampleRu": "Сегодня вечером мы смотрим дома фильм.",
+          "exampleZh": "今天晚上我们在家看电影。"
+        },
+        {
+          "id": "daily-03",
+          "lemma": "завтрак",
+          "stressed": "за́втрак",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "早餐",
+          "exampleRu": "На завтрак я ем кашу и яйцо.",
+          "exampleZh": "早餐我喝粥、吃鸡蛋。"
+        },
+        {
+          "id": "daily-04",
+          "lemma": "обед",
+          "stressed": "обе́д",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "午餐",
+          "exampleRu": "Обед начинается в час дня.",
+          "exampleZh": "午餐下午一点开始。"
+        },
+        {
+          "id": "daily-05",
+          "lemma": "ужин",
+          "stressed": "у́жин",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "晚餐",
+          "exampleRu": "Мама готовит вкусный ужин.",
+          "exampleZh": "妈妈正在做美味的晚餐。"
+        },
+        {
+          "id": "daily-06",
+          "lemma": "вода",
+          "stressed": "вода́",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "水",
+          "exampleRu": "Дайте, пожалуйста, стакан воды.",
+          "exampleZh": "请给我一杯水。"
+        },
+        {
+          "id": "daily-07",
+          "lemma": "хлеб",
+          "stressed": "хлеб",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "面包",
+          "exampleRu": "Мы купили свежий хлеб в пекарне.",
+          "exampleZh": "我们在面包店买了新鲜面包。"
+        },
+        {
+          "id": "daily-08",
+          "lemma": "молоко",
+          "stressed": "молоко́",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "牛奶",
+          "exampleRu": "Я пью кофе с молоком.",
+          "exampleZh": "我喝加牛奶的咖啡。"
+        },
+        {
+          "id": "daily-09",
+          "lemma": "яблоко",
+          "stressed": "я́блоко",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "苹果",
+          "exampleRu": "На столе лежит красное яблоко.",
+          "exampleZh": "桌上放着一个红苹果。"
+        },
+        {
+          "id": "daily-10",
+          "lemma": "комната",
+          "stressed": "ко́мната",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "房间",
+          "exampleRu": "Моя комната светлая и уютная.",
+          "exampleZh": "我的房间明亮又舒适。"
+        },
+        {
+          "id": "daily-11",
+          "lemma": "кухня",
+          "stressed": "ку́хня",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "厨房",
+          "exampleRu": "Мы пьём чай на кухне.",
+          "exampleZh": "我们在厨房喝茶。"
+        },
+        {
+          "id": "daily-12",
+          "lemma": "окно",
+          "stressed": "окно́",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "窗户",
+          "exampleRu": "Открой окно, здесь жарко.",
+          "exampleZh": "打开窗户吧，这里很热。"
+        },
+        {
+          "id": "daily-13",
+          "lemma": "семья",
+          "stressed": "семья́",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "家庭",
+          "exampleRu": "У меня большая и дружная семья.",
+          "exampleZh": "我有一个和睦的大家庭。"
+        },
+        {
+          "id": "daily-14",
+          "lemma": "магазин",
+          "stressed": "магази́н",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "商店",
+          "exampleRu": "Этот магазин работает до десяти.",
+          "exampleZh": "这家商店营业到十点。"
+        },
+        {
+          "id": "daily-15",
+          "lemma": "погода",
+          "stressed": "пого́да",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "天气",
+          "exampleRu": "Сегодня отличная солнечная погода.",
+          "exampleZh": "今天天气晴朗极了。"
+        },
+        {
+          "id": "daily-16",
+          "lemma": "тёплый",
+          "stressed": "тёплый",
+          "posZh": "形容词",
+          "posRu": "прил.",
+          "meaningZh": "温暖的",
+          "exampleRu": "Я надел тёплый свитер.",
+          "exampleZh": "我穿上了一件暖和的毛衣。"
+        },
+        {
+          "id": "daily-17",
+          "lemma": "зелёный",
+          "stressed": "зелёный",
+          "posZh": "形容词",
+          "posRu": "прил.",
+          "meaningZh": "绿色的",
+          "exampleRu": "Я люблю зелёный чай без сахара.",
+          "exampleZh": "我喜欢喝不加糖的绿茶。"
+        },
+        {
+          "id": "daily-18",
+          "lemma": "готовить",
+          "stressed": "гото́вить",
+          "posZh": "动词",
+          "posRu": "глаг.",
+          "meaningZh": "做饭；准备",
+          "exampleRu": "Папа готовит вкусный суп.",
+          "exampleZh": "爸爸做的汤很好喝。"
+        },
+        {
+          "id": "daily-19",
+          "lemma": "покупать",
+          "stressed": "покупа́ть",
+          "posZh": "动词",
+          "posRu": "глаг.",
+          "meaningZh": "购买",
+          "exampleRu": "Мы часто покупаем фрукты на рынке.",
+          "exampleZh": "我们常在市场买水果。"
+        },
+        {
+          "id": "daily-20",
+          "lemma": "отдыхать",
+          "stressed": "отдыха́ть",
+          "posZh": "动词",
+          "posRu": "глаг.",
+          "meaningZh": "休息",
+          "exampleRu": "В воскресенье я отдыхаю в парке.",
+          "exampleZh": "星期天我在公园休息。"
+        }
+      ]
+    },
+    {
+      "id": "campus",
+      "titleZh": "校园生活",
+      "titleRu": "Кампус и учёба",
+      "level": "A1",
+      "words": [
+        {
+          "id": "campus-01",
+          "lemma": "университет",
+          "stressed": "университе́т",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "大学",
+          "exampleRu": "Наш университет находится в центре города.",
+          "exampleZh": "我们的大学位于市中心。"
+        },
+        {
+          "id": "campus-02",
+          "lemma": "студент",
+          "stressed": "студе́нт",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "大学生",
+          "exampleRu": "Антон — студент первого курса.",
+          "exampleZh": "安东是一年级大学生。"
+        },
+        {
+          "id": "campus-03",
+          "lemma": "преподаватель",
+          "stressed": "преподава́тель",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "教师；讲师",
+          "exampleRu": "Преподаватель объясняет новое правило грамматики.",
+          "exampleZh": "老师正在讲解新语法规则。"
+        },
+        {
+          "id": "campus-04",
+          "lemma": "учёба",
+          "stressed": "учёба",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "学习；学业",
+          "exampleRu": "Учёба в этом семестре очень интересная.",
+          "exampleZh": "这学期的学习非常有趣。"
+        },
+        {
+          "id": "campus-05",
+          "lemma": "урок",
+          "stressed": "уро́к",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "课；课程",
+          "exampleRu": "Урок русского языка длится час.",
+          "exampleZh": "俄语课持续一小时。"
+        },
+        {
+          "id": "campus-06",
+          "lemma": "лекция",
+          "stressed": "ле́кция",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "讲座；讲授课",
+          "exampleRu": "Утром у нас лекция по истории.",
+          "exampleZh": "上午我们有一堂历史讲座。"
+        },
+        {
+          "id": "campus-07",
+          "lemma": "аудитория",
+          "stressed": "аудито́рия",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "教室；阶梯教室",
+          "exampleRu": "Наша аудитория на третьем этаже.",
+          "exampleZh": "我们的教室在三楼。"
+        },
+        {
+          "id": "campus-08",
+          "lemma": "библиотека",
+          "stressed": "библиоте́ка",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "图书馆",
+          "exampleRu": "В библиотеке всегда тихо.",
+          "exampleZh": "图书馆里总是很安静。"
+        },
+        {
+          "id": "campus-09",
+          "lemma": "общежитие",
+          "stressed": "общежи́тие",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "学生宿舍",
+          "exampleRu": "Моё общежитие рядом с кампусом.",
+          "exampleZh": "我的宿舍就在校园旁边。"
+        },
+        {
+          "id": "campus-10",
+          "lemma": "учебник",
+          "stressed": "уче́бник",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "课本；教材",
+          "exampleRu": "Откройте учебник на десятой странице.",
+          "exampleZh": "请把课本翻到第十页。"
+        },
+        {
+          "id": "campus-11",
+          "lemma": "тетрадь",
+          "stressed": "тетра́дь",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "笔记本",
+          "exampleRu": "Я записываю новые слова в тетрадь.",
+          "exampleZh": "我把新单词记在笔记本里。"
+        },
+        {
+          "id": "campus-12",
+          "lemma": "словарь",
+          "stressed": "слова́рь",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "词典",
+          "exampleRu": "Словарь помогает понять трудный текст.",
+          "exampleZh": "词典能帮助理解难懂的课文。"
+        },
+        {
+          "id": "campus-13",
+          "lemma": "ручка",
+          "stressed": "ру́чка",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "圆珠笔；钢笔",
+          "exampleRu": "У тебя есть запасная синяя ручка?",
+          "exampleZh": "你有备用的蓝色笔吗？"
+        },
+        {
+          "id": "campus-14",
+          "lemma": "задание",
+          "stressed": "зада́ние",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "作业；任务",
+          "exampleRu": "Я уже сделал домашнее задание.",
+          "exampleZh": "我已经做完家庭作业了。"
+        },
+        {
+          "id": "campus-15",
+          "lemma": "экзамен",
+          "stressed": "экза́мен",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "考试",
+          "exampleRu": "Завтра мы сдаём устный экзамен.",
+          "exampleZh": "明天我们参加口试。"
+        },
+        {
+          "id": "campus-16",
+          "lemma": "вопрос",
+          "stressed": "вопро́с",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "问题",
+          "exampleRu": "Можно задать один вопрос?",
+          "exampleZh": "可以问一个问题吗？"
+        },
+        {
+          "id": "campus-17",
+          "lemma": "ответ",
+          "stressed": "отве́т",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "答案；回答",
+          "exampleRu": "Твой ответ совершенно верный.",
+          "exampleZh": "你的回答完全正确。"
+        },
+        {
+          "id": "campus-18",
+          "lemma": "лёгкий",
+          "stressed": "лёгкий",
+          "posZh": "形容词",
+          "posRu": "прил.",
+          "meaningZh": "容易的；轻的",
+          "exampleRu": "Это упражнение совсем лёгкое.",
+          "exampleZh": "这道练习题非常简单。"
+        },
+        {
+          "id": "campus-19",
+          "lemma": "читать",
+          "stressed": "чита́ть",
+          "posZh": "动词",
+          "posRu": "глаг.",
+          "meaningZh": "阅读",
+          "exampleRu": "Каждый день я читаю короткий рассказ.",
+          "exampleZh": "我每天读一个小故事。"
+        },
+        {
+          "id": "campus-20",
+          "lemma": "повторять",
+          "stressed": "повторя́ть",
+          "posZh": "动词",
+          "posRu": "глаг.",
+          "meaningZh": "复习；重复",
+          "exampleRu": "Перед тестом важно повторять слова.",
+          "exampleZh": "考前复习单词很重要。"
+        }
+      ]
+    },
+    {
+      "id": "travel",
+      "titleZh": "出行交通",
+      "titleRu": "Путешествия и транспорт",
+      "level": "A1",
+      "words": [
+        {
+          "id": "travel-01",
+          "lemma": "билет",
+          "stressed": "биле́т",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "车票；机票",
+          "exampleRu": "Я купил билет на утренний поезд.",
+          "exampleZh": "我买了早班火车的车票。"
+        },
+        {
+          "id": "travel-02",
+          "lemma": "паспорт",
+          "stressed": "па́спорт",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "护照",
+          "exampleRu": "Не забудьте взять паспорт с собой.",
+          "exampleZh": "别忘了随身带护照。"
+        },
+        {
+          "id": "travel-03",
+          "lemma": "багаж",
+          "stressed": "бага́ж",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "行李",
+          "exampleRu": "Где можно получить багаж?",
+          "exampleZh": "在哪里可以领取行李？"
+        },
+        {
+          "id": "travel-04",
+          "lemma": "аэропорт",
+          "stressed": "аэропо́рт",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "机场",
+          "exampleRu": "Мы приехали в аэропорт заранее.",
+          "exampleZh": "我们提前到达了机场。"
+        },
+        {
+          "id": "travel-05",
+          "lemma": "самолёт",
+          "stressed": "самолёт",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "飞机",
+          "exampleRu": "Наш самолёт вылетает в полдень.",
+          "exampleZh": "我们的飞机中午起飞。"
+        },
+        {
+          "id": "travel-06",
+          "lemma": "вокзал",
+          "stressed": "вокза́л",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "火车站",
+          "exampleRu": "До вокзала можно доехать на метро.",
+          "exampleZh": "坐地铁可以到达火车站。"
+        },
+        {
+          "id": "travel-07",
+          "lemma": "поезд",
+          "stressed": "по́езд",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "火车",
+          "exampleRu": "Скорый поезд идёт три часа.",
+          "exampleZh": "快车要开三个小时。"
+        },
+        {
+          "id": "travel-08",
+          "lemma": "метро",
+          "stressed": "метро́",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "地铁",
+          "exampleRu": "В час пик метро быстрее такси.",
+          "exampleZh": "高峰期坐地铁比打车快。"
+        },
+        {
+          "id": "travel-09",
+          "lemma": "автобус",
+          "stressed": "авто́бус",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "公交车",
+          "exampleRu": "Следующий автобус придёт через пять минут.",
+          "exampleZh": "下一班公交车五分钟后到。"
+        },
+        {
+          "id": "travel-10",
+          "lemma": "остановка",
+          "stressed": "остано́вка",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "公交站；停靠站",
+          "exampleRu": "Остановка находится прямо за углом.",
+          "exampleZh": "公交站就在拐角处。"
+        },
+        {
+          "id": "travel-11",
+          "lemma": "такси",
+          "stressed": "такси́",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "出租车",
+          "exampleRu": "Мы вызвали такси к отелю.",
+          "exampleZh": "我们叫了辆出租车来酒店接我们。"
+        },
+        {
+          "id": "travel-12",
+          "lemma": "гостиница",
+          "stressed": "гости́ница",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "酒店；宾馆",
+          "exampleRu": "Эта гостиница расположена у моря.",
+          "exampleZh": "这家酒店位于海边。"
+        },
+        {
+          "id": "travel-13",
+          "lemma": "карта",
+          "stressed": "ка́рта",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "地图",
+          "exampleRu": "Посмотрим маршрут на карте.",
+          "exampleZh": "我们在地图上看看路线吧。"
+        },
+        {
+          "id": "travel-14",
+          "lemma": "улица",
+          "stressed": "у́лица",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "街道",
+          "exampleRu": "Эта старая улица очень красивая.",
+          "exampleZh": "这条老街非常漂亮。"
+        },
+        {
+          "id": "travel-15",
+          "lemma": "площадь",
+          "stressed": "пло́щадь",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "广场",
+          "exampleRu": "Туристы фотографируются на главной площади.",
+          "exampleZh": "游客们在中心广场拍照。"
+        },
+        {
+          "id": "travel-16",
+          "lemma": "музей",
+          "stressed": "музе́й",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "博物馆",
+          "exampleRu": "Во вторник мы идём в музей.",
+          "exampleZh": "星期二我们去博物馆。"
+        },
+        {
+          "id": "travel-17",
+          "lemma": "выход",
+          "stressed": "вы́ход",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "出口",
+          "exampleRu": "Выход к поездам находится справа.",
+          "exampleZh": "通往列车的出口在右边。"
+        },
+        {
+          "id": "travel-18",
+          "lemma": "налево",
+          "stressed": "нале́во",
+          "posZh": "副词",
+          "posRu": "нареч.",
+          "meaningZh": "向左",
+          "exampleRu": "На перекрёстке поверните налево.",
+          "exampleZh": "在十字路口向左转。"
+        },
+        {
+          "id": "travel-19",
+          "lemma": "направо",
+          "stressed": "напра́во",
+          "posZh": "副词",
+          "posRu": "нареч.",
+          "meaningZh": "向右",
+          "exampleRu": "Пройдите прямо и сверните направо.",
+          "exampleZh": "直走然后向右拐。"
+        },
+        {
+          "id": "travel-20",
+          "lemma": "ехать",
+          "stressed": "е́хать",
+          "posZh": "动词",
+          "posRu": "глаг.",
+          "meaningZh": "乘车前往",
+          "exampleRu": "Мы едем в Суздаль на выходные.",
+          "exampleZh": "我们周末乘车去苏兹达尔。"
+        }
+      ]
+    }
+  ]
+}

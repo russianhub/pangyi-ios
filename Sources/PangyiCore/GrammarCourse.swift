@@ -1,0 +1,596 @@
+import Foundation
+
+public enum GrammarDecodeError: Error, LocalizedError, Equatable, Sendable {
+    case invalidVersion(Int)
+    case emptyLanguage
+    case emptyLessons
+    case emptyLessonField(lessonID: String, field: String)
+    case duplicateLessonID(String)
+    case emptyExamples(lessonID: String)
+    case emptyExampleField(lessonID: String, index: Int, field: String)
+    case emptyQuestions(lessonID: String)
+    case emptyQuestionField(questionID: String, field: String)
+    case duplicateQuestionID(String)
+    case invalidOptionCount(questionID: String, count: Int)
+    case emptyOption(questionID: String, index: Int)
+    case duplicateOptions(questionID: String)
+    case answerIndexOutOfBounds(questionID: String, answerIndex: Int, optionCount: Int)
+
+    public var errorDescription: String? {
+        switch self {
+        case .invalidVersion(let version):
+            return "Invalid grammar course version: \(version)"
+        case .emptyLanguage:
+            return "Grammar course language must not be empty."
+        case .emptyLessons:
+            return "Grammar course must contain at least one lesson."
+        case .emptyLessonField(let lessonID, let field):
+            return "Lesson '\(lessonID)' has empty required field '\(field)'."
+        case .duplicateLessonID(let lessonID):
+            return "Duplicate lesson ID: '\(lessonID)'."
+        case .emptyExamples(let lessonID):
+            return "Lesson '\(lessonID)' must contain at least one example."
+        case .emptyExampleField(let lessonID, let index, let field):
+            return "Lesson '\(lessonID)' example #\(index) has empty field '\(field)'."
+        case .emptyQuestions(let lessonID):
+            return "Lesson '\(lessonID)' must contain at least one question."
+        case .emptyQuestionField(let questionID, let field):
+            return "Question '\(questionID)' has empty required field '\(field)'."
+        case .duplicateQuestionID(let questionID):
+            return "Duplicate question ID: '\(questionID)'."
+        case .invalidOptionCount(let questionID, let count):
+            return "Question '\(questionID)' must have exactly 3 options, got \(count)."
+        case .emptyOption(let questionID, let index):
+            return "Question '\(questionID)' option #\(index) must not be empty."
+        case .duplicateOptions(let questionID):
+            return "Question '\(questionID)' has duplicate options."
+        case .answerIndexOutOfBounds(let questionID, let answerIndex, let optionCount):
+            return "Question '\(questionID)' answerIndex \(answerIndex) is out of bounds for \(optionCount) options."
+        }
+    }
+}
+
+public enum GrammarLessonGroup: String, CaseIterable, Identifiable, Codable, Hashable, Sendable {
+    case basics
+    case cases
+    case verbs
+
+    public var id: String { rawValue }
+
+    public func title(ru: Bool) -> String {
+        switch self {
+        case .basics:
+            return ru ? "Основы форм" : "词形基础"
+        case .cases:
+            return ru ? "Шесть падежей" : "俄语六格"
+        case .verbs:
+            return ru ? "Глаголы" : "动词核心"
+        }
+    }
+
+    public func subtitle(ru: Bool) -> String {
+        switch self {
+        case .basics:
+            return ru ? "Род, число и согласование" : "名词性数与形容词一致"
+        case .cases:
+            return ru ? "От 1-го до 6-го падежа" : "第一格至第六格精讲"
+        case .verbs:
+            return ru ? "Настоящее, прошедшее и вид" : "现在时、过去时与动词体"
+        }
+    }
+}
+
+public struct GrammarExample: Codable, Identifiable, Hashable, Sendable {
+    public let ru: String
+    public let zh: String
+
+    public var id: String { "\(ru)|\(zh)" }
+
+    public init(ru: String, zh: String) {
+        self.ru = ru
+        self.zh = zh
+    }
+}
+
+public struct GrammarQuestion: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let promptZh: String
+    public let promptRu: String
+    public let options: [String]
+    public let answerIndex: Int
+    public let whyZh: String
+    public let whyRu: String
+
+    public init(
+        id: String,
+        promptZh: String,
+        promptRu: String,
+        options: [String],
+        answerIndex: Int,
+        whyZh: String,
+        whyRu: String
+    ) {
+        self.id = id
+        self.promptZh = promptZh
+        self.promptRu = promptRu
+        self.options = options
+        self.answerIndex = answerIndex
+        self.whyZh = whyZh
+        self.whyRu = whyRu
+    }
+
+    public var correctOption: String? {
+        guard options.indices.contains(answerIndex) else { return nil }
+        return options[answerIndex]
+    }
+
+    public func localizedPrompt(ru: Bool) -> String {
+        ru ? promptRu : promptZh
+    }
+
+    public func localizedWhy(ru: Bool) -> String {
+        ru ? whyRu : whyZh
+    }
+}
+
+public struct GrammarLesson: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let titleZh: String
+    public let titleRu: String
+    public let ruleZh: String
+    public let ruleRu: String
+    public let examples: [GrammarExample]
+    public let questions: [GrammarQuestion]
+
+    public init(
+        id: String,
+        titleZh: String,
+        titleRu: String,
+        ruleZh: String,
+        ruleRu: String,
+        examples: [GrammarExample],
+        questions: [GrammarQuestion]
+    ) {
+        self.id = id
+        self.titleZh = titleZh
+        self.titleRu = titleRu
+        self.ruleZh = ruleZh
+        self.ruleRu = ruleRu
+        self.examples = examples
+        self.questions = questions
+    }
+
+    public var group: GrammarLessonGroup {
+        if id.hasPrefix("case-") {
+            return .cases
+        }
+        if id.hasPrefix("verb-") {
+            return .verbs
+        }
+        return .basics
+    }
+
+    public func localizedTitle(ru: Bool) -> String {
+        ru ? titleRu : titleZh
+    }
+
+    public func localizedRule(ru: Bool) -> String {
+        ru ? ruleRu : ruleZh
+    }
+}
+
+public struct GrammarGroupedSection: Identifiable, Hashable, Sendable {
+    public let group: GrammarLessonGroup
+    public let lessons: [GrammarLesson]
+
+    public var id: String { group.rawValue }
+
+    public init(group: GrammarLessonGroup, lessons: [GrammarLesson]) {
+        self.group = group
+        self.lessons = lessons
+    }
+}
+
+public struct GrammarCourse: Codable, Hashable, Sendable {
+    public let version: Int
+    public let language: String
+    public let lessons: [GrammarLesson]
+
+    public init(version: Int = 1, language: String = "ru", lessons: [GrammarLesson]) {
+        self.version = version
+        self.language = language
+        self.lessons = lessons
+    }
+
+    public static func decode(from data: Data) throws -> GrammarCourse {
+        let decoder = JSONDecoder()
+        let course = try decoder.decode(GrammarCourse.self, from: data)
+        try validate(course)
+        return course
+    }
+
+    public static func normalizeSearchText(_ text: String) -> String {
+        let withoutStress = RussianTextProcessor.stripAcuteAccents(from: text)
+        return withoutStress
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+    }
+
+    public func searchLessons(query: String) -> [GrammarLesson] {
+        let normalizedQuery = Self.normalizeSearchText(query)
+        guard !normalizedQuery.isEmpty else { return lessons }
+
+        return lessons.filter { lesson in
+            if Self.normalizeSearchText(lesson.id).contains(normalizedQuery)
+                || Self.normalizeSearchText(lesson.titleZh).contains(normalizedQuery)
+                || Self.normalizeSearchText(lesson.titleRu).contains(normalizedQuery)
+                || Self.normalizeSearchText(lesson.ruleZh).contains(normalizedQuery)
+                || Self.normalizeSearchText(lesson.ruleRu).contains(normalizedQuery) {
+                return true
+            }
+            return lesson.examples.contains { example in
+                Self.normalizeSearchText(example.ru).contains(normalizedQuery)
+                    || Self.normalizeSearchText(example.zh).contains(normalizedQuery)
+            }
+        }
+    }
+
+    public func groupedLessons(matching query: String = "") -> [GrammarGroupedSection] {
+        let matched = searchLessons(query: query)
+        return GrammarLessonGroup.allCases.compactMap { group in
+            let items = matched.filter { $0.group == group }
+            guard !items.isEmpty else { return nil }
+            return GrammarGroupedSection(group: group, lessons: items)
+        }
+    }
+
+    public func nextLesson(after lessonID: String) -> GrammarLesson? {
+        guard let index = lessons.firstIndex(where: { $0.id == lessonID }) else {
+            return nil
+        }
+        let nextIndex = lessons.index(after: index)
+        guard nextIndex < lessons.endIndex else { return nil }
+        return lessons[nextIndex]
+    }
+
+    private static func validate(_ course: GrammarCourse) throws {
+        guard course.version > 0 else {
+            throw GrammarDecodeError.invalidVersion(course.version)
+        }
+        guard !course.language.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw GrammarDecodeError.emptyLanguage
+        }
+        guard !course.lessons.isEmpty else {
+            throw GrammarDecodeError.emptyLessons
+        }
+
+        var seenLessonIDs = Set<String>()
+        var seenQuestionIDs = Set<String>()
+
+        for lesson in course.lessons {
+            let trimmedLessonID = lesson.id.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmedLessonID.isEmpty else {
+                throw GrammarDecodeError.emptyLessonField(lessonID: lesson.id, field: "id")
+            }
+            guard seenLessonIDs.insert(trimmedLessonID).inserted else {
+                throw GrammarDecodeError.duplicateLessonID(trimmedLessonID)
+            }
+
+            let lessonFields: [(String, String)] = [
+                ("titleZh", lesson.titleZh),
+                ("titleRu", lesson.titleRu),
+                ("ruleZh", lesson.ruleZh),
+                ("ruleRu", lesson.ruleRu)
+            ]
+            for (field, value) in lessonFields {
+                guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    throw GrammarDecodeError.emptyLessonField(lessonID: trimmedLessonID, field: field)
+                }
+            }
+
+            guard !lesson.examples.isEmpty else {
+                throw GrammarDecodeError.emptyExamples(lessonID: trimmedLessonID)
+            }
+            for (exIndex, example) in lesson.examples.enumerated() {
+                if example.ru.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    throw GrammarDecodeError.emptyExampleField(lessonID: trimmedLessonID, index: exIndex, field: "ru")
+                }
+                if example.zh.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    throw GrammarDecodeError.emptyExampleField(lessonID: trimmedLessonID, index: exIndex, field: "zh")
+                }
+            }
+
+            guard !lesson.questions.isEmpty else {
+                throw GrammarDecodeError.emptyQuestions(lessonID: trimmedLessonID)
+            }
+            for question in lesson.questions {
+                let trimmedQID = question.id.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmedQID.isEmpty else {
+                    throw GrammarDecodeError.emptyQuestionField(questionID: question.id, field: "id")
+                }
+                guard seenQuestionIDs.insert(trimmedQID).inserted else {
+                    throw GrammarDecodeError.duplicateQuestionID(trimmedQID)
+                }
+
+                let qFields: [(String, String)] = [
+                    ("promptZh", question.promptZh),
+                    ("promptRu", question.promptRu),
+                    ("whyZh", question.whyZh),
+                    ("whyRu", question.whyRu)
+                ]
+                for (field, value) in qFields {
+                    guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                        throw GrammarDecodeError.emptyQuestionField(questionID: trimmedQID, field: field)
+                    }
+                }
+
+                guard question.options.count == 3 else {
+                    throw GrammarDecodeError.invalidOptionCount(questionID: trimmedQID, count: question.options.count)
+                }
+
+                var trimmedOptions = Set<String>()
+                for (optIdx, opt) in question.options.enumerated() {
+                    let trimmedOpt = opt.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !trimmedOpt.isEmpty else {
+                        throw GrammarDecodeError.emptyOption(questionID: trimmedQID, index: optIdx)
+                    }
+                    guard trimmedOptions.insert(trimmedOpt).inserted else {
+                        throw GrammarDecodeError.duplicateOptions(questionID: trimmedQID)
+                    }
+                }
+
+                guard question.options.indices.contains(question.answerIndex) else {
+                    throw GrammarDecodeError.answerIndexOutOfBounds(
+                        questionID: trimmedQID,
+                        answerIndex: question.answerIndex,
+                        optionCount: question.options.count
+                    )
+                }
+            }
+        }
+    }
+}
+
+public struct GrammarAnswerOutcome: Hashable, Sendable {
+    public let questionID: String
+    public let selectedIndex: Int
+    public let isCorrect: Bool
+
+    public init(questionID: String, selectedIndex: Int, isCorrect: Bool) {
+        self.questionID = questionID
+        self.selectedIndex = selectedIndex
+        self.isCorrect = isCorrect
+    }
+}
+
+public struct GrammarLessonAttempt: Hashable, Sendable {
+    public let lessonID: String
+    public let questions: [GrammarQuestion]
+    public let isRetryWrongOnly: Bool
+    public private(set) var currentIndex: Int = 0
+    public private(set) var outcomesByQuestionID: [String: GrammarAnswerOutcome] = [:]
+
+    public init(
+        lessonID: String,
+        questions: [GrammarQuestion],
+        isRetryWrongOnly: Bool = false
+    ) {
+        self.lessonID = lessonID
+        self.questions = questions
+        self.isRetryWrongOnly = isRetryWrongOnly
+    }
+
+    public var currentQuestion: GrammarQuestion? {
+        guard questions.indices.contains(currentIndex) else { return nil }
+        return questions[currentIndex]
+    }
+
+    public var currentOutcome: GrammarAnswerOutcome? {
+        guard let question = currentQuestion else { return nil }
+        return outcomesByQuestionID[question.id]
+    }
+
+    public var isCurrentQuestionAnswered: Bool {
+        currentOutcome != nil
+    }
+
+    public var isFinished: Bool {
+        questions.isEmpty || (outcomesByQuestionID.count >= questions.count && currentIndex >= questions.count)
+    }
+
+    public var answeredCount: Int {
+        outcomesByQuestionID.count
+    }
+
+    public var correctCount: Int {
+        outcomesByQuestionID.values.filter(\.isCorrect).count
+    }
+
+    public var wrongQuestions: [GrammarQuestion] {
+        questions.filter { question in
+            guard let outcome = outcomesByQuestionID[question.id] else { return false }
+            return !outcome.isCorrect
+        }
+    }
+
+    public var accuracy: Double {
+        guard !questions.isEmpty else { return 0 }
+        return Double(correctCount) / Double(questions.count)
+    }
+
+    public var accuracyPercentage: Int {
+        Int((accuracy * 100).rounded())
+    }
+
+    public var progressFraction: Double {
+        guard !questions.isEmpty else { return 0 }
+        return min(max(Double(answeredCount) / Double(questions.count), 0), 1)
+    }
+
+    @discardableResult
+    public mutating func submit(optionIndex: Int) -> GrammarAnswerOutcome? {
+        guard let question = currentQuestion else { return nil }
+        if let existing = outcomesByQuestionID[question.id] {
+            return existing
+        }
+        guard question.options.indices.contains(optionIndex) else {
+            return nil
+        }
+        let outcome = GrammarAnswerOutcome(
+            questionID: question.id,
+            selectedIndex: optionIndex,
+            isCorrect: optionIndex == question.answerIndex
+        )
+        outcomesByQuestionID[question.id] = outcome
+        return outcome
+    }
+
+    public mutating func advance() {
+        guard currentOutcome != nil, currentIndex < questions.count else { return }
+        currentIndex += 1
+    }
+}
+
+public struct GrammarLessonProgress: Hashable, Sendable {
+    public let lessonID: String
+    public private(set) var latestCorrectnessByQuestionID: [String: Bool]
+
+    public init(lessonID: String, latestCorrectnessByQuestionID: [String: Bool] = [:]) {
+        self.lessonID = lessonID
+        self.latestCorrectnessByQuestionID = latestCorrectnessByQuestionID
+    }
+
+    public func answeredCount(in lesson: GrammarLesson) -> Int {
+        let validIDs = Set(lesson.questions.map(\.id))
+        return Set(latestCorrectnessByQuestionID.keys).intersection(validIDs).count
+    }
+
+    public func correctCount(in lesson: GrammarLesson) -> Int {
+        lesson.questions.filter { latestCorrectnessByQuestionID[$0.id] == true }.count
+    }
+
+    public func isCompleted(in lesson: GrammarLesson) -> Bool {
+        !lesson.questions.isEmpty && answeredCount(in: lesson) >= lesson.questions.count
+    }
+
+    public func wrongQuestions(in lesson: GrammarLesson) -> [GrammarQuestion] {
+        lesson.questions.filter { latestCorrectnessByQuestionID[$0.id] == false }
+    }
+
+    public func accuracyPercentage(in lesson: GrammarLesson) -> Int {
+        let answered = answeredCount(in: lesson)
+        guard answered > 0 else { return 0 }
+        return Int(((Double(correctCount(in: lesson)) / Double(answered)) * 100).rounded())
+    }
+
+    public mutating func record(questionID: String, isCorrect: Bool) {
+        latestCorrectnessByQuestionID[questionID] = isCorrect
+    }
+}
+
+public struct GrammarCourseProgressState: Hashable, Sendable {
+    public private(set) var progressByLessonID: [String: GrammarLessonProgress] = [:]
+    public private(set) var attemptsByLessonID: [String: GrammarLessonAttempt] = [:]
+    public var lastVisitedLessonID: String?
+
+    public init() {}
+
+    public func progress(for lessonID: String) -> GrammarLessonProgress {
+        progressByLessonID[lessonID] ?? GrammarLessonProgress(lessonID: lessonID)
+    }
+
+    public func attempt(for lesson: GrammarLesson) -> GrammarLessonAttempt {
+        if let existing = attemptsByLessonID[lesson.id] {
+            return existing
+        }
+        return GrammarLessonAttempt(lessonID: lesson.id, questions: lesson.questions, isRetryWrongOnly: false)
+    }
+
+    public mutating func ensureAttempt(for lesson: GrammarLesson) -> GrammarLessonAttempt {
+        lastVisitedLessonID = lesson.id
+        if let existing = attemptsByLessonID[lesson.id] {
+            return existing
+        }
+        let fresh = GrammarLessonAttempt(lessonID: lesson.id, questions: lesson.questions, isRetryWrongOnly: false)
+        attemptsByLessonID[lesson.id] = fresh
+        return fresh
+    }
+
+    @discardableResult
+    public mutating func submitAnswer(
+        for lesson: GrammarLesson,
+        optionIndex: Int
+    ) -> GrammarAnswerOutcome? {
+        var current = ensureAttempt(for: lesson)
+        guard let outcome = current.submit(optionIndex: optionIndex) else {
+            return nil
+        }
+        attemptsByLessonID[lesson.id] = current
+        var lessonProgress = progress(for: lesson.id)
+        lessonProgress.record(questionID: outcome.questionID, isCorrect: outcome.isCorrect)
+        progressByLessonID[lesson.id] = lessonProgress
+        return outcome
+    }
+
+    public mutating func advance(for lesson: GrammarLesson) {
+        var current = ensureAttempt(for: lesson)
+        current.advance()
+        attemptsByLessonID[lesson.id] = current
+    }
+
+    @discardableResult
+    public mutating func startRetryWrong(for lesson: GrammarLesson) -> GrammarLessonAttempt {
+        let wrongFromAttempt = attemptsByLessonID[lesson.id]?.wrongQuestions ?? []
+        let wrongFromProgress = progress(for: lesson.id).wrongQuestions(in: lesson)
+        let targets = !wrongFromAttempt.isEmpty ? wrongFromAttempt : wrongFromProgress
+        let retryQuestions = targets.isEmpty ? lesson.questions : targets
+        let retryAttempt = GrammarLessonAttempt(
+            lessonID: lesson.id,
+            questions: retryQuestions,
+            isRetryWrongOnly: !targets.isEmpty
+        )
+        attemptsByLessonID[lesson.id] = retryAttempt
+        lastVisitedLessonID = lesson.id
+        return retryAttempt
+    }
+
+    @discardableResult
+    public mutating func startFreshAttempt(for lesson: GrammarLesson) -> GrammarLessonAttempt {
+        let fresh = GrammarLessonAttempt(
+            lessonID: lesson.id,
+            questions: lesson.questions,
+            isRetryWrongOnly: false
+        )
+        attemptsByLessonID[lesson.id] = fresh
+        lastVisitedLessonID = lesson.id
+        return fresh
+    }
+
+    public func completedLessonCount(in course: GrammarCourse) -> Int {
+        course.lessons.filter { progress(for: $0.id).isCompleted(in: $0) }.count
+    }
+
+    public func completionFraction(in course: GrammarCourse) -> Double {
+        guard !course.lessons.isEmpty else { return 0 }
+        return min(max(Double(completedLessonCount(in: course)) / Double(course.lessons.count), 0), 1)
+    }
+
+    public func groupCompletedCount(for group: GrammarLessonGroup, in course: GrammarCourse) -> (completed: Int, total: Int) {
+        let groupLessons = course.lessons.filter { $0.group == group }
+        let completed = groupLessons.filter { progress(for: $0.id).isCompleted(in: $0) }.count
+        return (completed, groupLessons.count)
+    }
+
+    public func continueLearningLesson(in course: GrammarCourse) -> GrammarLesson? {
+        guard !course.lessons.isEmpty else { return nil }
+        if let lastID = lastVisitedLessonID,
+           let lastLesson = course.lessons.first(where: { $0.id == lastID }),
+           !progress(for: lastLesson.id).isCompleted(in: lastLesson) {
+            return lastLesson
+        }
+        if let firstIncomplete = course.lessons.first(where: { !progress(for: $0.id).isCompleted(in: $0) }) {
+            return firstIncomplete
+        }
+        return course.lessons.first
+    }
+}

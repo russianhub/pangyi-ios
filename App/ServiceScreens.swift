@@ -13,17 +13,23 @@ struct TranslationScreen: View {
     let api: APIClient
     let studyRepository: StudyRepository
 
+    @Environment(\.locale) private var locale
     @State private var text = ""
     @State private var source = Language.chinese
     @State private var result: Translation?
     @State private var error: LocalizedStringKey?
+    @State private var diagnostic: TranslationDiagnostic?
     @State private var request: Task<Void, Never>?
-    @State private var confirmsTransmission = false
+    @State private var activeRequestID: UUID?
+    @FocusState private var editing: Bool
+    @State private var canRetry = false
     @State private var selectedWord: SelectedWordSheetItem?
     @State private var copiedResult = false
     @State private var isSentenceFavorited = false
     @State private var sessionHistory: [SessionHistoryEntry] = []
     @StateObject private var speech = SpeechPlayer()
+
+    private var ru: Bool { locale.language.languageCode?.identifier == "ru" }
 
     init(api: APIClient, studyRepository: StudyRepository) {
         self.api = api
@@ -31,158 +37,58 @@ struct TranslationScreen: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                HStack {
-                    Text(source.label)
-                    Spacer()
-                    Button {
-                        source = source.opposite
-                        result = nil
-                        error = nil
-                        copiedResult = false
-                        isSentenceFavorited = false
-                        speech.stop()
-                    } label: {
-                        Image(systemName: "arrow.left.arrow.right")
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("translate.swap")
-                    Spacer()
-                    Text(source.opposite.label)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                composer
+                if !api.isConfigured {
+                    Label("service.unconfigured", systemImage: "network.slash")
+                        .foregroundStyle(.secondary)
                 }
-                .disabled(request != nil)
-
-                TextEditor(text: $text)
-                    .frame(minHeight: 116)
-                    .accessibilityLabel("translate.input")
-                    .disabled(request != nil)
-                    .onChange(of: text) {
-                        result = nil
-                        error = nil
-                        copiedResult = false
-                        isSentenceFavorited = false
-                        speech.stop()
-                    }
-
-                HStack {
-                    Text("\(scalarCount)/300")
-                        .font(.caption)
-                        .foregroundStyle(scalarCount > 300 ? Color.red : Color.secondary)
-                        .monospacedDigit()
-                    Spacer()
-                    if !text.isEmpty {
-                        Button {
-                            text = ""
-                            result = nil
-                            error = nil
-                            copiedResult = false
-                            isSentenceFavorited = false
-                            speech.stop()
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.secondary)
+                if let error {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label { Text(error) } icon: {
+                            Image(systemName: "exclamationmark.circle").foregroundStyle(Color("PangyiAccent"))
                         }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("translate.clear.input")
-                        .disabled(request != nil)
-                    }
-                }
+                        .font(.subheadline)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("translation.error")
+                        .accessibilityAddTraits(.updatesFrequently)
 
-                Button("translate.submit") { confirmsTransmission = true }
-                    .disabled(!canTranslate)
-                    .accessibilityIdentifier("translation.submit")
-                    .confirmationDialog("privacy.send", isPresented: $confirmsTransmission, titleVisibility: .visible) {
-                        Button("translate.submit", action: translate)
-                    } message: {
-                        Text("privacy.explanation")
-                    }
-            } header: {
-                Text("translate.input")
-            }
-
-            if source == .russian, !trimmedInput.isEmpty {
-                Section {
-                    RussianInteractiveText(
-                        text: trimmedInput,
-                        selectedToken: selectedWord?.token
-                    ) { token in
-                        selectedWord = SelectedWordSheetItem(token: token, contextSentence: trimmedInput)
-                    }
-                    Button("speech.play", systemImage: "speaker.wave.2") {
-                        if !speech.play(trimmedInput) { error = "speech.unavailable" }
-                    }
-                }
-            }
-
-            if !api.isConfigured {
-                Label("service.unconfigured", systemImage: "network.slash")
-                    .foregroundStyle(.secondary)
-            }
-            if request != nil { ProgressView("service.loading") }
-            if let error { Text(error).foregroundStyle(.secondary).accessibilityAddTraits(.updatesFrequently) }
-
-            if let result {
-                Section("translate.result") {
-                    if source.opposite == .russian {
-                        RussianInteractiveText(
-                            text: result.translation,
-                            selectedToken: selectedWord?.token
-                        ) { token in
-                            selectedWord = SelectedWordSheetItem(token: token, contextSentence: result.translation)
-                        }
-                    } else {
-                        Text(result.translation).textSelection(.enabled)
-                    }
-
-                    HStack(spacing: 16) {
-                        if source.opposite == .russian {
-                            Button("speech.play", systemImage: "speaker.wave.2") {
-                                if !speech.play(result.translation) { error = "speech.unavailable" }
-                            }
-                        }
-                        Spacer()
-                        Button {
-                            toggleSentenceFavorite(translatedText: result.translation)
-                        } label: {
-                            Image(systemName: isSentenceFavorited ? "bookmark.fill" : "bookmark")
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("study.favorite")
-
-                        Button {
-                            UIPasteboard.general.string = result.translation
-                            copiedResult = true
-                        } label: {
-                            Image(systemName: copiedResult ? "checkmark" : "doc.on.doc")
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("translate.copy")
-                    }
-                }
-            }
-
-            if !sessionHistory.isEmpty {
-                Section {
-                    ForEach(sessionHistory) { item in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.sourceText)
-                                .font(.subheadline)
-                            Text(item.translatedText)
+                        if let diagnostic {
+                            Text(diagnostic.label(ru: ru))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("translation.diagnostic")
                         }
                     }
-                    Button("history.clear", role: .destructive) {
-                        studyRepository.clearSessionHistory()
-                        sessionHistory = []
+                }
+                if let result {
+                    resultCard(result)
+                }
+                if source == .russian, !trimmedInput.isEmpty, !editing {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("translate.tapWord").font(.subheadline).foregroundStyle(.secondary)
+                        RussianInteractiveText(text: trimmedInput, selectedToken: selectedWord?.token) { token in
+                            selectedWord = SelectedWordSheetItem(token: token, contextSentence: trimmedInput)
+                        }
+                        Button("speech.play", systemImage: "speaker.wave.2") {
+                            if !speech.play(trimmedInput) { error = "speech.unavailable" }
+                        }
                     }
-                } header: {
-                    Text("history.session")
+                    .translationCard()
+                }
+                if !sessionHistory.isEmpty, !editing {
+                    history
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("tab.translate")
+        .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $selectedWord, onDismiss: { speech.stop() }) { item in
             WordLookupSheet(
                 token: item.token,
@@ -199,10 +105,180 @@ struct TranslationScreen: View {
             }
         }
         .onDisappear {
-            request?.cancel()
-            request = nil
+            cancelActiveRequest()
             speech.stop()
         }
+    }
+
+    private var composer: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 6) {
+                Text(source.label).frame(maxWidth: .infinity)
+                Button {
+                    source = source.opposite
+                    resetOutput()
+                } label: {
+                    Image(systemName: "arrow.left.arrow.right")
+                        .frame(width: 44, height: 44)
+                        .background(Color("PangyiAccent").opacity(0.12), in: Circle())
+                }
+                .accessibilityLabel("translate.swap")
+                .accessibilityIdentifier("translation.swap")
+                Text(source.opposite.label).frame(maxWidth: .infinity)
+            }
+            .font(.headline)
+            .multilineTextAlignment(.center)
+            .disabled(request != nil)
+
+            TextField(LocalizedStringKey(source == .chinese ? "translate.hint.zh" : "translate.hint.ru"),
+                      text: $text, axis: .vertical)
+                .font(.title3)
+                .lineLimit(3...8)
+                .focused($editing)
+                .accessibilityLabel("translate.input")
+                .accessibilityIdentifier("translation.input")
+                .disabled(request != nil)
+                .onChange(of: text) { resetOutput() }
+
+            HStack {
+                if editing {
+                    Button { editing = false } label: {
+                        Image(systemName: "keyboard.chevron.compact.down")
+                            .frame(width: 44, height: 44)
+                    }.accessibilityLabel("translate.hideKeyboard")
+                } else if text.isEmpty {
+                    PasteButton(payloadType: String.self) { strings in
+                        if let first = strings.first { text = first }
+                    }
+                    .buttonStyle(.borderless)
+                }
+                Spacer()
+                Text("\(scalarCount)/300")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(scalarCount > 300 ? Color.red : Color.secondary)
+                if !text.isEmpty {
+                    Button { text = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("translate.clear.input")
+                    .disabled(request != nil)
+                }
+            }.frame(minHeight: 44)
+            if request != nil {
+                HStack {
+                    ProgressView("translate.loading")
+                    Spacer()
+                    Button("translate.cancel") {
+                        cancelActiveRequest()
+                    }
+                    .accessibilityIdentifier("translation.cancel")
+                }.frame(minHeight: 50)
+            } else {
+                Button(action: translate) {
+                    Label {
+                        Text(LocalizedStringKey(canRetry ? "translate.retry" : "translate.submit"))
+                    } icon: {
+                        Image(systemName: canRetry ? "arrow.clockwise" : "arrow.right")
+                    }
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(canTranslate ? Color(uiColor: .systemBackground) : Color.secondary)
+                .background(canTranslate ? Color("PangyiAccent") : Color(uiColor: .tertiarySystemFill),
+                            in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                .disabled(!canTranslate)
+                .accessibilityLabel(LocalizedStringKey(canRetry ? "translate.retry" : "translate.submit"))
+                .accessibilityIdentifier("translation.submit")
+                .accessibilityHint("translate.notice")
+            }
+            Text("translate.notice")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }.translationCard()
+    }
+
+    private func resultCard(_ result: Translation) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("translate.result").font(.subheadline.weight(.medium)).foregroundStyle(Color("PangyiAccent"))
+            if source.opposite == .russian {
+                RussianInteractiveText(
+                    text: result.translation,
+                    selectedToken: selectedWord?.token
+                ) { token in
+                    selectedWord = SelectedWordSheetItem(token: token, contextSentence: result.translation)
+                }
+            } else {
+                Text(result.translation).textSelection(.enabled)
+            }
+
+            HStack(spacing: 16) {
+                if source.opposite == .russian {
+                    Button("speech.play", systemImage: "speaker.wave.2") {
+                        if !speech.play(result.translation) { error = "speech.unavailable" }
+                    }
+                }
+                Spacer()
+                Button {
+                    toggleSentenceFavorite(translatedText: result.translation)
+                } label: {
+                    Image(systemName: isSentenceFavorited ? "bookmark.fill" : "bookmark")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("study.favorite")
+
+                Button {
+                    UIPasteboard.general.string = result.translation
+                    copiedResult = true
+                } label: {
+                    Image(systemName: copiedResult ? "checkmark" : "doc.on.doc")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("translate.copy")
+            }
+        }.translationCard()
+    }
+
+    private var history: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("history.session", systemImage: "clock").font(.subheadline.weight(.medium))
+                Spacer()
+                Button(role: .destructive) {
+                    studyRepository.clearSessionHistory()
+                    sessionHistory = []
+                } label: {
+                    Image(systemName: "trash").frame(width: 44, height: 44)
+                }.accessibilityLabel("history.clear")
+            }
+            ForEach(sessionHistory) { item in
+                Divider()
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.sourceText).font(.subheadline)
+                    Text(item.translatedText).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+        }.translationCard()
+    }
+
+    private func cancelActiveRequest() {
+        activeRequestID = nil
+        request?.cancel()
+        request = nil
+    }
+
+    private func resetOutput() {
+        cancelActiveRequest()
+        error = nil
+        diagnostic = nil
+        result = nil
+        copiedResult = false
+        canRetry = false
+        isSentenceFavorited = false
+        speech.stop()
     }
 
     private var trimmedInput: String {
@@ -233,45 +309,82 @@ struct TranslationScreen: View {
     }
 
     private func translate() {
-        let input = text
+        guard canTranslate else { return }
+        editing = false
+        let input = trimmedInput
         let direction = source
-        error = nil
-        result = nil
-        copiedResult = false
-        isSentenceFavorited = false
-        speech.stop()
+        resetOutput()
+
+        let requestID = UUID()
+        activeRequestID = requestID
         request = Task {
-            defer { if !Task.isCancelled { request = nil } }
+            defer {
+                if activeRequestID == requestID {
+                    activeRequestID = nil
+                    request = nil
+                }
+            }
             do {
-                let response = try await TranslationService(api: api).translate(input, from: direction)
-                try Task.checkCancellation()
-                result = response
-                isSentenceFavorited = studyRepository.contains(id: buildSentenceFavorite(translatedText: response.translation).id)
-                studyRepository.appendSessionHistory(
-                    SessionHistoryEntry(
-                        sourceText: input.trimmingCharacters(in: .whitespacesAndNewlines),
-                        translatedText: response.translation,
-                        sourceLanguage: direction
+                let outcome = try await TranslationService(api: api).translateDetailed(input, from: direction)
+                guard activeRequestID == requestID, !Task.isCancelled else { return }
+                switch outcome {
+                case .success(let response):
+                    error = nil
+                    diagnostic = nil
+                    canRetry = false
+                    result = response
+                    isSentenceFavorited = studyRepository.contains(id: buildSentenceFavorite(translatedText: response.translation).id)
+                    studyRepository.appendSessionHistory(
+                        SessionHistoryEntry(
+                            sourceText: input,
+                            translatedText: response.translation,
+                            sourceLanguage: direction
+                        )
                     )
-                )
-                sessionHistory = studyRepository.recentSessionHistory()
+                    sessionHistory = studyRepository.recentSessionHistory()
+                case .failure(let failure):
+                    self.error = failure.serviceError.messageKey
+                    self.diagnostic = failure
+                    self.canRetry = failure.isRetryable
+                }
+            } catch is CancellationError {
+                return
             } catch {
-                if !Task.isCancelled { self.error = error.messageKey }
+                guard activeRequestID == requestID, !Task.isCancelled else { return }
+                self.error = error.messageKey
+                if let failure = error as? ServiceError {
+                    canRetry = [.timeout, .offline, .unavailable].contains(failure)
+                }
             }
         }
+    }
+}
+
+private extension View {
+    func translationCard() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .background(Color(uiColor: .secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
 
 struct DictionaryScreen: View {
     let api: APIClient
     let studyRepository: StudyRepository
+
+    @Environment(\.locale) private var locale
     @State private var query = ""
     @State private var entries: [Lexeme]?
     @State private var error: LocalizedStringKey?
     @State private var request: Task<Void, Never>?
+    @State private var activeRequestID: UUID?
     @State private var confirmsTransmission = false
     @State private var favoritedIDs: Set<String> = []
+    @State private var lookupSession: DictionaryLookupSession?
     @StateObject private var speech = SpeechPlayer()
+
+    private var ru: Bool { locale.language.languageCode?.identifier == "ru" }
 
     var body: some View {
         List {
@@ -280,7 +393,9 @@ struct DictionaryScreen: View {
                     TextField("dictionary.input", text: $query)
                         .textInputAutocapitalization(.never)
                         .disabled(request != nil)
+                        .accessibilityIdentifier("dictionary.input")
                         .onChange(of: query) {
+                            cancelLookup()
                             entries = nil
                             error = nil
                             speech.stop()
@@ -297,27 +412,46 @@ struct DictionaryScreen: View {
                         .disabled(request != nil)
                     }
                 }
-                Button("dictionary.submit") { confirmsTransmission = true }
-                    .disabled(!api.isConfigured || request != nil
-                              || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .confirmationDialog("privacy.send", isPresented: $confirmsTransmission, titleVisibility: .visible) {
-                        Button("dictionary.submit", action: lookup)
-                    } message: {
-                        Text("privacy.explanation")
+                if request != nil {
+                    HStack {
+                        ProgressView("service.loading")
+                        Spacer()
+                        Button(ru ? "Отмена" : "取消") {
+                            cancelLookup()
+                        }
                     }
+                } else {
+                    Button("dictionary.submit") { confirmsTransmission = true }
+                        .disabled(!api.isConfigured || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier("dictionary.submit")
+                        .confirmationDialog("privacy.send", isPresented: $confirmsTransmission, titleVisibility: .visible) {
+                            Button("dictionary.submit", action: lookup)
+                        } message: {
+                            Text("privacy.explanation")
+                        }
+                }
             }
             if !api.isConfigured {
                 Label("service.unconfigured", systemImage: "network.slash")
                     .foregroundStyle(.secondary)
             }
-            if request != nil { ProgressView("service.loading") }
             if let error { Text(error).foregroundStyle(.secondary) }
             if let entries {
-                if entries.isEmpty { Text("dictionary.empty").foregroundStyle(.secondary) }
+                if entries.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("dictionary.empty").font(.subheadline.weight(.medium))
+                        Text(
+                            ru
+                            ? "Проверьте орфографию, попробуйте начальную форму без ударения. Онлайн-словарь сейчас содержит проверенный базовый набор статей."
+                            : "请检查拼写，或尝试输入不带重音的词条原形。当前在线词典为已核验核心词条子集，暂非全量词库。"
+                        )
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+                }
                 ForEach(entries) { entry in
-                    let candidate = StudyItem(kind: .word, russianText: entry.lemma,
-                                              stressedText: entry.stress, lemma: entry.lemma,
-                                              chineseMeaning: entry.gloss)
+                    let candidate = StudyItem.fromLexeme(entry)
                     Section {
                         HStack(alignment: .firstTextBaseline) {
                             Text(entry.stress ?? entry.lemma).font(.headline)
@@ -353,14 +487,30 @@ struct DictionaryScreen: View {
                         if let forms = entry.forms, !forms.isEmpty {
                             DisclosureGroup("dictionary.forms") {
                                 ForEach(forms.indices, id: \.self) { index in
-                                    LabeledContent(forms[index].label, value: forms[index].surface)
+                                    Button {
+                                        if !speech.play(forms[index].surface) { error = "speech.unavailable" }
+                                    } label: {
+                                        LabeledContent(forms[index].label, value: forms[index].surface)
+                                    }
+                                    .buttonStyle(.plain)
                                 }
                             }
                         }
                         if let examples = entry.examples, !examples.isEmpty {
                             DisclosureGroup("dictionary.examples") {
                                 ForEach(examples.indices, id: \.self) { index in
-                                    Text(examples[index])
+                                    HStack(alignment: .top, spacing: 8) {
+                                        Text(examples[index])
+                                        Spacer(minLength: 4)
+                                        Button {
+                                            if !speech.play(examples[index]) { error = "speech.unavailable" }
+                                        } label: {
+                                            Image(systemName: "speaker.wave.1")
+                                                .foregroundStyle(Color("PangyiAccent"))
+                                        }
+                                        .buttonStyle(.borderless)
+                                        .accessibilityLabel("speech.play")
+                                    }
                                 }
                             }
                         }
@@ -369,12 +519,22 @@ struct DictionaryScreen: View {
             }
         }
         .navigationTitle("tab.dictionary")
-        .onAppear { syncFavorites() }
+        .onAppear {
+            if lookupSession == nil {
+                lookupSession = DictionaryLookupSession(api: api)
+            }
+            syncFavorites()
+        }
         .onDisappear {
-            request?.cancel()
-            request = nil
+            cancelLookup()
             speech.stop()
         }
+    }
+
+    private func cancelLookup() {
+        activeRequestID = nil
+        request?.cancel()
+        request = nil
     }
 
     private func syncFavorites() {
@@ -383,18 +543,32 @@ struct DictionaryScreen: View {
 
     private func lookup() {
         let input = query
+        cancelLookup()
         error = nil
         entries = nil
         speech.stop()
+
+        let session = lookupSession ?? DictionaryLookupSession(api: api)
+        lookupSession = session
+        let requestID = UUID()
+        activeRequestID = requestID
         request = Task {
-            defer { if !Task.isCancelled { request = nil } }
+            defer {
+                if activeRequestID == requestID {
+                    activeRequestID = nil
+                    request = nil
+                }
+            }
             do {
-                let response = try await DictionaryService(api: api).lookup(input)
-                try Task.checkCancellation()
+                let response = try await session.lookup(input)
+                guard activeRequestID == requestID, !Task.isCancelled else { return }
                 entries = response
                 syncFavorites()
+            } catch is CancellationError {
+                return
             } catch {
-                if !Task.isCancelled { self.error = error.messageKey }
+                guard activeRequestID == requestID, !Task.isCancelled else { return }
+                self.error = error.messageKey
             }
         }
     }

@@ -1,0 +1,21 @@
+import XCTest
+@testable import PangyiCore
+
+final class StudyLoopEngineTests: XCTestCase {
+    func testWordPoolMergesFavoritesAndWordBooksWithoutDuplicates() {
+        let fav = StudyItem(kind: .word, russianText: "книга", stressedText: "кни\u{0301}га", chineseMeaning: "书")
+        let entry1 = WordEntry(id: "w1", lemma: "книга", stressed: "кни\u{0301}га", posZh: "名词", posRu: "сущ.", meaningZh: "书", exampleRu: "Это книга.", exampleZh: "这是书。")
+        let entry2 = WordEntry(id: "w2", lemma: "вода", stressed: "вода\u{0301}", posZh: "名词", posRu: "сущ.", meaningZh: "水", exampleRu: "Вода.", exampleZh: "水。")
+        let book = WordBook(id: "b1", titleZh: "A1", titleRu: "A1", level: "A1", words: [entry1, entry2])
+
+        let pool = StudyLoopEngine.buildWordPool(books: [book], favorites: [fav])
+        XCTAssertEqual(pool.count, 2)
+        XCTAssertEqual(pool.first?.sourceTag, "收藏")
+    }
+
+    func testSpellingMatchNormalizesAccentsAndYo() {
+        XCTAssertTrue(StudyLoopEngine.isSpellingMatch(input: "елка", target: "ёлка", lenientYo: true))
+        XCTAssertFalse(StudyLoopEngine.isSpellingMatch(input: "елка", target: "ёлка", lenientYo: false))
+        XCTAssertTrue(StudyLoopEngine.isSpellingMatch(input: "книга", target: "кни\u{0301}га"))
+    }
+}

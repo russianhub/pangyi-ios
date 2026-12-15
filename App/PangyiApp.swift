@@ -7,6 +7,30 @@ struct PangyiApp: App {
     private var interfaceLanguage = InterfaceLanguage.system
     private static let defaultAPIBaseURL = URL(string: "https://pangyi-ios-api.knm376870.workers.dev")!
     private let api: APIClient = {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["PANGYI_UI_TEST_MODE"] == "1" {
+            if ProcessInfo.processInfo.environment["PANGYI_TEST_TIMEOUT"] == "1" {
+                let config = URLSessionConfiguration.ephemeral
+                config.protocolClasses = [TranslationTimeoutFixture.self]
+                return APIClient(baseURL: URL(string: "https://fixture.invalid"),
+                                 session: URLSession(configuration: config))
+            }
+            if ProcessInfo.processInfo.environment["PANGYI_TEST_ALPHABET"] == "1" ||
+                ProcessInfo.processInfo.environment["PANGYI_TEST_GRAMMAR"] == "1" ||
+                ProcessInfo.processInfo.environment["PANGYI_TEST_WORDBOOKS"] == "1" ||
+                ProcessInfo.processInfo.environment["PANGYI_TEST_MORPHOLOGY"] == "1" ||
+                ProcessInfo.processInfo.environment["PANGYI_TEST_LISTENING"] == "1" ||
+                ProcessInfo.processInfo.environment["PANGYI_TEST_READING"] == "1" ||
+                ProcessInfo.processInfo.environment["PANGYI_TEST_SPEAKING"] == "1" ||
+                ProcessInfo.processInfo.environment["PANGYI_TEST_EXAMS"] == "1" {
+                let config = URLSessionConfiguration.ephemeral
+                config.protocolClasses = [CourseFixture.self]
+                return APIClient(baseURL: URL(string: "https://fixture.invalid"),
+                                 session: URLSession(configuration: config))
+            }
+            return APIClient(baseURL: nil)
+        }
+        #endif
         let raw = (Bundle.main.object(forInfoDictionaryKey: "PangyiAPIBaseURL") as? String)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let resolved = (raw.flatMap { value -> URL? in
@@ -38,28 +62,60 @@ struct PangyiApp: App {
         return .standard
     }()
 
+    @StateObject private var grammar = GrammarSession()
+    @StateObject private var wordBooks = WordBooksSession()
+    @StateObject private var morphology = MorphologySession()
+    @StateObject private var listening = ListeningSession()
+    @StateObject private var reading = ReadingSession()
+    @StateObject private var speaking = SpeakingSession()
+    @StateObject private var exams = ExamsSession()
+    @StateObject private var studyLoop = StudyLoopSession()
+    @StateObject private var lexiconExtensions = LexiconExtensionsSession()
+    @StateObject private var assist = AssistSession()
+    @StateObject private var resources = ResourcesSession()
+    @State private var tab = "translate"
+    @State private var routes: [String: [LearningRoute]] = [:]
+
+    private func stack<Content: View>(_ key: String, @ViewBuilder content: @escaping () -> Content) -> some View {
+        let path = Binding<[LearningRoute]>(
+            get: { routes[key] ?? [] },
+            set: { routes[key] = $0 }
+        )
+        return LearningStack(path: path, openTab: { destination in
+            routes[destination] = []
+            tab = destination
+        }, api: api, store: studyRepository, wordBooks: wordBooks, grammar: grammar, morphology: morphology, listening: listening, reading: reading, speaking: speaking, exams: exams, studyLoop: studyLoop, lexiconExtensions: lexiconExtensions, assist: assist, resources: resources, content: content)
+    }
+
     var body: some Scene {
         WindowGroup {
-            TabView {
-                NavigationStack {
-                    TranslationScreen(api: api, studyRepository: studyRepository)
+            TabView(selection: $tab) {
+                stack("translate") {
+                    StudyHome(store: studyRepository) { destination in
+                        routes[destination] = []
+                        tab = destination
+                    }
                 }
+                .tag("translate")
                 .tabItem { Label("tab.translate", systemImage: "character.bubble") }
 
-                NavigationStack {
+                stack("dictionary") {
                     DictionaryScreen(api: api, studyRepository: studyRepository)
                 }
+                .tag("dictionary")
                 .tabItem { Label("tab.dictionary", systemImage: "book") }
 
-                NavigationStack {
+                stack("review") {
                     ReviewScreen(api: api, studyRepository: studyRepository)
                 }
+                .tag("review")
                 .tabItem { Label("tab.review", systemImage: "calendar") }
 
-                NavigationStack {
-                    SettingsScreen(language: $interfaceLanguage, apiAvailable: api.isConfigured,
+                stack("profile") {
+                    SettingsScreen(language: $interfaceLanguage, api: api,
                                    studyRepository: studyRepository)
                 }
+                .tag("profile")
                 .tabItem { Label("tab.profile", systemImage: "person.crop.circle") }
             }
             .tint(Color("PangyiAccent"))
@@ -91,7 +147,7 @@ enum InterfaceLanguage: String, CaseIterable, Identifiable {
 
 struct SettingsScreen: View {
     @Binding var language: InterfaceLanguage
-    let apiAvailable: Bool
+    let api: APIClient
     let studyRepository: StudyRepository
     @State private var confirmsClear = false
 
@@ -105,8 +161,9 @@ struct SettingsScreen: View {
             .pickerStyle(.menu)
                 .accessibilityIdentifier("settings.interfaceLanguage")
             Section("settings.service") {
-                Label(apiAvailable ? "service.configured" : "service.unconfigured",
-                      systemImage: apiAvailable ? "network" : "network.slash")
+                Label(api.isConfigured ? "service.configured" : "service.unconfigured",
+                      systemImage: api.isConfigured ? "network" : "network.slash")
+                if api.isConfigured { ServiceCheck(api: api) }
                 Text("settings.privacy").foregroundStyle(.secondary)
             }
             Section("settings.account") {
@@ -123,5 +180,145 @@ struct SettingsScreen: View {
             }
         }
         .navigationTitle("tab.profile")
+    }
+}
+
+#if DEBUG
+private final class CourseFixture: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        guard let url = request.url, request.httpMethod == "POST" else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            return
+        }
+        if ["/v1/alphabet", "/v1/wordbooks", "/v1/grammar", "/v1/morphology", "/v1/listening", "/v1/speaking", "/v1/exams", "/v1/lexicon", "/v1/assist", "/v1/resources"].contains(url.path),
+           let file = Bundle.main.url(forResource: url.lastPathComponent, withExtension: "json"),
+           let data = try? Data(contentsOf: file),
+           let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) {
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
+        if url.path.hasPrefix("/v1/reading/"),
+           let file = Bundle.main.url(forResource: "reading-articles", withExtension: "json"),
+           let raw = try? Data(contentsOf: file),
+           let json = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+           let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) {
+            let out: [String: Any]?
+            if url.path == "/v1/reading/news" {
+                out = ["version": 1, "language": "ru", "items": json["newsItems"] ?? []]
+            } else if url.path == "/v1/reading/list",
+                      let sample = json["sampleArticle"] as? [String: Any],
+                      let articles = json["articles"] as? [[String: Any]] {
+                let summarize: ([String: Any]) -> [String: Any] = { item in
+                    let paragraphs = (item["paragraphs"] as? [[String: Any]]) ?? []
+                    let sentenceCount = paragraphs.reduce(0) { $0 + (((($1["sentences"] as? [[String: Any]]) ?? []).count)) }
+                    return [
+                        "id": item["id"] ?? "",
+                        "version": item["version"] ?? 1,
+                        "level": item["level"] ?? "A1",
+                        "topicRu": item["topicRu"] ?? "",
+                        "topicZh": item["topicZh"] ?? "",
+                        "titleRu": item["titleRu"] ?? "",
+                        "titleZh": item["titleZh"] ?? "",
+                        "summaryRu": item["summaryRu"] ?? "",
+                        "summaryZh": item["summaryZh"] ?? "",
+                        "estimatedMinutes": item["estimatedMinutes"] ?? 2,
+                        "paragraphCount": paragraphs.count,
+                        "sentenceCount": sentenceCount,
+                        "questionCount": ((item["questions"] as? [[String: Any]]) ?? []).count
+                    ]
+                }
+                out = ["version": 1, "language": "ru", "sampleSummary": summarize(sample), "articles": articles.map(summarize)]
+            } else if url.path == "/v1/reading/article" {
+                let reqBody = (request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }) ?? [:]
+                let targetID = (reqBody["id"] as? String) ?? "sample-clinic"
+                let sample = json["sampleArticle"] as? [String: Any]
+                let articles = (json["articles"] as? [[String: Any]]) ?? []
+                let matched = (sample?["id"] as? String == targetID) ? sample : articles.first { ($0["id"] as? String) == targetID }
+                out = matched.map { ["version": 1, "language": "ru", "article": $0] }
+            } else {
+                out = nil
+            }
+            if let out, let data = try? JSONSerialization.data(withJSONObject: out) {
+                client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: data)
+                client?.urlProtocolDidFinishLoading(self)
+                return
+            }
+        }
+        client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+    }
+    override func stopLoading() {}
+}
+
+private final class TranslationTimeoutFixture: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+    }
+    override func stopLoading() {}
+}
+#endif
+
+private struct ServiceCheck: View {
+    let api: APIClient
+    @State private var checking = false
+    @State private var results: [APIClient.Route: APIClient.Probe] = [:]
+
+    var body: some View {
+        Button {
+            results.removeAll()
+            checking = true
+        } label: {
+            if checking {
+                ProgressView("check.running")
+            } else {
+                Label("check.start", systemImage: "network")
+            }
+        }
+        .disabled(checking)
+        .accessibilityIdentifier("service.check")
+        .task(id: checking) {
+            guard checking else { return }
+            defer { checking = false }
+            await withTaskGroup(of: (APIClient.Route, APIClient.Probe).self) { group in
+                for route in APIClient.Route.allCases {
+                    group.addTask { [api] in
+                        let probe = try? await api.checkConnection(route)
+                        return (route, probe ?? .unavailable)
+                    }
+                }
+                for await (route, status) in group {
+                    if !Task.isCancelled { results[route] = status }
+                }
+            }
+        }
+        ForEach(APIClient.Route.allCases, id: \.rawValue) { route in
+            if let result = results[route] {
+                HStack {
+                    Text(LocalizedStringKey(route == .translate ? "tab.translate" : "tab.dictionary"))
+                    Spacer()
+                    description(result).foregroundStyle(.secondary)
+                }
+            }
+        }
+        Text("check.note").font(.footnote).foregroundStyle(.secondary)
+    }
+
+    private func description(_ status: APIClient.Probe) -> Text {
+        switch status {
+        case .reachable: Text("check.ok")
+        case .timeout: Text("check.timeout")
+        case .dns: Text("check.dns")
+        case .connection: Text("check.connect")
+        case .offline: Text("check.offline")
+        case .tls: Text("check.tls")
+        case .unexpectedHTTP(let code): Text(verbatim: "HTTP \(code)") + Text(" · ") + Text("check.unexpected")
+        case .unavailable: Text("service.unavailable")
+        }
     }
 }

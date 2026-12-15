@@ -1,0 +1,30 @@
+import XCTest
+@testable import PangyiCore
+
+final class LexiconExtensionsTests: XCTestCase {
+    func testHomographFavoritesKeepDistinctIDs() {
+        let s1 = HomographSense(id: "zamok-castle", stressed: "за\u{0301}мок", meaningZh: "城堡", meaningRu: "крепость", exampleRu: "За\u{0301}мок.", exampleZh: "城堡。")
+        let s2 = HomographSense(id: "zamok-lock", stressed: "замо\u{0301}к", meaningZh: "锁", meaningRu: "замок", exampleRu: "Замо\u{0301}к.", exampleZh: "锁。")
+        let repo = StudyRepository(persistence: InMemoryStudyPersistence())
+        repo.upsertFavorite(s1.makeFavoriteStudyItem(baseWord: "замок"))
+        repo.upsertFavorite(s2.makeFavoriteStudyItem(baseWord: "замок"))
+        XCTAssertEqual(repo.allItems().count, 2)
+    }
+
+    func testAccentAnnotatorFlagsAmbiguousZamokAndMarksKnownWords() {
+        let ds = LexiconExtensionDataset(
+            version: 1,
+            language: "ru",
+            rootFamilies: [],
+            homographs: [
+                HomographGroup(id: "homo-zamok", baseWord: "замок", senses: [
+                    HomographSense(id: "zamok-castle", stressed: "за\u{0301}мок", meaningZh: "城堡", meaningRu: "крепость", exampleRu: "", exampleZh: "")
+                ])
+            ],
+            accentDictionary: ["привет": "приве\u{0301}т"]
+        )
+        let res = AccentAnnotator.annotate(text: "Привет, замок!", dataset: ds, selectedSenses: ["homo-zamok": "zamok-castle"])
+        XCTAssertEqual(res.annotatedText, "Приве\u{0301}т, за\u{0301}мок!")
+        XCTAssertEqual(res.ambiguousWords.map(\.baseWord), ["замок"])
+    }
+}

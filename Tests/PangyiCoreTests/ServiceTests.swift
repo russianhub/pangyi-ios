@@ -11,6 +11,22 @@ final class ServiceTests: XCTestCase {
         XCTAssertEqual(result.translation, "你好。")
     }
 
+    func testConnectionProbeUsesEmptyRequestsAndChecksEachRoute() async throws {
+        for route in APIClient.Route.allCases {
+            let status = try await makeAPI(host: "probe").checkConnection(route)
+            XCTAssertEqual(status, .reachable)
+        }
+    }
+
+    func testConnectionProbeSeparatesTimeoutFromUnexpectedResponse() async throws {
+        let timeout = try await makeAPI(host: "timeout").checkConnection(.translate)
+        XCTAssertEqual(timeout, .timeout)
+        let wrong = try await makeAPI(host: "wrongprobe").checkConnection(.lookup)
+        XCTAssertEqual(wrong, .unexpectedHTTP(422))
+        let unavailable = try await makeAPI(host: "unavailable").checkConnection(.translate)
+        XCTAssertEqual(unavailable, .unexpectedHTTP(503))
+    }
+
     func testDictionaryDecodesFormsAndStress() async throws {
         let entries = try await DictionaryService(api: makeAPI()).lookup("книгами")
         let word = try XCTUnwrap(entries.first)
@@ -50,6 +66,7 @@ final class ServiceTests: XCTestCase {
     func testHTTPAndTransportErrors() async {
         let cases: [(String, ServiceError)] = [
             ("quota", .quota), ("unavailable", .unavailable), ("invalid", .invalidResponse),
+            ("gateway", .timeout), ("edge", .timeout), ("request", .timeout),
             ("timeout", .timeout), ("offline", .offline), ("authorization", .authorization)
         ]
         for (host, expected) in cases {
@@ -115,6 +132,16 @@ private final class FixtureProtocol: URLProtocol {
         let status: Int
         let text: String
         switch (host, url.path) {
+        case ("probe.invalid", "/v1/translate"), ("probe.invalid", "/v1/lookup"):
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(requestBody(), Data("{}".utf8))
+            XCTAssertNil(url.query)
+            status = 422
+            text = url.path == "/v1/translate" ? #"{"error":"invalid_text"}"# : #"{"error":"invalid_query"}"#
+        case ("wrongprobe.invalid", _): (status, text) = (422, #"{"error":"invalid_text"}"#)
+        case ("gateway.invalid", _): (status, text) = (504, "{}")
+        case ("edge.invalid", _): (status, text) = (524, "{}")
+        case ("request.invalid", _): (status, text) = (408, "{}")
         case ("quota.invalid", _): (status, text) = (429, "{}")
         case ("unavailable.invalid", _): (status, text) = (503, "{}")
         case ("authorization.invalid", _): (status, text) = (401, "{}")

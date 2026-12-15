@@ -1,0 +1,755 @@
+import SwiftUI
+import PangyiCore
+
+enum MorphologyTab: String, CaseIterable, Identifiable {
+    case forms
+    case practice
+
+    var id: String { rawValue }
+}
+
+@MainActor
+final class MorphologySession: ObservableObject {
+    @Published var searchQuery: String = ""
+    @Published var kindFilter: MorphologyWordKind? = nil
+    @Published var selectedParadigmID: String? = nil
+    @Published var viewedParadigmIDs: Set<String> = []
+
+    @Published var selectedPracticeFilter: MorphologyQuestionFilter = .all
+    @Published var activeRound: MorphologyPracticeRound? = nil
+    @Published var completedRoundsCount: Int = 0
+    @Published var answeredQuestionIDs: Set<String> = []
+    @Published var correctQuestionIDs: Set<String> = []
+    @Published var wrongQuestionIDs: Set<String> = []
+
+    init() {}
+
+    func selectParadigm(_ id: String) {
+        selectedParadigmID = id
+        viewedParadigmIDs.insert(id)
+    }
+
+    func startNewRound(course: MorphologyCourse, filter: MorphologyQuestionFilter? = nil) {
+        let targetFilter = filter ?? selectedPracticeFilter
+        selectedPracticeFilter = targetFilter
+        activeRound = MorphologyPracticeRound.makeRound(from: course, filter: targetFilter, limit: 10)
+    }
+
+    func submitAnswer(_ optionIndex: Int, in course: MorphologyCourse) {
+        guard var round = activeRound else { return }
+        guard round.submitAnswer(optionIndex, in: course) else { return }
+        if let questionID = round.currentQuestionID,
+           let record = round.answersByQuestionID[questionID] {
+            answeredQuestionIDs.insert(questionID)
+            if record.isCorrect {
+                correctQuestionIDs.insert(questionID)
+                wrongQuestionIDs.remove(questionID)
+            } else {
+                wrongQuestionIDs.insert(questionID)
+            }
+        }
+        activeRound = round
+    }
+
+    func advanceRound() {
+        guard var round = activeRound else { return }
+        let wasCompleted = round.isCompleted
+        guard round.advance() else { return }
+        if !wasCompleted && round.isCompleted {
+            completedRoundsCount += 1
+        }
+        activeRound = round
+    }
+
+    func retryWrongOnly() {
+        guard let round = activeRound,
+              let retryRound = round.makeWrongOnlyRetryRound() else {
+            return
+        }
+        activeRound = retryRound
+    }
+
+    func restartRound(course: MorphologyCourse) {
+        startNewRound(course: course, filter: selectedPracticeFilter)
+    }
+
+    func returnToPracticeSetup() {
+        activeRound = nil
+    }
+}
+
+struct MorphologyHomeView: View {
+    let ru: Bool
+    let course: MorphologyCourse
+    @ObservedObject var session: MorphologySession
+    let startWithPractice: Bool
+
+    @State private var selectedTab: MorphologyTab
+    @StateObject private var speechPlayer = SpeechPlayer()
+    @State private var speechErrorMessage: String? = nil
+    @State private var lastSpokenForm: String? = nil
+    @Environment(\.colorScheme) private var colorScheme
+
+    init(
+        ru: Bool,
+        course: MorphologyCourse,
+        session: MorphologySession,
+        startWithPractice: Bool
+    ) {
+        self.ru = ru
+        self.course = course
+        self.session = session
+        self.startWithPractice = startWithPractice
+        _selectedTab = State(initialValue: startWithPractice ? .practice : .forms)
+    }
+
+    private var filteredParadigms: [MorphologyParadigm] {
+        course.searchParadigms(query: session.searchQuery, kind: session.kindFilter)
+    }
+
+    private var activeParadigm: MorphologyParadigm? {
+        if let selectedID = session.selectedParadigmID,
+           let matched = filteredParadigms.first(where: { $0.id == selectedID }) {
+            return matched
+        }
+        return filteredParadigms.first
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                headerBanner
+                modeSwitcher
+
+                if let error = speechErrorMessage {
+                    speechErrorBanner(error)
+                }
+
+                if selectedTab == .forms {
+                    formsSection
+                } else {
+                    MorphologyPracticeView(
+                        ru: ru,
+                        course: course,
+                        session: session,
+                        onSpeak: speakForm(_:)
+                    )
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 28)
+        }
+        .background(backgroundCanvas.ignoresSafeArea())
+        .navigationTitle(ru ? "Ударение и формы" : "重音与词形")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if session.selectedParadigmID == nil, let first = course.paradigms.first {
+                session.selectParadigm(first.id)
+            }
+        }
+        .onDisappear {
+            speechPlayer.stop()
+        }
+    }
+
+    private var backgroundCanvas: some View {
+        ZStack(alignment: .top) {
+            Color(.systemGroupedBackground)
+            LinearGradient(
+                colors: [
+                    Color(red: 0.11, green: 0.45, blue: 0.91).opacity(colorScheme == .dark ? 0.34 : 0.18),
+                    Color("PangyiAccent").opacity(colorScheme == .dark ? 0.18 : 0.10),
+                    Color.clear
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .frame(height: 220)
+        }
+    }
+
+    private var headerBanner: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(ru ? "Морфология и ударение" : "精校词形与重音训练")
+                        .font(.headline)
+                        .foregroundStyle(colorScheme == .dark ? .white : Color(red: 0.16, green: 0.14, blue: 0.12))
+
+                    Text(
+                        ru
+                        ? "\(course.paradigms.count) таблиц форм · \(course.questions.count) контекстных заданий"
+                        : "\(course.paradigms.count) 张精校词表 · \(course.questions.count) 道语境练习题"
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(colorScheme == .dark ? .white.opacity(0.78) : Color(red: 0.36, green: 0.28, blue: 0.20))
+                }
+
+                Spacer(minLength: 4)
+
+                Image(systemName: selectedTab == .forms ? "text.book.closed.fill" : "waveform.and.magnifyingglass")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(Color(red: 0.80, green: 0.27, blue: 0.11))
+                    .padding(10)
+                    .background(
+                        Circle()
+                            .fill(colorScheme == .dark ? Color.white.opacity(0.12) : Color.white.opacity(0.75))
+                    )
+                    .accessibilityHidden(true)
+            }
+
+            HStack(spacing: 10) {
+                statPill(
+                    icon: "book.pages",
+                    text: ru
+                        ? "Просмотрено \(session.viewedParadigmIDs.count)/\(course.paradigms.count)"
+                        : "已看词表 \(session.viewedParadigmIDs.count)/\(course.paradigms.count)"
+                )
+                statPill(
+                    icon: "checkmark.seal.fill",
+                    text: ru
+                        ? "Отвечено \(session.answeredQuestionIDs.count)/\(course.questions.count)"
+                        : "已答题目 \(session.answeredQuestionIDs.count)/\(course.questions.count)"
+                )
+            }
+        }
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: colorScheme == .dark
+                            ? [Color(red: 0.25, green: 0.20, blue: 0.15), Color(red: 0.19, green: 0.16, blue: 0.14)]
+                            : [Color(red: 1.00, green: 0.96, blue: 0.86), Color(red: 1.00, green: 0.89, blue: 0.72)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(
+                    colorScheme == .dark ? Color.white.opacity(0.10) : Color.orange.opacity(0.22),
+                    lineWidth: 1
+                )
+        )
+    }
+
+    private func statPill(icon: String, text: String) -> some View {
+        Label(text, systemImage: icon)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(colorScheme == .dark ? .white.opacity(0.9) : Color(red: 0.38, green: 0.24, blue: 0.12))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(
+                Capsule()
+                    .fill(colorScheme == .dark ? Color.white.opacity(0.10) : Color.white.opacity(0.70))
+            )
+    }
+
+    private var modeSwitcher: some View {
+        HStack(spacing: 8) {
+            modeButton(
+                tab: .forms,
+                title: ru ? "Таблицы форм" : "变格与变位",
+                icon: "tablecells"
+            )
+            modeButton(
+                tab: .practice,
+                title: ru ? "Практика ударения" : "重音与语法练习",
+                icon: "sparkles"
+            )
+        }
+        .padding(5)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color(.secondarySystemGroupedBackground))
+        )
+    }
+
+    private func modeButton(tab: MorphologyTab, title: String, icon: String) -> some View {
+        let isSelected = selectedTab == tab
+        return Button {
+            withAnimation(.easeInOut(duration: 0.18)) {
+                selectedTab = tab
+            }
+        } label: {
+            Label(title, systemImage: icon)
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .foregroundStyle(isSelected ? .white : .primary)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(isSelected ? Color("PangyiAccent") : Color.clear)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func speechErrorBanner(_ message: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "speaker.slash.fill")
+                .foregroundStyle(.orange)
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(.primary)
+            Spacer(minLength: 4)
+            Button {
+                speechErrorMessage = nil
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(ru ? "Закрыть" : "关闭提示")
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.orange.opacity(colorScheme == .dark ? 0.18 : 0.12))
+        )
+    }
+
+    private var formsSection: some View {
+        VStack(spacing: 14) {
+            searchAndFilterBar
+
+            if filteredParadigms.isEmpty {
+                emptySearchCard
+            } else {
+                paradigmSelectorStrip
+
+                if let paradigm = activeParadigm {
+                    MorphologyParadigmDetailCard(
+                        paradigm: paradigm,
+                        ru: ru,
+                        lastSpokenForm: lastSpokenForm,
+                        onSpeak: speakForm(_:)
+                    )
+                }
+            }
+        }
+    }
+
+    private var searchAndFilterBar: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+
+                TextField(
+                    ru ? "Поиск по слову, форме или переводу..." : "搜原形、变格变位词形或中文释义（如 замок / 城堡）",
+                    text: $session.searchQuery
+                )
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("morphology.search")
+
+                if !session.searchQuery.isEmpty {
+                    Button {
+                        session.searchQuery = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(ru ? "Очистить поиск" : "清空搜索")
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color(.secondarySystemGroupedBackground))
+            )
+
+            HStack(spacing: 8) {
+                kindFilterChip(title: ru ? "Все (\(course.paradigms.count))" : "全部 (\(course.paradigms.count))", kind: nil)
+                kindFilterChip(
+                    title: ru ? "Существительные" : "名词 (6)",
+                    kind: .noun
+                )
+                kindFilterChip(
+                    title: ru ? "Глаголы" : "动词 (6)",
+                    kind: .verb
+                )
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private func kindFilterChip(title: String, kind: MorphologyWordKind?) -> some View {
+        let isSelected = session.kindFilter == kind
+        return Button {
+            session.kindFilter = kind
+        } label: {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .foregroundStyle(isSelected ? .white : .primary)
+                .background(
+                    Capsule()
+                        .fill(isSelected ? Color("PangyiAccent") : Color(.secondarySystemGroupedBackground))
+                )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var emptySearchCard: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "doc.text.magnifyingglass")
+                .font(.title2)
+                .foregroundStyle(.secondary)
+            Text(ru ? "Совпадений не найдено" : "未找到匹配的词表或词形")
+                .font(.headline)
+            Text(ru ? "Попробуйте ввести слово без ударения или значение." : "可尝试输入不带重音的俄语词形，或中文释义。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(24)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(Color(.secondarySystemGroupedBackground))
+        )
+    }
+
+    private var paradigmSelectorStrip: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(ru ? "Выберите таблицу" : "选择精校词表")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text(ru ? "Найдено: \(filteredParadigms.count)" : "匹配 \(filteredParadigms.count) 张")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 145), spacing: 10)],
+                spacing: 10
+            ) {
+                ForEach(filteredParadigms) { paradigm in
+                    let isSelected = activeParadigm?.id == paradigm.id
+                    Button {
+                        session.selectParadigm(paradigm.id)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 6) {
+                                Text(paradigm.stressedLemma)
+                                    .font(.headline)
+                                    .foregroundStyle(isSelected ? .white : .primary)
+                                    .lineLimit(1)
+                                Spacer(minLength: 2)
+                                Text(paradigm.kind == .noun ? (ru ? "сущ." : "名") : (ru ? "гл." : "动"))
+                                    .font(.caption2.weight(.bold))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(
+                                        Capsule()
+                                            .fill(
+                                                isSelected
+                                                    ? Color.white.opacity(0.24)
+                                                    : Color("PangyiAccent").opacity(0.14)
+                                            )
+                                    )
+                                    .foregroundStyle(isSelected ? .white : Color("PangyiAccent"))
+                            }
+
+                            Text(ru ? paradigm.meaningRu : paradigm.meaningZh)
+                                .font(.caption)
+                                .foregroundStyle(isSelected ? .white.opacity(0.88) : .secondary)
+                                .lineLimit(1)
+
+                            if paradigm.hasStressShift {
+                                Label(
+                                    ru ? "Сдвиг ударения" : "重音移动",
+                                    systemImage: "arrow.left.arrow.right"
+                                )
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(
+                                    isSelected
+                                        ? Color.yellow.opacity(0.95)
+                                        : Color(red: 0.80, green: 0.27, blue: 0.11)
+                                )
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(isSelected ? Color("PangyiAccent") : Color(.secondarySystemGroupedBackground))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(
+                                    isSelected ? Color.clear : Color.primary.opacity(0.06),
+                                    lineWidth: 1
+                                )
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("morphology.table.\(paradigm.id)")
+                }
+            }
+        }
+    }
+
+    private func speakForm(_ form: String) {
+        let plainText = RussianTextProcessor.stripAcuteAccents(from: form)
+        let started = speechPlayer.play(plainText)
+        if started {
+            speechErrorMessage = nil
+            lastSpokenForm = form
+        } else {
+            speechErrorMessage = ru
+                ? "Не удалось воспроизвести «\(form)». Проверьте звук устройства и системный голос."
+                : "无法朗读「\(form)」，请检查设备音量或系统俄语语音包。"
+        }
+    }
+}
+
+private struct MorphologyParadigmDetailCard: View {
+    let paradigm: MorphologyParadigm
+    let ru: Bool
+    let lastSpokenForm: String?
+    let onSpeak: (String) -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .center, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(paradigm.stressedLemma)
+                            .font(.title2.bold())
+                        Text(ru ? paradigm.meaningRu : paradigm.meaningZh)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button {
+                        onSpeak(paradigm.stressedLemma)
+                    } label: {
+                        Label(ru ? "Озвучить" : "朗读", systemImage: "speaker.wave.2.fill")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(Capsule().fill(Color("PangyiAccent").opacity(0.14)))
+                            .foregroundStyle(Color("PangyiAccent"))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                HStack(spacing: 8) {
+                    if let animacy = ru ? paradigm.animacyRu : paradigm.animacyZh {
+                        metaBadge(animacy, tint: .blue)
+                    }
+                    if let aspect = ru ? paradigm.aspectRu : paradigm.aspectZh {
+                        metaBadge(aspect, tint: .teal)
+                    }
+                }
+            }
+
+            infoBox(
+                icon: "waveform",
+                title: ru ? "Схема ударения" : "重音规律",
+                body: ru ? paradigm.stressPatternRu : paradigm.stressPatternZh,
+                tint: Color(red: 0.80, green: 0.27, blue: 0.11)
+            )
+
+            ForEach(paradigm.groups) { group in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(ru ? group.titleRu : group.titleZh)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.primary)
+
+                    if paradigm.kind == .noun {
+                        nounGroupTable(group)
+                    } else {
+                        verbGroupTable(group)
+                    }
+                }
+            }
+
+            if let futureNote = ru ? paradigm.compoundFutureNoteRu : paradigm.compoundFutureNoteZh {
+                infoBox(
+                    icon: "clock.arrow.2.circlepath",
+                    title: ru ? "Составное будущее время" : "未完成体复合将来时",
+                    body: futureNote,
+                    tint: Color("PangyiAccent")
+                )
+            }
+
+            infoBox(
+                icon: "lightbulb.fill",
+                title: ru ? "Подсказка по употреблению" : "用法提示",
+                body: ru ? paradigm.usageNoteRu : paradigm.usageNoteZh,
+                tint: .indigo
+            )
+
+            Text(
+                ru
+                ? "Нажмите на любую форму, чтобы прослушать. Системная озвучка iOS не гарантирует различение омографов (например, за́мок / замо́к)."
+                : "点击任意词形即可朗读；系统语音不承诺能准确区分同形异义词（如 за́мок / замо́к）的重音。"
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(Color(.secondarySystemGroupedBackground))
+        )
+    }
+
+    private func metaBadge(_ text: String, tint: Color) -> some View {
+        Text(text)
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(tint.opacity(colorScheme == .dark ? 0.24 : 0.12)))
+            .foregroundStyle(tint)
+    }
+
+    private func infoBox(icon: String, title: String, body: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(title, systemImage: icon)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(tint)
+            Text(body)
+                .font(.footnote)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(tint.opacity(colorScheme == .dark ? 0.14 : 0.08))
+        )
+    }
+
+    private func nounGroupTable(_ group: MorphologyFormGroup) -> some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text(ru ? "Падеж" : "格")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(ru ? "Ед.ч." : "单数")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(ru ? "Мн.ч." : "复数")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 10)
+
+            ForEach(group.rows) { row in
+                HStack(alignment: .center, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 4) {
+                            if let num = row.caseNumber {
+                                Text("\(num)")
+                                    .font(.caption2.bold())
+                                    .foregroundStyle(.white)
+                                    .frame(width: 18, height: 18)
+                                    .background(Circle().fill(Color("PangyiAccent")))
+                            }
+                            Text(ru ? row.labelRu : row.labelZh)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.secondary)
+                        }
+                        if row.stressShifted {
+                            Text(ru ? "сдвиг" : "重音移位")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(Color(red: 0.80, green: 0.27, blue: 0.11))
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    formSpeakButton(form: row.primaryForm, highlighted: row.stressShifted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if let plural = row.secondaryForm {
+                        formSpeakButton(form: plural, highlighted: row.stressShifted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(
+                            row.stressShifted
+                                ? Color.orange.opacity(colorScheme == .dark ? 0.14 : 0.08)
+                                : Color(.tertiarySystemGroupedBackground)
+                        )
+                )
+            }
+        }
+    }
+
+    private func verbGroupTable(_ group: MorphologyFormGroup) -> some View {
+        VStack(spacing: 6) {
+            ForEach(group.rows) { row in
+                HStack(alignment: .center, spacing: 10) {
+                    HStack(spacing: 6) {
+                        Text(ru ? row.labelRu : row.labelZh)
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(.secondary)
+                        if row.stressShifted {
+                            Text(ru ? "сдвиг" : "移位")
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(Color.orange.opacity(0.18)))
+                                .foregroundStyle(Color(red: 0.80, green: 0.27, blue: 0.11))
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    formSpeakButton(form: row.primaryForm, highlighted: row.stressShifted)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(
+                            row.stressShifted
+                                ? Color.orange.opacity(colorScheme == .dark ? 0.14 : 0.08)
+                                : Color(.tertiarySystemGroupedBackground)
+                        )
+                )
+            }
+        }
+    }
+
+    private func formSpeakButton(form: String, highlighted: Bool) -> some View {
+        let isActive = lastSpokenForm == form
+        return Button {
+            onSpeak(form)
+        } label: {
+            HStack(spacing: 4) {
+                Text(form)
+                    .font(.subheadline.weight(highlighted ? .bold : .semibold))
+                    .foregroundStyle(highlighted ? Color(red: 0.80, green: 0.27, blue: 0.11) : .primary)
+                    .multilineTextAlignment(.leading)
+                Image(systemName: isActive ? "speaker.wave.2.fill" : "speaker.wave.1")
+                    .font(.caption2)
+                    .foregroundStyle(isActive ? Color("PangyiAccent") : .secondary)
+            }
+            .padding(.vertical, 2)
+        }
+        .buttonStyle(.plain)
+    }
+}

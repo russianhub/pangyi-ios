@@ -2,6 +2,9 @@ name: Pangyi iOS Build and Tests
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - "cursor/**"
 
 permissions:
   contents: read
@@ -44,6 +47,27 @@ jobs:
           xcodebuild -project Pangyi.xcodeproj -scheme Pangyi \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID,arch=$SIMULATOR_ARCH" -derivedDataPath "$RUNNER_TEMP/Pangyi" \
             ARCHS="$SIMULATOR_ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build-for-testing
+      - name: Test Worker and morphology with local fixtures
+        run: |
+          set -euo pipefail
+          node --test backend/tests/worker.test.mjs backend/tests/morphology-course.test.mjs backend/tests/batch_a_reliability.test.mjs backend/tests/listening-course.test.mjs backend/tests/reading-course.test.mjs backend/tests/speaking-course.test.mjs backend/tests/exams-course.test.mjs backend/tests/assist-course.test.mjs backend/tests/lexicon-extensions.test.mjs backend/tests/resources-samples.test.mjs backend/tests/batch_f_tools.test.mjs backend/tests/batch_g_studyloop.test.mjs backend/tests/batch_h_tools.test.mjs backend/tests/batch_l_records.test.mjs backend/tests/batch_m_community.test.mjs backend/tests/batch_n_audit.test.mjs
+          node backend/scripts/eval_morphology.mjs
+      - name: Stage local Worker response for the unsigned simulator only
+        run: |
+          node --input-type=module <<'NODE'
+          import { writeFile } from "node:fs/promises";
+          import { handleRequest } from "./backend/src/worker.mjs";
+          const app = process.env.RUNNER_TEMP + "/Pangyi/Build/Products/Debug-iphonesimulator/Pangyi.app";
+          for (const route of ["alphabet", "wordbooks", "grammar", "morphology", "listening", "speaking"]) {
+            const response = await handleRequest(new Request("https://fixture.invalid/v1/" + route, {
+              method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"
+            }));
+            if (!response.ok) throw new Error("Missing fixture: " + route);
+            await writeFile(app + "/" + route + ".json", await response.text());
+          }
+          const { readFile } = await import("node:fs/promises");
+          await writeFile(app + "/reading-articles.json", await readFile("backend/data/reading-articles.json"));
+          NODE
       - name: Run Swift core tests
         run: swift test
       - name: Boot and wait for the iOS simulator
@@ -58,3 +82,15 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID,arch=$SIMULATOR_ARCH" -derivedDataPath "$RUNNER_TEMP/Pangyi" \
             -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/Pangyi.xcresult" \
             ARCHS="$SIMULATOR_ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO test-without-building
+      - name: Export simulator screenshots
+        if: always()
+        run: |
+          if test -d "$RUNNER_TEMP/Pangyi.xcresult"; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Pangyi.xcresult" --output-path "$RUNNER_TEMP/snapshots"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Pangyi-screenshots
+          path: ${{ runner.temp }}/snapshots
+          retention-days: 3

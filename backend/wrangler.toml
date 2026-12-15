@@ -3,9 +3,13 @@ main = "src/worker.mjs"
 compatibility_date = "2026-12-01"
 
 [vars]
-TRANSLATE_ENABLED = "true"
+# Enable only after checking the target Worker and shared quota.
+TRANSLATE_ENABLED = "false"
 DAILY_LOOKUP_LIMIT = "5000"
 DAILY_TRANSLATE_LIMIT = "300"
+
+[ai]
+binding = "AI"
 
 [[d1_databases]]
 binding = "DB"

@@ -20,7 +20,25 @@ final class LocalWorkerE2ETests: XCTestCase {
     }
 
     #if os(macOS) && canImport(Security)
-    func testEndToEndWordLookupAndDisambiguationAgainstLocalSQLiteWorker() async throws {
+    func testTranslationBothDirectionsAndQuota() async throws {
+        try await withLocalWorker { baseURL, session in
+            let service = TranslationService(api: APIClient(baseURL: baseURL, session: session))
+            let russian = try await service.translate(" 你好 ", from: .chinese)
+            XCTAssertEqual(russian.translation, "Привет")
+            let chinese = try await service.translate("Спасибо", from: .russian)
+            XCTAssertEqual(chinese.translation, "谢谢")
+            do {
+                _ = try await service.translate("你好", from: .chinese)
+                XCTFail("Expected quota after two translations")
+            } catch {
+                XCTAssertEqual(error as? ServiceError, .quota)
+            }
+            let count = try await fetchRequestCount(baseURL: baseURL, session: session)
+            XCTAssertEqual(count, 3)
+        }
+    }
+
+    private func withLocalWorker(_ test: (URL, URLSession) async throws -> Void) async throws {
         let packageRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -56,6 +74,16 @@ final class LocalWorkerE2ETests: XCTestCase {
                                  delegateQueue: nil)
         defer { session.invalidateAndCancel() }
 
+        try await test(baseURL, session)
+    }
+
+    func testEndToEndWordLookupAndDisambiguationAgainstLocalSQLiteWorker() async throws {
+        try await withLocalWorker { baseURL, session in
+            try await verifyLookups(baseURL: baseURL, session: session)
+        }
+    }
+
+    private func verifyLookups(baseURL: URL, session: URLSession) async throws {
         // Verify the API counter before the first lookup.
         let statsBefore = try await fetchRequestCount(baseURL: baseURL, session: session)
         XCTAssertEqual(statsBefore, 0)

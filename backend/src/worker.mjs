@@ -1,9 +1,44 @@
 import { normalizeRussian, foldYo, rankCandidatesWithContext } from "./disambiguator.mjs";
 
+import grammar from "../data/grammar.json" with { type: "json" };
+import wordbooks from "../data/wordbooks.json" with { type: "json" };
+import alphabet from "../data/russian-alphabet.json" with { type: "json" };
+import morphology from "../data/morphology-course.json" with { type: "json" };
+import listening from "../data/listening-course.json" with { type: "json" };
+import reading from "../data/reading-articles.json" with { type: "json" };
+import speaking from "../data/speaking-course.json" with { type: "json" };
+import exams from "../data/exams-course.json" with { type: "json" };
+import lexicon from "../data/lexicon-extensions.json" with { type: "json" };
+import assist from "../data/assist-course.json" with { type: "json" };
+import resources from "../data/resources-samples.json" with { type: "json" };
+
 const MAX_BODY_BYTES = 8192;
 const MAX_QUERY_SCALARS = 120;
 const MAX_CONTEXT_SCALARS = 500;
 const MAX_TRANSLATE_SCALARS = 300;
+const DAILY_LIMITS = { lookup: 5000, translate: 300 };
+
+function summarizeArticle(article) {
+  const sentenceCount = (article.paragraphs || []).reduce(
+    (sum, p) => sum + ((p.sentences && p.sentences.length) || 0),
+    0
+  );
+  return {
+    id: article.id,
+    version: article.version,
+    level: article.level,
+    topicRu: article.topicRu,
+    topicZh: article.topicZh,
+    titleRu: article.titleRu,
+    titleZh: article.titleZh,
+    summaryRu: article.summaryRu,
+    summaryZh: article.summaryZh,
+    estimatedMinutes: article.estimatedMinutes,
+    paragraphCount: (article.paragraphs || []).length,
+    sentenceCount,
+    questionCount: (article.questions || []).length
+  };
+}
 
 function jsonResponse(status, body) {
   return new Response(JSON.stringify(body), {
@@ -24,23 +59,26 @@ function todayUTC() {
 }
 
 async function checkAndConsumeDailyQuota(env, endpoint, limit) {
-  const safeLimit = Math.max(0, Number(limit) || 0);
-  if (safeLimit === 0) return false;
+  const configuredLimit = Number(limit ?? DAILY_LIMITS[endpoint]);
+  const safeLimit = Number.isFinite(configuredLimit)
+    ? Math.min(DAILY_LIMITS[endpoint], Math.floor(configuredLimit))
+    : 0;
+  if (safeLimit <= 0) return false;
 
   const day = todayUTC();
   if (env?.DB) {
-    await env.DB.prepare(
-      "INSERT INTO daily_usage (day_utc, endpoint, count) VALUES (?1, ?2, 0) ON CONFLICT(day_utc, endpoint) DO NOTHING"
-    ).bind(day, endpoint).run();
-
+    // Reserve one call atomically across Worker instances, including the first call of the day.
     const updated = await env.DB.prepare(
-      "UPDATE daily_usage SET count = count + 1 WHERE day_utc = ?1 AND endpoint = ?2 AND count < ?3"
+      `INSERT INTO daily_usage (day_utc, endpoint, count) VALUES (?1, ?2, 1)
+       ON CONFLICT(day_utc, endpoint) DO UPDATE SET count = count + 1 WHERE count < ?3`
     ).bind(day, endpoint, safeLimit).run();
 
-    return (updated?.meta?.changes ?? 0) > 0;
+    if (updated?.meta?.changes === 1) return true;
+    if (updated?.meta?.changes === 0) return false;
+    throw new Error("Missing quota result");
   }
 
-  // 内存计数降级（仅用于本地单实例或无 D1 测试隔离）
+  // Only used by the isolated lookup fixtures and injected local translator.
   const store = env?._memoryQuota || (env._memoryQuota = new Map());
   const key = `${day}:${endpoint}`;
   const current = store.get(key) || 0;
@@ -138,6 +176,81 @@ export async function handleRequest(request, env = {}) {
     return jsonResponse(400, { error: "invalid_payload" });
   }
 
+  if (url.pathname === "/v1/grammar") {
+    return jsonResponse(200, grammar);
+  }
+
+  if (url.pathname === "/v1/wordbooks") {
+    return jsonResponse(200, wordbooks);
+  }
+
+  if (url.pathname === "/v1/alphabet") {
+    return jsonResponse(200, alphabet);
+  }
+
+  if (url.pathname === "/v1/morphology") {
+    return jsonResponse(200, morphology);
+  }
+
+  if (url.pathname === "/v1/listening") {
+    return jsonResponse(200, listening);
+  }
+
+  if (url.pathname === "/v1/speaking") {
+    return jsonResponse(200, speaking);
+  }
+
+  if (url.pathname === "/v1/exams") {
+    return jsonResponse(200, exams);
+  }
+
+  if (url.pathname === "/v1/lexicon") {
+    return jsonResponse(200, lexicon);
+  }
+
+  if (url.pathname === "/v1/assist") {
+    return jsonResponse(200, assist);
+  }
+
+  if (url.pathname === "/v1/resources") {
+    return jsonResponse(200, resources);
+  }
+
+  if (url.pathname === "/v1/reading/list") {
+    return jsonResponse(200, {
+      version: reading.version,
+      language: reading.language,
+      sampleSummary: summarizeArticle(reading.sampleArticle),
+      articles: (reading.articles || []).map(summarizeArticle)
+    });
+  }
+
+  if (url.pathname === "/v1/reading/article") {
+    const id = typeof payload.id === "string" ? payload.id.trim() : "";
+    if (!id || id.length > 64) {
+      return jsonResponse(422, { error: "invalid_article_id" });
+    }
+    const match = reading.sampleArticle?.id === id
+      ? reading.sampleArticle
+      : (reading.articles || []).find((item) => item.id === id);
+    if (!match) {
+      return jsonResponse(404, { error: "article_not_found" });
+    }
+    return jsonResponse(200, {
+      version: reading.version,
+      language: reading.language,
+      article: match
+    });
+  }
+
+  if (url.pathname === "/v1/reading/news") {
+    return jsonResponse(200, {
+      version: reading.version,
+      language: reading.language,
+      items: reading.newsItems || []
+    });
+  }
+
   if (url.pathname === "/v1/lookup") {
     if (typeof payload.query !== "string") {
       return jsonResponse(422, { error: "invalid_query" });
@@ -152,7 +265,12 @@ export async function handleRequest(request, env = {}) {
       }
     }
 
-    const allowed = await checkAndConsumeDailyQuota(env, "lookup", env.DAILY_LOOKUP_LIMIT ?? 5000);
+    let allowed;
+    try {
+      allowed = await checkAndConsumeDailyQuota(env, "lookup", env.DAILY_LOOKUP_LIMIT);
+    } catch {
+      return jsonResponse(503, { error: "quota_store_unavailable" });
+    }
     if (!allowed) {
       return jsonResponse(429, { error: "quota_exceeded" });
     }
@@ -162,7 +280,6 @@ export async function handleRequest(request, env = {}) {
     const rawCandidates = assembleCandidates(rows);
     const ranked = rankCandidatesWithContext(rawCandidates, cleanQuery, payload.context || "");
 
-    // 输出严格对齐 iOS DictionaryService.Lookup / Lexeme 解码契约
     const entries = ranked.map(({ id, lemma, stress, gloss, forms, examples, source }) => ({
       id,
       lemma,
@@ -186,25 +303,49 @@ export async function handleRequest(request, env = {}) {
       return jsonResponse(422, { error: "invalid_direction" });
     }
 
-    // 未核实云账号免费余量前默认关闭翻译模型，确保 0 增量费用
     if (String(env.TRANSLATE_ENABLED || "false").toLowerCase() !== "true") {
-      return jsonResponse(429, { error: "translate_disabled_pending_quota_audit" });
+      return jsonResponse(429, { error: "translate_disabled" });
     }
 
-    const allowed = await checkAndConsumeDailyQuota(env, "translate", env.DAILY_TRANSLATE_LIMIT ?? 1000);
+    const provider = typeof env.translateProvider === "function" ? env.translateProvider : null;
+    if (!provider && typeof env.AI?.run !== "function") {
+      return jsonResponse(503, { error: "provider_unconfigured" });
+    }
+    if (!provider && !env.DB) {
+      return jsonResponse(503, { error: "quota_store_unconfigured" });
+    }
+
+    let allowed;
+    try {
+      allowed = await checkAndConsumeDailyQuota(env, "translate", env.DAILY_TRANSLATE_LIMIT);
+    } catch {
+      return jsonResponse(503, { error: "quota_store_unavailable" });
+    }
     if (!allowed) {
       return jsonResponse(429, { error: "quota_exceeded" });
     }
 
-    if (typeof env.translateProvider === "function") {
-      const translation = await env.translateProvider(text.trim(), source, target);
-      if (!translation || !String(translation).trim()) {
-        return jsonResponse(502, { error: "empty_upstream_translation" });
+    const langMap = { "zh-Hans": "zh", ru: "ru" };
+    const cleanText = text.trim();
+    let translated;
+    try {
+      if (provider) {
+        translated = await env.translateProvider(cleanText, source, target);
+      } else {
+        const aiResult = await env.AI.run("@cf/meta/m2m100-1.2b", {
+          text: cleanText,
+          source_lang: langMap[source],
+          target_lang: langMap[target]
+        });
+        translated = aiResult?.translated_text;
       }
-      return jsonResponse(200, { translation: String(translation).trim() });
+    } catch {
+      return jsonResponse(502, { error: "upstream_translation_failed" });
     }
-
-    return jsonResponse(503, { error: "provider_unconfigured" });
+    if (typeof translated !== "string" || !translated.trim()) {
+      return jsonResponse(502, { error: "empty_upstream_translation" });
+    }
+    return jsonResponse(200, { translation: translated.trim() });
   }
 
   return jsonResponse(404, { error: "not_found" });

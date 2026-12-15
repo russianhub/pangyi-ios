@@ -1,0 +1,994 @@
+import SwiftUI
+import AVFoundation
+import Speech
+import PangyiCore
+
+// MARK: - Session State
+
+@MainActor
+final class SpeakingSession: ObservableObject {
+    @Published var course: SpeakingCourse?
+    @Published var isLoading = false
+    @Published var loadError: ServiceError?
+    @Published var completedTurnIDs: [String: Set<String>] = [:]
+    @Published var rehearsalEntries: [RehearsalSubtitleEntry] = []
+
+    private var loadTask: Task<Void, Never>?
+
+    func loadIfNeeded(using api: APIClient) {
+        guard course == nil, !isLoading else { return }
+        reload(using: api)
+    }
+
+    func reload(using api: APIClient) {
+        loadTask?.cancel()
+        isLoading = true
+        loadError = nil
+        loadTask = Task { [weak self] in
+            defer { self?.isLoading = false }
+            do {
+                let loaded = try await api.speaking()
+                guard !Task.isCancelled else { return }
+                self?.course = loaded
+            } catch is CancellationError {
+                return
+            } catch let err as ServiceError {
+                self?.loadError = err
+            } catch {
+                self?.loadError = .unavailable
+            }
+        }
+    }
+
+    func cancelLoad() {
+        loadTask?.cancel()
+        loadTask = nil
+        isLoading = false
+    }
+
+    func markTurnCompleted(scenarioID: String, turnID: String) {
+        completedTurnIDs[scenarioID, default: []].insert(turnID)
+    }
+
+    func resetScenario(_ scenarioID: String) {
+        completedTurnIDs[scenarioID] = []
+    }
+}
+
+// MARK: - Strictly On-Device Speech Recognizer (Audio Never Leaves Device)
+
+@MainActor
+final class OnDeviceSpeechRecognizer: ObservableObject {
+    @Published var transcript: String = ""
+    @Published var isRecording: Bool = false
+    @Published var statusError: String?
+
+    private let audioEngine = AVAudioEngine()
+    private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
+    private var recognitionTask: SFSpeechRecognitionTask?
+    private var interruptionObserver: NSObjectProtocol?
+
+    init() {
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.stop()
+            }
+        }
+    }
+
+    deinit {
+        if let observer = interruptionObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    func start(localeIdentifier: String, ru: Bool) {
+        stop()
+        statusError = nil
+        transcript = ""
+
+        Task { [weak self] in
+            guard let self else { return }
+
+            let speechAuth = await withCheckedContinuation { continuation in
+                SFSpeechRecognizer.requestAuthorization { status in
+                    continuation.resume(returning: status)
+                }
+            }
+            guard speechAuth == .authorized else {
+                self.statusError = ru
+                    ? "Нет разрешения на распознавание речи. Включите доступ в настройках iOS."
+                    : "未获得语音识别权限，请在系统设置中开启语音识别授权。"
+                return
+            }
+
+            let micAllowed = await AVAudioApplication.requestRecordPermission()
+            guard micAllowed else {
+                self.statusError = ru
+                    ? "Нет доступа к микрофону. Запись остаётся только на устройстве."
+                    : "未获得麦克风权限。本机录音仅用于离线识别，绝不上传服务器。"
+                return
+            }
+
+            guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: localeIdentifier)),
+                  recognizer.isAvailable else {
+                self.statusError = ru
+                    ? "Распознаватель речи для этого языка недоступен. Сетевое распознавание запрещено."
+                    : "当前语言的本机语音识别不可用（已禁止改走网络识别）。"
+                return
+            }
+
+            guard recognizer.supportsOnDeviceRecognition else {
+                self.statusError = ru
+                    ? "Локальное распознавание на устройстве недоступно для этого языка; отправка аудио в сеть запрещена."
+                    : "当前设备不支持该语言的本机离线语音识别，已明确禁止改走网络识别。请在系统设置下载离线语音包后重试。"
+                return
+            }
+
+            do {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
+                try session.setActive(true, options: .notifyOthersOnDeactivation)
+
+                let request = SFSpeechAudioBufferRecognitionRequest()
+                // 硬性约束：强制仅使用本机离线识别，录音绝不离开手机
+                request.requiresOnDeviceRecognition = true
+                request.shouldReportPartialResults = true
+                self.recognitionRequest = request
+
+                let inputNode = audioEngine.inputNode
+                let format = inputNode.outputFormat(forBus: 0)
+                inputNode.removeTap(onBus: 0)
+                inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak request] buffer, _ in
+                    request?.append(buffer)
+                }
+
+                audioEngine.prepare()
+                try audioEngine.start()
+                self.isRecording = true
+
+                self.recognitionTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
+                    Task { @MainActor in
+                        guard let self else { return }
+                        if let result {
+                            self.transcript = result.bestTranscription.formattedString
+                            if result.isFinal {
+                                self.stop()
+                            }
+                        }
+                        if error != nil, self.isRecording {
+                            self.stop()
+                        }
+                    }
+                }
+            } catch {
+                self.stop()
+                self.statusError = ru
+                    ? "Не удалось запустить локальную запись на устройстве."
+                    : "无法启动本机麦克风录音，请稍后重试。"
+            }
+        }
+    }
+
+    func stop() {
+        if audioEngine.isRunning {
+            audioEngine.stop()
+        }
+        audioEngine.inputNode.removeTap(onBus: 0)
+        recognitionRequest?.endAudio()
+        recognitionRequest = nil
+        recognitionTask?.cancel()
+        recognitionTask = nil
+        isRecording = false
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+}
+
+// MARK: - 1. scenario (情景口语)
+
+struct SpeakingScenarioView: View {
+    let ru: Bool
+    let api: APIClient
+    @ObservedObject var session: SpeakingSession
+
+    var body: some View {
+        List {
+            Section {
+                Label {
+                    Text(ru ? "Выберите ситуацию: прослушайте реплику собеседника и выберите единственный верный ответ из трёх." : "选择生活场景：听懂对方俄语提问后，从 3 个答句中选出唯一恰当的回应，并查看解析。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } icon: {
+                    Image(systemName: "bubble.left.and.bubble.right.fill")
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+            }
+
+            if session.isLoading && session.course == nil {
+                Section {
+                    HStack {
+                        ProgressView()
+                        Text(ru ? "Загружаем сценарии…" : "正在加载情景口语课程…")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button(ru ? "Отмена" : "取消") { session.cancelLoad() }
+                            .buttonStyle(.bordered)
+                    }
+                }
+            } else if session.loadError != nil && session.course == nil {
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(ru ? "Не удалось загрузить сценарии." : "未能加载情景口语数据，请检查网络后重试。")
+                            .foregroundStyle(.secondary)
+                        Button(ru ? "Повторить" : "重新加载") {
+                            session.reload(using: api)
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                }
+            } else if let scenarios = session.course?.scenarios {
+                Section(ru ? "Сценарии (\(scenarios.count))" : "情景列表（\(scenarios.count) 个）") {
+                    ForEach(scenarios) { scenario in
+                        let done = session.completedTurnIDs[scenario.id]?.count ?? 0
+                        NavigationLink {
+                            ScenarioDialoguePracticeView(scenario: scenario, ru: ru, session: session)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text(scenario.level)
+                                        .font(.caption2.weight(.bold))
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 2)
+                                        .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                                        .foregroundStyle(Color("PangyiAccent"))
+                                    Text("\(scenario.turns.count) \(ru ? "реплик" : "轮对话")")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
+                                    if done > 0 {
+                                        Text("\(done)/\(scenario.turns.count)")
+                                            .font(.caption.monospacedDigit())
+                                            .foregroundStyle(.green)
+                                    }
+                                }
+                                Text(scenario.title(ru: ru)).font(.headline)
+                                Text(scenario.summary(ru: ru))
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.vertical, 4)
+                        }
+                        .accessibilityIdentifier("speaking.scenario.\(scenario.id)")
+                    }
+                }
+            }
+        }
+        .navigationTitle(ru ? "Разговорные ситуации" : "情景口语")
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("screen.scenario")
+        .onAppear {
+            session.loadIfNeeded(using: api)
+        }
+    }
+}
+
+private struct ScenarioDialoguePracticeView: View {
+    let scenario: SpeakingScenario
+    let ru: Bool
+    @ObservedObject var session: SpeakingSession
+
+    @StateObject private var speech = BilingualSpeechEngine()
+    @State private var currentIndex = 0
+    @State private var selectedOptionID: String?
+    @State private var showStressed = true
+    @State private var showTranslation = true
+    @State private var speechAlert = false
+
+    private var currentTurn: SpeakingTurn {
+        scenario.turns[min(currentIndex, max(0, scenario.turns.count - 1))]
+    }
+
+    var body: some View {
+        List {
+            Section {
+                HStack {
+                    Text("\(ru ? "Реплика" : "第") \(currentIndex + 1) / \(scenario.turns.count)")
+                        .font(.caption.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(Color("PangyiAccent"))
+                    Spacer()
+                    Toggle(ru ? "Ударения" : "重音", isOn: $showStressed)
+                        .toggleStyle(.button)
+                        .buttonStyle(.bordered)
+                        .font(.caption)
+                    Toggle(ru ? "Перевод" : "译文", isOn: $showTranslation)
+                        .toggleStyle(.button)
+                        .buttonStyle(.bordered)
+                        .font(.caption)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(currentTurn.partnerRole(ru: ru))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Text(showStressed ? currentTurn.partnerStressedRu : currentTurn.partnerRu)
+                        .font(.title3.weight(.medium))
+                    if showTranslation {
+                        Text(currentTurn.partnerZh)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Button {
+                            speechAlert = !speech.speakRussian(currentTurn.partnerRu, lineID: currentTurn.id, ru: ru)
+                        } label: {
+                            Label(ru ? "Озвучить фразу" : "朗读对方语句", systemImage: "speaker.wave.2.fill")
+                                .font(.caption)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        if speechAlert {
+                            Text("speech.unavailable").font(.caption).foregroundStyle(.orange)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+
+            Section(ru ? "Выберите 1 правильный ответ из 3" : "从以下 3 个答句中选出 1 个正确回应") {
+                ForEach(currentTurn.options) { option in
+                    let isPicked = selectedOptionID == option.id
+                    let answered = selectedOptionID != nil
+                    Button {
+                        selectedOptionID = option.id
+                        if option.isCorrect {
+                            session.markTurnCompleted(scenarioID: scenario.id, turnID: currentTurn.id)
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(alignment: .top, spacing: 10) {
+                                Image(systemName: iconName(option: option, isPicked: isPicked, answered: answered))
+                                    .foregroundStyle(iconColor(option: option, isPicked: isPicked, answered: answered))
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(showStressed ? option.stressedRu : option.ruText)
+                                        .font(.body)
+                                        .foregroundStyle(.primary)
+                                        .multilineTextAlignment(.leading)
+                                    if showTranslation || answered {
+                                        Text(option.zhText)
+                                            .font(.footnote)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                Button {
+                                    _ = speech.speakRussian(option.ruText, lineID: option.id, ru: ru)
+                                } label: {
+                                    Image(systemName: "speaker.wave.2")
+                                        .foregroundStyle(Color("PangyiAccent"))
+                                }
+                                .buttonStyle(.borderless)
+                            }
+
+                            if answered && (isPicked || option.isCorrect) {
+                                Text(option.explanation(ru: ru))
+                                    .font(.caption)
+                                    .foregroundStyle(option.isCorrect ? .green : .orange)
+                                    .padding(.top, 2)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Section {
+                HStack {
+                    Button {
+                        if currentIndex > 0 {
+                            currentIndex -= 1
+                            selectedOptionID = nil
+                        }
+                    } label: {
+                        Label(ru ? "Назад" : "上一句", systemImage: "chevron.left")
+                    }
+                    .disabled(currentIndex == 0)
+
+                    Spacer()
+
+                    if currentIndex + 1 < scenario.turns.count {
+                        Button {
+                            currentIndex += 1
+                            selectedOptionID = nil
+                        } label: {
+                            Label(ru ? "Далее" : "下一句", systemImage: "chevron.right")
+                        }
+                        .buttonStyle(.borderedProminent)
+                    } else {
+                        Button {
+                            currentIndex = 0
+                            selectedOptionID = nil
+                            session.resetScenario(scenario.id)
+                        } label: {
+                            Label(ru ? "Пройти заново" : "重新练习", systemImage: "arrow.counterclockwise")
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                }
+            }
+        }
+        .navigationTitle(scenario.title(ru: ru))
+        .navigationBarTitleDisplayMode(.inline)
+        .onDisappear { speech.stop() }
+    }
+
+    private func iconName(option: SpeakingOption, isPicked: Bool, answered: Bool) -> String {
+        guard answered else { return "circle" }
+        if option.isCorrect { return "checkmark.circle.fill" }
+        if isPicked { return "xmark.circle.fill" }
+        return "circle"
+    }
+
+    private func iconColor(option: SpeakingOption, isPicked: Bool, answered: Bool) -> Color {
+        guard answered else { return .secondary }
+        if option.isCorrect { return .green }
+        if isPicked { return .red }
+        return .secondary
+    }
+}
+
+// MARK: - 2. pronunciation (跟读评分：本机录音 + 强制离线识别 + RussianTextProcessor 重合比评分)
+
+struct PronunciationPracticeView: View {
+    let ru: Bool
+    let api: APIClient
+    @ObservedObject var session: SpeakingSession
+
+    @StateObject private var speech = BilingualSpeechEngine()
+    @StateObject private var recognizer = OnDeviceSpeechRecognizer()
+    @State private var sampleIndex = 0
+    @State private var evaluation: PronunciationEvaluation?
+
+    private struct PracticeLine: Identifiable {
+        let id: String
+        let ruText: String
+        let stressedRu: String
+        let zhText: String
+    }
+
+    private var practiceLines: [PracticeLine] {
+        if let scenarios = session.course?.scenarios, !scenarios.isEmpty {
+            return scenarios.flatMap { scn in
+                scn.turns.compactMap { turn -> PracticeLine? in
+                    guard let best = turn.correctOption else { return nil }
+                    return PracticeLine(id: best.id, ruText: best.ruText, stressedRu: best.stressedRu, zhText: best.zhText)
+                }
+            }
+        }
+        return [
+            PracticeLine(
+                id: "fallback-1",
+                ruText: "Принесите, пожалуйста, тёплый ягодный морс.",
+                stressedRu: "Принеси\u{0301}те, пожа\u{0301}луйста, тёплый я\u{0301}годный морс.",
+                zhText: "请给我来一杯温热的浆果饮。"
+            ),
+            PracticeLine(
+                id: "fallback-2",
+                ruText: "Подскажите, пожалуйста, как пройти к историческому музею?",
+                stressedRu: "Подскажи\u{0301}те, пожа\u{0301}луйста, как пройти\u{0301} к истори\u{0301}ческому музе\u{0301}ю?",
+                zhText: "请问去历史博物馆怎么走？"
+            )
+        ]
+    }
+
+    private var currentLine: PracticeLine {
+        practiceLines[min(sampleIndex, max(0, practiceLines.count - 1))]
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Label {
+                    Text(ru ? "Запись и распознавание выполняются только на устройстве (requiresOnDeviceRecognition = true). Аудио не отправляется на сервер." : "本机隐私说明：录音与语音识别仅在设备本地完成（强制开启离线识别），音频绝不离开手机，且禁止在离线不可用时改走网络。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } icon: {
+                    Image(systemName: "lock.shield.fill")
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+            }
+
+            Section(ru ? "Целевая фраза (\(sampleIndex + 1)/\(practiceLines.count))" : "目标跟读句（\(sampleIndex + 1)/\(practiceLines.count)）") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(currentLine.stressedRu)
+                        .font(.title3.weight(.semibold))
+                    Text(currentLine.zhText)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        Button {
+                            _ = speech.speakRussian(currentLine.ruText, lineID: currentLine.id, ru: ru)
+                        } label: {
+                            Label(ru ? "Образец" : "听示范", systemImage: "speaker.wave.2.fill")
+                                .font(.caption)
+                        }
+                        .buttonStyle(.bordered)
+
+                        Spacer()
+
+                        Button {
+                            recognizer.stop()
+                            evaluation = nil
+                            sampleIndex = (sampleIndex + 1) % practiceLines.count
+                        } label: {
+                            Label(ru ? "Другая фраза" : "换一句", systemImage: "arrow.triangle.2.circlepath")
+                                .font(.caption)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+
+            Section(ru ? "Локальная запись и оценка" : "本机录音与重合度评分") {
+                Button {
+                    if recognizer.isRecording {
+                        recognizer.stop()
+                        evaluation = PronunciationScorer.evaluate(recognized: recognizer.transcript, target: currentLine.ruText)
+                    } else {
+                        speech.stop()
+                        evaluation = nil
+                        recognizer.start(localeIdentifier: "ru-RU", ru: ru)
+                    }
+                } label: {
+                    HStack {
+                        Image(systemName: recognizer.isRecording ? "stop.circle.fill" : "mic.circle.fill")
+                            .font(.title2)
+                        Text(recognizer.isRecording ? (ru ? "Остановить и оценить" : "停止录音并评分") : (ru ? "Начать локальную запись" : "开始本机跟读录音"))
+                            .font(.headline)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(recognizer.isRecording ? .red : Color("PangyiAccent"))
+                .accessibilityIdentifier("pronunciation.record")
+
+                if let err = recognizer.statusError {
+                    Label(err, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
+
+                if !recognizer.transcript.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(ru ? "Распознано на устройстве:" : "本机识别文本：")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text(recognizer.transcript)
+                            .font(.body)
+                    }
+                }
+
+                if let eval = evaluation {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text(ru ? "Оценка совпадения:" : "词元重合评分：")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text("\(eval.score) / 100")
+                                .font(.title2.bold().monospacedDigit())
+                                .foregroundStyle(eval.score >= 80 ? .green : (eval.score >= 50 ? .orange : .red))
+                        }
+
+                        if !eval.matchedWords.isEmpty {
+                            Text((ru ? "Совпало: " : "已匹配词：") + eval.matchedWords.joined(separator: " · "))
+                                .font(.caption)
+                                .foregroundStyle(.green)
+                        }
+                        if !eval.missedWords.isEmpty {
+                            Text((ru ? "Пропущено / неточно: " : "漏读或偏差词：") + eval.missedWords.joined(separator: " · "))
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+        }
+        .navigationTitle(ru ? "Оценка произношения" : "跟读评分")
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("screen.pronunciation")
+        .onAppear { session.loadIfNeeded(using: api) }
+        .onDisappear {
+            recognizer.stop()
+            speech.stop()
+        }
+    }
+}
+
+// MARK: - 3. interpret (语音对译：本机听写 -> 先看文字确认 -> 手动触发 POST /v1/translate，超时不自动重发)
+
+struct VoiceInterpretView: View {
+    let ru: Bool
+    let api: APIClient
+
+    @StateObject private var speech = BilingualSpeechEngine()
+    @StateObject private var recognizer = OnDeviceSpeechRecognizer()
+
+    @State private var sourceLanguage: Language = .russian
+    @State private var draftText: String = ""
+    @State private var translatedText: String?
+    @State private var isTranslating = false
+    @State private var diagnostic: TranslationDiagnostic?
+    @State private var activeTask: Task<Void, Never>?
+
+    private var recognizerLocale: String {
+        sourceLanguage == .russian ? "ru-RU" : "zh-Hans-CN"
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Label {
+                    Text(ru ? "1) Локальная диктовка на устройстве -> 2) Проверьте текст и подтвердите отправку -> 3) Перевод через /v1/translate (лимит 300/день, без автоповтора при таймауте)." : "流程：本机离线听写一句 → 先核对识别文字并手动点击确认 → 再调用现有翻译接口（受每日 300 次额度限制，超时绝不自动重发）。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } icon: {
+                    Image(systemName: "waveform.badge.mic")
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+
+                Picker(ru ? "Язык речи" : "听写方向", selection: $sourceLanguage) {
+                    Text(ru ? "Русский → Китайский" : "俄语 → 中文").tag(Language.russian)
+                    Text(ru ? "Китайский → Русский" : "中文 → 俄语").tag(Language.chinese)
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: sourceLanguage) { _, _ in
+                    recognizer.stop()
+                    translatedText = nil
+                    diagnostic = nil
+                }
+            }
+
+            Section(ru ? "Шаг 1 · Локальная диктовка" : "第一步 · 本机离线听写") {
+                Button {
+                    if recognizer.isRecording {
+                        recognizer.stop()
+                        if !recognizer.transcript.isEmpty {
+                            draftText = recognizer.transcript
+                        }
+                    } else {
+                        speech.stop()
+                        translatedText = nil
+                        diagnostic = nil
+                        recognizer.start(localeIdentifier: recognizerLocale, ru: ru)
+                    }
+                } label: {
+                    HStack {
+                        Image(systemName: recognizer.isRecording ? "stop.circle.fill" : "mic.fill")
+                        Text(recognizer.isRecording ? (ru ? "Остановить диктовку" : "停止听写") : (ru ? "Начать диктовку (локально)" : "开始本机听写"))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(recognizer.isRecording ? .red : Color("PangyiAccent"))
+                .accessibilityIdentifier("interpret.record")
+
+                if let err = recognizer.statusError {
+                    Label(err, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
+            }
+
+            Section(ru ? "Шаг 2 · Проверьте текст и подтвердите" : "第二步 · 核对文字后确认翻译") {
+                TextField(
+                    ru ? "Распознанный текст появится здесь…" : "本机听写结果将显示在此，也可手动微调后再确认…",
+                    text: $draftText,
+                    axis: .vertical
+                )
+                .lineLimit(2...5)
+                .onChange(of: recognizer.transcript) { _, newValue in
+                    if !newValue.isEmpty {
+                        draftText = newValue
+                    }
+                }
+
+                HStack {
+                    Button {
+                        runConfirmedTranslation()
+                    } label: {
+                        if isTranslating {
+                            ProgressView()
+                        } else {
+                            Label(ru ? "Подтвердить и перевести" : "确认文字并翻译", systemImage: "checkmark.bubble.fill")
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isTranslating || recognizer.isRecording || draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("interpret.confirm")
+
+                    if isTranslating {
+                        Spacer()
+                        Button(ru ? "Отмена" : "取消", role: .cancel) {
+                            activeTask?.cancel()
+                            activeTask = nil
+                            isTranslating = false
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+            }
+
+            if let diagnostic {
+                Section(ru ? "Ошибка перевода (без автоповтора)" : "翻译未完成（不自动重发）") {
+                    Label(diagnostic.label(ru: ru), systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                    Text(ru ? "Запрос не повторяется автоматически. При необходимости нажмите кнопку подтверждения вручную." : "为保护每日 300 次翻译额度，系统不会在超时或失败后自动重发，请手动确认后重试。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if let translatedText {
+                Section(ru ? "Результат перевода" : "对译结果") {
+                    Text(translatedText)
+                        .font(.title3)
+                        .textSelection(.enabled)
+                    if sourceLanguage == .chinese {
+                        Button {
+                            _ = speech.speakRussian(translatedText, ru: ru)
+                        } label: {
+                            Label(ru ? "Озвучить по-русски" : "朗读俄语译文", systemImage: "speaker.wave.2.fill")
+                                .font(.caption)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+            }
+        }
+        .navigationTitle(ru ? "Голосовой перевод" : "语音对译")
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("screen.interpret")
+        .onDisappear {
+            activeTask?.cancel()
+            recognizer.stop()
+            speech.stop()
+        }
+    }
+
+    private func runConfirmedTranslation() {
+        let clean = draftText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        activeTask?.cancel()
+        isTranslating = true
+        diagnostic = nil
+        let target = sourceLanguage.opposite
+        let service = TranslationService(api: api)
+
+        // 单次显式触发，不设置任何超时自动重试循环
+        activeTask = Task {
+            defer { isTranslating = false }
+            do {
+                let result = try await service.translateDetailed(clean, from: sourceLanguage)
+                guard !Task.isCancelled else { return }
+                switch result {
+                case .success(let output):
+                    translatedText = output.translation
+                case .failure(let diag):
+                    diagnostic = diag
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                diagnostic = TranslationDiagnostic(category: .unknown, serviceError: .unavailable)
+            }
+        }
+    }
+}
+
+// MARK: - 4. simultaneous (同声传译：逐句听译排练，非持续上传音频)
+
+struct SimultaneousRehearsalView: View {
+    let ru: Bool
+    let api: APIClient
+    @ObservedObject var session: SpeakingSession
+
+    @StateObject private var speech = BilingualSpeechEngine()
+    @StateObject private var recognizer = OnDeviceSpeechRecognizer()
+
+    @State private var sourceLanguage: Language = .russian
+    @State private var pendingSentence: String = ""
+    @State private var isTranslating = false
+    @State private var diagnostic: TranslationDiagnostic?
+    @State private var activeTask: Task<Void, Never>?
+
+    private var recognizerLocale: String {
+        sourceLanguage == .russian ? "ru-RU" : "zh-Hans-CN"
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Label {
+                    Text(ru ? "Пофразовая репетиция перевода (не потоковый синхронный перевод с загрузкой аудио). Вы подтверждаете каждую фразу по очереди, а ниже одновременно отображаются двуязычные субтитры." : "逐句听译排练（非持续上传音频的实时同传）：本模式每次仅本机听写一句并由您手动确认一次，随后在下方同步呈现中俄双语字幕。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } icon: {
+                    Image(systemName: "captions.bubble.fill")
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+                .accessibilityIdentifier("simultaneous.rehearsalNotice")
+
+                Picker(ru ? "Направление" : "排练方向", selection: $sourceLanguage) {
+                    Text(ru ? "Русский → Китайский" : "俄语 → 中文").tag(Language.russian)
+                    Text(ru ? "Китайский → Русский" : "中文 → 俄语").tag(Language.chinese)
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: sourceLanguage) { _, _ in
+                    recognizer.stop()
+                    diagnostic = nil
+                }
+            }
+
+            Section(ru ? "Текущая фраза для подтверждения" : "当前排练句（一句确认一次）") {
+                Button {
+                    if recognizer.isRecording {
+                        recognizer.stop()
+                        if !recognizer.transcript.isEmpty {
+                            pendingSentence = recognizer.transcript
+                        }
+                    } else {
+                        speech.stop()
+                        diagnostic = nil
+                        recognizer.start(localeIdentifier: recognizerLocale, ru: ru)
+                    }
+                } label: {
+                    HStack {
+                        Image(systemName: recognizer.isRecording ? "stop.circle.fill" : "mic.circle.fill")
+                        Text(recognizer.isRecording ? (ru ? "Завершить фразу" : "结束本句录音") : (ru ? "Надиктовать 1 фразу (локально)" : "本机听写一句"))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(recognizer.isRecording ? .red : Color("PangyiAccent"))
+                .accessibilityIdentifier("simultaneous.record")
+
+                if let err = recognizer.statusError {
+                    Label(err, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
+
+                TextField(
+                    ru ? "Проверьте фразу перед переводом…" : "确认本句文字后再生成双语字幕…",
+                    text: $pendingSentence,
+                    axis: .vertical
+                )
+                .lineLimit(2...4)
+                .onChange(of: recognizer.transcript) { _, newValue in
+                    if !newValue.isEmpty {
+                        pendingSentence = newValue
+                    }
+                }
+
+                HStack {
+                    Button {
+                        confirmCurrentSentence()
+                    } label: {
+                        if isTranslating {
+                            ProgressView()
+                        } else {
+                            Label(ru ? "Подтвердить фразу" : "确认本句并显示双语字幕", systemImage: "checkmark.circle.fill")
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isTranslating || recognizer.isRecording || pendingSentence.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("simultaneous.confirm")
+
+                    if isTranslating {
+                        Spacer()
+                        Button(ru ? "Отмена" : "取消", role: .cancel) {
+                            activeTask?.cancel()
+                            activeTask = nil
+                            isTranslating = false
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+
+                if let diagnostic {
+                    Label(diagnostic.label(ru: ru), systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
+            }
+
+            Section {
+                if session.rehearsalEntries.isEmpty {
+                    Text(ru ? "Подтверждённые двуязычные субтитры появятся здесь." : "确认句子后，中俄双语字幕将同时显示在此处。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(session.rehearsalEntries) { entry in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(alignment: .top) {
+                                Text(entry.russianText)
+                                    .font(.headline)
+                                Spacer()
+                                Button {
+                                    _ = speech.speakRussian(entry.russianText, lineID: entry.id.uuidString, ru: ru)
+                                } label: {
+                                    Image(systemName: "speaker.wave.2")
+                                        .foregroundStyle(Color("PangyiAccent"))
+                                }
+                                .buttonStyle(.borderless)
+                            }
+                            Text(entry.chineseText)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+            } header: {
+                HStack {
+                    Text(ru ? "Двуязычные субтитры" : "双语同步字幕")
+                    Spacer()
+                    if !session.rehearsalEntries.isEmpty {
+                        Button(ru ? "Очистить" : "清空记录") {
+                            session.rehearsalEntries.removeAll()
+                        }
+                        .font(.caption)
+                    }
+                }
+            }
+        }
+        .navigationTitle(ru ? "Пофразовая репетиция" : "同声传译（逐句排练）")
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("screen.simultaneous")
+        .onDisappear {
+            activeTask?.cancel()
+            recognizer.stop()
+            speech.stop()
+        }
+    }
+
+    private func confirmCurrentSentence() {
+        let clean = pendingSentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        activeTask?.cancel()
+        isTranslating = true
+        diagnostic = nil
+        let lang = sourceLanguage
+        let service = TranslationService(api: api)
+
+        activeTask = Task {
+            defer { isTranslating = false }
+            do {
+                let result = try await service.translateDetailed(clean, from: lang)
+                guard !Task.isCancelled else { return }
+                switch result {
+                case .success(let output):
+                    let entry = RehearsalSubtitleEntry(
+                        sourceText: clean,
+                        translatedText: output.translation,
+                        sourceLanguage: lang
+                    )
+                    session.rehearsalEntries.insert(entry, at: 0)
+                    pendingSentence = ""
+                case .failure(let diag):
+                    diagnostic = diag
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                diagnostic = TranslationDiagnostic(category: .unknown, serviceError: .unavailable)
+            }
+        }
+    }
+}

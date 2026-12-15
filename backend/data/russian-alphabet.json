@@ -1,0 +1,1458 @@
+{
+  "version": 1,
+  "language": "ru",
+  "letters": [
+    {
+      "id": "ru-01-a",
+      "order": 1,
+      "uppercase": "А",
+      "lowercase": "а",
+      "category": "vowel",
+      "nameRu": "а",
+      "nameZh": "字母 а",
+      "ipa": "[a]",
+      "pronunciationZh": "重读时发开前不圆唇元音 [a]，发音饱满清晰；非重读时发生弱化，口型略收紧，发近似 [ɐ] 或 [ə] 的短音。",
+      "pronunciationRu": "Под ударением произносится открытый гласный [a]. В безударной позиции редуцируется до [ɐ] или [ə].",
+      "mouthTipZh": "自然张大口腔，舌面平放，舌尖轻抵下齿背，双唇不圆、不向前突出。",
+      "mouthTipRu": "Широко откройте рот, язык лежит свободно и плоско, губы не округлены.",
+      "specialNoteZh": "俄语中非重读的 а 与 о 会发生弱化，听起来较为接近，朗读时需先找准重音位置。",
+      "specialNoteRu": "В безударной позиции «а» и «о» сближаются по звучанию, поэтому важно следить за ударением.",
+      "audioText": "а",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-01-ex1",
+          "word": "арбуз",
+          "stressedWord": "арбу́з",
+          "transcription": "[ɐrˈbus]",
+          "meaningZh": "西瓜",
+          "meaningRu": "большая сладкая ягода"
+        },
+        {
+          "id": "ru-01-ex2",
+          "word": "автобус",
+          "stressedWord": "авто́бус",
+          "transcription": "[ɐfˈtobʊs]",
+          "meaningZh": "公交车",
+          "meaningRu": "городской транспорт"
+        },
+        {
+          "id": "ru-01-ex3",
+          "word": "адрес",
+          "stressedWord": "а́дрес",
+          "transcription": "[ˈadrʲɪs]",
+          "meaningZh": "地址",
+          "meaningRu": "место жительства или назначения"
+        }
+      ]
+    },
+    {
+      "id": "ru-02-be",
+      "order": 2,
+      "uppercase": "Б",
+      "lowercase": "б",
+      "category": "consonant",
+      "nameRu": "бэ",
+      "nameZh": "字母 бэ",
+      "ipa": "[b] / [bʲ]",
+      "pronunciationZh": "双唇浊塞音，有硬音 [b] 和软音 [bʲ]。比较 ба 和 би。单独读词时，词尾的 б、бь 分别清化为 [p]、[pʲ]。",
+      "pronunciationRu": "Звонкий губной согласный [b] или [bʲ]. В конце слова перед паузой оглушается до [p] или [pʲ].",
+      "mouthTipZh": "双唇紧闭后突然爆破放气，同时振动声带；发软音时舌面中部向硬腭抬起。",
+      "mouthTipRu": "Сомкните губы и резко разомкните их с голосом; для мягкого звука поднимите среднюю часть языка к нёбу.",
+      "specialNoteZh": null,
+      "specialNoteRu": null,
+      "audioText": "бэ",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-02-ex1",
+          "word": "банан",
+          "stressedWord": "бана́н",
+          "transcription": "[bɐˈnan]",
+          "meaningZh": "香蕉",
+          "meaningRu": "жёлтый тропический фрукт"
+        },
+        {
+          "id": "ru-02-ex2",
+          "word": "билет",
+          "stressedWord": "биле́т",
+          "transcription": "[bʲɪˈlʲet]",
+          "meaningZh": "票",
+          "meaningRu": "документ для проезда или входа"
+        },
+        {
+          "id": "ru-02-ex3",
+          "word": "бабушка",
+          "stressedWord": "ба́бушка",
+          "transcription": "[ˈbabʊʂkə]",
+          "meaningZh": "奶奶；外婆",
+          "meaningRu": "мать отца или матери"
+        }
+      ]
+    },
+    {
+      "id": "ru-03-ve",
+      "order": 3,
+      "uppercase": "В",
+      "lowercase": "в",
+      "category": "consonant",
+      "nameRu": "вэ",
+      "nameZh": "字母 вэ",
+      "ipa": "[v] / [vʲ]",
+      "pronunciationZh": "唇齿浊擦音，声带振动。可发硬音 [v] 或软音 [vʲ]；位于词尾或清辅音前清化为 [f]。",
+      "pronunciationRu": "Звонкий губно-зубной согласный [v] или [vʲ]. В конце слова и перед глухими согласными оглушается до [f].",
+      "mouthTipZh": "上齿轻触下唇内缘，气流从唇齿缝隙摩擦而出，同时振动声带。",
+      "mouthTipRu": "Верхние зубы слегка касаются нижней губы, воздух проходит с трением и голосом.",
+      "specialNoteZh": "字形与拉丁字母 B 相似，但实际音值是唇齿浊擦音 [v]，切勿与 Б 混淆。",
+      "specialNoteRu": "Не путайте русскую «В» с латинской «B»: она обозначает звук [v].",
+      "audioText": "вэ",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-03-ex1",
+          "word": "вода",
+          "stressedWord": "вода́",
+          "transcription": "[vɐˈda]",
+          "meaningZh": "水",
+          "meaningRu": "прозрачная жидкость для питья"
+        },
+        {
+          "id": "ru-03-ex2",
+          "word": "вечер",
+          "stressedWord": "ве́чер",
+          "transcription": "[ˈvʲetɕɪr]",
+          "meaningZh": "傍晚；晚上",
+          "meaningRu": "часть суток перед ночью"
+        },
+        {
+          "id": "ru-03-ex3",
+          "word": "весна",
+          "stressedWord": "весна́",
+          "transcription": "[vʲɪˈsna]",
+          "meaningZh": "春天",
+          "meaningRu": "время года после зимы"
+        }
+      ]
+    },
+    {
+      "id": "ru-04-ge",
+      "order": 4,
+      "uppercase": "Г",
+      "lowercase": "г",
+      "category": "consonant",
+      "nameRu": "гэ",
+      "nameZh": "字母 гэ",
+      "ipa": "[ɡ] / [ɡʲ]",
+      "pronunciationZh": "舌后浊塞音，声带振动。可发硬音 [ɡ] 或软音 [ɡʲ]；词尾清化为 [k]。",
+      "pronunciationRu": "Звонкий заднеязычный согласный [ɡ] или [ɡʲ]. На конце слова оглушается до [k].",
+      "mouthTipZh": "舌后部紧贴软腭形成阻塞，气流冲破阻塞成音，发声时声带明显振动。",
+      "mouthTipRu": "Задняя часть языка смыкается с мягким нёбом и резко размыкается с участием голоса.",
+      "specialNoteZh": null,
+      "specialNoteRu": null,
+      "audioText": "гэ",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-04-ex1",
+          "word": "город",
+          "stressedWord": "го́род",
+          "transcription": "[ˈɡorət]",
+          "meaningZh": "城市",
+          "meaningRu": "крупный населённый пункт"
+        },
+        {
+          "id": "ru-04-ex2",
+          "word": "гитара",
+          "stressedWord": "гита́ра",
+          "transcription": "[ɡʲɪˈtarə]",
+          "meaningZh": "吉他",
+          "meaningRu": "струнный музыкальный инструмент"
+        },
+        {
+          "id": "ru-04-ex3",
+          "word": "голова",
+          "stressedWord": "голова́",
+          "transcription": "[ɡəɫɐˈva]",
+          "meaningZh": "头",
+          "meaningRu": "верхняя часть тела"
+        }
+      ]
+    },
+    {
+      "id": "ru-05-de",
+      "order": 5,
+      "uppercase": "Д",
+      "lowercase": "д",
+      "category": "consonant",
+      "nameRu": "дэ",
+      "nameZh": "字母 дэ",
+      "ipa": "[d] / [dʲ]",
+      "pronunciationZh": "舌尖齿背浊塞音，声带振动。可发硬音 [d] 或软音 [dʲ]；词尾清化为 [t]。",
+      "pronunciationRu": "Звонкий переднеязычный согласный [d] или [dʲ]. На конце слова оглушается до [t].",
+      "mouthTipZh": "舌尖抵住上齿背形成阻塞，爆发除阻并振动声带；发软音 [dʲ] 时舌前部向硬腭贴近。",
+      "mouthTipRu": "Кончик языка упирается в верхние зубы, затем резко отрывается с голосом.",
+      "specialNoteZh": null,
+      "specialNoteRu": null,
+      "audioText": "дэ",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-05-ex1",
+          "word": "дорога",
+          "stressedWord": "доро́га",
+          "transcription": "[dɐˈroɡə]",
+          "meaningZh": "道路",
+          "meaningRu": "путь для движения"
+        },
+        {
+          "id": "ru-05-ex2",
+          "word": "дерево",
+          "stressedWord": "де́рево",
+          "transcription": "[ˈdʲerʲɪvə]",
+          "meaningZh": "树",
+          "meaningRu": "высокое растение со стволом"
+        },
+        {
+          "id": "ru-05-ex3",
+          "word": "доктор",
+          "stressedWord": "до́ктор",
+          "transcription": "[ˈdoktər]",
+          "meaningZh": "医生",
+          "meaningRu": "врач, специалист по медицине"
+        }
+      ]
+    },
+    {
+      "id": "ru-06-ye",
+      "order": 6,
+      "uppercase": "Е",
+      "lowercase": "е",
+      "category": "vowel",
+      "nameRu": "е",
+      "nameZh": "字母 е",
+      "ipa": "[je] / [ʲe]",
+      "pronunciationZh": "重读时，е 在词首、元音后或 ъ、ь 后读 [je]，在辅音后通常表示 [e]，并提示前面的辅音读软音。非重读时元音会弱化。",
+      "pronunciationRu": "Под ударением в начале слова, после гласных, ъ и ь буква е обозначает [je]. После согласного она обычно указывает на его мягкость. Без ударения гласный редуцируется.",
+      "mouthTipZh": "发 [je] 时先将舌面中部抬向硬腭发出短促滑音 [j]，随即过渡到半闭前元音 [e]，双唇微向两侧展开。",
+      "mouthTipRu": "Для [je] начните с краткого подъёма средней части языка, затем перейдите к открытому [e].",
+      "specialNoteZh": "在 же、ше、це 中，辅音保持硬音。一些外来词也保留硬辅音，如 те́мп。",
+      "specialNoteRu": "В сочетаниях же, ше, це согласные остаются твёрдыми. Так бывает и в некоторых заимствованиях, например в слове «те́мп».",
+      "audioText": "е",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-06-ex1",
+          "word": "еда",
+          "stressedWord": "еда́",
+          "transcription": "[jɪˈda]",
+          "meaningZh": "食物",
+          "meaningRu": "пища, всё съедобное"
+        },
+        {
+          "id": "ru-06-ex2",
+          "word": "ехать",
+          "stressedWord": "е́хать",
+          "transcription": "[ˈjexətʲ]",
+          "meaningZh": "乘车去",
+          "meaningRu": "передвигаться на транспорте"
+        },
+        {
+          "id": "ru-06-ex3",
+          "word": "белый",
+          "stressedWord": "бе́лый",
+          "transcription": "[ˈbʲeɫɨj]",
+          "meaningZh": "白色的",
+          "meaningRu": "цвет снега и молока"
+        }
+      ]
+    },
+    {
+      "id": "ru-07-yo",
+      "order": 7,
+      "uppercase": "Ё",
+      "lowercase": "ё",
+      "category": "vowel",
+      "nameRu": "ё",
+      "nameZh": "字母 ё",
+      "ipa": "[jo] / [ʲo]",
+      "pronunciationZh": "ё 通常重读。在词首、元音后或 ъ、ь 后读 [jo]。在辅音后通常提示软音，但 ж、ш 保持硬音，如 шёл。",
+      "pronunciationRu": "В начале слова, после гласных, ъ и ь буква ё обозначает [jo]. После согласного обычно указывает на его мягкость, но ж и ш остаются твёрдыми, как в слове «шёл».",
+      "mouthTipZh": "发 [jo] 时，从短促的 [j] 滑向 [o]，双唇圆拢微突。辅音后通常直接发 [o]。",
+      "mouthTipRu": "Округлите губы для [o]; в начале слова добавьте краткий йотированный призвук [j].",
+      "specialNoteZh": "ё 通常表示重读元音，无需再标重音。学习时请保留两点。",
+      "specialNoteRu": "Буква ё обычно указывает на ударение. Дополнительный знак над ней не нужен.",
+      "audioText": "ё",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-07-ex1",
+          "word": "ёлка",
+          "stressedWord": "ёлка",
+          "transcription": "[ˈjoɫkə]",
+          "meaningZh": "云杉；新年树",
+          "meaningRu": "хвойное дерево, символ Нового года"
+        },
+        {
+          "id": "ru-07-ex2",
+          "word": "ёжик",
+          "stressedWord": "ёжик",
+          "transcription": "[ˈjoʐɨk]",
+          "meaningZh": "小刺猬",
+          "meaningRu": "маленький зверёк с колючками"
+        },
+        {
+          "id": "ru-07-ex3",
+          "word": "самолёт",
+          "stressedWord": "самолёт",
+          "transcription": "[səmɐˈlʲot]",
+          "meaningZh": "飞机",
+          "meaningRu": "воздушный транспорт"
+        }
+      ]
+    },
+    {
+      "id": "ru-08-zhe",
+      "order": 8,
+      "uppercase": "Ж",
+      "lowercase": "ж",
+      "category": "consonant",
+      "nameRu": "жэ",
+      "nameZh": "字母 жэ",
+      "ipa": "[ʐ]",
+      "pronunciationZh": "永远发硬音的卷舌浊擦音 [ʐ]，声带振动。即使后接 и、е、ь 也不软化；位于词尾清化为 [ʂ]。",
+      "pronunciationRu": "Всегда твёрдый звонкий шипящий согласный [ʐ]. На конце слова оглушается до [ʂ].",
+      "mouthTipZh": "舌尖向硬腭前部微微翘起，舌身后缩，双唇略向前圆突，气流摩擦而出并振动声带。",
+      "mouthTipRu": "Приподнимите кончик языка к твёрдому нёбу, слегка округлите губы и произнесите звонкий шипящий звук.",
+      "specialNoteZh": "ж 是三个永远发硬音的辅音之一（ж、ш、ц），因此 жи 组合实际读作硬音 [ʐɨ]。",
+      "specialNoteRu": "«Ж» всегда твёрдый согласный: сочетание «жи» произносится как [ʐɨ].",
+      "audioText": "жэ",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-08-ex1",
+          "word": "жираф",
+          "stressedWord": "жира́ф",
+          "transcription": "[ʐɨˈraf]",
+          "meaningZh": "长颈鹿",
+          "meaningRu": "высокое африканское животное"
+        },
+        {
+          "id": "ru-08-ex2",
+          "word": "журнал",
+          "stressedWord": "журна́л",
+          "transcription": "[ʐʊrˈnaɫ]",
+          "meaningZh": "杂志",
+          "meaningRu": "периодическое издание"
+        },
+        {
+          "id": "ru-08-ex3",
+          "word": "живот",
+          "stressedWord": "живо́т",
+          "transcription": "[ʐɨˈvot]",
+          "meaningZh": "肚子",
+          "meaningRu": "передняя часть туловища"
+        }
+      ]
+    },
+    {
+      "id": "ru-09-ze",
+      "order": 9,
+      "uppercase": "З",
+      "lowercase": "з",
+      "category": "consonant",
+      "nameRu": "зэ",
+      "nameZh": "字母 зэ",
+      "ipa": "[z] / [zʲ]",
+      "pronunciationZh": "舌尖齿背浊擦音，声带振动。可发硬音 [z] 或软音 [zʲ]；词尾或清辅音前清化为 [s]。",
+      "pronunciationRu": "Звонкий свистящий согласный [z] или [zʲ]. В конце слова и перед глухими оглушается до [s].",
+      "mouthTipZh": "舌尖贴近下齿背，舌前部与上齿龈间留出窄缝，气流摩擦而出并伴随声带振动。",
+      "mouthTipRu": "Кончик языка у нижних зубов, воздух проходит через узкую щель с участием голоса.",
+      "specialNoteZh": "字形像数字 3。比较 за 和 са，前者起音时声带振动，后者不振动。",
+      "specialNoteRu": "По начертанию напоминает цифру 3; следите за звонкостью звука.",
+      "audioText": "зэ",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-09-ex1",
+          "word": "зима",
+          "stressedWord": "зима́",
+          "transcription": "[zʲɪˈma]",
+          "meaningZh": "冬天",
+          "meaningRu": "самое холодное время года"
+        },
+        {
+          "id": "ru-09-ex2",
+          "word": "завтрак",
+          "stressedWord": "за́втрак",
+          "transcription": "[ˈzaftrək]",
+          "meaningZh": "早餐",
+          "meaningRu": "утренний приём пищи"
+        },
+        {
+          "id": "ru-09-ex3",
+          "word": "зебра",
+          "stressedWord": "зе́бра",
+          "transcription": "[ˈzʲebrə]",
+          "meaningZh": "斑马",
+          "meaningRu": "полосатое животное"
+        }
+      ]
+    },
+    {
+      "id": "ru-10-i",
+      "order": 10,
+      "uppercase": "И",
+      "lowercase": "и",
+      "category": "vowel",
+      "nameRu": "и",
+      "nameZh": "字母 и",
+      "ipa": "[i]",
+      "pronunciationZh": "高前不圆唇元音 [i]，发音清晰而靠前；在辅音后使前一辅音软化（ж、ш、ц 后读作 [ɨ]）。",
+      "pronunciationRu": "Гласный переднего ряда [i]. Смягчает предшествующий согласный (кроме ж, ш, ц, после которых звучит [ɨ]).",
+      "mouthTipZh": "嘴角自然向两侧微展，舌前部高高抬向硬腭，舌尖轻抵下齿背。",
+      "mouthTipRu": "Уголки губ слегка растянуты в стороны, передняя часть языка высоко поднята к нёбу.",
+      "specialNoteZh": null,
+      "specialNoteRu": null,
+      "audioText": "и",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-10-ex1",
+          "word": "игра",
+          "stressedWord": "игра́",
+          "transcription": "[ɪˈɡra]",
+          "meaningZh": "游戏；比赛",
+          "meaningRu": "занятие для развлечения или спорта"
+        },
+        {
+          "id": "ru-10-ex2",
+          "word": "имя",
+          "stressedWord": "и́мя",
+          "transcription": "[ˈimʲə]",
+          "meaningZh": "名字",
+          "meaningRu": "личное название человека"
+        },
+        {
+          "id": "ru-10-ex3",
+          "word": "история",
+          "stressedWord": "исто́рия",
+          "transcription": "[ɪˈstorʲɪjə]",
+          "meaningZh": "历史；故事",
+          "meaningRu": "рассказ или наука о прошлом"
+        }
+      ]
+    },
+    {
+      "id": "ru-11-i-kratkoye",
+      "order": 11,
+      "uppercase": "Й",
+      "lowercase": "й",
+      "category": "consonant",
+      "nameRu": "и краткое",
+      "nameZh": "字母 и краткое（短 и）",
+      "ipa": "[j]",
+      "pronunciationZh": "永远发软音的硬腭近音（半元音性质的辅音）[j]，发音比元音 и 更短促、舌面抬得更高，不能独立构成音节。",
+      "pronunciationRu": "Всегда мягкий звонкий согласный [j]. Звучит короче и напряжённее, чем гласный «и», и не образует слога.",
+      "mouthTipZh": "舌面中部靠近硬腭，发短促的滑音 [j]。试着读 йо 和 ай，注意不要多读一个音节。",
+      "mouthTipRu": "Приблизьте среднюю часть языка к твёрдому нёбу. Произнесите «йо» и «ай» в один слог каждое.",
+      "specialNoteZh": "Й 在俄语分类中属于辅音而非元音，常见于词尾或元音后（如 музе́й、трамва́й），词首仅见于少数外来词（如 йо́гурт）。",
+      "specialNoteRu": "«Й» — это согласный, а не гласный звук; чаще всего стоит после гласных в конце или середине слова.",
+      "audioText": "и краткое",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-11-ex1",
+          "word": "йогурт",
+          "stressedWord": "йо́гурт",
+          "transcription": "[ˈjoɡʊrt]",
+          "meaningZh": "酸奶",
+          "meaningRu": "кисломолочный продукт"
+        },
+        {
+          "id": "ru-11-ex2",
+          "word": "музей",
+          "stressedWord": "музе́й",
+          "transcription": "[mʊˈzʲej]",
+          "meaningZh": "博物馆",
+          "meaningRu": "место хранения экспонатов"
+        },
+        {
+          "id": "ru-11-ex3",
+          "word": "трамвай",
+          "stressedWord": "трамва́й",
+          "transcription": "[trɐmˈvaj]",
+          "meaningZh": "有轨电车",
+          "meaningRu": "рельсовый городской транспорт"
+        }
+      ]
+    },
+    {
+      "id": "ru-12-ka",
+      "order": 12,
+      "uppercase": "К",
+      "lowercase": "к",
+      "category": "consonant",
+      "nameRu": "ка",
+      "nameZh": "字母 ка",
+      "ipa": "[k] / [kʲ]",
+      "pronunciationZh": "舌后不送气清塞音，声带不振动。可发硬音 [k] 或软音 [kʲ]；俄语清塞音不带强烈送气。",
+      "pronunciationRu": "Глухой заднеязычный согласный [k] или [kʲ]. Произносится без придыхания.",
+      "mouthTipZh": "舌后部抵住软腭形成阻塞后干脆除阻，注意控制气流不要像英语 k 那样强烈送气。",
+      "mouthTipRu": "Задняя часть языка смыкается с мягким нёбом и размыкается без голоса и придыхания.",
+      "specialNoteZh": null,
+      "specialNoteRu": null,
+      "audioText": "ка",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-12-ex1",
+          "word": "книга",
+          "stressedWord": "кни́га",
+          "transcription": "[ˈknʲiɡə]",
+          "meaningZh": "书",
+          "meaningRu": "печатное издание для чтения"
+        },
+        {
+          "id": "ru-12-ex2",
+          "word": "комната",
+          "stressedWord": "ко́мната",
+          "transcription": "[ˈkomnətə]",
+          "meaningZh": "房间",
+          "meaningRu": "отдельное помещение в квартире"
+        },
+        {
+          "id": "ru-12-ex3",
+          "word": "кофе",
+          "stressedWord": "ко́фе",
+          "transcription": "[ˈkofʲɪ]",
+          "meaningZh": "咖啡",
+          "meaningRu": "ароматный бодрящий напиток"
+        }
+      ]
+    },
+    {
+      "id": "ru-13-el",
+      "order": 13,
+      "uppercase": "Л",
+      "lowercase": "л",
+      "category": "consonant",
+      "nameRu": "эль",
+      "nameZh": "字母 эль",
+      "ipa": "[ɫ] / [lʲ]",
+      "pronunciationZh": "舌尖边音，声带振动。硬音 [ɫ] 带有明显的软腭化（厚重低沉），软音 [lʲ] 则轻盈清脆。",
+      "pronunciationRu": "Сонорный боковой согласный: твёрдый веляризованный [ɫ] и мягкий [lʲ].",
+      "mouthTipZh": "发硬音 [ɫ] 时舌尖紧抵上齿背，舌后部向软腭抬起，气流从舌两侧流出；发软音 [lʲ] 时舌前部贴近硬腭。",
+      "mouthTipRu": "Для твёрдого [ɫ] прижмите кончик языка к верхним зубам и оттяните спинку назад; для [lʲ] поднимите среднюю часть языка.",
+      "specialNoteZh": null,
+      "specialNoteRu": null,
+      "audioText": "эль",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-13-ex1",
+          "word": "лампа",
+          "stressedWord": "ла́мпа",
+          "transcription": "[ˈɫampə]",
+          "meaningZh": "灯",
+          "meaningRu": "прибор для освещения"
+        },
+        {
+          "id": "ru-13-ex2",
+          "word": "лимон",
+          "stressedWord": "лимо́н",
+          "transcription": "[lʲɪˈmon]",
+          "meaningZh": "柠檬",
+          "meaningRu": "кислый жёлтый цитрус"
+        },
+        {
+          "id": "ru-13-ex3",
+          "word": "лето",
+          "stressedWord": "ле́то",
+          "transcription": "[ˈlʲetə]",
+          "meaningZh": "夏天",
+          "meaningRu": "самое тёплое время года"
+        }
+      ]
+    },
+    {
+      "id": "ru-14-em",
+      "order": 14,
+      "uppercase": "М",
+      "lowercase": "м",
+      "category": "consonant",
+      "nameRu": "эм",
+      "nameZh": "字母 эм",
+      "ipa": "[m] / [mʲ]",
+      "pronunciationZh": "双唇鼻音，响音，声带振动。可发硬音 [m] 或软音 [mʲ]，词尾不清化。",
+      "pronunciationRu": "Сонорный губной носовой согласный [m] или [mʲ]. Не оглушается на конце слова.",
+      "mouthTipZh": "双唇自然闭合，软腭下垂，让气流从鼻腔平稳流出；发软音 [mʲ] 时舌面中部抬起。",
+      "mouthTipRu": "Сомкните губы и направьте воздушную струю через нос с голосом.",
+      "specialNoteZh": null,
+      "specialNoteRu": null,
+      "audioText": "эм",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-14-ex1",
+          "word": "мама",
+          "stressedWord": "ма́ма",
+          "transcription": "[ˈmamə]",
+          "meaningZh": "妈妈",
+          "meaningRu": "родная мать"
+        },
+        {
+          "id": "ru-14-ex2",
+          "word": "море",
+          "stressedWord": "мо́ре",
+          "transcription": "[ˈmorʲɪ]",
+          "meaningZh": "大海",
+          "meaningRu": "большое пространство солёной воды"
+        },
+        {
+          "id": "ru-14-ex3",
+          "word": "метро",
+          "stressedWord": "метро́",
+          "transcription": "[mʲɪˈtro]",
+          "meaningZh": "地铁",
+          "meaningRu": "подземный городской транспорт"
+        }
+      ]
+    },
+    {
+      "id": "ru-15-en",
+      "order": 15,
+      "uppercase": "Н",
+      "lowercase": "н",
+      "category": "consonant",
+      "nameRu": "эн",
+      "nameZh": "字母 эн",
+      "ipa": "[n] / [nʲ]",
+      "pronunciationZh": "舌尖齿背鼻音，响音，声带振动。可发硬音 [n] 或软音 [nʲ]。",
+      "pronunciationRu": "Сонорный переднеязычный носовой согласный [n] или [nʲ].",
+      "mouthTipZh": "舌尖抵住上齿背，气流从鼻腔流出；发软音 [nʲ] 时舌前部与硬腭前部紧贴。",
+      "mouthTipRu": "Прижмите кончик языка к верхним зубам, воздух выходит через нос.",
+      "specialNoteZh": "字形类似拉丁字母 H，但实际读音为鼻音 [n]，切勿误读为 [h]。",
+      "specialNoteRu": "Похожа на латинскую «H», но обозначает носовой звук [n].",
+      "audioText": "эн",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-15-ex1",
+          "word": "небо",
+          "stressedWord": "не́бо",
+          "transcription": "[ˈnʲebə]",
+          "meaningZh": "天空",
+          "meaningRu": "пространство над землёй"
+        },
+        {
+          "id": "ru-15-ex2",
+          "word": "номер",
+          "stressedWord": "но́мер",
+          "transcription": "[ˈnomʲɪr]",
+          "meaningZh": "号码；房间号",
+          "meaningRu": "порядковое обозначение или комната в отеле"
+        },
+        {
+          "id": "ru-15-ex3",
+          "word": "неделя",
+          "stressedWord": "неде́ля",
+          "transcription": "[nʲɪˈdʲelʲə]",
+          "meaningZh": "星期；周",
+          "meaningRu": "семь дней подряд"
+        }
+      ]
+    },
+    {
+      "id": "ru-16-o",
+      "order": 16,
+      "uppercase": "О",
+      "lowercase": "о",
+      "category": "vowel",
+      "nameRu": "о",
+      "nameZh": "字母 о",
+      "ipa": "[o]",
+      "pronunciationZh": "重读时发后半高圆唇元音 [o]；非重读时弱化发短促的 [ɐ] 或 [ə]，不再圆唇。",
+      "pronunciationRu": "Под ударением звучит чёткий округлый [o], а в безударной позиции редуцируется до [ɐ] или [ə] (аканье).",
+      "mouthTipZh": "重读时双唇明显圆拢并向前微突，舌后部抬起；非重读时放松双唇自然弱读。",
+      "mouthTipRu": "Под ударением округлите и слегка вытяните губы; без ударения расслабьте губы.",
+      "specialNoteZh": "非重读 о 弱化为近似短 a 的现象称为“аканье”，是标准俄语发音的核心特征之一。",
+      "specialNoteRu": "Безударная «о» произносится ближе к «а» — это норма литературного русского языка.",
+      "audioText": "о",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-16-ex1",
+          "word": "окно",
+          "stressedWord": "окно́",
+          "transcription": "[ɐkˈno]",
+          "meaningZh": "窗户",
+          "meaningRu": "проём в стене для света и воздуха"
+        },
+        {
+          "id": "ru-16-ex2",
+          "word": "осень",
+          "stressedWord": "о́сень",
+          "transcription": "[ˈosʲɪnʲ]",
+          "meaningZh": "秋天",
+          "meaningRu": "время года между летом и зимой"
+        },
+        {
+          "id": "ru-16-ex3",
+          "word": "облако",
+          "stressedWord": "о́блако",
+          "transcription": "[ˈobɫəkə]",
+          "meaningZh": "云",
+          "meaningRu": "скопление капель воды в небе"
+        }
+      ]
+    },
+    {
+      "id": "ru-17-pe",
+      "order": 17,
+      "uppercase": "П",
+      "lowercase": "п",
+      "category": "consonant",
+      "nameRu": "пэ",
+      "nameZh": "字母 пэ",
+      "ipa": "[p] / [pʲ]",
+      "pronunciationZh": "双唇不送气清塞音，声带不振动。可发硬音 [p] 或软音 [pʲ]。",
+      "pronunciationRu": "Глухой губной согласный [p] или [pʲ]. Произносится без придыхания.",
+      "mouthTipZh": "双唇紧闭后干脆爆破放气，声带不振动，尽量不要带出明显送气气流。",
+      "mouthTipRu": "Плотно сомкните губы и резко разомкните их без голоса и придыхания.",
+      "specialNoteZh": null,
+      "specialNoteRu": null,
+      "audioText": "пэ",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-17-ex1",
+          "word": "папа",
+          "stressedWord": "па́па",
+          "transcription": "[ˈpapə]",
+          "meaningZh": "爸爸",
+          "meaningRu": "родной отец"
+        },
+        {
+          "id": "ru-17-ex2",
+          "word": "погода",
+          "stressedWord": "пого́да",
+          "transcription": "[pɐˈɡodə]",
+          "meaningZh": "天气",
+          "meaningRu": "состояние атмосферы"
+        },
+        {
+          "id": "ru-17-ex3",
+          "word": "поезд",
+          "stressedWord": "по́езд",
+          "transcription": "[ˈpoɪst]",
+          "meaningZh": "火车",
+          "meaningRu": "железнодорожный состав"
+        }
+      ]
+    },
+    {
+      "id": "ru-18-er",
+      "order": 18,
+      "uppercase": "Р",
+      "lowercase": "р",
+      "category": "consonant",
+      "nameRu": "эр",
+      "nameZh": "字母 эр",
+      "ipa": "[r] / [rʲ]",
+      "pronunciationZh": "舌尖齿龈颤音，响音，声带振动。可发硬颤音 [r] 或软颤音 [rʲ]，是俄语极具辨识度的音素。",
+      "pronunciationRu": "Сонорный дрожащий согласный [r] или [rʲ], образуется вибрацией кончика языка.",
+      "mouthTipZh": "舌尖自然放松并轻抵上齿龈，呼出稳定气流带动舌尖快速弹动 1–2 次，切忌刻意用力绷紧舌头。",
+      "mouthTipRu": "Расслабьте кончик языка у верхних альвеол и позвольте струе воздуха вызвать короткую вибрацию.",
+      "specialNoteZh": "字形像拉丁字母 P，但读作大舌颤音 [r]；初学者可先从“др- / тр-”组合借力练习弹舌。",
+      "specialNoteRu": "Похожа на латинскую «P», но обозначает дрожащий звук [r].",
+      "audioText": "эр",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-18-ex1",
+          "word": "река",
+          "stressedWord": "река́",
+          "transcription": "[rʲɪˈka]",
+          "meaningZh": "河流",
+          "meaningRu": "природный водный поток"
+        },
+        {
+          "id": "ru-18-ex2",
+          "word": "работа",
+          "stressedWord": "рабо́та",
+          "transcription": "[rɐˈbotə]",
+          "meaningZh": "工作",
+          "meaningRu": "труд, профессиональное занятие"
+        },
+        {
+          "id": "ru-18-ex3",
+          "word": "рука",
+          "stressedWord": "рука́",
+          "transcription": "[rʊˈka]",
+          "meaningZh": "手；手臂",
+          "meaningRu": "верхняя конечность человека"
+        }
+      ]
+    },
+    {
+      "id": "ru-19-es",
+      "order": 19,
+      "uppercase": "С",
+      "lowercase": "с",
+      "category": "consonant",
+      "nameRu": "эс",
+      "nameZh": "字母 эс",
+      "ipa": "[s] / [sʲ]",
+      "pronunciationZh": "舌尖齿背清擦音，声带不振动。可发硬音 [s] 或软音 [sʲ]。",
+      "pronunciationRu": "Глухой свистящий согласный [s] или [sʲ].",
+      "mouthTipZh": "舌尖靠近下齿背，舌前部与上齿龈间形成窄缝，清气流平稳摩擦而出。",
+      "mouthTipRu": "Кончик языка у нижних зубов, воздух свободно проходит с лёгким свистом без голоса.",
+      "specialNoteZh": "字形与拉丁字母 C 相同，通常读 [s] 或 [sʲ]。在 сда́ть 中，受 д 影响读 [z]。",
+      "specialNoteRu": "Обычно обозначает [s] или [sʲ]. В слове «сда́ть» перед д произносится [z].",
+      "audioText": "эс",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-19-ex1",
+          "word": "собака",
+          "stressedWord": "соба́ка",
+          "transcription": "[sɐˈbakə]",
+          "meaningZh": "狗",
+          "meaningRu": "домашнее животное, друг человека"
+        },
+        {
+          "id": "ru-19-ex2",
+          "word": "солнце",
+          "stressedWord": "со́лнце",
+          "transcription": "[ˈsont͡sə]",
+          "meaningZh": "太阳",
+          "meaningRu": "звезда, дающая свет и тепло"
+        },
+        {
+          "id": "ru-19-ex3",
+          "word": "словарь",
+          "stressedWord": "слова́рь",
+          "transcription": "[sɫɐˈvarʲ]",
+          "meaningZh": "词典",
+          "meaningRu": "книга со значениями слов"
+        }
+      ]
+    },
+    {
+      "id": "ru-20-te",
+      "order": 20,
+      "uppercase": "Т",
+      "lowercase": "т",
+      "category": "consonant",
+      "nameRu": "тэ",
+      "nameZh": "字母 тэ",
+      "ipa": "[t] / [tʲ]",
+      "pronunciationZh": "舌尖齿背不送气清塞音，声带不振动。可发硬音 [t] 或软音 [tʲ]。",
+      "pronunciationRu": "Глухой переднеязычный согласный [t] или [tʲ]. Произносится без придыхания.",
+      "mouthTipZh": "舌尖抵住上齿背干脆除阻，声带不振动、不强送气；发软音 [tʲ] 时舌前部紧贴硬腭前部。",
+      "mouthTipRu": "Кончик языка упирается в верхние зубы и резко отрывается без голоса и придыхания.",
+      "specialNoteZh": null,
+      "specialNoteRu": null,
+      "audioText": "тэ",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-20-ex1",
+          "word": "театр",
+          "stressedWord": "теа́тр",
+          "transcription": "[tʲɪˈatr]",
+          "meaningZh": "剧院",
+          "meaningRu": "место для сценических представлений"
+        },
+        {
+          "id": "ru-20-ex2",
+          "word": "телефон",
+          "stressedWord": "телефо́н",
+          "transcription": "[tʲɪlʲɪˈfon]",
+          "meaningZh": "电话",
+          "meaningRu": "устройство для голосовой связи"
+        },
+        {
+          "id": "ru-20-ex3",
+          "word": "тарелка",
+          "stressedWord": "таре́лка",
+          "transcription": "[tɐˈrʲeɫkə]",
+          "meaningZh": "盘子",
+          "meaningRu": "посуда для подачи еды"
+        }
+      ]
+    },
+    {
+      "id": "ru-21-u",
+      "order": 21,
+      "uppercase": "У",
+      "lowercase": "у",
+      "category": "vowel",
+      "nameRu": "у",
+      "nameZh": "字母 у",
+      "ipa": "[u]",
+      "pronunciationZh": "高后圆唇元音 [u]，重读时圆唇饱满，非重读时音长略短但音色基本不变。",
+      "pronunciationRu": "Огублённый гласный заднего ряда [u]. В безударной позиции почти не меняет качества.",
+      "mouthTipZh": "双唇用力拢成小圆孔并向前突出，舌后部高高向软腭抬起。",
+      "mouthTipRu": "Вытяните губы вперёд трубочкой, заднюю часть языка поднимите к мягкому нёбу.",
+      "specialNoteZh": null,
+      "specialNoteRu": null,
+      "audioText": "у",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-21-ex1",
+          "word": "утро",
+          "stressedWord": "у́тро",
+          "transcription": "[ˈutrə]",
+          "meaningZh": "早晨",
+          "meaningRu": "начало дня"
+        },
+        {
+          "id": "ru-21-ex2",
+          "word": "улица",
+          "stressedWord": "у́лица",
+          "transcription": "[ˈulʲɪt͡sə]",
+          "meaningZh": "街道",
+          "meaningRu": "пространство между рядами домов"
+        },
+        {
+          "id": "ru-21-ex3",
+          "word": "учебник",
+          "stressedWord": "уче́бник",
+          "transcription": "[ʊˈtɕebnʲɪk]",
+          "meaningZh": "课本",
+          "meaningRu": "книга для обучения"
+        }
+      ]
+    },
+    {
+      "id": "ru-22-ef",
+      "order": 22,
+      "uppercase": "Ф",
+      "lowercase": "ф",
+      "category": "consonant",
+      "nameRu": "эф",
+      "nameZh": "字母 эф",
+      "ipa": "[f] / [fʲ]",
+      "pronunciationZh": "唇齿清擦音，声带不振动。可发硬音 [f] 或软音 [fʲ]。",
+      "pronunciationRu": "Глухой губно-зубной согласный [f] или [fʲ].",
+      "mouthTipZh": "上齿轻触下唇内侧，清气流从缝隙均匀摩擦而出，声带保持静止。",
+      "mouthTipRu": "Верхние зубы касаются нижней губы, воздух проходит с трением без голоса.",
+      "specialNoteZh": null,
+      "specialNoteRu": null,
+      "audioText": "эф",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-22-ex1",
+          "word": "фрукты",
+          "stressedWord": "фру́кты",
+          "transcription": "[ˈfruktɨ]",
+          "meaningZh": "水果",
+          "meaningRu": "сочные съедобные плоды"
+        },
+        {
+          "id": "ru-22-ex2",
+          "word": "фонарь",
+          "stressedWord": "фона́рь",
+          "transcription": "[fɐˈnarʲ]",
+          "meaningZh": "路灯；手电筒",
+          "meaningRu": "осветительный прибор"
+        },
+        {
+          "id": "ru-22-ex3",
+          "word": "фото",
+          "stressedWord": "фо́то",
+          "transcription": "[ˈfotə]",
+          "meaningZh": "照片",
+          "meaningRu": "снимок, сделанный камерой"
+        }
+      ]
+    },
+    {
+      "id": "ru-23-kha",
+      "order": 23,
+      "uppercase": "Х",
+      "lowercase": "х",
+      "category": "consonant",
+      "nameRu": "ха",
+      "nameZh": "字母 ха",
+      "ipa": "[x] / [xʲ]",
+      "pronunciationZh": "舌后清擦音，声带不振动。发音部位比英语 h 更靠后，有清晰的软腭摩擦感；可发硬音 [x] 或软音 [xʲ]。",
+      "pronunciationRu": "Глухой заднеязычный щелевой согласный [x] или [xʲ].",
+      "mouthTipZh": "舌后部向软腭抬起留出窄缝，清气流经此处产生柔和而清晰的摩擦音。",
+      "mouthTipRu": "Приблизьте заднюю часть языка к мягкому нёбу и выдохните воздух с заметным трением.",
+      "specialNoteZh": "字形类似拉丁字母 X，但在俄语中读舌后清擦音 [x]，绝不读作 [ks]。",
+      "specialNoteRu": "Не путайте с латинской «X»: в русском языке это щелевой звук [x].",
+      "audioText": "ха",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-23-ex1",
+          "word": "холод",
+          "stressedWord": "хо́лод",
+          "transcription": "[ˈxoɫət]",
+          "meaningZh": "寒冷",
+          "meaningRu": "низкая температура воздуха"
+        },
+        {
+          "id": "ru-23-ex2",
+          "word": "хорошо",
+          "stressedWord": "хорошо́",
+          "transcription": "[xərɐˈʂo]",
+          "meaningZh": "好；不错",
+          "meaningRu": "положительная оценка, отлично"
+        },
+        {
+          "id": "ru-23-ex3",
+          "word": "художник",
+          "stressedWord": "худо́жник",
+          "transcription": "[xʊˈdoʐnʲɪk]",
+          "meaningZh": "画家",
+          "meaningRu": "человек, который рисует картины"
+        }
+      ]
+    },
+    {
+      "id": "ru-24-tse",
+      "order": 24,
+      "uppercase": "Ц",
+      "lowercase": "ц",
+      "category": "consonant",
+      "nameRu": "цэ",
+      "nameZh": "字母 цэ",
+      "ipa": "[t͡s]",
+      "pronunciationZh": "永远发硬音的舌尖清塞擦音 [t͡s]，声带不振动。即便后接 и、е 也不软化。",
+      "pronunciationRu": "Всегда твёрдый глухой аффрикативный согласный [t͡s].",
+      "mouthTipZh": "舌尖先抵住上齿背形成阻塞，随后迅速变为窄缝摩擦除阻，整体紧凑为一个音素。",
+      "mouthTipRu": "Быстро соедините смычку [t] со свистящей щелью [s] в один твёрдый звук.",
+      "specialNoteZh": "ц 永远发硬音，因此 ци 组合实际读作 [t͡sɨ]。",
+      "specialNoteRu": "«Ц» всегда твёрдый звук: сочетание «ци» читается как [t͡sɨ].",
+      "audioText": "цэ",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-24-ex1",
+          "word": "цветок",
+          "stressedWord": "цвето́к",
+          "transcription": "[t͡svʲɪˈtok]",
+          "meaningZh": "花朵",
+          "meaningRu": "цветущая часть растения"
+        },
+        {
+          "id": "ru-24-ex2",
+          "word": "цена",
+          "stressedWord": "цена́",
+          "transcription": "[t͡sɨˈna]",
+          "meaningZh": "价格",
+          "meaningRu": "стоимость товара"
+        },
+        {
+          "id": "ru-24-ex3",
+          "word": "цифра",
+          "stressedWord": "ци́фра",
+          "transcription": "[ˈt͡sɨfrə]",
+          "meaningZh": "数字",
+          "meaningRu": "знак для записи чисел"
+        }
+      ]
+    },
+    {
+      "id": "ru-25-che",
+      "order": 25,
+      "uppercase": "Ч",
+      "lowercase": "ч",
+      "category": "consonant",
+      "nameRu": "че",
+      "nameZh": "字母 че",
+      "ipa": "[t͡ɕ]",
+      "pronunciationZh": "永远发软音的龈腭清塞擦音 [t͡ɕ]，声带不振动，音色柔和清脆。",
+      "pronunciationRu": "Всегда мягкий глухой согласный [t͡ɕ].",
+      "mouthTipZh": "舌前部抬向硬腭前部，双唇略微圆突，先轻闭后轻擦放气，全程保持软化位置。",
+      "mouthTipRu": "Поднимите переднюю часть языка к твёрдому нёбу, слегка округлите губы и произнесите мягкий [t͡ɕ].",
+      "specialNoteZh": "ч 永远发软音，即使后接 а、у（如 ча́шка、чу́до）也保持软音。",
+      "specialNoteRu": "«Ч» всегда мягкий согласный, даже перед «а» и «у».",
+      "audioText": "че",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-25-ex1",
+          "word": "чашка",
+          "stressedWord": "ча́шка",
+          "transcription": "[ˈtɕaʂkə]",
+          "meaningZh": "杯子",
+          "meaningRu": "посуда для чая или кофе"
+        },
+        {
+          "id": "ru-25-ex2",
+          "word": "часы",
+          "stressedWord": "часы́",
+          "transcription": "[tɕɪˈsɨ]",
+          "meaningZh": "钟表",
+          "meaningRu": "прибор для измерения времени"
+        },
+        {
+          "id": "ru-25-ex3",
+          "word": "человек",
+          "stressedWord": "челове́к",
+          "transcription": "[tɕɪɫɐˈvʲek]",
+          "meaningZh": "人",
+          "meaningRu": "личность, представитель человечества"
+        }
+      ]
+    },
+    {
+      "id": "ru-26-sha",
+      "order": 26,
+      "uppercase": "Ш",
+      "lowercase": "ш",
+      "category": "consonant",
+      "nameRu": "ша",
+      "nameZh": "字母 ша",
+      "ipa": "[ʂ]",
+      "pronunciationZh": "永远发硬音的卷舌清擦音 [ʂ]，声带不振动，是 ж 的清辅音对应音。",
+      "pronunciationRu": "Всегда твёрдый глухой шипящий согласный [ʂ] — глухая пара для «ж».",
+      "mouthTipZh": "舌尖向硬腭前部微翘，舌身后缩，双唇略圆突，清气流摩擦而出且声带不振动。",
+      "mouthTipRu": "Приподнимите кончик языка к нёбу, слегка округлите губы и выдохните без голоса.",
+      "specialNoteZh": "ш 永远发硬音，与永远发软长音的 щ 形成鲜明对比。",
+      "specialNoteRu": "«Ш» всегда твёрдый; не путайте его с всегда мягким и долгим «щ».",
+      "audioText": "ша",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-26-ex1",
+          "word": "школа",
+          "stressedWord": "шко́ла",
+          "transcription": "[ˈʂkoɫə]",
+          "meaningZh": "学校",
+          "meaningRu": "учебное заведение для детей"
+        },
+        {
+          "id": "ru-26-ex2",
+          "word": "шапка",
+          "stressedWord": "ша́пка",
+          "transcription": "[ˈʂapkə]",
+          "meaningZh": "帽子",
+          "meaningRu": "тёплый головной убор"
+        },
+        {
+          "id": "ru-26-ex3",
+          "word": "шоколад",
+          "stressedWord": "шокола́д",
+          "transcription": "[ʂəkɐˈɫat]",
+          "meaningZh": "巧克力",
+          "meaningRu": "сладость из какао"
+        }
+      ]
+    },
+    {
+      "id": "ru-27-shcha",
+      "order": 27,
+      "uppercase": "Щ",
+      "lowercase": "щ",
+      "category": "consonant",
+      "nameRu": "ща",
+      "nameZh": "字母 ща",
+      "ipa": "[ɕː]",
+      "pronunciationZh": "永远发软音且带延长感的龈腭清擦音 [ɕː]，音色明亮轻柔，发音时间比 ш 稍长。",
+      "pronunciationRu": "Всегда мягкий и долгий глухой шипящий согласный [ɕː].",
+      "mouthTipZh": "舌前部和中部高抬接近硬腭，嘴角略展，持续送出柔和的清摩擦气流。",
+      "mouthTipRu": "Высоко поднимите среднюю часть языка к нёбу и протяните мягкий шипящий звук.",
+      "specialNoteZh": "注意区分硬而短的 ш [ʂ] 与软而长的 щ [ɕː]，两者在俄语中可区分词义。",
+      "specialNoteRu": "Отличайте мягкий долгий [ɕː] от твёрдого краткого [ʂ].",
+      "audioText": "ща",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-27-ex1",
+          "word": "щётка",
+          "stressedWord": "щётка",
+          "transcription": "[ˈɕːotkə]",
+          "meaningZh": "刷子",
+          "meaningRu": "инструмент для чистки"
+        },
+        {
+          "id": "ru-27-ex2",
+          "word": "щедрый",
+          "stressedWord": "ще́дрый",
+          "transcription": "[ˈɕːedrɨj]",
+          "meaningZh": "慷慨的",
+          "meaningRu": "готовый охотно делиться"
+        },
+        {
+          "id": "ru-27-ex3",
+          "word": "овощи",
+          "stressedWord": "о́вощи",
+          "transcription": "[ˈovəɕːɪ]",
+          "meaningZh": "蔬菜",
+          "meaningRu": "съедобные растения с огорода"
+        }
+      ]
+    },
+    {
+      "id": "ru-28-tvyordiy-znak",
+      "order": 28,
+      "uppercase": "Ъ",
+      "lowercase": "ъ",
+      "category": "sign",
+      "nameRu": "твёрдый знак",
+      "nameZh": "硬音符号（твёрдый знак）",
+      "ipa": "—",
+      "pronunciationZh": "本身不发独立音素，起到隔音作用：置于辅音（多为前缀尾辅音）与 е、ё、ю、я 之间，阻止辅音软化并使后续元音保留 [j] 滑音。",
+      "pronunciationRu": "Не обозначает отдельного звука. Выполняет разделительную функцию между согласным и «е, ё, ю, я», сохраняя звук [j].",
+      "mouthTipZh": "连贯地读 подъе́зд，从 д 直接滑向 [je]，不用停顿，也不要给 ъ 单独加音。",
+      "mouthTipRu": "Произнесите «подъе́зд» слитно, без паузы между [d] и [je]. Сам знак звука не обозначает.",
+      "specialNoteZh": "硬音符号从不出现在俄语单词开头，只位于词中起隔音作用（例如 подъе́зд 中的 д 与 е 之间）。",
+      "specialNoteRu": "Твёрдый знак никогда не стоит в начале слова — только внутри слова перед «е, ё, ю, я».",
+      "audioText": "твёрдый знак",
+      "canStartNativeWord": false,
+      "examples": [
+        {
+          "id": "ru-28-ex1",
+          "word": "объявление",
+          "stressedWord": "объявле́ние",
+          "transcription": "[ɐbjɪˈvlʲenʲɪjɪ]",
+          "meaningZh": "公告；启事",
+          "meaningRu": "публичное сообщение"
+        },
+        {
+          "id": "ru-28-ex2",
+          "word": "подъезд",
+          "stressedWord": "подъе́зд",
+          "transcription": "[pɐdˈjest]",
+          "meaningZh": "单元入口",
+          "meaningRu": "вход в многоквартирный дом"
+        },
+        {
+          "id": "ru-28-ex3",
+          "word": "объект",
+          "stressedWord": "объе́кт",
+          "transcription": "[ɐbˈjekt]",
+          "meaningZh": "对象；目标",
+          "meaningRu": "предмет внимания или изучения"
+        }
+      ]
+    },
+    {
+      "id": "ru-29-yery",
+      "order": 29,
+      "uppercase": "Ы",
+      "lowercase": "ы",
+      "category": "vowel",
+      "nameRu": "ы",
+      "nameZh": "字母 ы",
+      "ipa": "[ɨ]",
+      "pronunciationZh": "高央不圆唇元音 [ɨ]，发音位置比 и 明显靠后，且前一个辅音必须保持硬音。",
+      "pronunciationRu": "Гласный среднего ряда [ɨ]. Всегда указывает на твёрдость предшествующего согласного.",
+      "mouthTipZh": "先摆出和 и 相近的微展唇形，然后保持双唇不圆，将整个舌身明显向后缩并抬高舌中部发声。",
+      "mouthTipRu": "Улыбнитесь как для [i], но заметно оттяните язык назад, не округляя губы.",
+      "specialNoteZh": "俄语原生词不以 ы 开头，主要出现在硬辅音之后（如 ры́ба、мы́ло、му́зыка）。",
+      "specialNoteRu": "Исконно русские слова не начинаются с «ы»; буква встречается в середине и в конце слов.",
+      "audioText": "ы",
+      "canStartNativeWord": false,
+      "examples": [
+        {
+          "id": "ru-29-ex1",
+          "word": "рыба",
+          "stressedWord": "ры́ба",
+          "transcription": "[ˈrɨbə]",
+          "meaningZh": "鱼",
+          "meaningRu": "водное животное с плавниками"
+        },
+        {
+          "id": "ru-29-ex2",
+          "word": "мыло",
+          "stressedWord": "мы́ло",
+          "transcription": "[ˈmɨɫə]",
+          "meaningZh": "肥皂",
+          "meaningRu": "средство для мытья рук"
+        },
+        {
+          "id": "ru-29-ex3",
+          "word": "музыка",
+          "stressedWord": "му́зыка",
+          "transcription": "[ˈmuzɨkə]",
+          "meaningZh": "音乐",
+          "meaningRu": "искусство звуков и мелодий"
+        }
+      ]
+    },
+    {
+      "id": "ru-30-myagkiy-znak",
+      "order": 30,
+      "uppercase": "Ь",
+      "lowercase": "ь",
+      "category": "sign",
+      "nameRu": "мягкий знак",
+      "nameZh": "软音符号（мягкий знак）",
+      "ipa": "—",
+      "pronunciationZh": "本身不发独立音素。主要作用是使前面的辅音软化（腭化）；在 е、ё、ю、я、и 前还兼有隔音作用，使元音保留 [j] 滑音。",
+      "pronunciationRu": "Не имеет собственного звука. Смягчает предшествующий согласный, а перед «е, ё, ю, я, и» также разделяет звуки.",
+      "mouthTipZh": "发前面的辅音时，将舌面中部向硬腭抬起，同时使双唇略微放松展开，赋予辅音清脆的软化音色。",
+      "mouthTipRu": "При произнесении предшествующего согласного приподнимите среднюю часть языка к твёрдому нёбу.",
+      "specialNoteZh": "ь 不出现在词首。在 мышь 中，它只起语法标记作用，ш 仍读硬音。",
+      "specialNoteRu": "Буква ь не стоит в начале слова. В слове «мышь» она выполняет грамматическую функцию, а ш остаётся твёрдым.",
+      "audioText": "мягкий знак",
+      "canStartNativeWord": false,
+      "examples": [
+        {
+          "id": "ru-30-ex1",
+          "word": "тетрадь",
+          "stressedWord": "тетра́дь",
+          "transcription": "[tʲɪˈtratʲ]",
+          "meaningZh": "笔记本",
+          "meaningRu": "книжечка из листов для записей"
+        },
+        {
+          "id": "ru-30-ex2",
+          "word": "семья",
+          "stressedWord": "семья́",
+          "transcription": "[sʲɪˈmʲja]",
+          "meaningZh": "家庭",
+          "meaningRu": "близкие родственники, живущие вместе"
+        },
+        {
+          "id": "ru-30-ex3",
+          "word": "письмо",
+          "stressedWord": "письмо́",
+          "transcription": "[pʲɪsʲˈmo]",
+          "meaningZh": "信件",
+          "meaningRu": "написанное сообщение для отправки"
+        }
+      ]
+    },
+    {
+      "id": "ru-31-e-oborotnoye",
+      "order": 31,
+      "uppercase": "Э",
+      "lowercase": "э",
+      "category": "vowel",
+      "nameRu": "э",
+      "nameZh": "字母 э",
+      "ipa": "[ɛ]",
+      "pronunciationZh": "半开前不圆唇元音 [ɛ]，永远不带 [j] 滑音，也不软化前面的辅音。",
+      "pronunciationRu": "Открытый передний гласный [ɛ] без йотирования; не смягчает предшествующий согласный.",
+      "mouthTipZh": "口腔自然半开，嘴角向两侧略展，舌尖轻抵下齿背，发出干净纯粹的单元音 [ɛ]。",
+      "mouthTipRu": "Приоткройте рот шире, чем для [e], язык у нижних зубов, произнесите чистый [ɛ].",
+      "specialNoteZh": "比较 э́то 的 э 和 е́хать 的 е。非重读的 э 也会弱化，例如 эта́ж。",
+      "specialNoteRu": "Сравните начало слов «э́то» и «е́хать». Без ударения гласный редуцируется, например в слове «эта́ж».",
+      "audioText": "э",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-31-ex1",
+          "word": "этаж",
+          "stressedWord": "эта́ж",
+          "transcription": "[ɪˈtaʂ]",
+          "meaningZh": "楼层",
+          "meaningRu": "уровень в здании"
+        },
+        {
+          "id": "ru-31-ex2",
+          "word": "экран",
+          "stressedWord": "экра́н",
+          "transcription": "[ɪˈkran]",
+          "meaningZh": "屏幕",
+          "meaningRu": "поверхность для показа изображения"
+        },
+        {
+          "id": "ru-31-ex3",
+          "word": "экзамен",
+          "stressedWord": "экза́мен",
+          "transcription": "[ɪɡˈzamʲɪn]",
+          "meaningZh": "考试",
+          "meaningRu": "проверка знаний"
+        }
+      ]
+    },
+    {
+      "id": "ru-32-yu",
+      "order": 32,
+      "uppercase": "Ю",
+      "lowercase": "ю",
+      "category": "vowel",
+      "nameRu": "ю",
+      "nameZh": "字母 ю",
+      "ipa": "[ju] / [ʲu]",
+      "pronunciationZh": "在词首、元音及 ъ、ь 后读 [ju]；在辅音后使前一辅音软化并读 [u]。",
+      "pronunciationRu": "В начале слова, после гласных и «ъ/ь» звучит как [ju]; после согласных смягчает их и читается [u].",
+      "mouthTipZh": "发 [ju] 时舌面中部抬向硬腭起音，随即迅速圆唇前突过渡到高后元音 [u]。",
+      "mouthTipRu": "Начните с краткого [j] и быстро округлите губы вперёд для [u].",
+      "specialNoteZh": null,
+      "specialNoteRu": null,
+      "audioText": "ю",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-32-ex1",
+          "word": "юбка",
+          "stressedWord": "ю́бка",
+          "transcription": "[ˈjupkə]",
+          "meaningZh": "裙子",
+          "meaningRu": "предмет женской одежды"
+        },
+        {
+          "id": "ru-32-ex2",
+          "word": "юноша",
+          "stressedWord": "ю́ноша",
+          "transcription": "[ˈjunəʂə]",
+          "meaningZh": "少年；男青年",
+          "meaningRu": "молодой человек"
+        },
+        {
+          "id": "ru-32-ex3",
+          "word": "ключик",
+          "stressedWord": "клю́чик",
+          "transcription": "[ˈklʲutɕɪk]",
+          "meaningZh": "小钥匙",
+          "meaningRu": "маленький ключ"
+        }
+      ]
+    },
+    {
+      "id": "ru-33-ya",
+      "order": 33,
+      "uppercase": "Я",
+      "lowercase": "я",
+      "category": "vowel",
+      "nameRu": "я",
+      "nameZh": "字母 я",
+      "ipa": "[ja] / [ʲa]",
+      "pronunciationZh": "重读时，在词首、元音及 ъ、ь 后读 [ja]，在辅音后使辅音软化并读 [a]；非重读时弱化接近 [ɪ]。",
+      "pronunciationRu": "Под ударением даёт [ja] в начале слова и после гласных, а после согласных — [a] со смягчением. Без ударения редуцируется.",
+      "mouthTipZh": "舌面中部先抬向硬腭带出滑音 [j]，再迅速张口自然过渡到开元音 [a]。",
+      "mouthTipRu": "Сделайте краткий переход от [j] к открытому [a]; после согласного смягчите его.",
+      "specialNoteZh": "Я 本身也是一个独立的俄语词，意思是“我”。",
+      "specialNoteRu": "Буква «я» также является самостоятельным местоимением со значением «я сам».",
+      "audioText": "я",
+      "canStartNativeWord": true,
+      "examples": [
+        {
+          "id": "ru-33-ex1",
+          "word": "яблоко",
+          "stressedWord": "я́блоко",
+          "transcription": "[ˈjabɫəkə]",
+          "meaningZh": "苹果",
+          "meaningRu": "круглый сочный фрукт"
+        },
+        {
+          "id": "ru-33-ex2",
+          "word": "язык",
+          "stressedWord": "язы́к",
+          "transcription": "[jɪˈzɨk]",
+          "meaningZh": "语言；舌头",
+          "meaningRu": "система речи или орган во рту"
+        },
+        {
+          "id": "ru-33-ex3",
+          "word": "ягода",
+          "stressedWord": "я́года",
+          "transcription": "[ˈjaɡədə]",
+          "meaningZh": "浆果",
+          "meaningRu": "маленький сочный плод"
+        }
+      ]
+    }
+  ]
+}

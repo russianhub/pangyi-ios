@@ -4,10 +4,11 @@ import PangyiCore
 /// 句内俄语可点词流式文本视图：
 /// - 基于 PangyiCore.RussianTextProcessor 无损切分中俄混合文本
 /// - 自动将末尾标点吸附在词尾，避免标点单独折行
-/// - 适配俄语重音符号（U+0301）行距、Dynamic Type 大字体与 VoiceOver
+/// - 适配俄语重音符号（U+0301）行距、Dynamic Type 大字体、自定义字号与 VoiceOver
 public struct RussianInteractiveText: View {
     public let text: String
     public let selectedToken: RussianTextToken?
+    public let font: Font
     public let onSelectWord: (RussianTextToken) -> Void
 
     private let items: [DisplayItem]
@@ -15,10 +16,12 @@ public struct RussianInteractiveText: View {
     public init(
         text: String,
         selectedToken: RussianTextToken? = nil,
+        font: Font = .body,
         onSelectWord: @escaping (RussianTextToken) -> Void
     ) {
         self.text = text
         self.selectedToken = selectedToken
+        self.font = font
         self.onSelectWord = onSelectWord
         self.items = Self.buildDisplayItems(from: RussianTextProcessor.tokenize(text))
     }
@@ -43,7 +46,7 @@ public struct RussianInteractiveText: View {
                     onSelectWord(token)
                 } label: {
                     Text(token.surface)
-                        .font(.body)
+                        .font(font)
                         .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
                         .padding(.horizontal, 4)
                         .padding(.vertical, 2)
@@ -58,14 +61,14 @@ public struct RussianInteractiveText: View {
 
                 if !trailingPunctuation.isEmpty {
                     Text(trailingPunctuation)
-                        .font(.body)
+                        .font(font)
                         .foregroundStyle(.primary)
                 }
             }
 
         case .plain(let value):
             Text(value)
-                .font(.body)
+                .font(font)
                 .foregroundStyle(.primary)
         }
     }

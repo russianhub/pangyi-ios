@@ -22,7 +22,7 @@ public struct APIClient: Sendable {
             config.httpCookieStorage = nil
             config.urlCredentialStorage = nil
             config.timeoutIntervalForRequest = 12
-            config.timeoutIntervalForResource = 15
+            config.timeoutIntervalForResource = 30
             self.session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
         }
     }
@@ -33,7 +33,50 @@ public struct APIClient: Sendable {
             && baseURL.password == nil && baseURL.query == nil && baseURL.fragment == nil
     }
 
-    func post<Input: Encodable, Output: Decodable>(_ path: String, payload: Input) async throws -> Output {
+    public enum Route: String, CaseIterable, Sendable {
+        case translate, lookup
+    }
+
+    public enum Probe: Equatable, Sendable {
+        case reachable
+        case offline
+        case dns
+        case connection
+        case timeout
+        case tls
+        case unexpectedHTTP(Int)
+        case unavailable
+    }
+
+    // Empty JSON fails input validation before quota accounting or inference.
+    public func checkConnection(_ route: Route) async throws -> Probe {
+        var request = try makeRequest(route.rawValue)
+        request.timeoutInterval = 8
+        request.httpBody = Data("{}".utf8)
+        do {
+            let (data, response) = try await session.data(for: request)
+            try Task.checkCancellation()
+            guard let http = response as? HTTPURLResponse else { return .unavailable }
+            let expected = route == .translate ? "invalid_text" : "invalid_query"
+            guard http.statusCode == 422,
+                  let body = try? JSONDecoder().decode([String: String].self, from: data),
+                  body["error"] == expected else { return .unexpectedHTTP(http.statusCode) }
+            return .reachable
+        } catch let error as URLError {
+            if Task.isCancelled || error.code == .cancelled { throw CancellationError() }
+            switch error.code {
+            case .timedOut: return .timeout
+            case .notConnectedToInternet, .networkConnectionLost: return .offline
+            case .cannotFindHost, .dnsLookupFailed: return .dns
+            case .cannotConnectToHost: return .connection
+            case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
+                 .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid: return .tls
+            default: return .unavailable
+            }
+        }
+    }
+
+    private func makeRequest(_ path: String) throws -> URLRequest {
         guard isConfigured, let baseURL else { throw ServiceError.unconfigured }
         var endpoint = baseURL.appendingPathComponent("v1")
         for segment in path.split(separator: "/") {
@@ -44,6 +87,125 @@ public struct APIClient: Sendable {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return request
+    }
+
+    func post<Input: Encodable, Output: Decodable>(_ path: String, payload: Input) async throws -> Output {
+        let data = try await postData(path, payload: payload)
+        guard let result = try? JSONDecoder().decode(Output.self, from: data) else {
+            throw ServiceError.invalidResponse
+        }
+        return result
+    }
+
+    func postDataDetailed<Input: Encodable>(_ path: String, payload: Input) async throws -> Result<Data, TranslationDiagnostic> {
+        guard isConfigured else {
+            return .failure(TranslationDiagnostic(category: .unconfigured, serviceError: .unconfigured))
+        }
+        var request = try makeRequest(path)
+        request.timeoutInterval = path == "translate" ? 25 : 12
+        request.httpBody = try JSONEncoder().encode(payload)
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch let error as URLError {
+            if Task.isCancelled || error.code == .cancelled { throw CancellationError() }
+            return .failure(TranslationDiagnostic.classify(urlErrorCode: error.code))
+        }
+        try Task.checkCancellation()
+        guard let http = response as? HTTPURLResponse else {
+            return .failure(TranslationDiagnostic(category: .api, serviceError: .invalidResponse))
+        }
+        if (200...299).contains(http.statusCode) {
+            return .success(data)
+        }
+        let serverCode = (try? JSONDecoder().decode([String: String].self, from: data))?["error"]
+        return .failure(TranslationDiagnostic.classify(httpStatus: http.statusCode, serverErrorCode: serverCode))
+    }
+
+    public func grammar() async throws -> GrammarCourse {
+        let data = try await postData("grammar", payload: [String: String]())
+        guard let course = try? GrammarCourse.decode(from: data),
+              course.version == 1, course.language == "ru" else {
+            throw ServiceError.invalidResponse
+        }
+        return course
+    }
+
+    public func morphology() async throws -> MorphologyCourse {
+        let data = try await postData("morphology", payload: [String: String]())
+        guard let course = try? MorphologyCourse.decode(from: data),
+              course.version == 1, course.language == "ru" else {
+            throw ServiceError.invalidResponse
+        }
+        return course
+    }
+
+    public func exams() async throws -> ExamCourse {
+        let data = try await postData("exams", payload: [String: String]())
+        return try ExamCourse.decode(from: data)
+    }
+
+    public func lexiconExtensions() async throws -> LexiconExtensionDataset {
+        let data = try await postData("lexicon", payload: [String: String]())
+        return try LexiconExtensionDataset.decode(from: data)
+    }
+
+    public func assist() async throws -> AssistCourseDataset {
+        let data = try await postData("assist", payload: [String: String]())
+        return try AssistCourseDataset.decode(from: data)
+    }
+
+    public func resources() async throws -> ResourcesSampleDataset {
+        let data = try await postData("resources", payload: [String: String]())
+        return try ResourcesSampleDataset.decode(from: data)
+    }
+
+    public func speaking() async throws -> SpeakingCourse {
+        let data = try await postData("speaking", payload: [String: String]())
+        return try SpeakingCourse.decode(from: data)
+    }
+
+    public func listening() async throws -> ListeningCourse {
+        let data = try await postData("listening", payload: [String: String]())
+        guard let course = try? ListeningCourse.decode(from: data),
+              course.version == 1, course.language == "ru" else {
+            throw ServiceError.invalidResponse
+        }
+        return course
+    }
+
+    public func readingList() async throws -> ReadingListPayload {
+        let data = try await postData("reading/list", payload: [String: String]())
+        return try ReadingListPayload.decode(from: data)
+    }
+
+    public func readingArticle(id: String) async throws -> ReadingArticle {
+        let cleanID = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanID.isEmpty else { throw ServiceError.invalidInput }
+        let data = try await postData("reading/article", payload: ["id": cleanID])
+        return try ReadingArticlePayload.decode(from: data).article
+    }
+
+    public func readingNews() async throws -> [ReadingNewsItem] {
+        let data = try await postData("reading/news", payload: [String: String]())
+        return try ReadingNewsPayload.decode(from: data).items
+    }
+
+    public func wordBooks() async throws -> [WordBook] {
+        let data = try await postData("wordbooks", payload: [String: String]())
+        guard let dataset = try? WordBookDataset.decode(from: data),
+              dataset.version == 1, dataset.language == "ru" else {
+            throw ServiceError.invalidResponse
+        }
+        return dataset.books
+    }
+
+    private func postData<Input: Encodable>(_ path: String, payload: Input) async throws -> Data {
+        var request = try makeRequest(path)
+        request.timeoutInterval = path == "translate" ? 25 : 12
         request.httpBody = try JSONEncoder().encode(payload)
 
         let data: Data
@@ -61,12 +223,10 @@ public struct APIClient: Sendable {
         guard let http = response as? HTTPURLResponse else { throw ServiceError.invalidResponse }
         switch http.statusCode {
         case 200...299:
-            guard let result = try? JSONDecoder().decode(Output.self, from: data) else {
-                throw ServiceError.invalidResponse
-            }
-            return result
+            return data
         case 400, 413, 422: throw ServiceError.invalidInput
         case 401, 403: throw ServiceError.authorization
+        case 408, 504, 524: throw ServiceError.timeout
         case 429: throw ServiceError.quota
         case 500...599: throw ServiceError.unavailable
         default: throw ServiceError.invalidResponse
@@ -83,5 +243,21 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate, @unchecked Se
         completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {
         completionHandler(nil)
+    }
+}
+
+extension APIClient {
+    public func alphabet() async throws -> [RussianLetter] {
+        let course: RussianAlphabetDataset = try await post("alphabet", payload: [String: String]())
+        let letters = course.letters.sorted { $0.order < $1.order }
+        guard course.language == "ru", course.version == 1,
+              letters.map(\.uppercase) == RussianAlphabet.canonicalUppercaseOrder,
+              Set(letters.map(\.id)).count == letters.count,
+              letters.enumerated().allSatisfy({ index, letter in
+                  letter.order == index + 1 && letter.lowercase == letter.uppercase.lowercased()
+                      && letter.examples.count >= 3
+                      && Set(letter.examples.map(\.id)).count == letter.examples.count
+              }) else { throw ServiceError.invalidResponse }
+        return letters
     }
 }

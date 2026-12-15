@@ -58,7 +58,8 @@ function generateEphemeralCert() {
   }
 }
 
-export async function startLocalE2EServer() {
+export async function startLocalE2EServer(options = {}) {
+  const { delayMs = 0, failMode = null } = options;
   const tls = generateEphemeralCert();
   const db = createD1DatabaseFromSQL();
   let apiRequestCount = 0;
@@ -66,7 +67,20 @@ export async function startLocalE2EServer() {
   const env = {
     DB: db,
     DAILY_LOOKUP_LIMIT: "1000",
-    TRANSLATE_ENABLED: "false"
+    TRANSLATE_ENABLED: "true",
+    DAILY_TRANSLATE_LIMIT: "2",
+    AI: {
+      async run(model, { text, source_lang, target_lang }) {
+        if (model !== "@cf/meta/m2m100-1.2b") throw new Error("Unexpected model");
+        if (source_lang === "zh" && target_lang === "ru" && text === "你好") {
+          return { translated_text: "Привет" };
+        }
+        if (source_lang === "ru" && target_lang === "zh" && text === "Спасибо") {
+          return { translated_text: "谢谢" };
+        }
+        throw new Error("Unexpected translation fixture");
+      }
+    }
   };
 
   const server = https.createServer({ key: tls.key, cert: tls.cert }, async (req, res) => {
@@ -94,7 +108,19 @@ export async function startLocalE2EServer() {
         body: req.method === "GET" || req.method === "HEAD" ? undefined : bodyBuffer
       });
 
-      const webResponse = await handleRequest(webRequest, env);
+      if (delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+      let webResponse;
+      if (failMode === "d1" && url.pathname === "/v1/translate") {
+        webResponse = new Response(JSON.stringify({ error: "quota_store_unavailable" }), { status: 503, headers: { "Content-Type": "application/json" } });
+      } else if (failMode === "model" && url.pathname === "/v1/translate") {
+        webResponse = new Response(JSON.stringify({ error: "upstream_translation_failed" }), { status: 502, headers: { "Content-Type": "application/json" } });
+      } else if (failMode === "429" && url.pathname === "/v1/translate") {
+        webResponse = new Response(JSON.stringify({ error: "quota_exceeded" }), { status: 429, headers: { "Content-Type": "application/json" } });
+      } else {
+        webResponse = await handleRequest(webRequest, env);
+      }
       const respBytes = Buffer.from(await webResponse.arrayBuffer());
       const respHeaders = {};
       webResponse.headers.forEach((value, key) => {

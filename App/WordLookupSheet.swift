@@ -9,6 +9,8 @@ public struct WordLookupSheet: View {
     public let onSpeak: (String) -> Bool
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
+    @AppStorage("quickLookupAuthorized") private var quickLookupAuthorized = false
     @State private var entries: [Lexeme] = []
     @State private var selectedEntryIndex = 0
     @State private var isLoading = false
@@ -16,6 +18,12 @@ public struct WordLookupSheet: View {
     @State private var speechError = false
     @State private var isFavorited = false
     @State private var lookupAttempt: LookupAttempt?
+
+    private var ru: Bool { locale.language.languageCode?.identifier == "ru" }
+
+    private var minimizedContext: String? {
+        DictionaryService.minimizeContext(contextSentence, around: token.normalized, maxScalars: 500)
+    }
 
     private struct LookupAttempt: Equatable {
         let id = UUID()
@@ -85,11 +93,14 @@ public struct WordLookupSheet: View {
                     Section {
                         Picker("", selection: $selectedEntryIndex) {
                             ForEach(entries.indices, id: \.self) { idx in
-                                Text(entries[idx].lemma).tag(idx)
+                                Text(entries[idx].stress ?? entries[idx].lemma).tag(idx)
                             }
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
+                        .onChange(of: selectedEntryIndex) {
+                            syncFavoriteState()
+                        }
                     }
                 }
 
@@ -123,12 +134,12 @@ public struct WordLookupSheet: View {
                             .font(.body)
                             .textSelection(.enabled)
 
-                        if !contextSentence.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        if let context = minimizedContext, !context.isEmpty {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("study.context")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
-                                Text(contextSentence)
+                                Text(context)
                                     .font(.subheadline)
                             }
                         }
@@ -136,7 +147,12 @@ public struct WordLookupSheet: View {
                         if let forms = entry.forms, !forms.isEmpty {
                             DisclosureGroup("dictionary.forms") {
                                 ForEach(forms.indices, id: \.self) { idx in
-                                    LabeledContent(forms[idx].label, value: forms[idx].surface)
+                                    Button {
+                                        speechError = !onSpeak(forms[idx].surface)
+                                    } label: {
+                                        LabeledContent(forms[idx].label, value: forms[idx].surface)
+                                    }
+                                    .buttonStyle(.plain)
                                 }
                             }
                         }
@@ -144,8 +160,18 @@ public struct WordLookupSheet: View {
                         if let examples = entry.examples, !examples.isEmpty {
                             DisclosureGroup("dictionary.examples") {
                                 ForEach(examples.indices, id: \.self) { idx in
-                                    Text(examples[idx])
-                                        .font(.subheadline)
+                                    HStack(alignment: .top, spacing: 8) {
+                                        Text(examples[idx])
+                                            .font(.subheadline)
+                                        Spacer(minLength: 4)
+                                        Button {
+                                            speechError = !onSpeak(examples[idx])
+                                        } label: {
+                                            Image(systemName: "speaker.wave.1")
+                                                .foregroundStyle(Color("PangyiAccent"))
+                                        }
+                                        .buttonStyle(.borderless)
+                                    }
                                 }
                             }
                         }
@@ -169,6 +195,20 @@ public struct WordLookupSheet: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+
+                if quickLookupAuthorized {
+                    Section {
+                        Button(role: .destructive) {
+                            quickLookupAuthorized = false
+                        } label: {
+                            Label(
+                                ru ? "Отозвать разрешение быстрого поиска" : "撤回快捷查词自动授权",
+                                systemImage: "hand.raised"
+                            )
+                        }
+                        .accessibilityIdentifier("lookup.revoke")
+                    }
+                }
             }
             .navigationTitle(token.normalized)
             .navigationBarTitleDisplayMode(.inline)
@@ -188,6 +228,9 @@ public struct WordLookupSheet: View {
         .presentationDragIndicator(.visible)
         .onAppear {
             syncFavoriteState()
+            if quickLookupAuthorized && api.isConfigured && lookupAttempt == nil {
+                lookupAttempt = LookupAttempt(query: token.normalized, context: minimizedContext)
+            }
         }
         .task(id: lookupAttempt) {
             if let lookupAttempt { await loadWord(lookupAttempt) }
@@ -196,11 +239,20 @@ public struct WordLookupSheet: View {
 
     @ViewBuilder
     private var lookupConsent: some View {
-        let context = contextSentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        let context = minimizedContext ?? ""
         Text(context.isEmpty ? "privacy.explanation" : "privacy.lookup.context")
             .foregroundStyle(.secondary)
         Button("dictionary.submit") {
             lookupAttempt = LookupAttempt(query: token.normalized, context: context.isEmpty ? nil : context)
+        }
+        .accessibilityIdentifier("lookup.submitOnce")
+
+        if !quickLookupAuthorized {
+            Button(ru ? "Разрешить быстрый поиск (можно отозвать)" : "授权快捷查词（可随时撤回）") {
+                quickLookupAuthorized = true
+                lookupAttempt = LookupAttempt(query: token.normalized, context: context.isEmpty ? nil : context)
+            }
+            .accessibilityIdentifier("lookup.authorize")
         }
     }
 
@@ -210,13 +262,20 @@ public struct WordLookupSheet: View {
     }
 
     private func buildCandidateItem() -> StudyItem {
-        StudyItem(
+        if let activeEntry {
+            return StudyItem.fromLexeme(
+                activeEntry,
+                surface: token.normalized,
+                contextSentence: minimizedContext
+            )
+        }
+        return StudyItem(
             kind: .word,
             russianText: token.normalized,
-            stressedText: activeEntry?.stress,
-            lemma: activeEntry?.lemma,
-            chineseMeaning: activeEntry?.gloss ?? "",
-            contextSentence: contextSentence
+            stressedText: nil,
+            lemma: nil,
+            chineseMeaning: "",
+            contextSentence: minimizedContext
         )
     }
 
@@ -245,6 +304,210 @@ public struct WordLookupSheet: View {
         } catch is CancellationError {
         } catch {
             if !Task.isCancelled { errorKey = error.messageKey }
+        }
+    }
+}
+
+struct QuickLookupScreen: View {
+    let api: APIClient
+    let studyRepository: StudyRepository
+    let ru: Bool
+
+    @AppStorage("quickLookupAuthorized") private var quickLookupAuthorized = false
+    @State private var wordInput = ""
+    @State private var contextInput = ""
+    @State private var entries: [Lexeme]?
+    @State private var errorKey: LocalizedStringKey?
+    @State private var request: Task<Void, Never>?
+    @State private var activeRequestID: UUID?
+    @State private var favoritedIDs: Set<String> = []
+    @State private var lookupSession: DictionaryLookupSession?
+    @StateObject private var speech = SpeechPlayer()
+
+    var body: some View {
+        List {
+            Section {
+                TextField(
+                    ru ? "Введите русское слово или форму" : "输入要查的俄语单词或变格变位词形",
+                    text: $wordInput
+                )
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("lookup.wordInput")
+
+                TextField(
+                    ru ? "Необязательно: предложение для контекста" : "可选：粘贴或输入所在句子（仅发送单句语境）",
+                    text: $contextInput,
+                    axis: .vertical
+                )
+                .lineLimit(1...3)
+                .accessibilityIdentifier("lookup.contextInput")
+
+                Text(
+                    ru
+                    ? "Буфер обмена не отслеживается. Отправляются только выбранное слово и одна фраза контекста."
+                    : "不会监听剪贴板；仅在你点击查询时发送所选单词和最小化后的单句语境。"
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle(
+                    ru ? "Разрешить быстрый поиск без повторного запроса" : "允许快捷查词（可随时撤回）",
+                    isOn: $quickLookupAuthorized
+                )
+                .accessibilityIdentifier("lookup.consentToggle")
+
+                if request != nil {
+                    HStack {
+                        ProgressView("service.loading")
+                        Spacer()
+                        Button(ru ? "Отмена" : "取消") {
+                            cancelRequest()
+                        }
+                    }
+                } else {
+                    Button(ru ? "Найти сейчас" : "查询释义") {
+                        performLookup()
+                    }
+                    .disabled(!api.isConfigured || !quickLookupAuthorized || trimmedWord.isEmpty)
+                    .accessibilityIdentifier("lookup.searchButton")
+                }
+
+                if !quickLookupAuthorized {
+                    Text(
+                        ru
+                        ? "Включите разрешение выше, чтобы отправлять запрос в онлайн-словарь."
+                        : "首次使用请先开启上方授权开关；关闭后不会发送任何查词请求。"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+            }
+
+            if !api.isConfigured {
+                Section {
+                    Label("service.unconfigured", systemImage: "network.slash")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if let errorKey {
+                Section {
+                    Text(errorKey).foregroundStyle(.secondary)
+                }
+            }
+
+            if let entries {
+                if entries.isEmpty {
+                    Section {
+                        Text("dictionary.empty").foregroundStyle(.secondary)
+                    }
+                } else {
+                    ForEach(entries) { entry in
+                        let candidate = StudyItem.fromLexeme(
+                            entry,
+                            surface: trimmedWord,
+                            contextSentence: DictionaryService.minimizeContext(contextInput, around: trimmedWord)
+                        )
+                        Section {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(entry.stress ?? entry.lemma).font(.headline)
+                                    Text(entry.gloss).font(.subheadline)
+                                }
+                                Spacer()
+                                Button {
+                                    if studyRepository.toggleFavorite(candidate) {
+                                        favoritedIDs.insert(candidate.id)
+                                    } else {
+                                        favoritedIDs.remove(candidate.id)
+                                    }
+                                } label: {
+                                    Image(systemName: favoritedIDs.contains(candidate.id) ? "bookmark.fill" : "bookmark")
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("study.favorite")
+
+                                Button {
+                                    if !speech.play(entry.lemma) { errorKey = "speech.unavailable" }
+                                } label: {
+                                    Image(systemName: "speaker.wave.2")
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("speech.play")
+                            }
+
+                            if let source = entry.source {
+                                HStack(spacing: 14) {
+                                    if let rev = source.revisionLink {
+                                        Link("dictionary.source", destination: rev).font(.footnote)
+                                    }
+                                    if let lic = source.licenseLink {
+                                        Link("dictionary.license", destination: lic).font(.footnote)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle(ru ? "Быстрый поиск" : "快捷查词")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if lookupSession == nil {
+                lookupSession = DictionaryLookupSession(api: api)
+            }
+            favoritedIDs = Set(studyRepository.allItems().map(\.id))
+        }
+        .onDisappear {
+            cancelRequest()
+            speech.stop()
+        }
+    }
+
+    private var trimmedWord: String {
+        wordInput.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func cancelRequest() {
+        activeRequestID = nil
+        request?.cancel()
+        request = nil
+    }
+
+    private func performLookup() {
+        guard api.isConfigured, quickLookupAuthorized, !trimmedWord.isEmpty else { return }
+        cancelRequest()
+        errorKey = nil
+        entries = nil
+        let session = lookupSession ?? DictionaryLookupSession(api: api)
+        lookupSession = session
+        let word = trimmedWord
+        let ctx = DictionaryService.minimizeContext(contextInput, around: word)
+        let requestID = UUID()
+        activeRequestID = requestID
+
+        request = Task {
+            defer {
+                if activeRequestID == requestID {
+                    activeRequestID = nil
+                    request = nil
+                }
+            }
+            do {
+                let result = try await session.lookup(word, context: ctx)
+                guard activeRequestID == requestID, !Task.isCancelled else { return }
+                entries = result
+                favoritedIDs = Set(studyRepository.allItems().map(\.id))
+            } catch is CancellationError {
+                return
+            } catch {
+                guard activeRequestID == requestID, !Task.isCancelled else { return }
+                self.errorKey = error.messageKey
+            }
         }
     }
 }
