@@ -6,6 +6,13 @@ public struct LocalBackupSummary: Codable, Equatable, Sendable {
     public let checkInDaysCount: Int
     public let generatedAtISO: String
 
+    public init(deviceOnly: Bool, savedItemsCount: Int, checkInDaysCount: Int, generatedAtISO: String) {
+        self.deviceOnly = deviceOnly
+        self.savedItemsCount = savedItemsCount
+        self.checkInDaysCount = checkInDaysCount
+        self.generatedAtISO = generatedAtISO
+    }
+
     public static func make(items: [StudyItem], checkInDates: [String], now: Date = Date()) -> LocalBackupSummary {
         LocalBackupSummary(
             deviceOnly: true,
@@ -39,6 +46,13 @@ public struct LocalTeamGoal: Codable, Equatable, Identifiable, Sendable {
     public let name: String
     public let targetWords: Int
     public let noteZh: String
+
+    public init(id: String, name: String, targetWords: Int, noteZh: String) {
+        self.id = id
+        self.name = name
+        self.targetWords = targetWords
+        self.noteZh = noteZh
+    }
 }
 
 public enum LocalCommunityEngine {
