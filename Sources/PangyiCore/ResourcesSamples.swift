@@ -32,13 +32,14 @@ public struct FilmSampleWord: Codable, Equatable, Identifiable, Sendable {
     public let tagZh: String
 
     public func makeFavoriteStudyItem() -> StudyItem {
-        let bare = RussianTextProcessor.stripStressMarks(wordRu)
+        let bare = RussianTextProcessor.stripAcuteAccents(from: wordRu)
         return StudyItem(
             id: "word:resource:\(id)",
             kind: .word,
-            sourceText: bare,
-            targetText: meaningZh,
-            detailText: "\(wordRu) — \(sampleLineRu)（\(sampleLineZh)）"
+            russianText: bare,
+            stressedText: wordRu,
+            chineseMeaning: meaningZh,
+            contextSentence: "\(sampleLineRu)（\(sampleLineZh)）"
         )
     }
 }

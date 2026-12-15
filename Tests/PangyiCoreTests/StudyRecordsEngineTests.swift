@@ -4,9 +4,9 @@ import XCTest
 final class StudyRecordsEngineTests: XCTestCase {
     func testStatisticsAndRewardsComputeFromLocalRecords() {
         let items = [
-            StudyItem(id: "w1", kind: .word, sourceText: "дом", targetText: "房子", reviewCount: 3),
-            StudyItem(id: "w2", kind: .word, sourceText: "книга", targetText: "书", reviewCount: 1),
-            StudyItem(id: "s1", kind: .sentence, sourceText: "Привет!", targetText: "你好！", reviewCount: 0)
+            StudyItem(id: "w1", kind: .word, russianText: "дом", chineseMeaning: "房子", reviewState: ReviewState(dueAt: Date(), streak: 3)),
+            StudyItem(id: "w2", kind: .word, russianText: "книга", chineseMeaning: "书", reviewState: ReviewState(dueAt: Date(), streak: 1)),
+            StudyItem(id: "s1", kind: .sentence, russianText: "Привет!", chineseMeaning: "你好！", reviewState: ReviewState(dueAt: Date(), streak: 0))
         ]
         let cal = Calendar(identifier: .gregorian)
         let today = cal.date(from: DateComponents(year: 2026, month: 12, day: 15))!

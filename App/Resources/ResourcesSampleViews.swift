@@ -75,7 +75,7 @@ struct ResourceLibraryView: View {
                                     }
                                     .buttonStyle(.borderless)
                                     Spacer()
-                                    let item = StudyItem(id: "sentence:lib:\(para.id)", kind: .sentence, sourceText: para.ru, targetText: para.zh)
+                                    let item = StudyItem(id: "sentence:lib:\(para.id)", kind: .sentence, russianText: para.ru, chineseMeaning: para.zh)
                                     let saved = store.contains(id: item.id)
                                     Button {
                                         _ = store.toggleFavorite(item)
@@ -151,7 +151,7 @@ struct ResourceVideosView: View {
                                     }
                                     .buttonStyle(.borderless)
                                     Spacer()
-                                    let item = StudyItem(id: "sentence:vid:\(line.id)", kind: .sentence, sourceText: line.ru, targetText: line.zh)
+                                    let item = StudyItem(id: "sentence:vid:\(line.id)", kind: .sentence, russianText: line.ru, chineseMeaning: line.zh)
                                     let saved = store.contains(id: item.id)
                                     Button {
                                         _ = store.toggleFavorite(item)
@@ -306,7 +306,7 @@ struct ResourcePodcastsView: View {
                                     }
                                     .buttonStyle(.borderless)
                                     Spacer()
-                                    let item = StudyItem(id: "sentence:pod:\(line.id)", kind: .sentence, sourceText: line.ru, targetText: line.zh)
+                                    let item = StudyItem(id: "sentence:pod:\(line.id)", kind: .sentence, russianText: line.ru, chineseMeaning: line.zh)
                                     let saved = store.contains(id: item.id)
                                     Button {
                                         _ = store.toggleFavorite(item)
