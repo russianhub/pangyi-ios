@@ -12,10 +12,10 @@ private extension Locale {
 
 private extension LearningFeature {
     static let directTabs: Set<String> = ["translate", "dictionary", "review"]
-    static let exercises: Set<String> = ["alphabet", "stress", "grammar", "spelling"]
+    static let exercises: Set<String> = ["alphabet", "stress", "spelling"]
     var available: Bool {
         Self.directTabs.contains(id) || Self.exercises.contains(id)
-            || ["readingSample", "listenSample", "favorites", "wordbooks"].contains(id)
+            || ["readingSample", "listenSample", "favorites", "wordbooks", "grammar", "knowledge"].contains(id)
     }
 }
 
@@ -25,6 +25,7 @@ struct LearningStack<Content: View>: View {
     let api: APIClient
     let store: StudyRepository
     let wordBooks: WordBooksSession
+    let grammar: GrammarSession
     @ViewBuilder let content: () -> Content
     @Environment(\.locale) private var locale
 
@@ -55,6 +56,10 @@ struct LearningStack<Content: View>: View {
                     case .feature(let id):
                         if id == "translate" {
                             TranslationScreen(api: api, studyRepository: store)
+                        } else if id == "grammar" || id == "knowledge" {
+                            GrammarCourseView(api: api, ru: locale.usesRussian, session: grammar, searchFirst: id == "knowledge")
+                        } else if id == "grammarDemo" {
+                            LearningPractice(id: "grammar", ru: locale.usesRussian)
                         } else if id == "wordbooks" {
                             WordBookCourse(api: api, ru: locale.usesRussian, store: store, session: wordBooks)
                         } else if id == "alphabet" {

@@ -1,5 +1,6 @@
 import { normalizeRussian, foldYo, rankCandidatesWithContext } from "./disambiguator.mjs";
 
+import grammar from "../data/grammar.json" with { type: "json" };
 import wordbooks from "../data/wordbooks.json" with { type: "json" };
 import alphabet from "../data/russian-alphabet.json" with { type: "json" };
 
@@ -143,6 +144,10 @@ export async function handleRequest(request, env = {}) {
 
   if (!payload || typeof payload !== "object") {
     return jsonResponse(400, { error: "invalid_payload" });
+  }
+
+  if (url.pathname === "/v1/grammar") {
+    return jsonResponse(200, grammar);
   }
 
   if (url.pathname === "/v1/wordbooks") {

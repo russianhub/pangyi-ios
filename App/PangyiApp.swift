@@ -16,6 +16,7 @@ struct PangyiApp: App {
                                  session: URLSession(configuration: config))
             }
             if ProcessInfo.processInfo.environment["PANGYI_TEST_ALPHABET"] == "1" ||
+                ProcessInfo.processInfo.environment["PANGYI_TEST_GRAMMAR"] == "1" ||
                 ProcessInfo.processInfo.environment["PANGYI_TEST_WORDBOOKS"] == "1" {
                 let config = URLSessionConfiguration.ephemeral
                 config.protocolClasses = [CourseFixture.self]
@@ -56,6 +57,7 @@ struct PangyiApp: App {
         return .standard
     }()
 
+    @StateObject private var grammar = GrammarSession()
     @StateObject private var wordBooks = WordBooksSession()
     @State private var tab = "translate"
     @State private var routes: [String: [LearningRoute]] = [:]
@@ -68,7 +70,7 @@ struct PangyiApp: App {
         return LearningStack(path: path, openTab: { destination in
             routes[destination] = []
             tab = destination
-        }, api: api, store: studyRepository, wordBooks: wordBooks, content: content)
+        }, api: api, store: studyRepository, wordBooks: wordBooks, grammar: grammar, content: content)
     }
 
     var body: some Scene {
@@ -172,7 +174,7 @@ private final class CourseFixture: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
-        guard let url = request.url, ["/v1/alphabet", "/v1/wordbooks"].contains(url.path), request.httpMethod == "POST",
+        guard let url = request.url, ["/v1/alphabet", "/v1/wordbooks", "/v1/grammar"].contains(url.path), request.httpMethod == "POST",
               let file = Bundle.main.url(forResource: url.lastPathComponent, withExtension: "json"),
               let data = try? Data(contentsOf: file),
               let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)

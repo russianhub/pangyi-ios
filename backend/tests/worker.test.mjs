@@ -241,3 +241,19 @@ test("wordbooks exposes three A1 courses without DB or inference", async () => {
   assert.ok(books.every(b => b.level === "A1" && b.words.length === 20));
   assert.equal(new Set(books.flatMap(b => b.words.map(w => w.id))).size, 60);
 });
+
+test("grammar serves twelve bilingual lessons without DB or inference", async () => {
+  const response = await handleRequest(postJSON("/v1/grammar", {}), {});
+  assert.equal(response.status, 200);
+  const {version, language, lessons} = await response.json();
+  assert.equal(version, 1);
+  assert.equal(language, "ru");
+  assert.equal(lessons[0].id, "noun-gender");
+  assert.equal(lessons.length, 12);
+  assert.equal(new Set(lessons.map(l => l.id)).size, 12);
+  assert.ok(lessons.every(l => l.examples.length === 3 && l.questions.length === 4));
+  const questions = lessons.flatMap(l => l.questions);
+  assert.equal(new Set(questions.map(q => q.id)).size, 48);
+  assert.ok(questions.every(q => q.options.length === 3 && new Set(q.options).size === 3 &&
+    Number.isInteger(q.answerIndex) && q.options[q.answerIndex] && q.whyRu && q.whyZh));
+});

@@ -2,6 +2,32 @@ import XCTest
 
 final class PangyiUITests: XCTestCase {
     @MainActor
+    func testGrammarLessonAndFeedback() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_TEST_GRAMMAR"] = "1"
+        app.launch()
+        let entry = app.buttons["quick.grammar"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 12))
+        entry.tap()
+        let start = app.buttons["grammar.start"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Grammar"
+        shot.lifetime = .keepAlways
+        add(shot)
+        start.tap()
+        let option = app.buttons["grammar.option.0"].firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 8))
+        for _ in 0..<3 {
+            if option.isHittable { break }
+            app.swipeUp()
+        }
+        option.tap()
+        XCTAssertTrue(app.buttons["grammar.next"].firstMatch.waitForExistence(timeout: 6))
+    }
+
+    @MainActor
     func testWordBookFlashcardsResume() {
         let app = XCUIApplication()
         app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"

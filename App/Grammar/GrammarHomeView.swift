@@ -1,0 +1,499 @@
+import SwiftUI
+import PangyiCore
+
+@MainActor
+final class GrammarSession: ObservableObject {
+    @Published var state = GrammarCourseProgressState()
+
+    init() {}
+
+    func progress(for lessonID: String) -> GrammarLessonProgress {
+        state.progress(for: lessonID)
+    }
+
+    func attempt(for lesson: GrammarLesson) -> GrammarLessonAttempt {
+        state.attempt(for: lesson)
+    }
+
+    @discardableResult
+    func ensureAttempt(for lesson: GrammarLesson) -> GrammarLessonAttempt {
+        state.ensureAttempt(for: lesson)
+    }
+
+    @discardableResult
+    func submitAnswer(for lesson: GrammarLesson, optionIndex: Int) -> GrammarAnswerOutcome? {
+        state.submitAnswer(for: lesson, optionIndex: optionIndex)
+    }
+
+    func advance(for lesson: GrammarLesson) {
+        state.advance(for: lesson)
+    }
+
+    @discardableResult
+    func startRetryWrong(for lesson: GrammarLesson) -> GrammarLessonAttempt {
+        state.startRetryWrong(for: lesson)
+    }
+
+    @discardableResult
+    func startFreshAttempt(for lesson: GrammarLesson) -> GrammarLessonAttempt {
+        state.startFreshAttempt(for: lesson)
+    }
+
+    func completedLessonCount(in course: GrammarCourse) -> Int {
+        state.completedLessonCount(in: course)
+    }
+
+    func completionFraction(in course: GrammarCourse) -> Double {
+        state.completionFraction(in: course)
+    }
+
+    func groupCompletedCount(for group: GrammarLessonGroup, in course: GrammarCourse) -> (completed: Int, total: Int) {
+        state.groupCompletedCount(for: group, in: course)
+    }
+
+    func continueLearningLesson(in course: GrammarCourse) -> GrammarLesson? {
+        state.continueLearningLesson(in: course)
+    }
+}
+
+extension GrammarLessonGroup {
+    var accentColor: Color {
+        switch self {
+        case .basics:
+            return Color(red: 0.94, green: 0.50, blue: 0.24)
+        case .cases:
+            return Color(red: 0.15, green: 0.48, blue: 0.90)
+        case .verbs:
+            return Color("PangyiAccent")
+        }
+    }
+
+    var iconName: String {
+        switch self {
+        case .basics:
+            return "textformat.abc"
+        case .cases:
+            return "square.grid.3x2.fill"
+        case .verbs:
+            return "bolt.circle.fill"
+        }
+    }
+}
+
+struct GrammarHomeView: View {
+    let ru: Bool
+    let course: GrammarCourse
+    @ObservedObject var session: GrammarSession
+    let searchFirst: Bool
+
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var searchQuery = ""
+    @State private var isSearchExpanded: Bool
+    @State private var selectedLesson: GrammarLesson?
+    @FocusState private var isSearchFocused: Bool
+
+    private let warmButtonColor = Color(red: 0.80, green: 0.27, blue: 0.13)
+
+    init(
+        ru: Bool,
+        course: GrammarCourse,
+        session: GrammarSession,
+        searchFirst: Bool = false
+    ) {
+        self.ru = ru
+        self.course = course
+        self.session = session
+        self.searchFirst = searchFirst
+        self._isSearchExpanded = State(initialValue: searchFirst)
+    }
+
+    private var groupedSections: [GrammarGroupedSection] {
+        course.groupedLessons(matching: searchQuery)
+    }
+
+    private var continueLesson: GrammarLesson? {
+        session.continueLearningLesson(in: course)
+    }
+
+    private var completedCount: Int {
+        session.completedLessonCount(in: course)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                if searchFirst || isSearchExpanded {
+                    searchBar
+                }
+
+                if searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    continueLearningBanner
+                }
+
+                if groupedSections.isEmpty {
+                    emptySearchCard
+                } else {
+                    ForEach(groupedSections) { section in
+                        chapterSection(section)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 32)
+        }
+        .background(pageBackground.ignoresSafeArea())
+        .navigationTitle(ru ? "Грамматика" : "俄语语法")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    withAnimation(.snappy(duration: 0.22)) {
+                        isSearchExpanded.toggle()
+                        if isSearchExpanded {
+                            isSearchFocused = true
+                        } else {
+                            searchQuery = ""
+                            isSearchFocused = false
+                        }
+                    }
+                } label: {
+                    Image(systemName: isSearchExpanded ? "xmark.circle.fill" : "magnifyingglass")
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+                .accessibilityLabel(ru ? "Поиск по грамматике" : "搜索语法")
+            }
+        }
+        .navigationDestination(item: $selectedLesson) { lesson in
+            GrammarLessonView(
+                ru: ru,
+                course: course,
+                lesson: lesson,
+                session: session
+            ) { nextLesson in
+                selectedLesson = nextLesson
+            }
+            .id(lesson.id)
+        }
+        .onAppear {
+            if searchFirst {
+                isSearchExpanded = true
+                isSearchFocused = true
+            }
+        }
+    }
+
+    private var pageBackground: some View {
+        ZStack(alignment: .top) {
+            Color(.systemGroupedBackground)
+
+            LinearGradient(
+                colors: colorScheme == .dark
+                    ? [Color(red: 0.08, green: 0.24, blue: 0.42).opacity(0.60), Color.clear]
+                    : [Color(red: 0.11, green: 0.47, blue: 0.90).opacity(0.24), Color("PangyiAccent").opacity(0.14), Color.clear],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .frame(height: 240)
+        }
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+
+            TextField(
+                ru ? "Поиск темы, правила или примера..." : "搜索语法主题、规则或例句（支持无重音）…",
+                text: $searchQuery
+            )
+            .focused($isSearchFocused)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled(true)
+
+            if !searchQuery.isEmpty {
+                Button {
+                    searchQuery = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(ru ? "Очистить поиск" : "清空搜索")
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(Capsule())
+        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.18 : 0.05), radius: 8, y: 2)
+    }
+
+    private var continueLearningBanner: some View {
+        let total = course.lessons.count
+        let fraction = session.completionFraction(in: course)
+        let percentage = Int((fraction * 100).rounded())
+
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(ru ? "Курс для начинающих · \(total) уроков" : "入门语法短课 · 共 \(total) 节")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(warmButtonColor)
+
+                    if let target = continueLesson {
+                        Text(target.localizedTitle(ru: ru))
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text(ru ? "Грамматика русского языка" : "俄语核心语法")
+                            .font(.title3.weight(.bold))
+                    }
+
+                    Text(
+                        ru
+                            ? "Завершено \(completedCount) из \(total) уроков (\(percentage)%)"
+                            : "已完成 \(completedCount) / \(total) 课（\(percentage)%）"
+                    )
+                    .font(.subheadline.weight(.medium).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 6)
+
+                ZStack {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(warmButtonColor.opacity(colorScheme == .dark ? 0.28 : 0.14))
+                        .frame(width: 52, height: 52)
+                    Image(systemName: "book.pages.fill")
+                        .font(.title2)
+                        .foregroundStyle(warmButtonColor)
+                }
+                .accessibilityHidden(true)
+            }
+
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.10))
+                    Capsule()
+                        .fill(warmButtonColor)
+                        .frame(width: max(proxy.size.width * fraction, completedCount > 0 ? 10 : 0))
+                        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: completedCount)
+                }
+            }
+            .frame(height: 8)
+
+            HStack(spacing: 10) {
+                Button {
+                    if let target = continueLesson {
+                        selectedLesson = target
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "play.fill")
+                        Text(
+                            completedCount == 0
+                                ? (ru ? "Начать первый урок" : "开始学习")
+                                : (ru ? "Продолжить обучение" : "继续学习")
+                        )
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    }
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 11)
+                    .background(warmButtonColor)
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(continueLesson == nil)
+                .accessibilityIdentifier("grammar.start")
+
+                Spacer()
+
+                if !isSearchExpanded {
+                    Button {
+                        withAnimation(.snappy(duration: 0.22)) {
+                            isSearchExpanded = true
+                            isSearchFocused = true
+                        }
+                    } label: {
+                        Label(ru ? "Поиск" : "搜语法", systemImage: "magnifyingglass")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(Color("PangyiAccent"))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 9)
+                            .background(Color(.secondarySystemGroupedBackground))
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Label(
+                ru ? "Прогресс сохраняется в текущей сессии" : "学习进度仅在当前会话内保留",
+                systemImage: "clock.arrow.circlepath"
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .padding(18)
+        .background(
+            LinearGradient(
+                colors: colorScheme == .dark
+                    ? [Color(red: 0.24, green: 0.18, blue: 0.13), Color(red: 0.18, green: 0.15, blue: 0.13)]
+                    : [Color(red: 1.00, green: 0.96, blue: 0.86), Color(red: 1.00, green: 0.89, blue: 0.72)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(warmButtonColor.opacity(colorScheme == .dark ? 0.30 : 0.16), lineWidth: 1)
+        )
+        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.22 : 0.06), radius: 12, y: 5)
+    }
+
+    private func chapterSection(_ section: GrammarGroupedSection) -> some View {
+        let stats = session.groupCompletedCount(for: section.group, in: course)
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 8) {
+                Image(systemName: section.group.iconName)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(section.group.accentColor)
+                    .frame(width: 28, height: 28)
+                    .background(section.group.accentColor.opacity(colorScheme == .dark ? 0.24 : 0.12))
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(section.group.title(ru: ru))
+                        .font(.headline)
+                    Text(section.group.subtitle(ru: ru))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                Text("\(stats.completed)/\(stats.total)")
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .foregroundStyle(section.group.accentColor)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(section.group.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.12))
+                    .clipShape(Capsule())
+            }
+
+            VStack(spacing: 10) {
+                ForEach(section.lessons) { lesson in
+                    lessonRowCard(lesson: lesson)
+                }
+            }
+        }
+    }
+
+    private func lessonRowCard(lesson: GrammarLesson) -> some View {
+        let lessonProgress = session.progress(for: lesson.id)
+        let isCompleted = lessonProgress.isCompleted(in: lesson)
+        let answered = lessonProgress.answeredCount(in: lesson)
+        let total = lesson.questions.count
+        let lessonNumber = (course.lessons.firstIndex(where: { $0.id == lesson.id }) ?? 0) + 1
+
+        return Button {
+            selectedLesson = lesson
+        } label: {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(
+                            isCompleted
+                                ? Color.green.opacity(colorScheme == .dark ? 0.25 : 0.14)
+                                : lesson.group.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.12)
+                        )
+                        .frame(width: 44, height: 44)
+
+                    if isCompleted {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(.green)
+                    } else {
+                        Text("\(lessonNumber)")
+                            .font(.headline.weight(.bold).monospacedDigit())
+                            .foregroundStyle(lesson.group.accentColor)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(lesson.localizedTitle(ru: ru))
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.primary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Text(ru ? lesson.titleZh : lesson.titleRu)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+
+                    HStack(spacing: 8) {
+                        Text(
+                            isCompleted
+                                ? (ru ? "Завершено · \(lessonProgress.accuracyPercentage(in: lesson))%" : "已完成 · 正确率 \(lessonProgress.accuracyPercentage(in: lesson))%")
+                                : (ru ? "Вопросы: \(answered)/\(total)" : "练习 \(answered)/\(total) 题")
+                        )
+                        .font(.caption2.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(isCompleted ? .green : .secondary)
+
+                        if !isCompleted && answered > 0 {
+                            Text(ru ? "В процессе" : "学习中")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(Color("PangyiAccent"))
+                        }
+                    }
+                }
+
+                Spacer(minLength: 6)
+
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(14)
+            .background(Color(.secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.16 : 0.04), radius: 6, y: 2)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("grammar.lesson.\(lesson.id)")
+    }
+
+    private var emptySearchCard: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "doc.text.magnifyingglass")
+                .font(.largeTitle)
+                .foregroundStyle(.secondary)
+            Text(ru ? "Ничего не найдено" : "未找到匹配的语法内容")
+                .font(.headline)
+            Text(ru ? "Попробуйте другой запрос без ударений." : "可尝试搜索格名、词性或例句中的俄语原词。")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            if !searchQuery.isEmpty {
+                Button(ru ? "Сбросить поиск" : "清空搜索") {
+                    searchQuery = ""
+                }
+                .font(.subheadline.weight(.semibold))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 32)
+        .padding(.horizontal, 20)
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}

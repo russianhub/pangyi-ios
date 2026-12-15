@@ -98,6 +98,15 @@ public struct APIClient: Sendable {
         return result
     }
 
+    public func grammar() async throws -> GrammarCourse {
+        let data = try await postData("grammar", payload: [String: String]())
+        guard let course = try? GrammarCourse.decode(from: data),
+              course.version == 1, course.language == "ru" else {
+            throw ServiceError.invalidResponse
+        }
+        return course
+    }
+
     public func wordBooks() async throws -> [WordBook] {
         let data = try await postData("wordbooks", payload: [String: String]())
         guard let dataset = try? WordBookDataset.decode(from: data),
