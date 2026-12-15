@@ -26,7 +26,8 @@
 3. `DictionaryService.minimizeContext` 必须保留句子结尾的标点。`Мы стали друзьями.` 发到查词接口时不能丢掉最后的句号。实现在 `Sources/PangyiCore/Dictionary.swift` 的 `sentenceSpans`。
 4. 新的 Swift 界面文件必须写进 `Pangyi.xcodeproj/project.pbxproj`，沿用现有的单行 `PBXFileReference` 和 `PBXBuildFile`。漏注册会在 Xcode 里当成文件不存在。
 5. 模拟器课文由 `.github/workflows/ios.yml` 在测试前写入 App 包。新的 `POST /v1/...` 课文如果要被 UI 测试读到，就要在这个步骤里写成对应的 `名称.json`，并让 `App/PangyiApp.swift` 的 `CourseFixture` 能按路径读到。
-6. 收藏项用现有 `StudyItem`：`russianText`、`chineseMeaning`、`reviewState.streak`。不要写 `sourceText`、`targetText`、`reviewCount`。去重音调用 `RussianTextProcessor.stripAcuteAccents(from:)`。`main` 上 `fe4bf02` 的模拟器编译已因这三处失败，运行号 49574580279。
+6. 收藏项用现有 `StudyItem`：`russianText`、`chineseMeaning`、`reviewState.streak`。不要写 `sourceText`、`targetText`、`reviewCount`。去重音调用 `RussianTextProcessor.stripAcuteAccents(from:)`。翻译方向用 `Language`，调用 `translate(_:from:)`，结果取 `.translation`。没有 `TranslationDirection`。
+7. 给 App 用的结构体必须写 `public init`。只标 `public` 的存储属性，成员构造方法仍是 internal。`StudyStatisticsSummary`、`WidgetSnapshot`、`LocalBackupSummary`、`LocalTeamGoal` 已补过。
 
 ## 你要独立做完的事
 

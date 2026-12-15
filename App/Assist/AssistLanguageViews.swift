@@ -41,14 +41,14 @@ struct AITranslateAssistView: View {
     let api: APIClient
 
     @State private var inputText = "Я каждый день изучаю русский язык в библиотеке."
-    @State private var direction: TranslationDirection = .ruToZh
+    @State private var direction: Language = .russian
     @State private var confirmedText = ""
     @State private var translatedResult = ""
     @State private var isTranslating = false
     @State private var errorText: String?
 
     private var hints: [SyntaxTokenAnalysis] {
-        direction == .ruToZh ? RussianSyntaxAnalyzer.analyze(inputText) : []
+        direction == .russian ? RussianSyntaxAnalyzer.analyze(inputText) : []
     }
 
     var body: some View {
@@ -61,8 +61,8 @@ struct AITranslateAssistView: View {
                 )
 
                 Picker(ru ? "Направление" : "翻译方向", selection: $direction) {
-                    Text(ru ? "Рус → Кит" : "俄 → 中").tag(TranslationDirection.ruToZh)
-                    Text(ru ? "Кит → Рус" : "中 → 俄").tag(TranslationDirection.zhToRu)
+                    Text(ru ? "Рус → Кит" : "俄 → 中").tag(Language.russian)
+                    Text(ru ? "Кит → Рус" : "中 → 俄").tag(Language.chinese)
                 }
                 .pickerStyle(.segmented)
 
@@ -137,7 +137,7 @@ struct AITranslateAssistView: View {
         defer { isTranslating = false }
         do {
             let service = TranslationService(api: api)
-            translatedResult = try await service.translate(confirmedText, direction: direction)
+            translatedResult = try await service.translate(confirmedText, from: direction).translation
         } catch {
             errorText = ru ? "Ошибка перевода. Повторная отправка не выполняется автоматически." : "翻译失败，未自动重发，请稍后手动重试。"
         }
@@ -207,7 +207,7 @@ struct SyntaxAnalysisView: View {
         defer { isTranslating = false }
         do {
             let service = TranslationService(api: api)
-            translation = try await service.translate(clean, direction: .ruToZh)
+            translation = try await service.translate(clean, from: .russian).translation
         } catch {
             errorText = ru ? "Не удалось перевести." : "翻译失败，未自动重发。"
         }
@@ -285,7 +285,7 @@ struct WritingCorrectionView: View {
         defer { isTranslating = false }
         do {
             let service = TranslationService(api: api)
-            translation = try await service.translate(clean, direction: .ruToZh)
+            translation = try await service.translate(clean, from: .russian).translation
         } catch {
             errorText = ru ? "Не удалось перевести." : "翻译失败，未自动重发。"
         }

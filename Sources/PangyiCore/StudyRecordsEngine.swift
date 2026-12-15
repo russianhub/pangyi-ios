@@ -9,6 +9,26 @@ public struct StudyStatisticsSummary: Equatable, Sendable {
     public let totalReviews: Int
     public let checkInDays: Int
     public let currentStreak: Int
+
+    public init(
+        totalSaved: Int,
+        wordCount: Int,
+        sentenceCount: Int,
+        dueCount: Int,
+        masteredCount: Int,
+        totalReviews: Int,
+        checkInDays: Int,
+        currentStreak: Int
+    ) {
+        self.totalSaved = totalSaved
+        self.wordCount = wordCount
+        self.sentenceCount = sentenceCount
+        self.dueCount = dueCount
+        self.masteredCount = masteredCount
+        self.totalReviews = totalReviews
+        self.checkInDays = checkInDays
+        self.currentStreak = currentStreak
+    }
 }
 
 public struct StudyRewardTask: Equatable, Identifiable, Sendable {
@@ -26,6 +46,14 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public let streakDays: Int
     public let checkedInToday: Bool
     public let updatedAtISO: String
+
+    public init(savedCount: Int, dueCount: Int, streakDays: Int, checkedInToday: Bool, updatedAtISO: String) {
+        self.savedCount = savedCount
+        self.dueCount = dueCount
+        self.streakDays = streakDays
+        self.checkedInToday = checkedInToday
+        self.updatedAtISO = updatedAtISO
+    }
 
     public func encodedJSON() -> String {
         let encoder = JSONEncoder()
