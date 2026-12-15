@@ -1,0 +1,1918 @@
+{
+  "version": 1,
+  "language": "ru",
+  "paradigms": [
+    {
+      "id": "kniga",
+      "lemma": "книга",
+      "stressedLemma": "кни́га",
+      "meaningZh": "书",
+      "meaningRu": "печатное издание для чтения",
+      "kind": "noun",
+      "animacyZh": "无生命（阴性）",
+      "animacyRu": "неодушевлённое (ж.р.)",
+      "aspectZh": null,
+      "aspectRu": null,
+      "compoundFutureNoteZh": null,
+      "compoundFutureNoteRu": null,
+      "stressPatternZh": "固定词干重音：单复数六格重音始终落在第一个音节 кни́- 上。",
+      "stressPatternRu": "Неподвижное ударение на основе во всех падежах единственного и множественного числа.",
+      "usageNoteZh": "词干以 г 结尾，受七字母拼写规则限制，单数属格与复数主/宾格写 -и（кни́ги）而不写 -ы；复数属格为零词尾 книг。",
+      "usageNoteRu": "После «г» пишется «и» (кни́ги); в родительном падеже множественного числа — нулевое окончание (книг).",
+      "groups": [
+        {
+          "id": "kniga-cases",
+          "titleZh": "六格变格（单数 / 复数）",
+          "titleRu": "Склонение по падежам (ед. / мн.)",
+          "rows": [
+            {
+              "id": "kniga-c1",
+              "labelZh": "1. 第一格（主格）",
+              "labelRu": "1. Именительный",
+              "caseNumber": 1,
+              "primaryForm": "кни́га",
+              "secondaryForm": "кни́ги",
+              "stressShifted": false
+            },
+            {
+              "id": "kniga-c2",
+              "labelZh": "2. 第二格（属格）",
+              "labelRu": "2. Родительный",
+              "caseNumber": 2,
+              "primaryForm": "кни́ги",
+              "secondaryForm": "книг",
+              "stressShifted": false
+            },
+            {
+              "id": "kniga-c3",
+              "labelZh": "3. 第三格（与格）",
+              "labelRu": "3. Дательный",
+              "caseNumber": 3,
+              "primaryForm": "кни́ге",
+              "secondaryForm": "кни́гам",
+              "stressShifted": false
+            },
+            {
+              "id": "kniga-c4",
+              "labelZh": "4. 第四格（宾格）",
+              "labelRu": "4. Винительный",
+              "caseNumber": 4,
+              "primaryForm": "кни́гу",
+              "secondaryForm": "кни́ги",
+              "stressShifted": false
+            },
+            {
+              "id": "kniga-c5",
+              "labelZh": "5. 第五格（工具格）",
+              "labelRu": "5. Творительный",
+              "caseNumber": 5,
+              "primaryForm": "кни́гой",
+              "secondaryForm": "кни́гами",
+              "stressShifted": false
+            },
+            {
+              "id": "kniga-c6",
+              "labelZh": "6. 第六格（前置格）",
+              "labelRu": "6. Предложный",
+              "caseNumber": 6,
+              "primaryForm": "кни́ге",
+              "secondaryForm": "кни́гах",
+              "stressShifted": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "okno",
+      "lemma": "окно",
+      "stressedLemma": "окно́",
+      "meaningZh": "窗户",
+      "meaningRu": "проём в стене для света",
+      "kind": "noun",
+      "animacyZh": "无生命（中性）",
+      "animacyRu": "неодушевлённое (ср.р.)",
+      "aspectZh": null,
+      "aspectRu": null,
+      "compoundFutureNoteZh": null,
+      "compoundFutureNoteRu": null,
+      "stressPatternZh": "典型单复数重音对立：单数六格重音全在词尾（окно́、окна́），复数六格重音全前移至词干（о́кна、о́кон）。",
+      "stressPatternRu": "Чёткое противопоставление ударения: в единственном числе на окончании (окно́, окна́), во множественном — на основе (о́кна, о́кон).",
+      "usageNoteZh": "注意区分同形词 окна：单数第二格读 окна́（如 У окна́ стои́т стол），复数第一/第四格读 о́кна（如 Все о́кна откры́ты）。复数属格出现增元音 о：о́кон。",
+      "usageNoteRu": "Различайте омографы: «у окна́» (Р.п. ед.ч.) и «все о́кна» (И.п. мн.ч.). В Р.п. мн.ч. появляется беглая «о»: о́кон.",
+      "groups": [
+        {
+          "id": "okno-cases",
+          "titleZh": "六格变格（单数 / 复数）",
+          "titleRu": "Склонение по падежам (ед. / мн.)",
+          "rows": [
+            {
+              "id": "okno-c1",
+              "labelZh": "1. 第一格（主格）",
+              "labelRu": "1. Именительный",
+              "caseNumber": 1,
+              "primaryForm": "окно́",
+              "secondaryForm": "о́кна",
+              "stressShifted": true
+            },
+            {
+              "id": "okno-c2",
+              "labelZh": "2. 第二格（属格）",
+              "labelRu": "2. Родительный",
+              "caseNumber": 2,
+              "primaryForm": "окна́",
+              "secondaryForm": "о́кон",
+              "stressShifted": true
+            },
+            {
+              "id": "okno-c3",
+              "labelZh": "3. 第三格（与格）",
+              "labelRu": "3. Дательный",
+              "caseNumber": 3,
+              "primaryForm": "окну́",
+              "secondaryForm": "о́кнам",
+              "stressShifted": true
+            },
+            {
+              "id": "okno-c4",
+              "labelZh": "4. 第四格（宾格）",
+              "labelRu": "4. Винительный",
+              "caseNumber": 4,
+              "primaryForm": "окно́",
+              "secondaryForm": "о́кна",
+              "stressShifted": true
+            },
+            {
+              "id": "okno-c5",
+              "labelZh": "5. 第五格（工具格）",
+              "labelRu": "5. Творительный",
+              "caseNumber": 5,
+              "primaryForm": "окно́м",
+              "secondaryForm": "о́кнами",
+              "stressShifted": true
+            },
+            {
+              "id": "okno-c6",
+              "labelZh": "6. 第六格（前置格）",
+              "labelRu": "6. Предложный",
+              "caseNumber": 6,
+              "primaryForm": "окне́",
+              "secondaryForm": "о́кнах",
+              "stressShifted": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yolka",
+      "lemma": "ёлка",
+      "stressedLemma": "ёлка",
+      "meaningZh": "冷杉；新年树",
+      "meaningRu": "хвойное или новогоднее дерево",
+      "kind": "noun",
+      "animacyZh": "无生命（阴性）",
+      "animacyRu": "неодушевлённое (ж.р.)",
+      "aspectZh": null,
+      "aspectRu": null,
+      "compoundFutureNoteZh": null,
+      "compoundFutureNoteRu": null,
+      "stressPatternZh": "固定重音始终落在天然重读的 ё 上，书写时不另加尖音符。",
+      "stressPatternRu": "Ударение всегда падает на букву «ё» во всех формах единственного и множественного числа.",
+      "usageNoteZh": "词干含 ё 且以 к 结尾：单数属格和复数主/宾格写 ёлки；复数属格在 л 与 к 间插入增元音 о：ёлок。",
+      "usageNoteRu": "После «к» пишется «и» (ёлки); в родительном падеже множественного числа появляется беглая «о»: ёлок.",
+      "groups": [
+        {
+          "id": "yolka-cases",
+          "titleZh": "六格变格（单数 / 复数）",
+          "titleRu": "Склонение по падежам (ед. / мн.)",
+          "rows": [
+            {
+              "id": "yolka-c1",
+              "labelZh": "1. 第一格（主格）",
+              "labelRu": "1. Именительный",
+              "caseNumber": 1,
+              "primaryForm": "ёлка",
+              "secondaryForm": "ёлки",
+              "stressShifted": false
+            },
+            {
+              "id": "yolka-c2",
+              "labelZh": "2. 第二格（属格）",
+              "labelRu": "2. Родительный",
+              "caseNumber": 2,
+              "primaryForm": "ёлки",
+              "secondaryForm": "ёлок",
+              "stressShifted": false
+            },
+            {
+              "id": "yolka-c3",
+              "labelZh": "3. 第三格（与格）",
+              "labelRu": "3. Дательный",
+              "caseNumber": 3,
+              "primaryForm": "ёлке",
+              "secondaryForm": "ёлкам",
+              "stressShifted": false
+            },
+            {
+              "id": "yolka-c4",
+              "labelZh": "4. 第四格（宾格）",
+              "labelRu": "4. Винительный",
+              "caseNumber": 4,
+              "primaryForm": "ёлку",
+              "secondaryForm": "ёлки",
+              "stressShifted": false
+            },
+            {
+              "id": "yolka-c5",
+              "labelZh": "5. 第五格（工具格）",
+              "labelRu": "5. Творительный",
+              "caseNumber": 5,
+              "primaryForm": "ёлкой",
+              "secondaryForm": "ёлками",
+              "stressShifted": false
+            },
+            {
+              "id": "yolka-c6",
+              "labelZh": "6. 第六格（前置格）",
+              "labelRu": "6. Предложный",
+              "caseNumber": 6,
+              "primaryForm": "ёлке",
+              "secondaryForm": "ёлках",
+              "stressShifted": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "student",
+      "lemma": "студент",
+      "stressedLemma": "студе́нт",
+      "meaningZh": "大学生",
+      "meaningRu": "учащийся университета",
+      "kind": "noun",
+      "animacyZh": "有生命（阳性）",
+      "animacyRu": "одушевлённое (м.р.)",
+      "aspectZh": null,
+      "aspectRu": null,
+      "compoundFutureNoteZh": null,
+      "compoundFutureNoteRu": null,
+      "stressPatternZh": "固定词干重音：单复数所有格重音均固定在 -е́- 上。",
+      "stressPatternRu": "Неподвижное ударение на слоге «-де́нт-» во всех формах.",
+      "usageNoteZh": "因属于有生命阳性名词，其第四格（宾格）单复数均与第二格（属格）同形：单数 студе́нта，复数 студе́нтов。",
+      "usageNoteRu": "Как одушевлённое существительное мужского рода, в винительном падеже совпадает с родительным: студе́нта / студе́нтов.",
+      "groups": [
+        {
+          "id": "student-cases",
+          "titleZh": "六格变格（单数 / 复数）",
+          "titleRu": "Склонение по падежам (ед. / мн.)",
+          "rows": [
+            {
+              "id": "student-c1",
+              "labelZh": "1. 第一格（主格）",
+              "labelRu": "1. Именительный",
+              "caseNumber": 1,
+              "primaryForm": "студе́нт",
+              "secondaryForm": "студе́нты",
+              "stressShifted": false
+            },
+            {
+              "id": "student-c2",
+              "labelZh": "2. 第二格（属格）",
+              "labelRu": "2. Родительный",
+              "caseNumber": 2,
+              "primaryForm": "студе́нта",
+              "secondaryForm": "студе́нтов",
+              "stressShifted": false
+            },
+            {
+              "id": "student-c3",
+              "labelZh": "3. 第三格（与格）",
+              "labelRu": "3. Дательный",
+              "caseNumber": 3,
+              "primaryForm": "студе́нту",
+              "secondaryForm": "студе́нтам",
+              "stressShifted": false
+            },
+            {
+              "id": "student-c4",
+              "labelZh": "4. 第四格（宾格）",
+              "labelRu": "4. Винительный",
+              "caseNumber": 4,
+              "primaryForm": "студе́нта",
+              "secondaryForm": "студе́нтов",
+              "stressShifted": false
+            },
+            {
+              "id": "student-c5",
+              "labelZh": "5. 第五格（工具格）",
+              "labelRu": "5. Творительный",
+              "caseNumber": 5,
+              "primaryForm": "студе́нтом",
+              "secondaryForm": "студе́нтами",
+              "stressShifted": false
+            },
+            {
+              "id": "student-c6",
+              "labelZh": "6. 第六格（前置格）",
+              "labelRu": "6. Предложный",
+              "caseNumber": 6,
+              "primaryForm": "студе́нте",
+              "secondaryForm": "студе́нтах",
+              "stressShifted": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "zamok-castle",
+      "lemma": "замок",
+      "stressedLemma": "за́мок",
+      "meaningZh": "城堡",
+      "meaningRu": "укреплённое старинное здание",
+      "kind": "noun",
+      "animacyZh": "无生命（阳性）",
+      "animacyRu": "неодушевлённое (м.р.)",
+      "aspectZh": null,
+      "aspectRu": null,
+      "compoundFutureNoteZh": null,
+      "compoundFutureNoteRu": null,
+      "stressPatternZh": "固定首音节重音（за́-）：单复数六格始终重读第一音节，以此区别于“锁”замо́к。",
+      "stressPatternRu": "Неподвижное ударение на первом слоге «за́-» во всех падежах, что отличает слово от «замо́к» (дверной).",
+      "usageNoteZh": "与 замо́к（锁）为同形异义词（омографы），变格时出现脱落元音 о（за́мок → за́мка、за́мки）。",
+      "usageNoteRu": "Омограф к слову «замо́к»; при склонении гласная «о» выпадает: за́мок → за́мка, за́мки.",
+      "groups": [
+        {
+          "id": "zamok-castle-cases",
+          "titleZh": "六格变格（单数 / 复数）",
+          "titleRu": "Склонение по падежам (ед. / мн.)",
+          "rows": [
+            {
+              "id": "zamok-castle-c1",
+              "labelZh": "1. 第一格（主格）",
+              "labelRu": "1. Именительный",
+              "caseNumber": 1,
+              "primaryForm": "за́мок",
+              "secondaryForm": "за́мки",
+              "stressShifted": false
+            },
+            {
+              "id": "zamok-castle-c2",
+              "labelZh": "2. 第二格（属格）",
+              "labelRu": "2. Родительный",
+              "caseNumber": 2,
+              "primaryForm": "за́мка",
+              "secondaryForm": "за́мков",
+              "stressShifted": false
+            },
+            {
+              "id": "zamok-castle-c3",
+              "labelZh": "3. 第三格（与格）",
+              "labelRu": "3. Дательный",
+              "caseNumber": 3,
+              "primaryForm": "за́мку",
+              "secondaryForm": "за́мкам",
+              "stressShifted": false
+            },
+            {
+              "id": "zamok-castle-c4",
+              "labelZh": "4. 第四格（宾格）",
+              "labelRu": "4. Винительный",
+              "caseNumber": 4,
+              "primaryForm": "за́мок",
+              "secondaryForm": "за́мки",
+              "stressShifted": false
+            },
+            {
+              "id": "zamok-castle-c5",
+              "labelZh": "5. 第五格（工具格）",
+              "labelRu": "5. Творительный",
+              "caseNumber": 5,
+              "primaryForm": "за́мком",
+              "secondaryForm": "за́мками",
+              "stressShifted": false
+            },
+            {
+              "id": "zamok-castle-c6",
+              "labelZh": "6. 第六格（前置格）",
+              "labelRu": "6. Предложный",
+              "caseNumber": 6,
+              "primaryForm": "за́мке",
+              "secondaryForm": "за́мках",
+              "stressShifted": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "zamok-lock",
+      "lemma": "замок",
+      "stressedLemma": "замо́к",
+      "meaningZh": "锁",
+      "meaningRu": "устройство для запирания двери",
+      "kind": "noun",
+      "animacyZh": "无生命（阳性）",
+      "animacyRu": "неодушевлённое (м.р.)",
+      "aspectZh": null,
+      "aspectRu": null,
+      "compoundFutureNoteZh": null,
+      "compoundFutureNoteRu": null,
+      "stressPatternZh": "固定词尾重音：单数主/宾格重读 -о́-（замо́к），其余各格及复数均重读词尾（замка́、замки́）。",
+      "stressPatternRu": "Ударение на окончании во всех косвенных падежах и во множественном числе (замка́, замки́).",
+      "usageNoteZh": "与 за́мок（城堡）拼写相同但重音和词义完全不同；同样含脱落元音 о（замо́к → замка́）。",
+      "usageNoteRu": "Отличается от «за́мок» ударением и значением; гласная «о» также выпадает в косвенных падежах.",
+      "groups": [
+        {
+          "id": "zamok-lock-cases",
+          "titleZh": "六格变格（单数 / 复数）",
+          "titleRu": "Склонение по падежам (ед. / мн.)",
+          "rows": [
+            {
+              "id": "zamok-lock-c1",
+              "labelZh": "1. 第一格（主格）",
+              "labelRu": "1. Именительный",
+              "caseNumber": 1,
+              "primaryForm": "замо́к",
+              "secondaryForm": "замки́",
+              "stressShifted": false
+            },
+            {
+              "id": "zamok-lock-c2",
+              "labelZh": "2. 第二格（属格）",
+              "labelRu": "2. Родительный",
+              "caseNumber": 2,
+              "primaryForm": "замка́",
+              "secondaryForm": "замко́в",
+              "stressShifted": false
+            },
+            {
+              "id": "zamok-lock-c3",
+              "labelZh": "3. 第三格（与格）",
+              "labelRu": "3. Дательный",
+              "caseNumber": 3,
+              "primaryForm": "замку́",
+              "secondaryForm": "замка́м",
+              "stressShifted": false
+            },
+            {
+              "id": "zamok-lock-c4",
+              "labelZh": "4. 第四格（宾格）",
+              "labelRu": "4. Винительный",
+              "caseNumber": 4,
+              "primaryForm": "замо́к",
+              "secondaryForm": "замки́",
+              "stressShifted": false
+            },
+            {
+              "id": "zamok-lock-c5",
+              "labelZh": "5. 第五格（工具格）",
+              "labelRu": "5. Творительный",
+              "caseNumber": 5,
+              "primaryForm": "замко́м",
+              "secondaryForm": "замка́ми",
+              "stressShifted": false
+            },
+            {
+              "id": "zamok-lock-c6",
+              "labelZh": "6. 第六格（前置格）",
+              "labelRu": "6. Предложный",
+              "caseNumber": 6,
+              "primaryForm": "замке́",
+              "secondaryForm": "замка́х",
+              "stressShifted": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chitat",
+      "lemma": "читать",
+      "stressedLemma": "чита́ть",
+      "meaningZh": "阅读",
+      "meaningRu": "воспринимать написанный текст",
+      "kind": "verb",
+      "animacyZh": null,
+      "animacyRu": null,
+      "aspectZh": "未完成体（НСВ）· 第一变位法",
+      "aspectRu": "Несовершенный вид (НСВ) · I спряжение",
+      "compoundFutureNoteZh": "未完成体复合将来时由助动词 быть 变位 + 不定式构成：я бу́ду чита́ть、ты бу́дешь чита́ть、он/она́ бу́дет чита́ть、мы бу́дем чита́ть、вы бу́дете чита́ть、они́ бу́дут чита́ть。",
+      "compoundFutureNoteRu": "Составное будущее время (НСВ): глагол «быть» в будущем времени + инфинитив (бу́ду чита́ть, бу́дешь чита́ть, бу́дут чита́ть).",
+      "stressPatternZh": "固定词干重音：现在时、过去时及命令式重音均保持在 -а́- 上。",
+      "stressPatternRu": "Неподвижное ударение на «а́» во всех формах настоящего, прошедшего времени и императива.",
+      "usageNoteZh": "规则第一变位法入门范例动词，对应完成体为 прочита́ть。",
+      "usageNoteRu": "Образцовый глагол I спряжения; видовая пара совершенного вида — «прочита́ть».",
+      "groups": [
+        {
+          "id": "chitat-present",
+          "titleZh": "现在时变位（未完成体）",
+          "titleRu": "Настоящее время (НСВ)",
+          "rows": [
+            {
+              "id": "chitat-p1",
+              "labelZh": "я（我）",
+              "labelRu": "я",
+              "caseNumber": null,
+              "primaryForm": "чита́ю",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "chitat-p2",
+              "labelZh": "ты（你）",
+              "labelRu": "ты",
+              "caseNumber": null,
+              "primaryForm": "чита́ешь",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "chitat-p3",
+              "labelZh": "он / она́（他/她）",
+              "labelRu": "он / она́",
+              "caseNumber": null,
+              "primaryForm": "чита́ет",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "chitat-p4",
+              "labelZh": "мы（我们）",
+              "labelRu": "мы",
+              "caseNumber": null,
+              "primaryForm": "чита́ем",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "chitat-p5",
+              "labelZh": "вы（您/你们）",
+              "labelRu": "вы",
+              "caseNumber": null,
+              "primaryForm": "чита́ете",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "chitat-p6",
+              "labelZh": "они́（他们）",
+              "labelRu": "они́",
+              "caseNumber": null,
+              "primaryForm": "чита́ют",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "chitat-past",
+          "titleZh": "过去时（按性数）",
+          "titleRu": "Прошедшее время",
+          "rows": [
+            {
+              "id": "chitat-past-m",
+              "labelZh": "阳性单数",
+              "labelRu": "м.р.",
+              "caseNumber": null,
+              "primaryForm": "чита́л",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "chitat-past-f",
+              "labelZh": "阴性单数",
+              "labelRu": "ж.р.",
+              "caseNumber": null,
+              "primaryForm": "чита́ла",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "chitat-past-n",
+              "labelZh": "中性单数",
+              "labelRu": "ср.р.",
+              "caseNumber": null,
+              "primaryForm": "чита́ло",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "chitat-past-pl",
+              "labelZh": "复数",
+              "labelRu": "мн.ч.",
+              "caseNumber": null,
+              "primaryForm": "чита́ли",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "chitat-imp",
+          "titleZh": "命令式",
+          "titleRu": "Повелительное наклонение",
+          "rows": [
+            {
+              "id": "chitat-imp-sg",
+              "labelZh": "单数（ты）",
+              "labelRu": "ед.ч. (ты)",
+              "caseNumber": null,
+              "primaryForm": "чита́й",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "chitat-imp-pl",
+              "labelZh": "复数 / 敬称（вы）",
+              "labelRu": "мн.ч. (вы)",
+              "caseNumber": null,
+              "primaryForm": "чита́йте",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "govorit",
+      "lemma": "говорить",
+      "stressedLemma": "говори́ть",
+      "meaningZh": "说；讲",
+      "meaningRu": "выражать мысли вслух",
+      "kind": "verb",
+      "animacyZh": null,
+      "animacyRu": null,
+      "aspectZh": "未完成体（НСВ）· 第二变位法",
+      "aspectRu": "Несовершенный вид (НСВ) · II спряжение",
+      "compoundFutureNoteZh": "未完成体复合将来时：я бу́ду говори́ть、ты бу́дешь говори́ть、он/она́ бу́дет говори́ть、мы бу́дем говори́ть、вы бу́дете говори́ть、они́ бу́дут говори́ть。",
+      "compoundFutureNoteRu": "Составное будущее время (НСВ): бу́ду говори́ть, бу́дешь говори́ть, бу́дут говори́ть.",
+      "stressPatternZh": "固定词尾重音：现在时六个人称重音始终落在人称词尾（говорю́、говори́шь、говоря́т）。",
+      "stressPatternRu": "Ударение всегда падает на личное окончание в настоящем времени (говорю́, говори́шь, говоря́т).",
+      "usageNoteZh": "规则第二变位法核心动词；接谈论主题时用 о + 第六格，如 говори́ть о рабо́те。",
+      "usageNoteRu": "Базовый глагол II спряжения; тема речи передаётся предлогом «о» + предложный падеж.",
+      "groups": [
+        {
+          "id": "govorit-present",
+          "titleZh": "现在时变位（未完成体）",
+          "titleRu": "Настоящее время (НСВ)",
+          "rows": [
+            {
+              "id": "govorit-p1",
+              "labelZh": "я（我）",
+              "labelRu": "я",
+              "caseNumber": null,
+              "primaryForm": "говорю́",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "govorit-p2",
+              "labelZh": "ты（你）",
+              "labelRu": "ты",
+              "caseNumber": null,
+              "primaryForm": "говори́шь",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "govorit-p3",
+              "labelZh": "он / она́（他/她）",
+              "labelRu": "он / она́",
+              "caseNumber": null,
+              "primaryForm": "говори́т",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "govorit-p4",
+              "labelZh": "мы（我们）",
+              "labelRu": "мы",
+              "caseNumber": null,
+              "primaryForm": "говори́м",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "govorit-p5",
+              "labelZh": "вы（您/你们）",
+              "labelRu": "вы",
+              "caseNumber": null,
+              "primaryForm": "говори́те",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "govorit-p6",
+              "labelZh": "они́（他们）",
+              "labelRu": "они́",
+              "caseNumber": null,
+              "primaryForm": "говоря́т",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "govorit-past",
+          "titleZh": "过去时（按性数）",
+          "titleRu": "Прошедшее время",
+          "rows": [
+            {
+              "id": "govorit-past-m",
+              "labelZh": "阳性单数",
+              "labelRu": "м.р.",
+              "caseNumber": null,
+              "primaryForm": "говори́л",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "govorit-past-f",
+              "labelZh": "阴性单数",
+              "labelRu": "ж.р.",
+              "caseNumber": null,
+              "primaryForm": "говори́ла",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "govorit-past-n",
+              "labelZh": "中性单数",
+              "labelRu": "ср.р.",
+              "caseNumber": null,
+              "primaryForm": "говори́ло",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "govorit-past-pl",
+              "labelZh": "复数",
+              "labelRu": "мн.ч.",
+              "caseNumber": null,
+              "primaryForm": "говори́ли",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "govorit-imp",
+          "titleZh": "命令式",
+          "titleRu": "Повелительное наклонение",
+          "rows": [
+            {
+              "id": "govorit-imp-sg",
+              "labelZh": "单数（ты）",
+              "labelRu": "ед.ч. (ты)",
+              "caseNumber": null,
+              "primaryForm": "говори́",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "govorit-imp-pl",
+              "labelZh": "复数 / 敬称（вы）",
+              "labelRu": "мн.ч. (вы)",
+              "caseNumber": null,
+              "primaryForm": "говори́те",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pisat",
+      "lemma": "писать",
+      "stressedLemma": "писа́ть",
+      "meaningZh": "写；书写",
+      "meaningRu": "создавать письменный текст",
+      "kind": "verb",
+      "animacyZh": null,
+      "animacyRu": null,
+      "aspectZh": "未完成体（НСВ）· 第一变位法",
+      "aspectRu": "Несовершенный вид (НСВ) · I спряжение",
+      "compoundFutureNoteZh": "未完成体复合将来时：я бу́ду писа́ть、ты бу́дешь писа́ть、он/она́ бу́дет писа́ть、мы бу́дем писа́ть、вы бу́дете писа́ть、они́ бу́дут писа́ть。",
+      "compoundFutureNoteRu": "Составное будущее время (НСВ): бу́ду писа́ть, бу́дешь писа́ть, бу́дут писа́ть.",
+      "stressPatternZh": "典型移动重音：я пишу́ 重音在词尾，从 ты пи́шешь 起其余五个人称重音全部前移至词干 пи́-！",
+      "stressPatternRu": "Подвижное ударение: «я пишу́» — на окончании, но начиная с «ты пи́шешь» ударение переходит на основу.",
+      "usageNoteZh": "现在时全人称发生辅音交替 с → ш（пишу́、пи́шешь、пи́шут）；命令式亦源自现在时词干：пиши́ / пиши́те。",
+      "usageNoteRu": "Во всех формах настоящего времени и императива происходит чередование «с → ш»: пишу́, пи́шешь, пиши́.",
+      "groups": [
+        {
+          "id": "pisat-present",
+          "titleZh": "现在时变位（未完成体）",
+          "titleRu": "Настоящее время (НСВ)",
+          "rows": [
+            {
+              "id": "pisat-p1",
+              "labelZh": "я（我）",
+              "labelRu": "я",
+              "caseNumber": null,
+              "primaryForm": "пишу́",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "pisat-p2",
+              "labelZh": "ты（你）",
+              "labelRu": "ты",
+              "caseNumber": null,
+              "primaryForm": "пи́шешь",
+              "secondaryForm": null,
+              "stressShifted": true
+            },
+            {
+              "id": "pisat-p3",
+              "labelZh": "он / она́（他/她）",
+              "labelRu": "он / она́",
+              "caseNumber": null,
+              "primaryForm": "пи́шет",
+              "secondaryForm": null,
+              "stressShifted": true
+            },
+            {
+              "id": "pisat-p4",
+              "labelZh": "мы（我们）",
+              "labelRu": "мы",
+              "caseNumber": null,
+              "primaryForm": "пи́шем",
+              "secondaryForm": null,
+              "stressShifted": true
+            },
+            {
+              "id": "pisat-p5",
+              "labelZh": "вы（您/你们）",
+              "labelRu": "вы",
+              "caseNumber": null,
+              "primaryForm": "пи́шете",
+              "secondaryForm": null,
+              "stressShifted": true
+            },
+            {
+              "id": "pisat-p6",
+              "labelZh": "они́（他们）",
+              "labelRu": "они́",
+              "caseNumber": null,
+              "primaryForm": "пи́шут",
+              "secondaryForm": null,
+              "stressShifted": true
+            }
+          ]
+        },
+        {
+          "id": "pisat-past",
+          "titleZh": "过去时（按性数）",
+          "titleRu": "Прошедшее время",
+          "rows": [
+            {
+              "id": "pisat-past-m",
+              "labelZh": "阳性单数",
+              "labelRu": "м.р.",
+              "caseNumber": null,
+              "primaryForm": "писа́л",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "pisat-past-f",
+              "labelZh": "阴性单数",
+              "labelRu": "ж.р.",
+              "caseNumber": null,
+              "primaryForm": "писа́ла",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "pisat-past-n",
+              "labelZh": "中性单数",
+              "labelRu": "ср.р.",
+              "caseNumber": null,
+              "primaryForm": "писа́ло",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "pisat-past-pl",
+              "labelZh": "复数",
+              "labelRu": "мн.ч.",
+              "caseNumber": null,
+              "primaryForm": "писа́ли",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "pisat-imp",
+          "titleZh": "命令式",
+          "titleRu": "Повелительное наклонение",
+          "rows": [
+            {
+              "id": "pisat-imp-sg",
+              "labelZh": "单数（ты）",
+              "labelRu": "ед.ч. (ты)",
+              "caseNumber": null,
+              "primaryForm": "пиши́",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "pisat-imp-pl",
+              "labelZh": "复数 / 敬称（вы）",
+              "labelRu": "мн.ч. (вы)",
+              "caseNumber": null,
+              "primaryForm": "пиши́те",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "idti",
+      "lemma": "идти",
+      "stressedLemma": "идти́",
+      "meaningZh": "步行去（定向运动）",
+      "meaningRu": "двигаться пешком в одном направлении",
+      "kind": "verb",
+      "animacyZh": null,
+      "animacyRu": null,
+      "aspectZh": "未完成体（НСВ）· 第一变位法",
+      "aspectRu": "Несовершенный вид (НСВ) · I спряжение",
+      "compoundFutureNoteZh": "未完成体复合将来时：я бу́ду идти́、ты бу́дешь идти́、он/она́ бу́дет идти́、мы бу́дем идти́、вы бу́дете идти́、они́ бу́дут идти́。",
+      "compoundFutureNoteRu": "Составное будущее время (НСВ): бу́ду идти́, бу́дешь идти́, бу́дут идти́.",
+      "stressPatternZh": "现在时重音始终在词尾（含天然重读 ё：идёшь、идёт、идём、идёте）；过去时为不规则词干 шёл / шла́ / шло́ / шли́。",
+      "stressPatternRu": "В настоящем времени ударение на окончании (идёшь, идёт); прошедшее время образуется от другой основы: шёл, шла, шло, шли.",
+      "usageNoteZh": "定向步行运动动词；与 в / на + 第四格连用表目的地（идти́ в шко́лу），也可用于 дождь идёт（下雨）。",
+      "usageNoteRu": "Глагол однонаправленного движения; направление выражается через в/на + винительный падеж.",
+      "groups": [
+        {
+          "id": "idti-present",
+          "titleZh": "现在时变位（未完成体）",
+          "titleRu": "Настоящее время (НСВ)",
+          "rows": [
+            {
+              "id": "idti-p1",
+              "labelZh": "я（我）",
+              "labelRu": "я",
+              "caseNumber": null,
+              "primaryForm": "иду́",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-p2",
+              "labelZh": "ты（你）",
+              "labelRu": "ты",
+              "caseNumber": null,
+              "primaryForm": "идёшь",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-p3",
+              "labelZh": "он / она́（他/她）",
+              "labelRu": "он / она́",
+              "caseNumber": null,
+              "primaryForm": "идёт",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-p4",
+              "labelZh": "мы（我们）",
+              "labelRu": "мы",
+              "caseNumber": null,
+              "primaryForm": "идём",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-p5",
+              "labelZh": "вы（您/你们）",
+              "labelRu": "вы",
+              "caseNumber": null,
+              "primaryForm": "идёте",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-p6",
+              "labelZh": "они́（他们）",
+              "labelRu": "они́",
+              "caseNumber": null,
+              "primaryForm": "иду́т",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "idti-past",
+          "titleZh": "过去时（不规则词干）",
+          "titleRu": "Прошедшее время",
+          "rows": [
+            {
+              "id": "idti-past-m",
+              "labelZh": "阳性单数",
+              "labelRu": "м.р.",
+              "caseNumber": null,
+              "primaryForm": "шёл",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-past-f",
+              "labelZh": "阴性单数",
+              "labelRu": "ж.р.",
+              "caseNumber": null,
+              "primaryForm": "шла́",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-past-n",
+              "labelZh": "中性单数",
+              "labelRu": "ср.р.",
+              "caseNumber": null,
+              "primaryForm": "шло́",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-past-pl",
+              "labelZh": "复数",
+              "labelRu": "мн.ч.",
+              "caseNumber": null,
+              "primaryForm": "шли́",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "idti-imp",
+          "titleZh": "命令式",
+          "titleRu": "Повелительное наклонение",
+          "rows": [
+            {
+              "id": "idti-imp-sg",
+              "labelZh": "单数（ты）",
+              "labelRu": "ед.ч. (ты)",
+              "caseNumber": null,
+              "primaryForm": "иди́",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-imp-pl",
+              "labelZh": "复数 / 敬称（вы）",
+              "labelRu": "мн.ч. (вы)",
+              "caseNumber": null,
+              "primaryForm": "иди́те",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sdelat",
+      "lemma": "сделать",
+      "stressedLemma": "сде́лать",
+      "meaningZh": "做完；做成",
+      "meaningRu": "выполнить действие до результата",
+      "kind": "verb",
+      "animacyZh": null,
+      "animacyRu": null,
+      "aspectZh": "完成体（СВ）· 第一变位法",
+      "aspectRu": "Совершенный вид (СВ) · I спряжение",
+      "compoundFutureNoteZh": null,
+      "compoundFutureNoteRu": null,
+      "stressPatternZh": "固定词干重音：简单将来时、过去时与命令式重音均固定在 сде́- 上。",
+      "stressPatternRu": "Неподвижное ударение на слоге «сде́-» во всех формах простого будущего, прошедшего и императива.",
+      "usageNoteZh": "完成体动词没有现在时！其六个人称变位（сде́лаю、сде́лаешь...）直接表示完成体简单将来时（“我将做完”），切勿与 бу́ду 连用。",
+      "usageNoteRu": "У глаголов совершенного вида нет настоящего времени: личные формы (сде́лаю, сде́лаешь) выражают простое будущее время и не сочетаются с «бу́ду».",
+      "groups": [
+        {
+          "id": "sdelat-future",
+          "titleZh": "简单将来时变位（完成体 · 无现在时）",
+          "titleRu": "Простое будущее время (СВ · без настоящего)",
+          "rows": [
+            {
+              "id": "sdelat-f1",
+              "labelZh": "я（我）",
+              "labelRu": "я",
+              "caseNumber": null,
+              "primaryForm": "сде́лаю",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "sdelat-f2",
+              "labelZh": "ты（你）",
+              "labelRu": "ты",
+              "caseNumber": null,
+              "primaryForm": "сде́лаешь",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "sdelat-f3",
+              "labelZh": "он / она́（他/她）",
+              "labelRu": "он / она́",
+              "caseNumber": null,
+              "primaryForm": "сде́лает",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "sdelat-f4",
+              "labelZh": "мы（我们）",
+              "labelRu": "мы",
+              "caseNumber": null,
+              "primaryForm": "сде́лаем",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "sdelat-f5",
+              "labelZh": "вы（您/你们）",
+              "labelRu": "вы",
+              "caseNumber": null,
+              "primaryForm": "сде́лаете",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "sdelat-f6",
+              "labelZh": "они́（他们）",
+              "labelRu": "они́",
+              "caseNumber": null,
+              "primaryForm": "сде́лают",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "sdelat-past",
+          "titleZh": "过去时（按性数）",
+          "titleRu": "Прошедшее время",
+          "rows": [
+            {
+              "id": "sdelat-past-m",
+              "labelZh": "阳性单数",
+              "labelRu": "м.р.",
+              "caseNumber": null,
+              "primaryForm": "сде́лал",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "sdelat-past-f",
+              "labelZh": "阴性单数",
+              "labelRu": "ж.р.",
+              "caseNumber": null,
+              "primaryForm": "сде́лала",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "sdelat-past-n",
+              "labelZh": "中性单数",
+              "labelRu": "ср.р.",
+              "caseNumber": null,
+              "primaryForm": "сде́лало",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "sdelat-past-pl",
+              "labelZh": "复数",
+              "labelRu": "мн.ч.",
+              "caseNumber": null,
+              "primaryForm": "сде́лали",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "sdelat-imp",
+          "titleZh": "命令式",
+          "titleRu": "Повелительное наклонение",
+          "rows": [
+            {
+              "id": "sdelat-imp-sg",
+              "labelZh": "单数（ты）",
+              "labelRu": "ед.ч. (ты)",
+              "caseNumber": null,
+              "primaryForm": "сде́лай",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "sdelat-imp-pl",
+              "labelZh": "复数 / 敬称（вы）",
+              "labelRu": "мн.ч. (вы)",
+              "caseNumber": null,
+              "primaryForm": "сде́лайте",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pit",
+      "lemma": "пить",
+      "stressedLemma": "пить",
+      "meaningZh": "喝；饮用",
+      "meaningRu": "глотать жидкость",
+      "kind": "verb",
+      "animacyZh": null,
+      "animacyRu": null,
+      "aspectZh": "未完成体（НСВ）· 第一变位法",
+      "aspectRu": "Несовершенный вид (НСВ) · I спряжение",
+      "compoundFutureNoteZh": "未完成体复合将来时：я бу́ду пить、ты бу́дешь пить、он/она́ бу́дет пить、мы бу́дем пить、вы бу́дете пить、они́ бу́дут пить。",
+      "compoundFutureNoteRu": "Составное будущее время (НСВ): бу́ду пить, бу́дешь пить, бу́дут пить.",
+      "stressPatternZh": "过去时阴性重音后移：пил / пи́ло / пи́ли 重读词干，但阴性单数重读词尾 пила́（与名词“锯子”пила́ 同音同形）。",
+      "stressPatternRu": "В прошедшем времени женский род перетягивает ударение на окончание: пила́ (ср. пил, пи́ло, пи́ли).",
+      "usageNoteZh": "现在时词干保留软音符号 ь（пью、пьёшь、пьют）；命令式元音交替为 е：пей / пе́йте。",
+      "usageNoteRu": "В настоящем времени сохраняется «ь» (пью, пьёшь); в императиве чередование «и → е»: пей, пе́йте.",
+      "groups": [
+        {
+          "id": "pit-present",
+          "titleZh": "现在时变位（未完成体）",
+          "titleRu": "Настоящее время (НСВ)",
+          "rows": [
+            {
+              "id": "pit-p1",
+              "labelZh": "я（我）",
+              "labelRu": "я",
+              "caseNumber": null,
+              "primaryForm": "пью",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "pit-p2",
+              "labelZh": "ты（你）",
+              "labelRu": "ты",
+              "caseNumber": null,
+              "primaryForm": "пьёшь",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "pit-p3",
+              "labelZh": "он / она́（他/她）",
+              "labelRu": "он / она́",
+              "caseNumber": null,
+              "primaryForm": "пьёт",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "pit-p4",
+              "labelZh": "мы（我们）",
+              "labelRu": "мы",
+              "caseNumber": null,
+              "primaryForm": "пьём",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "pit-p5",
+              "labelZh": "вы（您/你们）",
+              "labelRu": "вы",
+              "caseNumber": null,
+              "primaryForm": "пьёте",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "pit-p6",
+              "labelZh": "они́（他们）",
+              "labelRu": "они́",
+              "caseNumber": null,
+              "primaryForm": "пьют",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "pit-past",
+          "titleZh": "过去时（注意阴性重音后移）",
+          "titleRu": "Прошедшее время",
+          "rows": [
+            {
+              "id": "pit-past-m",
+              "labelZh": "阳性单数",
+              "labelRu": "м.р.",
+              "caseNumber": null,
+              "primaryForm": "пил",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "pit-past-f",
+              "labelZh": "阴性单数",
+              "labelRu": "ж.р.",
+              "caseNumber": null,
+              "primaryForm": "пила́",
+              "secondaryForm": null,
+              "stressShifted": true
+            },
+            {
+              "id": "pit-past-n",
+              "labelZh": "中性单数",
+              "labelRu": "ср.р.",
+              "caseNumber": null,
+              "primaryForm": "пи́ло",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "pit-past-pl",
+              "labelZh": "复数",
+              "labelRu": "мн.ч.",
+              "caseNumber": null,
+              "primaryForm": "пи́ли",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "pit-imp",
+          "titleZh": "命令式",
+          "titleRu": "Повелительное наклонение",
+          "rows": [
+            {
+              "id": "pit-imp-sg",
+              "labelZh": "单数（ты）",
+              "labelRu": "ед.ч. (ты)",
+              "caseNumber": null,
+              "primaryForm": "пей",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "pit-imp-pl",
+              "labelZh": "复数 / 敬称（вы）",
+              "labelRu": "мн.ч. (вы)",
+              "caseNumber": null,
+              "primaryForm": "пе́йте",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "mq-01",
+      "kind": "formOrGrammar",
+      "sourceCaseID": "01",
+      "context": "На столе лежали книги.",
+      "promptZh": "句中 «книги»（桌上放着书，来自 книга）属于哪种格与数？",
+      "promptRu": "Определите падеж и число слова «книги» в предложении:",
+      "options": [
+        "第二格（属格）单数",
+        "第一格（主格）复数",
+        "第三格（与格）单数"
+      ],
+      "answerIndex": 1,
+      "whyZh": "谓语 лежали 为复数，кни́ги 在句中作主语，因此是第一格（主格）复数（虽然单数第二格也写作 кни́ги，但句意与复数谓语锁定为复数主格）。",
+      "whyRu": "Сказуемое «лежали» стоит во множественном числе, значит «кни́ги» — подлежащее в именительном падеже мн.ч.",
+      "optionsRu": [
+        "Родительный падеж, ед.ч.",
+        "Именительный падеж, мн.ч.",
+        "Дательный падеж, ед.ч."
+      ]
+    },
+    {
+      "id": "mq-02",
+      "kind": "formOrGrammar",
+      "sourceCaseID": "02",
+      "context": "Он поделился книгами.",
+      "promptZh": "句中 «книгами»（来自 книга）属于哪种格与数？",
+      "promptRu": "Определите падеж и число слова «книгами» в предложении:",
+      "options": [
+        "第三格（与格）复数",
+        "第五格（工具格）复数",
+        "第六格（前置格）复数"
+      ],
+      "answerIndex": 1,
+      "whyZh": "动词 подели́ться（分享）支配第五格（工具格），词尾 -ами 表示工具格复数：кни́гами。",
+      "whyRu": "Глагол «подели́ться» требует творительного падежа; окончание -ами указывает на творительный падеж мн.ч.",
+      "optionsRu": [
+        "Дательный падеж, мн.ч.",
+        "Творительный падеж, мн.ч.",
+        "Предложный падеж, мн.ч."
+      ]
+    },
+    {
+      "id": "mq-03",
+      "kind": "formOrGrammar",
+      "sourceCaseID": "03",
+      "context": "Мы стали друзьями.",
+      "promptZh": "同音词辨析：句中 «стали» 的原形与语法形式是？",
+      "promptRu": "Определите начальную форму и грамматическое значение слова «стали»:",
+      "options": [
+        "стать · 过去时复数（成为）",
+        "сталь · 第二格单数（钢）",
+        "стать · 现在时复数（成为）"
+      ],
+      "answerIndex": 0,
+      "whyZh": "“Мы стали друзьями”（我们成了朋友）中 стали 是动词 стать（成为）的过去时复数，虽与名词 сталь 的属格同音（ста́ли），但此处作谓语动词。",
+      "whyRu": "В значении «сделались друзьями» это глагол «стать» в прошедшем времени множественного числа.",
+      "optionsRu": [
+        "стать · прошедшее время, мн.ч.",
+        "сталь · родительный падеж, ед.ч.",
+        "стать · настоящее время, мн.ч."
+      ]
+    },
+    {
+      "id": "mq-04",
+      "kind": "formOrGrammar",
+      "sourceCaseID": "04",
+      "context": "Нож сделан из стали.",
+      "promptZh": "同音词辨析：句中 «из стали»（刀是钢制的）的 «стали» 属于？",
+      "promptRu": "Определите начальную форму и падеж слова «стали» в этом контексте:",
+      "options": [
+        "стать · 过去时复数",
+        "сталь · 第五格（工具格）单数",
+        "сталь · 第二格（属格）单数"
+      ],
+      "answerIndex": 2,
+      "whyZh": "前置词 из（由……制成）后接名词第二格（属格），此处 ста́ли 是阴性名词 сталь（钢）的属格单数。",
+      "whyRu": "После предлога «из» стоит существительное «сталь» в родительном падеже единственного числа.",
+      "optionsRu": [
+        "стать · прошедшее время, мн.ч.",
+        "сталь · творительный падеж, ед.ч.",
+        "сталь · родительный падеж, ед.ч."
+      ]
+    },
+    {
+      "id": "mq-05",
+      "kind": "formOrGrammar",
+      "sourceCaseID": "05",
+      "context": "Она пила воду.",
+      "promptZh": "同音词辨析：句中 «пила»（她喝了水）的词性与语法形式是？",
+      "promptRu": "Чем является слово «пила» в предложении «Она пила воду»?",
+      "options": [
+        "动词 пить · 过去时阴性单数",
+        "名词 пила · 第一格单数（锯子）",
+        "动词 пить · 现在时第三人称单数"
+      ],
+      "answerIndex": 0,
+      "whyZh": "主语 она́ 后接直接宾语 во́ду，因此 пила́ 是动词 пить（喝）的过去时阴性单数（重音后移至词尾）。",
+      "whyRu": "При подлежащем «она» и дополнении «воду» это глагол «пить» в прошедшем времени женского рода.",
+      "optionsRu": [
+        "глагол «пить» · прошедшее время, ж.р.",
+        "существительное «пила» · именительный падеж, ед.ч.",
+        "глагол «пить» · настоящее время, 3-е лицо ед.ч."
+      ]
+    },
+    {
+      "id": "mq-06",
+      "kind": "formOrGrammar",
+      "sourceCaseID": "06",
+      "context": "На столе лежит пила.",
+      "promptZh": "同音词辨析：句中 «пила»（桌上放着一把锯子）属于？",
+      "promptRu": "Определите часть речи и форму слова «пила» в этом предложении:",
+      "options": [
+        "动词 пить · 过去时阴性单数",
+        "名词 пила（锯子）· 第一格单数",
+        "名词 пила（锯子）· 第四格单数"
+      ],
+      "answerIndex": 1,
+      "whyZh": "句中谓语是 лежи́т（躺着/放着），пила́ 充当主语，是阴性名词 пила́（锯子）的第一格单数。",
+      "whyRu": "Здесь «пила́» — подлежащее, существительное женского рода в именительном падеже единственного числа.",
+      "optionsRu": [
+        "глагол «пить» · прошедшее время, ж.р.",
+        "существительное «пила» · именительный падеж, ед.ч.",
+        "существительное «пила» · винительный падеж, ед.ч."
+      ]
+    },
+    {
+      "id": "mq-07",
+      "kind": "stress",
+      "sourceCaseID": "07",
+      "context": "Мы увидели старый замок на горе.",
+      "promptZh": "根据句意（我们在山上看见了一座古老的城堡），замок 应读作？",
+      "promptRu": "Выберите верное ударение для слова «замок» по смыслу предложения:",
+      "options": [
+        "за́мок",
+        "замо́к",
+        "за́мка"
+      ],
+      "answerIndex": 0,
+      "whyZh": "表示“城堡”时重音在第一音节 за́мок（无生命阳性宾格同主格）；замо́к 意为“锁”。",
+      "whyRu": "В значении старинного здания ударение падает на первый слог: «за́мок»."
+    },
+    {
+      "id": "mq-08",
+      "kind": "stress",
+      "sourceCaseID": "08",
+      "context": "На двери сломался замок.",
+      "promptZh": "根据句意（门上的锁坏了），замок 应读作？",
+      "promptRu": "Выберите верное ударение для слова «замок» по смыслу предложения:",
+      "options": [
+        "за́мок",
+        "замо́к",
+        "замки́"
+      ],
+      "answerIndex": 1,
+      "whyZh": "表示“门锁”时重音在第二音节 замо́к，此处为主格单数；за́мок 意为“城堡”。",
+      "whyRu": "Дверное устройство произносится с ударением на втором слоге: «замо́к»."
+    },
+    {
+      "id": "mq-09",
+      "kind": "formOrGrammar",
+      "sourceCaseID": "09",
+      "context": "Они читают вслух.",
+      "promptZh": "句中 «читают»（来自 читать）的时态、体与人称是？",
+      "promptRu": "Определите грамматическую форму глагола «читают»:",
+      "options": [
+        "未完成体 · 现在时第三人称复数",
+        "完成体 · 简单将来时第三人称复数",
+        "未完成体 · 过去时复数"
+      ],
+      "answerIndex": 0,
+      "whyZh": "чита́ть 是未完成体第一变位法动词，они́ 对应现在时第三人称复数 чита́ют。",
+      "whyRu": "«Чита́ют» — форма 3-го лица множественного числа настоящего времени глагола НСВ «чита́ть».",
+      "optionsRu": [
+        "НСВ · настоящее время, 3-е лицо мн.ч.",
+        "СВ · простое будущее время, 3-е лицо мн.ч.",
+        "НСВ · прошедшее время, мн.ч."
+      ]
+    },
+    {
+      "id": "mq-10",
+      "kind": "formOrGrammar",
+      "sourceCaseID": "10",
+      "context": "Завтра ты сделаешь это.",
+      "promptZh": "句中 «сделаешь»（来自 сделать）属于哪种时态与体？",
+      "promptRu": "Определите вид и время глагола «сделаешь»:",
+      "options": [
+        "未完成体 · 现在时第二人称单数",
+        "未完成体 · 复合将来时第二人称单数",
+        "完成体 · 简单将来时第二人称单数"
+      ],
+      "answerIndex": 2,
+      "whyZh": "сде́лать 是完成体动词，没有现在时，人称变位 сде́лаешь 直接表示完成体简单将来时（明天你会做完）。",
+      "whyRu": "Глагол СВ «сде́лать» образует простое будущее время без «бу́ду»: «ты сде́лаешь».",
+      "optionsRu": [
+        "НСВ · настоящее время, 2-е лицо ед.ч.",
+        "НСВ · составное будущее время, 2-е лицо ед.ч.",
+        "СВ · простое будущее время, 2-е лицо ед.ч."
+      ]
+    },
+    {
+      "id": "mq-11",
+      "kind": "formOrGrammar",
+      "sourceCaseID": "11",
+      "context": "Она шла домой.",
+      "promptZh": "句中 «шла» 的原形动词与语法形式是？",
+      "promptRu": "От какого глагола образована форма «шла» и что она выражает?",
+      "options": [
+        "идти · 过去时阴性单数",
+        "идти · 现在时第三人称单数",
+        "ехать · 过去时阴性单数"
+      ],
+      "answerIndex": 0,
+      "whyZh": "идти́（步行去）的过去时采用不规则词干 шёл / шла́ / шло́ / шли́，主语 она́ 对应阴性单数 шла́。",
+      "whyRu": "«Шла» — форма прошедшего времени женского рода от глагола «идти́».",
+      "optionsRu": [
+        "идти · прошедшее время, ж.р.",
+        "идти · настоящее время, 3-е лицо ед.ч.",
+        "ехать · прошедшее время, ж.р."
+      ]
+    },
+    {
+      "id": "mq-12",
+      "kind": "stress",
+      "sourceCaseID": "12",
+      "context": "Людей ещё не было.",
+      "promptZh": "句中 «людей»（челове́к 的复数第二格）的正确重音是？",
+      "promptRu": "Выберите правильное ударение в слове «людей»:",
+      "options": [
+        "лю́дей",
+        "люде́й",
+        "лю́ди"
+      ],
+      "answerIndex": 1,
+      "whyZh": "лю́ди 在复数斜格中重音移至词尾，第二格（属格）复数读作 люде́й。",
+      "whyRu": "В родительном падеже множественного числа ударение падает на окончание: «люде́й»."
+    },
+    {
+      "id": "mq-13",
+      "kind": "formOrGrammar",
+      "sourceCaseID": "13",
+      "context": "Под ёлками лежал снег.",
+      "promptZh": "句中 «под ёлками»（在冷杉树下）中 «ёлками» 属于？",
+      "promptRu": "Определите падеж и число слова «ёлками» после предлога «под»:",
+      "options": [
+        "第六格（前置格）复数",
+        "第五格（工具格）复数",
+        "第二格（属格）复数"
+      ],
+      "answerIndex": 1,
+      "whyZh": "前置词 под 表示静止位置（在……下面）时支配第五格（工具格），词尾 -ами 为复数工具格。",
+      "whyRu": "Предлог «под» в значении места требует творительного падежа: «ёлками» (Т.п. мн.ч.).",
+      "optionsRu": [
+        "Предложный падеж, мн.ч.",
+        "Творительный падеж, мн.ч.",
+        "Родительный падеж, мн.ч."
+      ]
+    },
+    {
+      "id": "mq-14",
+      "kind": "stress",
+      "sourceCaseID": "14",
+      "context": "Все окна открыты.",
+      "promptZh": "根据句意（所有窗户都开着，复数主格），окна 的正确重音是？",
+      "promptRu": "Выберите правильное ударение для «окна» в значении мн.ч.:",
+      "options": [
+        "о́кна",
+        "окна́",
+        "окно́"
+      ],
+      "answerIndex": 0,
+      "whyZh": "окно́ 变复数时重音前移至词干，复数第一格读作 о́кна；окна́ 则是单数第二格。",
+      "whyRu": "Во множественном числе ударение переходит на первый слог: «все о́кна»."
+    },
+    {
+      "id": "mq-15",
+      "kind": "stress",
+      "sourceCaseID": "15",
+      "context": "У окна стоит стол.",
+      "promptZh": "根据句意（窗边放着一张桌子，单数属格），окна 的正确重音是？",
+      "promptRu": "Выберите правильное ударение для «окна» после предлога «у»:",
+      "options": [
+        "о́кна",
+        "окна́",
+        "о́кон"
+      ],
+      "answerIndex": 1,
+      "whyZh": "前置词 у 后接单数第二格（属格），окно́ 单数六格重音均在词尾，故读作 у окна́。",
+      "whyRu": "После предлога «у» стоит родительный падеж единственного числа с ударением на окончании: «у окна́»."
+    },
+    {
+      "id": "mq-16",
+      "kind": "stress",
+      "sourceCaseID": null,
+      "context": "Для пирога нужна свежая мука.",
+      "promptZh": "根据句意（做馅饼需要新鲜面粉），мука 的正确重音是？",
+      "promptRu": "Выберите верное ударение для «мука» в значении продукта:",
+      "options": [
+        "му́ка",
+        "мука́",
+        "му́ки"
+      ],
+      "answerIndex": 1,
+      "whyZh": "мука́（面粉）重音在词尾；重音在首音节的 му́ка 意为“折磨/痛苦”。",
+      "whyRu": "Продукт для выпечки произносится с ударением на второй слог — «мука́» (ср. «му́ка» — страдание)."
+    },
+    {
+      "id": "mq-17",
+      "kind": "stress",
+      "sourceCaseID": null,
+      "context": "Я плачу картой на кассе.",
+      "promptZh": "根据句意（我在收银台刷卡付款，来自 платить），плачу 的正确重音是？",
+      "promptRu": "Выберите ударение в слове «плачу» в значении «оплачиваю»:",
+      "options": [
+        "пла́чу",
+        "плачу́",
+        "пла́тит"
+      ],
+      "answerIndex": 1,
+      "whyZh": "плати́ть（付款）的第一人称单数重音在词尾：я плачу́；重音在词干的 я пла́чу 是 пла́кать（哭泣）。",
+      "whyRu": "От глагола «плати́ть» форма 1-го лица — «плачу́» (ср. «пла́чу» от «пла́кать»)."
+    },
+    {
+      "id": "mq-18",
+      "kind": "stress",
+      "sourceCaseID": null,
+      "context": "Вечером я обычно остаюсь дома.",
+      "promptZh": "根据句意（晚上我通常待在家里），дома 的正确重音是？",
+      "promptRu": "Выберите ударение в слове «дома» со значением «у себя дома»:",
+      "options": [
+        "до́ма",
+        "дома́",
+        "до́му"
+      ],
+      "answerIndex": 0,
+      "whyZh": "副词 до́ма（在家）重音在第一音节；дома́ 则是名词 дом 的复数第一/第四格（多栋房子）。",
+      "whyRu": "Наречие места произносится «до́ма», тогда как «дома́» — множественное число от «дом»."
+    },
+    {
+      "id": "mq-19",
+      "kind": "stress",
+      "sourceCaseID": null,
+      "context": "На этой улице построили новые дома.",
+      "promptZh": "根据句意（这条街上建了新房子，复数），дома 的正确重音是？",
+      "promptRu": "Выберите ударение для «дома» во множественном числе:",
+      "options": [
+        "до́ма",
+        "дома́",
+        "до́мом"
+      ],
+      "answerIndex": 1,
+      "whyZh": "дом 的复数第一/第四格带重读词尾 -а́：но́вые дома́。",
+      "whyRu": "Множественное число существительного «дом» имеет ударное окончание: «дома́»."
+    },
+    {
+      "id": "mq-20",
+      "kind": "stress",
+      "sourceCaseID": null,
+      "context": "Ты очень красиво пишешь.",
+      "promptZh": "动词 писать 变位时发生重音前移，句中 пишешь 的正确重音是？",
+      "promptRu": "Выберите правильное ударение в форме «пишешь» от «писать»:",
+      "options": [
+        "пи́шешь",
+        "пише́шь",
+        "писа́ешь"
+      ],
+      "answerIndex": 0,
+      "whyZh": "писа́ть 仅 я пишу́ 重读词尾，从 ты пи́шешь 起其余人称重音前移至词干 пи́-。",
+      "whyRu": "В глаголе «писа́ть» ударение переходит на основу с 2-го лица: «ты пи́шешь»."
+    },
+    {
+      "id": "mq-21",
+      "kind": "stress",
+      "sourceCaseID": null,
+      "context": "Антон часто звонит родителям.",
+      "promptZh": "高频易错重音：动词 звонить 的第三人称单数 звонит 规范重音是？",
+      "promptRu": "Выберите нормативное ударение в слове «звонит»:",
+      "options": [
+        "зво́нит",
+        "звони́т",
+        "зво́нят"
+      ],
+      "answerIndex": 1,
+      "whyZh": "标准俄语中 звони́ть 现在时各人称重音均落在词尾：звоню́、звони́шь、звони́т、звоня́т。",
+      "whyRu": "По литературной норме ударение в глаголе «звони́ть» падает на окончание: «звони́т»."
+    },
+    {
+      "id": "mq-22",
+      "kind": "stress",
+      "sourceCaseID": null,
+      "context": "Она быстро поняла правило.",
+      "promptZh": "动词 понять 过去时阴性单数 поняла 的规范重音是？",
+      "promptRu": "Выберите правильное ударение в форме «поняла»:",
+      "options": [
+        "по́няла",
+        "поня́ла",
+        "поняла́"
+      ],
+      "answerIndex": 2,
+      "whyZh": "поня́ть 过去时阴性单数重音后移至词尾 -а́：поняла́（对比阳性 по́нял）。",
+      "whyRu": "В прошедшем времени женского рода ударение переходит на окончание: «поняла́»."
+    },
+    {
+      "id": "mq-23",
+      "kind": "stress",
+      "sourceCaseID": null,
+      "context": "На столе лежат старые письма.",
+      "promptZh": "中性名词 письмо 变为复数主格 письма 后，正确重音是？",
+      "promptRu": "Выберите правильное ударение в форме множественного числа «письма»:",
+      "options": [
+        "пи́сьма",
+        "письма́",
+        "письмо́"
+      ],
+      "answerIndex": 0,
+      "whyZh": "письмо́ 与 окно́ 类似，复数重音前移至词干：пи́сьма（单数属格才是 письма́）。",
+      "whyRu": "Во множественном числе ударение переходит на первый слог: «пи́сьма»."
+    },
+    {
+      "id": "mq-24",
+      "kind": "stress",
+      "sourceCaseID": null,
+      "context": "Перед едой нужно вымыть руки.",
+      "promptZh": "根据句意（饭前要洗手，复数宾格），руки 的正确重音是？",
+      "promptRu": "Выберите правильное ударение для «руки» во множественном числе:",
+      "options": [
+        "ру́ки",
+        "руки́",
+        "рука́"
+      ],
+      "answerIndex": 0,
+      "whyZh": "рука́ 复数主/宾格重音前移至第一音节：ру́ки；руки́ 是单数第二格（如 без руки́）。",
+      "whyRu": "В винительном падеже множественного числа ударение на основе: «вы́мыть ру́ки»."
+    },
+    {
+      "id": "mq-25",
+      "kind": "stress",
+      "sourceCaseID": null,
+      "context": "Утром мы открыли большие замки в музее.",
+      "promptZh": "根据语境“早上我们打开了博物馆里的几把大锁”，замки 的正确重音是？",
+      "promptRu": "Выберите ударение для «замки» в значении «дверные замки»:",
+      "options": [
+        "за́мки",
+        "замки́",
+        "замо́к"
+      ],
+      "answerIndex": 1,
+      "whyZh": "замо́к（锁）的复数主/宾格重读词尾 замки́；重读首音节的 за́мки 意为“多座城堡”。",
+      "whyRu": "Множественное число от «замо́к» (дверной) имеет ударение на окончании: «замки́»."
+    },
+    {
+      "id": "mq-26",
+      "kind": "formOrGrammar",
+      "sourceCaseID": null,
+      "context": "Преподаватель встретил ___ в библиотеке.",
+      "promptZh": "填空：老师在图书馆遇见了一位大学生（студе́нт，阳性有生命，第四格单数）：",
+      "promptRu": "Выберите форму винительного падежа ед.ч. для одушевлённого «студе́нт»:",
+      "options": [
+        "студе́нта",
+        "студе́нт",
+        "студе́нту"
+      ],
+      "answerIndex": 0,
+      "whyZh": "студе́нт 是阳性有生命名词，第四格（宾格）与第二格（属格）同形：студе́нта。",
+      "whyRu": "У одушевлённого существительного мужского рода винительный падеж совпадает с родительным: «студе́нта»."
+    },
+    {
+      "id": "mq-27",
+      "kind": "formOrGrammar",
+      "sourceCaseID": null,
+      "context": "Завтра вечером мы ___ новый роман.",
+      "promptZh": "未完成体复合将来时：明天晚上我们将读新小说（читать），应填入？",
+      "promptRu": "Выберите форму составного будущего времени от НСВ «чита́ть» (мы):",
+      "options": [
+        "бу́дем чита́ем",
+        "бу́дем чита́ть",
+        "чита́ем за́втра"
+      ],
+      "answerIndex": 1,
+      "whyZh": "未完成体复合将来时必须由 быть 变位（бу́дем）+ 动词不定式（чита́ть）构成，不能接变位形式。",
+      "whyRu": "Составное будущее время строится по модели «быть (бу́дем) + инфинитив (чита́ть)»."
+    },
+    {
+      "id": "mq-28",
+      "kind": "formOrGrammar",
+      "sourceCaseID": null,
+      "context": "___, пожалуйста, аккуратно в тетради!",
+      "promptZh": "敬称命令式：请工整地写在笔记本里！（писать，对应 вы），应填入？",
+      "promptRu": "Выберите форму повелительного наклонения (вы) от глагола «писа́ть»:",
+      "options": [
+        "Пиши́те",
+        "Писа́йте",
+        "Пи́шете"
+      ],
+      "answerIndex": 0,
+      "whyZh": "писа́ть 的命令式由现在时词干 пиш- 构成，敬称/复数形式为 Пиши́те！",
+      "whyRu": "Императив глагола «писа́ть» образуется от основы настоящего времени с чередованием: «Пиши́те!»"
+    },
+    {
+      "id": "mq-29",
+      "kind": "formOrGrammar",
+      "sourceCaseID": null,
+      "context": "Ты ___ зелёный чай или кофе?",
+      "promptZh": "动词 пить（喝）的现在时第二人称单数（ты）正确形式是？",
+      "promptRu": "Выберите форму 2-го лица ед.ч. настоящего времени от «пить»:",
+      "options": [
+        "пи́шь",
+        "пью",
+        "пьёшь"
+      ],
+      "answerIndex": 2,
+      "whyZh": "пить 在现在时词干保留 ь 并带重读 ё：я пью、ты пьёшь、он пьёт。",
+      "whyRu": "Правильная форма 2-го лица ед.ч. от «пить» — «ты пьёшь» (с буквой «ё» и «ь»)."
+    },
+    {
+      "id": "mq-30",
+      "kind": "formOrGrammar",
+      "sourceCaseID": null,
+      "context": "В нашем городе много старинных ___ .",
+      "promptZh": "我们城市里有许多古老的城堡（за́мок，第二格复数），应填入？",
+      "promptRu": "Выберите форму родительного падежа мн.ч. от «за́мок» (здание):",
+      "options": [
+        "замко́в",
+        "за́мков",
+        "за́мки"
+      ],
+      "answerIndex": 1,
+      "whyZh": "мно́го 后接第二格复数；表示“城堡”的 за́мок 脱落元音 о 且重音保持在首音节：за́мков（замко́в 意为“锁”）。",
+      "whyRu": "После «мно́го» нужен родительный падеж мн.ч.; для значения «здание» ударение на основе: «за́мков»."
+    }
+  ]
+}

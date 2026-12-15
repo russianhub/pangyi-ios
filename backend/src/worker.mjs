@@ -3,6 +3,7 @@ import { normalizeRussian, foldYo, rankCandidatesWithContext } from "./disambigu
 import grammar from "../data/grammar.json" with { type: "json" };
 import wordbooks from "../data/wordbooks.json" with { type: "json" };
 import alphabet from "../data/russian-alphabet.json" with { type: "json" };
+import morphology from "../data/morphology-course.json" with { type: "json" };
 
 const MAX_BODY_BYTES = 8192;
 const MAX_QUERY_SCALARS = 120;
@@ -156,6 +157,10 @@ export async function handleRequest(request, env = {}) {
 
   if (url.pathname === "/v1/alphabet") {
     return jsonResponse(200, alphabet);
+  }
+
+  if (url.pathname === "/v1/morphology") {
+    return jsonResponse(200, morphology);
   }
 
   if (url.pathname === "/v1/lookup") {

@@ -104,11 +104,11 @@ struct StudyHome: View {
         NavigationLink(value: LearningRoute.feature("stress")) {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 9) {
-                    Text(ru ? "4 вопроса · Демо" : "热身挑战  ·  4 道示例题")
+                    Text(ru ? "Контекст · Ударение и формы" : "语境训练  ·  重音与词形")
                         .font(.caption.bold()).foregroundStyle(Color(red: 0.65, green: 0.23, blue: 0.08))
                     Text(ru ? "Где ударение?" : "重音落在哪？")
                         .font(.title2.bold())
-                    Text("молоко").font(.system(.title3, design: .rounded, weight: .medium))
+                    Text("замок").font(.system(.title3, design: .rounded, weight: .medium))
                     Label(ru ? "Начать" : "开始挑战", systemImage: "play.fill")
                         .font(.subheadline.bold()).foregroundStyle(.white)
                         .padding(.horizontal, 17).frame(minHeight: 42)

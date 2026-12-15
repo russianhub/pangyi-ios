@@ -2,6 +2,72 @@ import XCTest
 
 final class PangyiUITests: XCTestCase {
     @MainActor
+    func testMorphologyPracticeAndFormsSearch() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_TEST_MORPHOLOGY"] = "1"
+        app.launch()
+
+        let stressEntry = app.buttons["quick.stress"].firstMatch
+        XCTAssertTrue(stressEntry.waitForExistence(timeout: 12))
+        stressEntry.tap()
+
+        let start = app.buttons["morphology.start"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        let practiceShot = XCTAttachment(screenshot: app.screenshot())
+        practiceShot.name = "MorphologyPractice"
+        practiceShot.lifetime = .keepAlways
+        add(practiceShot)
+        start.tap()
+
+        let option = app.buttons["morphology.option.0"].firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 8))
+        for _ in 0..<3 {
+            if option.isHittable { break }
+            app.swipeUp()
+        }
+        option.tap()
+
+        let next = app.buttons["morphology.next"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 6))
+        for _ in 0..<3 {
+            if next.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(next.isEnabled)
+        next.tap()
+
+        // Navigate back to Home, open Learning Hub -> Forms, and verify table & homograph search
+        app.navigationBars.buttons.firstMatch.tap()
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 8))
+        hub.tap()
+
+        let forms = app.buttons["feature.forms"].firstMatch
+        for _ in 0..<4 {
+            if forms.waitForExistence(timeout: 2) && forms.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(forms.exists)
+        forms.tap()
+
+        let kniga = app.buttons["morphology.table.kniga"].firstMatch
+        XCTAssertTrue(kniga.waitForExistence(timeout: 10))
+        let formsShot = XCTAttachment(screenshot: app.screenshot())
+        formsShot.name = "MorphologyForms"
+        formsShot.lifetime = .keepAlways
+        add(formsShot)
+
+        let search = app.textFields["morphology.search"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 6))
+        search.tap()
+        search.typeText("замок")
+
+        XCTAssertTrue(app.buttons["morphology.table.zamok-castle"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["morphology.table.zamok-lock"].firstMatch.waitForExistence(timeout: 6))
+    }
+
+    @MainActor
     func testGrammarLessonAndFeedback() {
         let app = XCUIApplication()
         app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
@@ -102,6 +168,10 @@ final class PangyiUITests: XCTestCase {
         let stress = app.buttons["quick.stress"].firstMatch
         XCTAssertTrue(stress.waitForExistence(timeout: 5))
         stress.tap()
+        // Without network / morphology fixture, fallback offers retry and 4-question stress demo
+        let demo = app.buttons["morphology.demo"].firstMatch
+        XCTAssertTrue(demo.waitForExistence(timeout: 6))
+        demo.tap()
         let answer = app.buttons["lesson.answer.0"].firstMatch
         XCTAssertTrue(answer.waitForExistence(timeout: 5))
         answer.tap()

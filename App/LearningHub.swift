@@ -15,7 +15,7 @@ private extension LearningFeature {
     static let exercises: Set<String> = ["alphabet", "stress", "spelling"]
     var available: Bool {
         Self.directTabs.contains(id) || Self.exercises.contains(id)
-            || ["readingSample", "listenSample", "favorites", "wordbooks", "grammar", "knowledge"].contains(id)
+            || ["readingSample", "listenSample", "favorites", "wordbooks", "grammar", "knowledge", "forms"].contains(id)
     }
 }
 
@@ -26,6 +26,7 @@ struct LearningStack<Content: View>: View {
     let store: StudyRepository
     let wordBooks: WordBooksSession
     let grammar: GrammarSession
+    let morphology: MorphologySession
     @ViewBuilder let content: () -> Content
     @Environment(\.locale) private var locale
 
@@ -60,6 +61,10 @@ struct LearningStack<Content: View>: View {
                             GrammarCourseView(api: api, ru: locale.usesRussian, session: grammar, searchFirst: id == "knowledge")
                         } else if id == "grammarDemo" {
                             LearningPractice(id: "grammar", ru: locale.usesRussian)
+                        } else if id == "forms" || id == "stress" {
+                            MorphologyCourseView(api: api, ru: locale.usesRussian, session: morphology, startWithPractice: id == "stress")
+                        } else if id == "stressDemo" {
+                            LearningPractice(id: "stress", ru: locale.usesRussian)
                         } else if id == "wordbooks" {
                             WordBookCourse(api: api, ru: locale.usesRussian, store: store, session: wordBooks)
                         } else if id == "alphabet" {
@@ -152,7 +157,7 @@ private struct LearningHub: View {
                 Text(item.detail(ru)).font(.footnote).foregroundStyle(.secondary)
                 if !item.available {
                     Text(ru ? "В планах" : "规划中").font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                } else if item.id != "alphabet" && (LearningFeature.exercises.contains(item.id) || item.id.hasSuffix("Sample")) {
+                } else if item.id != "alphabet" && item.id != "stress" && (LearningFeature.exercises.contains(item.id) || item.id.hasSuffix("Sample")) {
                     Text(ru ? "Демо" : "示例体验").font(.caption.weight(.medium)).foregroundStyle(Color("PangyiAccent"))
                 }
             }

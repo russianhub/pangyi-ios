@@ -47,7 +47,7 @@ jobs:
       - name: Test Worker and morphology with local fixtures
         run: |
           set -euo pipefail
-          node --test backend/tests/worker.test.mjs
+          node --test backend/tests/worker.test.mjs backend/tests/morphology-course.test.mjs
           node backend/scripts/eval_morphology.mjs
       - name: Stage local Worker response for the unsigned simulator only
         run: |
@@ -55,7 +55,7 @@ jobs:
           import { writeFile } from "node:fs/promises";
           import { handleRequest } from "./backend/src/worker.mjs";
           const app = process.env.RUNNER_TEMP + "/Pangyi/Build/Products/Debug-iphonesimulator/Pangyi.app";
-          for (const route of ["alphabet", "wordbooks", "grammar"]) {
+          for (const route of ["alphabet", "wordbooks", "grammar", "morphology"]) {
             const response = await handleRequest(new Request("https://fixture.invalid/v1/" + route, {
               method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"
             }));
