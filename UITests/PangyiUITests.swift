@@ -308,37 +308,6 @@ final class PangyiUITests: XCTestCase {
     }
 
     @MainActor
-    func testSpeakingFourEntriesOpen() {
-        let app = XCUIApplication()
-        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
-        app.launchEnvironment["PANGYI_TEST_SPEAKING"] = "1"
-        app.launch()
-
-        let entries: [(String, String)] = [
-            ("feature.scenario", "screen.scenario"),
-            ("feature.pronunciation", "screen.pronunciation"),
-            ("feature.interpret", "screen.interpret"),
-            ("feature.simultaneous", "screen.simultaneous")
-        ]
-
-        let hub = app.buttons["learning.open"].firstMatch
-        XCTAssertTrue(hub.waitForExistence(timeout: 12))
-        hub.tap()
-
-        for (featureID, screenID) in entries {
-            let button = app.buttons[featureID].firstMatch
-            for _ in 0..<8 {
-                if button.waitForExistence(timeout: 1) && button.isHittable { break }
-                app.swipeUp()
-            }
-            XCTAssertTrue(button.exists, "Missing entry \(featureID)")
-            button.tap()
-            XCTAssertTrue(app.otherElements[screenID].waitForExistence(timeout: 8) || app.tables[screenID].waitForExistence(timeout: 8) || app.collectionViews[screenID].waitForExistence(timeout: 8))
-            app.navigationBars.buttons.firstMatch.tap()
-        }
-    }
-
-    @MainActor
     private func launchApp(extraEnv: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
@@ -353,18 +322,35 @@ final class PangyiUITests: XCTestCase {
     }
 
     @MainActor
+    private func isSafelyVisible(_ el: XCUIElement, in app: XCUIApplication) -> Bool {
+        guard el.exists && el.isHittable else { return false }
+        let frame = el.frame
+        guard !frame.isEmpty else { return false }
+        let safeTop = app.frame.height * 0.16
+        let safeBottom = app.frame.height * 0.80
+        return frame.midY > safeTop && frame.midY < safeBottom
+    }
+
+    @MainActor
     private func openLearningFeature(_ app: XCUIApplication, id: String) {
         let feature = app.buttons["feature.\(id)"].firstMatch
-        if !(feature.exists && feature.isHittable) {
-            for _ in 0..<12 {
-                if feature.exists && feature.isHittable { break }
-                app.swipeUp(velocity: .fast)
+        if !feature.exists && app.buttons["learning.open"].firstMatch.isHittable {
+            app.buttons["learning.open"].firstMatch.tap()
+        }
+        if !isSafelyVisible(feature, in: app) {
+            for _ in 0..<14 {
+                if isSafelyVisible(feature, in: app) { break }
+                if feature.exists && feature.frame.midY <= app.frame.height * 0.16 {
+                    app.swipeDown()
+                } else {
+                    app.swipeUp()
+                }
             }
         }
-        if !(feature.exists && feature.isHittable) {
-            for _ in 0..<14 {
-                if feature.exists && feature.isHittable { break }
-                app.swipeDown(velocity: .fast)
+        if !isSafelyVisible(feature, in: app) {
+            for _ in 0..<16 {
+                if isSafelyVisible(feature, in: app) { break }
+                app.swipeDown()
             }
         }
         XCTAssertTrue(feature.exists, "Missing feature.\(id)")
@@ -376,9 +362,18 @@ final class PangyiUITests: XCTestCase {
         let app = launchApp(extraEnv: extraEnv)
         for id in ids {
             openLearningFeature(app, id: id)
-            XCTAssertTrue(app.descendants(matching: .any)["screen.\(id)"].waitForExistence(timeout: 8), "Missing screen.\(id)")
-            app.navigationBars.buttons.firstMatch.tap()
+            let screen = app.descendants(matching: .any)["screen.\(id)"].firstMatch
+            let opened = screen.waitForExistence(timeout: 8)
+            XCTAssertTrue(opened, "Missing screen.\(id)")
+            if opened {
+                app.navigationBars.buttons.firstMatch.tap()
+            }
         }
+    }
+
+    @MainActor
+    func testSpeakingFourEntriesOpen() {
+        verifyEntriesOpen(["interpret", "simultaneous", "pronunciation", "scenario"], extraEnv: ["PANGYI_TEST_SPEAKING": "1"])
     }
 
     @MainActor
