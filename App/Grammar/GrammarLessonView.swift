@@ -328,7 +328,7 @@ struct GrammarLessonView: View {
                 if wrongCount > 0 {
                     Button {
                         withAnimation(.snappy(duration: 0.25)) {
-                            session.startRetryWrong(for: lesson)
+                            _ = session.startRetryWrong(for: lesson)
                         }
                     } label: {
                         Label(
@@ -368,7 +368,7 @@ struct GrammarLessonView: View {
 
                 Button {
                     withAnimation(.snappy(duration: 0.25)) {
-                        session.startFreshAttempt(for: lesson)
+                        _ = session.startFreshAttempt(for: lesson)
                     }
                 } label: {
                     Text(ru ? "Пройти урок заново" : "重新练习本课")

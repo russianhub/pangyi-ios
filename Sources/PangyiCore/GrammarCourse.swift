@@ -210,7 +210,7 @@ public struct GrammarCourse: Codable, Hashable, Sendable {
     }
 
     public static func normalizeSearchText(_ text: String) -> String {
-        let withoutStress = text.replacingOccurrences(of: "\u{0301}", with: "")
+        let withoutStress = RussianTextProcessor.stripAcuteAccents(from: text)
         return withoutStress
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
