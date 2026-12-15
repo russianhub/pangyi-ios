@@ -767,14 +767,13 @@ struct VoiceInterpretView: View {
         activeTask?.cancel()
         isTranslating = true
         diagnostic = nil
-        let target = sourceLanguage.opposite
-        let service = TranslationService(client: api)
+        let service = TranslationService(api: api)
 
         // 单次显式触发，不设置任何超时自动重试循环
         activeTask = Task {
             defer { isTranslating = false }
             do {
-                let result = try await service.translateDetailed(clean, from: sourceLanguage, to: target)
+                let result = try await service.translateDetailed(clean, from: sourceLanguage)
                 guard !Task.isCancelled else { return }
                 switch result {
                 case .success(let output):
@@ -965,12 +964,12 @@ struct SimultaneousRehearsalView: View {
         isTranslating = true
         diagnostic = nil
         let lang = sourceLanguage
-        let service = TranslationService(client: api)
+        let service = TranslationService(api: api)
 
         activeTask = Task {
             defer { isTranslating = false }
             do {
-                let result = try await service.translateDetailed(clean, from: lang, to: lang.opposite)
+                let result = try await service.translateDetailed(clean, from: lang)
                 guard !Task.isCancelled else { return }
                 switch result {
                 case .success(let output):
