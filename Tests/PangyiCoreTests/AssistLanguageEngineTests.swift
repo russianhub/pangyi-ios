@@ -32,4 +32,19 @@ final class AssistLanguageEngineTests: XCTestCase {
         let fixed = RussianWritingChecker.autoFix(raw)
         XCTAssertEqual(fixed, "Сегодня я живу, дома.")
     }
+
+    func testAssistDatasetHasFourTurnDialoguesAndFortyTutorKeywords() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/assist-course.json"))
+        let dataset = try AssistCourseDataset.decode(from: data)
+        XCTAssertGreaterThanOrEqual(dataset.dialoguePrompts.count, 8)
+        for prompt in dataset.dialoguePrompts {
+            XCTAssertGreaterThanOrEqual(prompt.allTurns.count, 4, "Expected at least 4 turns for \(prompt.id)")
+        }
+        let keywordCount = Set(dataset.tutorQA.flatMap(\.keywords)).count
+        XCTAssertGreaterThanOrEqual(keywordCount, 40)
+    }
 }

@@ -85,6 +85,9 @@ struct GrammarHomeView: View {
     let course: GrammarCourse
     @ObservedObject var session: GrammarSession
     let searchFirst: Bool
+    let paradigms: [MorphologyParadigm]
+    let examQuestions: [ExamQuestion]
+    let openFeature: ((String) -> Void)?
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var searchQuery = ""
@@ -98,13 +101,30 @@ struct GrammarHomeView: View {
         ru: Bool,
         course: GrammarCourse,
         session: GrammarSession,
-        searchFirst: Bool = false
+        searchFirst: Bool = false,
+        paradigms: [MorphologyParadigm] = [],
+        examQuestions: [ExamQuestion] = [],
+        openFeature: ((String) -> Void)? = nil
     ) {
         self.ru = ru
         self.course = course
         self.session = session
         self.searchFirst = searchFirst
+        self.paradigms = paradigms
+        self.examQuestions = examQuestions
+        self.openFeature = openFeature
         self._isSearchExpanded = State(initialValue: searchFirst)
+    }
+
+    private var knowledgeHits: [KnowledgeSearchHit] {
+        guard searchFirst else { return [] }
+        return LocalKnowledgeIndexer.search(
+            query: searchQuery,
+            grammar: course.lessons,
+            paradigms: paradigms,
+            exams: examQuestions,
+            ru: ru
+        )
     }
 
     private var groupedSections: [GrammarGroupedSection] {
@@ -126,13 +146,53 @@ struct GrammarHomeView: View {
                     searchBar
                 }
 
+                if searchFirst && !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    if knowledgeHits.isEmpty {
+                        emptySearchCard
+                    } else {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(ru ? "Локальный индекс знаний (\(knowledgeHits.count))" : "本地知识点检索结果（\(knowledgeHits.count) 条 · 仅查本机课程，不新开网络搜索）")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            ForEach(knowledgeHits) { hit in
+                                Button {
+                                    switch hit.kind {
+                                    case .grammar:
+                                        if let lesson = course.lessons.first(where: { $0.id == hit.targetID }) {
+                                            selectedLesson = lesson
+                                        }
+                                    case .morphology:
+                                        openFeature?("forms")
+                                    case .exam:
+                                        openFeature?("topics")
+                                    }
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: hit.kind == .grammar ? "text.book.closed.fill" : (hit.kind == .morphology ? "tablecells" : "doc.text.magnifyingglass"))
+                                            .foregroundStyle(Color("PangyiAccent"))
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(hit.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                                            Text(hit.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    .padding(12)
+                                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+
                 if searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     continueLearningBanner
                 }
 
-                if groupedSections.isEmpty {
+                if groupedSections.isEmpty && !searchFirst {
                     emptySearchCard
-                } else {
+                } else if !groupedSections.isEmpty {
                     ForEach(groupedSections) { section in
                         chapterSection(section)
                     }
@@ -143,8 +203,9 @@ struct GrammarHomeView: View {
             .padding(.bottom, 32)
         }
         .background(pageBackground.ignoresSafeArea())
-        .navigationTitle(ru ? "Грамматика" : "俄语语法")
+        .navigationTitle(searchFirst ? (ru ? "Поиск знаний" : "搜知识点") : (ru ? "Грамматика" : "俄语语法"))
         .navigationBarTitleDisplayMode(.large)
+        .accessibilityIdentifier(searchFirst ? "screen.knowledge" : "screen.grammar")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {

@@ -871,7 +871,7 @@ struct VoiceInterpretView: View {
     }
 }
 
-// MARK: - 4. simultaneous (同声传译：逐句听译排练，非持续上传音频)
+// MARK: - 4. simultaneous (同声传译：连续本机听写与双语字幕草稿，每段手动确认翻译)
 
 struct SimultaneousRehearsalView: View {
     let ru: Bool
@@ -883,9 +883,16 @@ struct SimultaneousRehearsalView: View {
 
     @State private var sourceLanguage: Language = .russian
     @State private var pendingSentence: String = ""
+    @State private var draftSegments: [DraftSegment] = []
     @State private var isTranslating = false
     @State private var diagnostic: TranslationDiagnostic?
     @State private var activeTask: Task<Void, Never>?
+
+    private struct DraftSegment: Identifiable {
+        let id = UUID()
+        let text: String
+        let language: Language
+    }
 
     private var recognizerLocale: String {
         sourceLanguage == .russian ? "ru-RU" : "zh-Hans-CN"
@@ -895,7 +902,7 @@ struct SimultaneousRehearsalView: View {
         List {
             Section {
                 Label {
-                    Text(ru ? "Пофразовая репетиция перевода (не потоковый синхронный перевод с загрузкой аудио). Вы подтверждаете каждую фразу по очереди, а ниже одновременно отображаются двуязычные субтитры." : "逐句听译排练（非持续上传音频的实时同传）：本模式每次仅本机听写一句并由您手动确认一次，随后在下方同步呈现中俄双语字幕。")
+                    Text(ru ? "Непрерывная локальная диктовка и черновики двуязычных субтитров (аудио не загружается). Перевод каждого сегмента требует ручного подтверждения." : "连续本机听写与双语字幕草稿（音频不上传）：可连续听写切分草稿段落，每一段翻译均须手动点击确认，失败不自动重发。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } icon: {
@@ -915,12 +922,13 @@ struct SimultaneousRehearsalView: View {
                 }
             }
 
-            Section(ru ? "Текущая фраза для подтверждения" : "当前排练句（一句确认一次）") {
+            Section(ru ? "Локальная диктовка в черновик" : "本机连续听写与字幕草稿") {
                 Button {
                     if recognizer.isRecording {
                         recognizer.stop()
-                        if !recognizer.transcript.isEmpty {
-                            pendingSentence = recognizer.transcript
+                        let clean = recognizer.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !clean.isEmpty {
+                            pendingSentence = clean
                         }
                     } else {
                         speech.stop()
@@ -930,7 +938,7 @@ struct SimultaneousRehearsalView: View {
                 } label: {
                     HStack {
                         Image(systemName: recognizer.isRecording ? "stop.circle.fill" : "mic.circle.fill")
-                        Text(recognizer.isRecording ? (ru ? "Завершить фразу" : "结束本句录音") : (ru ? "Надиктовать 1 фразу (локально)" : "本机听写一句"))
+                        Text(recognizer.isRecording ? (ru ? "Остановить диктовку" : "暂停本机听写") : (ru ? "Начать локальную диктовку" : "开始本机连续听写"))
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -945,7 +953,7 @@ struct SimultaneousRehearsalView: View {
                 }
 
                 TextField(
-                    ru ? "Проверьте фразу перед переводом…" : "确认本句文字后再生成双语字幕…",
+                    ru ? "Черновик фразы (можно исправить)…" : "当前听写草稿（可手动微调）…",
                     text: $pendingSentence,
                     axis: .vertical
                 )
@@ -958,12 +966,23 @@ struct SimultaneousRehearsalView: View {
 
                 HStack {
                     Button {
-                        confirmCurrentSentence()
+                        let clean = pendingSentence.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !clean.isEmpty else { return }
+                        draftSegments.append(DraftSegment(text: clean, language: sourceLanguage))
+                        pendingSentence = ""
+                    } label: {
+                        Label(ru ? "В черновик" : "加入草稿队列", systemImage: "text.badge.plus")
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(pendingSentence.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                    Button {
+                        confirmSentence(pendingSentence, lang: sourceLanguage, clearPending: true, draftID: nil)
                     } label: {
                         if isTranslating {
                             ProgressView()
                         } else {
-                            Label(ru ? "Подтвердить фразу" : "确认本句并显示双语字幕", systemImage: "checkmark.circle.fill")
+                            Label(ru ? "Подтвердить перевод" : "手动确认翻译", systemImage: "checkmark.circle.fill")
                         }
                     }
                     .buttonStyle(.borderedProminent)
@@ -971,7 +990,6 @@ struct SimultaneousRehearsalView: View {
                     .accessibilityIdentifier("simultaneous.confirm")
 
                     if isTranslating {
-                        Spacer()
                         Button(ru ? "Отмена" : "取消", role: .cancel) {
                             activeTask?.cancel()
                             activeTask = nil
@@ -988,9 +1006,30 @@ struct SimultaneousRehearsalView: View {
                 }
             }
 
+            if !draftSegments.isEmpty {
+                Section(ru ? "Черновики субтитров (требуется подтверждение)" : "待确认字幕草稿（\(draftSegments.count) 段）") {
+                    ForEach(draftSegments) { seg in
+                        HStack(alignment: .center, spacing: 10) {
+                            Text(seg.text)
+                                .font(.subheadline)
+                            Spacer()
+                            Button(ru ? "Перевести" : "确认翻译") {
+                                confirmSentence(seg.text, lang: seg.language, clearPending: false, draftID: seg.id)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .font(.caption)
+                            .disabled(isTranslating)
+                        }
+                    }
+                    .onDelete { offsets in
+                        draftSegments.remove(atOffsets: offsets)
+                    }
+                }
+            }
+
             Section {
                 if session.rehearsalEntries.isEmpty {
-                    Text(ru ? "Подтверждённые двуязычные субтитры появятся здесь." : "确认句子后，中俄双语字幕将同时显示在此处。")
+                    Text(ru ? "Подтверждённые двуязычные субтитры появятся здесь." : "手动确认草稿段落后，中俄双语字幕将同步显示在此处。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } else {
@@ -1038,13 +1077,12 @@ struct SimultaneousRehearsalView: View {
         }
     }
 
-    private func confirmCurrentSentence() {
-        let clean = pendingSentence.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func confirmSentence(_ rawText: String, lang: Language, clearPending: Bool, draftID: UUID?) {
+        let clean = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
         activeTask?.cancel()
         isTranslating = true
         diagnostic = nil
-        let lang = sourceLanguage
         let service = TranslationService(api: api)
 
         activeTask = Task {
@@ -1060,7 +1098,12 @@ struct SimultaneousRehearsalView: View {
                         sourceLanguage: lang
                     )
                     session.rehearsalEntries.insert(entry, at: 0)
-                    pendingSentence = ""
+                    if clearPending {
+                        pendingSentence = ""
+                    }
+                    if let draftID {
+                        draftSegments.removeAll { $0.id == draftID }
+                    }
                 case .failure(let diag):
                     diagnostic = diag
                 }

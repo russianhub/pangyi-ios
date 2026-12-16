@@ -426,11 +426,21 @@ struct GrammarTopicsExamView: View {
                 }
             }
 
-            ForEach(filtered) { q in
+            if filtered.isEmpty {
                 Section {
-                    ExamQuestionCard(question: q, ru: ru, selectedIndex: answers[q.id]) { idx in
-                        answers[q.id] = idx
-                        session.recordAnswer(questionID: q.id, isCorrect: idx == q.correctIndex)
+                    ContentUnavailableView {
+                        Label(ru ? "Заданий по этой теме нет" : "当前专项暂无匹配试题", systemImage: "line.3.horizontal.decrease.circle")
+                    } description: {
+                        Text(ru ? "Выберите другую грамматическую тему выше или дождитесь загрузки локального банка заданий." : "当前筛选条件下暂无试题，请切换上方其他语法专项，或检查题库是否已加载。")
+                    }
+                }
+            } else {
+                ForEach(filtered) { q in
+                    Section {
+                        ExamQuestionCard(question: q, ru: ru, selectedIndex: answers[q.id]) { idx in
+                            answers[q.id] = idx
+                            session.recordAnswer(questionID: q.id, isCorrect: idx == q.correctIndex)
+                        }
                     }
                 }
             }
@@ -534,15 +544,21 @@ struct ScanQuestionView: View {
     let ru: Bool
     let api: APIClient
     @ObservedObject var session: ExamsSession
+    var store: StudyRepository? = nil
 
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var recognizedText = ""
     @State private var isRecognizing = false
     @State private var ocrError: String?
+    @State private var savedIDs: Set<String> = []
+
+    private var cleanedQuery: String {
+        DocumentTextChunker.cleanupOCRText(recognizedText)
+    }
 
     private var matchResult: ExamQuestionMatcher.MatchResult {
         ExamQuestionMatcher.search(
-            query: recognizedText,
+            query: cleanedQuery,
             questions: session.course?.questions ?? [],
             grammarLessons: session.grammarLessons
         )
@@ -594,7 +610,31 @@ struct ScanQuestionView: View {
                 Section(ru ? "Похожие задания (\(matchResult.matchedQuestions.count))" : "匹配到的本地试题（\(matchResult.matchedQuestions.count)）") {
                     ForEach(matchResult.matchedQuestions.prefix(5)) { q in
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(q.promptRu).font(.headline)
+                            HStack(alignment: .top) {
+                                Text(q.promptRu).font(.headline)
+                                Spacer()
+                                if let store {
+                                    let itemID = "exam:\(q.id)"
+                                    let isSaved = savedIDs.contains(q.id) || store.contains(id: itemID)
+                                    Button {
+                                        let item = StudyItem(
+                                            id: itemID,
+                                            kind: .sentence,
+                                            russianText: RussianTextProcessor.stripAcuteAccents(from: q.promptRu),
+                                            stressedText: q.promptRu,
+                                            lemma: nil,
+                                            chineseMeaning: q.promptZh,
+                                            contextSentence: q.explanationZh
+                                        )
+                                        store.upsertFavorite(item)
+                                        savedIDs.insert(q.id)
+                                    } label: {
+                                        Label(isSaved ? (ru ? "Сохранено" : "已收藏") : (ru ? "В избранное" : "收藏"), systemImage: isSaved ? "bookmark.fill" : "bookmark")
+                                            .font(.caption)
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
+                            }
                             Text(q.explanation(ru: ru)).font(.footnote).foregroundStyle(.secondary)
                         }
                         .padding(.vertical, 2)
@@ -648,7 +688,7 @@ struct ScanQuestionView: View {
             }.value
 
             if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                recognizedText = text
+                recognizedText = DocumentTextChunker.cleanupOCRText(text)
             } else {
                 ocrError = ru ? "Текст на фото не распознан. Отредактируйте поле ниже вручную." : "未从图片中识别到清晰文字，请直接在下方输入框修改或输入题目。"
             }

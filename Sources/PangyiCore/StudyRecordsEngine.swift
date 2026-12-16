@@ -185,6 +185,34 @@ public enum StudyRecordsEngine {
                 descriptionZh: "在今日复习中累计完成 20 次词卡回忆。",
                 current: min(summary.totalReviews, 20),
                 target: 20
+            ),
+            StudyRewardTask(
+                id: "reward-save-50",
+                titleZh: "收藏突破 50 条",
+                descriptionZh: "在本机积累 50 条俄语单词或地道例句。",
+                current: min(summary.totalSaved, 50),
+                target: 50
+            ),
+            StudyRewardTask(
+                id: "reward-streak-14",
+                titleZh: "连续打卡 14 天",
+                descriptionZh: "坚持两周每日在本机完成俄语学习打卡。",
+                current: min(summary.currentStreak, 14),
+                target: 14
+            ),
+            StudyRewardTask(
+                id: "reward-reviews-50",
+                titleZh: "累计复习 50 次",
+                descriptionZh: "在本机间隔复习中累计完成 50 次词卡回忆。",
+                current: min(summary.totalReviews, 50),
+                target: 50
+            ),
+            StudyRewardTask(
+                id: "reward-master-10",
+                titleZh: "熟练掌握 10 个词条",
+                descriptionZh: "复习次数达到 3 次以上的熟练词条达到 10 个。",
+                current: min(summary.masteredCount, 10),
+                target: 10
             )
         ]
     }
@@ -206,5 +234,104 @@ public enum StudyRecordsEngine {
         )
         defaults.set(snapshot.encodedJSON(), forKey: widgetSnapshotKey)
         return snapshot
+    }
+
+    public static let widgetThemeKey = "pangyi.widget.theme.v1"
+    public static let dailyActivityKey = "pangyi.records.dailyActivity.v1"
+
+    public static func loadWidgetTheme(defaults: UserDefaults = .standard) -> String {
+        defaults.string(forKey: widgetThemeKey) ?? "ocean"
+    }
+
+    public static func saveWidgetTheme(_ theme: String, defaults: UserDefaults = .standard) {
+        defaults.set(theme, forKey: widgetThemeKey)
+    }
+
+    public static let dailySentences: [(ru: String, zh: String)] = [
+        ("Ка\u{0301}ждый де\u{0301}нь — ма\u{0301}ленький шаг к свобо\u{0301}дной ре\u{0301}чи.", "每一天都是迈向流利表达的一小步。"),
+        ("Повторе\u{0301}ние — мать уче\u{0301}ния.", "温故而知新，复习是学习之母。"),
+        ("Слу\u{0301}шай внима\u{0301}тельно и говори\u{0301} сме\u{0301}ло.", "仔细倾听，大胆开口说俄语。"),
+        ("Но\u{0301}вое сло\u{0301}во в приме\u{0301}ре запомина\u{0301}ется быстре\u{0301}е.", "把生词放进例句里记得更快。"),
+        ("Терпе\u{0301}ние и труд всё перетру\u{0301}т.", "只要有恒心，铁杵磨成针。"),
+        ("Чте\u{0301}ние вслух помога\u{0301}ет почу\u{0301}вствовать ритм ударе\u{0301}ния.", "大声朗读有助于体会俄语重音的节奏。"),
+        ("Пять мину\u{0301}т ка\u{0301}ждый ве\u{0301}чер лу\u{0301}чше ре\u{0301}дкого марафо\u{0301}на.", "每晚坚持五分钟，胜过偶尔长时间突击。")
+    ]
+
+    public static func dailySentence(for date: Date = Date(), calendar: Calendar = Calendar(identifier: .gregorian)) -> (ru: String, zh: String) {
+        let ordinal = calendar.ordinality(of: .day, in: .year, for: date) ?? 1
+        return dailySentences[(ordinal - 1) % dailySentences.count]
+    }
+
+    public static func loadDailyStudyActivity(defaults: UserDefaults = .standard) -> [String: Int] {
+        guard let raw = defaults.object(forKey: dailyActivityKey) as? [String: Any] else { return [:] }
+        var map: [String: Int] = [:]
+        for (key, value) in raw {
+            if let number = value as? Int {
+                map[key] = number
+            } else if let number = value as? NSNumber {
+                map[key] = number.intValue
+            }
+        }
+        return map
+    }
+
+    @discardableResult
+    public static func recordDailyStudyActivity(
+        count: Int = 1,
+        date: Date = Date(),
+        defaults: UserDefaults = .standard,
+        calendar: Calendar = .current
+    ) -> [String: Int] {
+        guard count > 0 else { return loadDailyStudyActivity(defaults: defaults) }
+        var map = loadDailyStudyActivity(defaults: defaults)
+        let key = dayKey(for: date, calendar: calendar)
+        map[key] = (map[key] ?? 0) + count
+        defaults.set(map, forKey: dailyActivityKey)
+        return map
+    }
+
+    public struct DailyActivityBar: Identifiable, Equatable, Sendable {
+        public let id: String
+        public let dayNumber: String
+        public let count: Int
+        public let isToday: Bool
+
+        public init(id: String, dayNumber: String, count: Int, isToday: Bool) {
+            self.id = id
+            self.dayNumber = dayNumber
+            self.count = count
+            self.isToday = isToday
+        }
+    }
+
+    public static func recent14DayActivity(
+        activity: [String: Int],
+        today: Date = Date(),
+        calendar: Calendar = Calendar(identifier: .gregorian)
+    ) -> [DailyActivityBar] {
+        let todayKey = dayKey(for: today, calendar: calendar)
+        return (0..<14).reversed().compactMap { offset in
+            guard let date = calendar.date(byAdding: .day, value: -offset, to: today) else { return nil }
+            let key = dayKey(for: date, calendar: calendar)
+            let dayNum = String(calendar.component(.day, from: date))
+            return DailyActivityBar(id: key, dayNumber: dayNum, count: activity[key] ?? 0, isToday: key == todayKey)
+        }
+    }
+
+    /// 仅允许为当天打卡，禁止补记昨天或提前打卡
+    public static func canRecordCheckIn(
+        for date: Date,
+        today: Date = Date(),
+        calendar: Calendar = Calendar(identifier: .gregorian)
+    ) -> Bool {
+        dayKey(for: date, calendar: calendar) == dayKey(for: today, calendar: calendar)
+    }
+
+    /// 本机打卡分享文案（不含服务器或外链）
+    public static func makeCheckInShareText(streak: Int, totalDays: Int, ru: Bool) -> String {
+        if ru {
+            return "Pangyi (локальная отметка): серия \(streak) дн., всего дней — \(totalDays). Учу русский каждый день!"
+        }
+        return "旁译俄语本机打卡：已连续坚持 \(streak) 天，累计打卡 \(totalDays) 天！"
     }
 }

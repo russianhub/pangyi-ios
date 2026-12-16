@@ -27,17 +27,17 @@ final class GrammarTests: XCTestCase {
         return try GrammarCourse.decode(from: data)
     }
 
-    func testDecodeRealDatasetHas12Lessons36Examples48Questions() throws {
+    func testDecodeRealDatasetHas17Lessons51Examples68Questions() throws {
         let course = try loadCourse()
         XCTAssertEqual(course.version, 1)
         XCTAssertEqual(course.language, "ru")
-        XCTAssertEqual(course.lessons.count, 12)
+        XCTAssertEqual(course.lessons.count, 17)
         XCTAssertEqual(course.lessons.first?.id, "noun-gender")
 
         let totalExamples = course.lessons.reduce(0) { $0 + $1.examples.count }
         let totalQuestions = course.lessons.reduce(0) { $0 + $1.questions.count }
-        XCTAssertEqual(totalExamples, 36)
-        XCTAssertEqual(totalQuestions, 48)
+        XCTAssertEqual(totalExamples, 51)
+        XCTAssertEqual(totalQuestions, 68)
 
         for lesson in course.lessons {
             XCTAssertEqual(lesson.examples.count, 3, "Lesson \(lesson.id) should have 3 examples")
@@ -54,9 +54,9 @@ final class GrammarTests: XCTestCase {
         let course = try loadCourse()
         let sections = course.groupedLessons()
         XCTAssertEqual(sections.map(\.group), [.basics, .cases, .verbs])
-        XCTAssertEqual(sections[0].lessons.count, 3)
-        XCTAssertEqual(sections[1].lessons.count, 6)
-        XCTAssertEqual(sections[2].lessons.count, 3)
+        XCTAssertEqual(sections[0].lessons.count, 5)
+        XCTAssertEqual(sections[1].lessons.count, 7)
+        XCTAssertEqual(sections[2].lessons.count, 5)
         XCTAssertEqual(
             Array(course.lessons.prefix(3).map(\.id)),
             ["noun-gender", "noun-plural", "adjective-agreement"]
@@ -305,5 +305,28 @@ final class GrammarTests: XCTestCase {
         XCTAssertNil(state.submitAnswer(for: lesson, optionIndex: -1))
         XCTAssertNil(state.submitAnswer(for: lesson, optionIndex: 3))
         XCTAssertEqual(state.attempt(for: lesson).answeredCount, 0)
+    }
+
+    func testLocalKnowledgeIndexerFindsGrammarMorphologyAndExams() throws {
+        let course = try loadCourse()
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let morphData = try Data(contentsOf: root.appendingPathComponent("backend/data/morphology.json"))
+        let morph = try MorphologyCourse.decode(from: morphData)
+        let examsData = try Data(contentsOf: root.appendingPathComponent("backend/data/exams-course.json"))
+        let exams = try ExamCourse.decode(from: examsData)
+
+        let hits = LocalKnowledgeIndexer.search(
+            query: "格",
+            grammar: course.lessons,
+            paradigms: morph.paradigms,
+            exams: exams.questions,
+            ru: false
+        )
+        XCTAssertTrue(hits.contains(where: { $0.kind == .grammar }))
+        XCTAssertTrue(hits.contains(where: { $0.kind == .exam }))
+        XCTAssertTrue(LocalKnowledgeIndexer.search(query: "   ", grammar: course.lessons, paradigms: morph.paradigms, exams: exams.questions).isEmpty)
     }
 }

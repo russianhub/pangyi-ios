@@ -324,7 +324,7 @@ struct GrammarTutorView: View {
             } else {
                 Section(ru ? "Частые вопросы (оригинальные примеры)" : "语法问答（旁译原创示例）") {
                     if filteredQA.isEmpty {
-                        Text(ru ? "Ничего не найдено. Попробуйте ключевые слова: падеж, вид, ударение." : "未匹配到相关条目，可尝试搜索：六格、体、重音、运动动词。")
+                        Text(ru ? "Совпадений нет: ответы основаны на локальных правилах, это не облачный репетитор. Попробуйте: падеж, вид, ударение." : "未匹配到内置词条：当前为本地规则问答，不是云端导师。可尝试搜索：六格、体、重音、运动动词、比较级。")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     } else {
@@ -367,6 +367,7 @@ struct DialoguePartnerView: View {
     @ObservedObject var session: AssistSession
 
     @State private var selectedIndex = 0
+    @State private var turnIndex = 0
     @State private var userReply = ""
     @State private var showFollowUp = false
     @StateObject private var speech = BilingualSpeechEngine()
@@ -376,21 +377,37 @@ struct DialoguePartnerView: View {
             VStack(alignment: .leading, spacing: 14) {
                 CloudModelNoticeBanner(
                     text: ru
-                        ? "Диалог работает по локальным сценариям. Новые облачные модели не вызываются."
-                        : "当前不调用新的云端模型，语伴练习由本地情景规则与原创范例驱动。"
+                        ? "Диалог работает по локальным сценариям (4 реплики на тему). Новые облачные модели не вызываются."
+                        : "当前不调用新的云端模型，语伴练习由本地情景规则与原创 4 轮范例驱动。"
                 )
 
                 if let prompts = session.dataset?.dialoguePrompts, !prompts.isEmpty {
                     let current = prompts[min(selectedIndex, prompts.count - 1)]
-                    Picker(ru ? "Тема" : "场景", selection: $selectedIndex) {
-                        ForEach(prompts.indices, id: \.self) { idx in
-                            Text(prompts[idx].topicZh).tag(idx)
+                    let turns = current.allTurns
+                    let safeTurnIdx = min(turnIndex, max(0, turns.count - 1))
+                    let turn = turns[safeTurnIdx]
+
+                    HStack {
+                        Picker(ru ? "Тема" : "场景", selection: $selectedIndex) {
+                            ForEach(prompts.indices, id: \.self) { idx in
+                                Text(prompts[idx].topicZh).tag(idx)
+                            }
                         }
-                    }
-                    .pickerStyle(.menu)
-                    .onChange(of: selectedIndex) { _, _ in
-                        userReply = ""
-                        showFollowUp = false
+                        .pickerStyle(.menu)
+                        .onChange(of: selectedIndex) { _, _ in
+                            turnIndex = 0
+                            userReply = ""
+                            showFollowUp = false
+                        }
+
+                        Spacer()
+
+                        Text(ru ? "Раунд \(safeTurnIdx + 1)/\(turns.count)" : "第 \(safeTurnIdx + 1) / \(turns.count) 轮")
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                            .foregroundStyle(Color("PangyiAccent"))
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
@@ -398,14 +415,14 @@ struct DialoguePartnerView: View {
                             Text(ru ? "Собеседник" : "对方说").font(.caption.bold()).foregroundStyle(.secondary)
                             Spacer()
                             Button {
-                                _ = speech.speakRussian(current.partnerRu, lineID: current.id + "-p", rate: 0.45, ru: ru)
+                                _ = speech.speakRussian(turn.partnerRu, lineID: "\(current.id)-t\(safeTurnIdx)", rate: 0.45, ru: ru)
                             } label: {
                                 Label(ru ? "Слушать" : "朗读", systemImage: "speaker.wave.2.fill").font(.caption)
                             }
                         }
-                        Text(current.partnerRu).font(.headline)
-                        Text(current.partnerZh).font(.subheadline).foregroundStyle(.secondary)
-                        Text(current.hintZh).font(.caption).foregroundStyle(.teal)
+                        Text(turn.partnerRu).font(.headline)
+                        Text(turn.partnerZh).font(.subheadline).foregroundStyle(.secondary)
+                        Text(turn.hintZh).font(.caption).foregroundStyle(.teal)
                     }
                     .padding()
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -416,7 +433,7 @@ struct DialoguePartnerView: View {
 
                     HStack {
                         Button(ru ? "Подставить пример" : "填入参考回复") {
-                            userReply = current.sampleReplyRu
+                            userReply = turn.sampleReplyRu
                         }
                         .buttonStyle(.bordered)
 
@@ -428,14 +445,35 @@ struct DialoguePartnerView: View {
                     }
 
                     if showFollowUp {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(ru ? "Ответ собеседника" : "情景回应").font(.caption.bold()).foregroundStyle(.secondary)
-                            Text(current.followUpRu).font(.headline)
-                            Text(current.followUpZh).font(.subheadline).foregroundStyle(.secondary)
-                            Divider()
-                            Text(ru ? "Образец: \(current.sampleReplyRu)" : "参考表达：\(current.sampleReplyRu)")
+                        VStack(alignment: .leading, spacing: 8) {
+                            if safeTurnIdx == 0 {
+                                Text(ru ? "Ответ собеседника" : "情景回应").font(.caption.bold()).foregroundStyle(.secondary)
+                                Text(current.followUpRu).font(.headline)
+                                Text(current.followUpZh).font(.subheadline).foregroundStyle(.secondary)
+                                Divider()
+                            }
+                            Text(ru ? "Образец: \(turn.sampleReplyRu)" : "参考表达：\(turn.sampleReplyRu)")
                                 .font(.footnote)
-                            Text(current.sampleReplyZh).font(.caption).foregroundStyle(.secondary)
+                            Text(turn.sampleReplyZh).font(.caption).foregroundStyle(.secondary)
+
+                            HStack {
+                                if safeTurnIdx + 1 < turns.count {
+                                    Button(ru ? "Следующий раунд" : "进入第 \(safeTurnIdx + 2) 轮") {
+                                        turnIndex = safeTurnIdx + 1
+                                        userReply = ""
+                                        showFollowUp = false
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                } else {
+                                    Button(ru ? "Повторить сценарий" : "重新练习本场景") {
+                                        turnIndex = 0
+                                        userReply = ""
+                                        showFollowUp = false
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
+                            }
+                            .padding(.top, 4)
                         }
                         .padding()
                         .frame(maxWidth: .infinity, alignment: .leading)

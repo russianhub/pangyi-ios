@@ -815,6 +815,7 @@ struct GradedArticlesView: View {
         }
         .navigationTitle(ru ? "Градированное чтение" : "分级阅读")
         .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("screen.articles")
         .onAppear {
             session.loadListIfNeeded(using: api)
         }
@@ -933,6 +934,7 @@ struct ReadingNotesView: View {
         }
         .navigationTitle(ru ? "Заметки чтения" : "阅读笔记")
         .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("screen.notes")
         .searchable(text: $searchText, prompt: Text(ru ? "Поиск по заметкам" : "搜索笔记或摘录"))
         .sheet(item: $editingNote) { note in
             NavigationStack {
@@ -1022,6 +1024,22 @@ struct ReadingNotesView: View {
                     Label(ru ? "К оригиналу" : "回到原文", systemImage: "arrow.uturn.backward")
                         .font(.caption)
                 }
+
+                Button {
+                    session.updateNote(
+                        id: note.id,
+                        noteText: note.noteText,
+                        isFavoriteExcerpt: !note.isFavoriteExcerpt,
+                        store: store
+                    )
+                } label: {
+                    Label(
+                        note.isFavoriteExcerpt ? (ru ? "В избранном" : "已收进收藏") : (ru ? "В избранное" : "收进收藏"),
+                        systemImage: note.isFavoriteExcerpt ? "bookmark.fill" : "bookmark"
+                    )
+                    .font(.caption)
+                }
+                .buttonStyle(.borderless)
 
                 Button {
                     editDraftText = note.noteText
@@ -1174,6 +1192,7 @@ struct NewsReadingView: View {
         }
         .navigationTitle(ru ? "Чтение новостей" : "时事阅读")
         .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("screen.news")
         .onAppear {
             session.loadNewsIfNeeded(using: api)
         }

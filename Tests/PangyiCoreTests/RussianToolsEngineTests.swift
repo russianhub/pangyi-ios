@@ -29,4 +29,15 @@ final class RussianToolsEngineTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(RussianToolsEngine.commonChineseSurnames.count, 16)
         XCTAssertGreaterThanOrEqual(RussianToolsEngine.phoneticReductionExamples.count, 5)
     }
+
+    func testDialectWordComparisonsHasEightDistinctWords() {
+        let list = RussianToolsEngine.dialectWordComparisons
+        XCTAssertEqual(list.count, 8)
+        XCTAssertEqual(Set(list.map(\.id)).count, 8)
+        for item in list {
+            XCTAssertFalse(item.wordRu.isEmpty)
+            XCTAssertFalse(item.standardReadZh.isEmpty)
+            XCTAssertFalse(item.regionalReadZh.isEmpty)
+        }
+    }
 }

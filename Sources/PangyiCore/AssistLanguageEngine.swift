@@ -21,6 +21,22 @@ public struct TutorQAItem: Codable, Equatable, Identifiable, Sendable {
     public let exampleZh: String
 }
 
+public struct DialogueExtraTurn: Codable, Equatable, Sendable {
+    public let partnerRu: String
+    public let partnerZh: String
+    public let hintZh: String
+    public let sampleReplyRu: String
+    public let sampleReplyZh: String
+
+    public init(partnerRu: String, partnerZh: String, hintZh: String, sampleReplyRu: String, sampleReplyZh: String) {
+        self.partnerRu = partnerRu
+        self.partnerZh = partnerZh
+        self.hintZh = hintZh
+        self.sampleReplyRu = sampleReplyRu
+        self.sampleReplyZh = sampleReplyZh
+    }
+}
+
 public struct DialoguePromptItem: Codable, Equatable, Identifiable, Sendable {
     public let id: String
     public let topicZh: String
@@ -31,6 +47,18 @@ public struct DialoguePromptItem: Codable, Equatable, Identifiable, Sendable {
     public let sampleReplyZh: String
     public let followUpRu: String
     public let followUpZh: String
+    public let extraTurns: [DialogueExtraTurn]?
+
+    public var allTurns: [DialogueExtraTurn] {
+        let first = DialogueExtraTurn(
+            partnerRu: partnerRu,
+            partnerZh: partnerZh,
+            hintZh: hintZh,
+            sampleReplyRu: sampleReplyRu,
+            sampleReplyZh: sampleReplyZh
+        )
+        return [first] + (extraTurns ?? [])
+    }
 }
 
 public struct AssistCourseDataset: Codable, Equatable, Sendable {

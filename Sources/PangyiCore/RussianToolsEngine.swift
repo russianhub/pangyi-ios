@@ -92,6 +92,25 @@ public struct PhoneticRuleExample: Identifiable, Equatable, Sendable {
     }
 }
 
+
+public struct DialectWordComparison: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let wordRu: String
+    public let meaningZh: String
+    public let standardReadZh: String
+    public let regionalReadZh: String
+    public let regionTagZh: String
+
+    public init(id: String, wordRu: String, meaningZh: String, standardReadZh: String, regionalReadZh: String, regionTagZh: String) {
+        self.id = id
+        self.wordRu = wordRu
+        self.meaningZh = meaningZh
+        self.standardReadZh = standardReadZh
+        self.regionalReadZh = regionalReadZh
+        self.regionTagZh = regionTagZh
+    }
+}
+
 public enum RussianToolsEngine {
     public static let voicedVoicelessPairs: [(voiced: String, voiceless: String, exampleRu: String, exampleZh: String)] = [
         ("б", "п", "бар / пар", "酒吧 / 蒸汽"),
@@ -357,5 +376,16 @@ public enum RussianToolsEngine {
         PhoneticRuleExample(id: "pr-devoice", word: "го\u{0301}род", ipa: "[ˈɡorət]", ruleZh: "词尾浊辅音清化：词尾的 д 读作对应的清辅音 [t]（类似 б→п, в→ф, г→к）。", ruleRu: "Оглушение на конце слова: конечная «д» звучит как [t]."),
         PhoneticRuleExample(id: "pr-voice", word: "вокза\u{0301}л", ipa: "[vɐɡˈzaɫ]", ruleZh: "逆向同化浊化：清辅音 к 在浊辅音 з 前同化为浊辅音 [ɡ]。", ruleRu: "Озвончение: «к» перед звонкой «з» произносится как [ɡ]."),
         PhoneticRuleExample(id: "pr-silent", word: "здра\u{0301}вствуйте", ipa: "[ˈzdrastvʊjtʲɪ]", ruleZh: "辅音群简化：вств 中的第一个 в 在自然语流中不发音。", ruleRu: "Непроизносимый согласный: первая «в» в «вств» опускается.")
+    ]
+
+    public static let dialectWordComparisons: [DialectWordComparison] = [
+        DialectWordComparison(id: "dw-1", wordRu: "молоко\u{0301}", meaningZh: "牛奶", standardReadZh: "标准语弱化读作 [məɫɐˈko]", regionalReadZh: "北部方言保留非重读 о，近似 [moloˈko]", regionTagZh: "北部 оканье"),
+        DialectWordComparison(id: "dw-2", wordRu: "го\u{0301}род", meaningZh: "城市", standardReadZh: "标准语首音为塞音 [ɡ]，尾音清化 [t]", regionalReadZh: "南部方言首音 г 读作浊擦音 [ɣ]", regionTagZh: "南部擦音 г"),
+        DialectWordComparison(id: "dw-3", wordRu: "весна\u{0301}", meaningZh: "春天", standardReadZh: "标准语非重读 е 读作近似 [ɪ]", regionalReadZh: "南部方言倾向 яканье，近似 [vʲaˈsna]", regionTagZh: "南部 яканье"),
+        DialectWordComparison(id: "dw-4", wordRu: "хорошо\u{0301}", meaningZh: "好；不错", standardReadZh: "标准语前两个 о 弱化为 [ə/ɐ]", regionalReadZh: "北部方言三个 о 均读作较清晰的 [o]", regionTagZh: "北部 оканье"),
+        DialectWordComparison(id: "dw-5", wordRu: "вода\u{0301}", meaningZh: "水", standardReadZh: "标准语读作 [vɐˈda]", regionalReadZh: "北部传统方言保留圆唇 [voˈda]", regionTagZh: "北部 оканье"),
+        DialectWordComparison(id: "dw-6", wordRu: "снег", meaningZh: "雪", standardReadZh: "标准语词尾 г 清化为塞音 [k]", regionalReadZh: "南部擦音区词尾易清化为擦音 [x]", regionTagZh: "南部擦音 г"),
+        DialectWordComparison(id: "dw-7", wordRu: "село\u{0301}", meaningZh: "村庄", standardReadZh: "标准语首音节 е 弱化为 [ɪ]", regionalReadZh: "南部方言中首音节更接近 [ʲa]", regionTagZh: "南部 яканье"),
+        DialectWordComparison(id: "dw-8", wordRu: "говори\u{0301}ть", meaningZh: "说话", standardReadZh: "标准语前两个 о 弱化，г 为塞音 [ɡ]", regionalReadZh: "北部保留 о 音，南部 г 带擦音色彩", regionTagZh: "南北综合对照")
     ]
 }
