@@ -13,8 +13,11 @@ import PangyiCore
 struct CameraTranslateView: View {
     let ru: Bool
     let api: APIClient
+    var store: StudyRepository? = nil
 
+    @StateObject private var speech = BilingualSpeechEngine()
     @State private var selectedPhoto: PhotosPickerItem?
+    @State private var savedResult = false
     @State private var extractedText = ""
     @State private var sourceLanguage: Language = .russian
     @State private var translatedText: String?
@@ -59,6 +62,23 @@ struct CameraTranslateView: View {
                 }
                 TextField(ru ? "Текст с фото появится здесь…" : "识别结果将显示在此，也可手动编辑…", text: $extractedText, axis: .vertical)
                     .lineLimit(3...6)
+                if !extractedText.isEmpty {
+                    HStack {
+                        Button(ru ? "Убрать переносы" : "整理换行") {
+                            extractedText = DocumentTextChunker.cleanupOCRText(extractedText)
+                        }
+                        .font(.caption)
+                        .buttonStyle(.bordered)
+                        Spacer()
+                        Button(ru ? "Очистить" : "清空") {
+                            extractedText = ""
+                            translatedText = nil
+                            savedResult = false
+                        }
+                        .font(.caption)
+                        .buttonStyle(.bordered)
+                    }
+                }
 
                 HStack {
                     Button {
@@ -89,6 +109,38 @@ struct CameraTranslateView: View {
             if let translatedText {
                 Section(ru ? "Перевод" : "翻译结果") {
                     Text(translatedText).textSelection(.enabled)
+                    HStack {
+                        Button {
+                            UIPasteboard.general.string = translatedText
+                        } label: {
+                            Label(ru ? "Копировать" : "复制", systemImage: "doc.on.doc").font(.caption)
+                        }
+                        .buttonStyle(.bordered)
+                        let ruLine = sourceLanguage == .russian ? extractedText : translatedText
+                        let zhLine = sourceLanguage == .russian ? translatedText : extractedText
+                        Button {
+                            _ = speech.speakRussian(ruLine, ru: ru)
+                        } label: {
+                            Label(ru ? "Озвучить" : "朗读俄语", systemImage: "speaker.wave.2").font(.caption)
+                        }
+                        .buttonStyle(.bordered)
+                        if let store {
+                            Spacer()
+                            Button {
+                                store.upsertFavorite(StudyItem(
+                                    id: "sentence:cam:\(abs(ruLine.hashValue))",
+                                    kind: .sentence,
+                                    russianText: ruLine,
+                                    chineseMeaning: zhLine
+                                ))
+                                savedResult = true
+                            } label: {
+                                Label(savedResult ? (ru ? "Сохранено" : "已收藏") : (ru ? "В избранное" : "收藏"), systemImage: savedResult ? "star.fill" : "star")
+                                    .font(.caption)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
                 }
             }
         }
@@ -270,8 +322,11 @@ struct TranslationAlternativesView: View {
 struct DocumentTranslateView: View {
     let ru: Bool
     let api: APIClient
+    var store: StudyRepository? = nil
 
+    @StateObject private var speech = BilingualSpeechEngine()
     @State private var showingImporter = false
+    @State private var savedChunk = false
     @State private var fileName = ""
     @State private var chunks: [String] = []
     @State private var selectedChunkIndex = 0
@@ -354,6 +409,38 @@ struct DocumentTranslateView: View {
             if let translatedText {
                 Section(ru ? "Перевод фрагмента" : "译文结果") {
                     Text(translatedText).textSelection(.enabled)
+                    HStack {
+                        Button {
+                            UIPasteboard.general.string = translatedText
+                        } label: {
+                            Label(ru ? "Копировать" : "复制", systemImage: "doc.on.doc").font(.caption)
+                        }
+                        .buttonStyle(.bordered)
+                        let ruLine = sourceLanguage == .russian ? currentChunk : translatedText
+                        let zhLine = sourceLanguage == .russian ? translatedText : currentChunk
+                        Button {
+                            _ = speech.speakRussian(ruLine, ru: ru)
+                        } label: {
+                            Label(ru ? "Озвучить" : "朗读俄语", systemImage: "speaker.wave.2").font(.caption)
+                        }
+                        .buttonStyle(.bordered)
+                        if let store {
+                            Spacer()
+                            Button {
+                                store.upsertFavorite(StudyItem(
+                                    id: "sentence:doc:\(abs(ruLine.hashValue))",
+                                    kind: .sentence,
+                                    russianText: ruLine,
+                                    chineseMeaning: zhLine
+                                ))
+                                savedChunk = true
+                            } label: {
+                                Label(savedChunk ? (ru ? "Сохранено" : "已收藏") : (ru ? "В избранное" : "收藏本段"), systemImage: savedChunk ? "star.fill" : "star")
+                                    .font(.caption)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
                 }
             }
         }
@@ -427,7 +514,9 @@ struct DocumentTranslateView: View {
 struct MediaTranslateView: View {
     let ru: Bool
     let api: APIClient
+    var store: StudyRepository? = nil
 
+    @StateObject private var speech = BilingualSpeechEngine()
     @State private var showingImporter = false
     @State private var fileName = ""
     @State private var sourceLanguage: Language = .russian
@@ -492,6 +581,50 @@ struct MediaTranslateView: View {
             if let translatedText {
                 Section(ru ? "Перевод" : "翻译结果") {
                     Text(translatedText).textSelection(.enabled)
+                    HStack {
+                        Button {
+                            UIPasteboard.general.string = translatedText
+                        } label: {
+                            Label(ru ? "Копировать" : "复制", systemImage: "doc.on.doc").font(.caption)
+                        }
+                        .buttonStyle(.bordered)
+                        if let store {
+                            let ruLine = sourceLanguage == .russian ? transcript : translatedText
+                            let zhLine = sourceLanguage == .russian ? translatedText : transcript
+                            Spacer()
+                            Button {
+                                store.upsertFavorite(StudyItem(
+                                    id: "sentence:media:\(abs(ruLine.hashValue))",
+                                    kind: .sentence,
+                                    russianText: ruLine,
+                                    chineseMeaning: zhLine
+                                ))
+                            } label: {
+                                Label(ru ? "В избранное" : "收藏译文", systemImage: "star").font(.caption)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                }
+            }
+
+            let splitLines = DocumentTextChunker.splitSentences(transcript)
+            if splitLines.count > 1 {
+                Section(ru ? "По предложениям (\(splitLines.count))" : "转写逐句切分（\(splitLines.count) 句）") {
+                    ForEach(Array(splitLines.enumerated()), id: \.offset) { idx, line in
+                        HStack(alignment: .top) {
+                            Text("\(idx + 1). \(line)").font(.subheadline)
+                            Spacer()
+                            if sourceLanguage == .russian {
+                                Button {
+                                    _ = speech.speakRussian(line, lineID: "med-\(idx)", ru: ru)
+                                } label: {
+                                    Image(systemName: "speaker.wave.2")
+                                }
+                                .buttonStyle(.borderless)
+                            }
+                        }
+                    }
                 }
             }
         }

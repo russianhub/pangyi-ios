@@ -136,13 +136,13 @@ struct LearningStack<Content: View>: View {
                         } else if id == "scanQuestion" {
                             ScanQuestionView(ru: locale.usesRussian, api: api, session: exams)
                         } else if id == "camera" {
-                            CameraTranslateView(ru: locale.usesRussian, api: api)
+                            CameraTranslateView(ru: locale.usesRussian, api: api, store: store)
                         } else if id == "alternatives" {
                             TranslationAlternativesView(ru: locale.usesRussian, api: api)
                         } else if id == "document" {
-                            DocumentTranslateView(ru: locale.usesRussian, api: api)
+                            DocumentTranslateView(ru: locale.usesRussian, api: api, store: store)
                         } else if id == "media" {
-                            MediaTranslateView(ru: locale.usesRussian, api: api)
+                            MediaTranslateView(ru: locale.usesRussian, api: api, store: store)
                         } else if id == "plan" {
                             StudyPlanView(ru: locale.usesRussian, api: api, store: store, openReview: { path.removeAll(); openTab("review") }, session: studyLoop)
                         } else if id == "drills" {

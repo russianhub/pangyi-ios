@@ -33,4 +33,14 @@ final class MediaDocumentToolsTests: XCTestCase {
         XCTAssertFalse(MediaDurationPolicy.isAllowed(durationSeconds: 61))
         XCTAssertFalse(MediaDurationPolicy.isAllowed(durationSeconds: 0))
     }
+
+    func testOCRCleanupAndSentenceSplitting() {
+        let raw = "Привет, друг!\nКак дела?\n\nСегодня тепло."
+        let cleaned = DocumentTextChunker.cleanupOCRText(raw)
+        XCTAssertEqual(cleaned, "Привет, друг! Как дела?\n\nСегодня тепло.")
+
+        let sentences = DocumentTextChunker.splitSentences(raw)
+        XCTAssertEqual(sentences.count, 3)
+        XCTAssertEqual(sentences[0], "Привет, друг!")
+    }
 }

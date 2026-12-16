@@ -164,6 +164,27 @@ public enum StudyRecordsEngine {
                 descriptionZh: "在复习中累计完成至少 3 次复习的词条达到 3 个。",
                 current: min(summary.masteredCount, 3),
                 target: 3
+            ),
+            StudyRewardTask(
+                id: "reward-save-25",
+                titleZh: "积累 25 条本机收藏",
+                descriptionZh: "持续从阅读、同根词与查词中收藏 25 个常用表达。",
+                current: min(summary.totalSaved, 25),
+                target: 25
+            ),
+            StudyRewardTask(
+                id: "reward-streak-7",
+                titleZh: "连续打卡 7 天",
+                descriptionZh: "保持一周不间断的俄语学习节奏。",
+                current: min(summary.currentStreak, 7),
+                target: 7
+            ),
+            StudyRewardTask(
+                id: "reward-reviews-20",
+                titleZh: "累计复习 20 次",
+                descriptionZh: "在今日复习中累计完成 20 次词卡回忆。",
+                current: min(summary.totalReviews, 20),
+                target: 20
             )
         ]
     }

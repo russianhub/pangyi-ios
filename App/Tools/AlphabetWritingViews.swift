@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import PangyiCore
 
 // MARK: - 1. phonics (书写与拼读)
@@ -10,7 +11,7 @@ struct PhonicsPracticeView: View {
     @State private var currentStroke: [CGPoint] = []
     @State private var traceIndex = 0
 
-    private let traceLetters = ["А а", "Б б", "Д д", "Ж ж", "Й й", "Ф ф", "Щ щ", "Я я"]
+    private let traceLetters = ["А а", "Б б", "В в", "Г г", "Д д", "Ё ё", "Ж ж", "З з", "Й й", "Л л", "П п", "Ф ф", "Ц ц", "Ш ш", "Щ щ", "Я я"]
     private let syllables = ["ма", "мя", "ба", "па", "да", "та", "жа", "ша", "за", "са", "но", "нё"]
 
     var body: some View {
@@ -18,6 +19,14 @@ struct PhonicsPracticeView: View {
             Section(ru ? "Пропись на экране" : "字母描写练习（手指临摹）") {
                 HStack {
                     Text(traceLetters[traceIndex]).font(.title2.bold())
+                    Button {
+                        let first = String(traceLetters[traceIndex].prefix(1))
+                        _ = speech.speakRussian(first, lineID: "trace-\(traceIndex)", ru: ru)
+                    } label: {
+                        Image(systemName: "speaker.wave.2")
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(ru ? "Озвучить букву" : "朗读字母")
                     Spacer()
                     Button(ru ? "Следующая" : "换一字母") {
                         traceIndex = (traceIndex + 1) % traceLetters.count
@@ -100,18 +109,47 @@ struct PhonicsPracticeView: View {
 
 struct RussianTypingView: View {
     let ru: Bool
+    @StateObject private var speech = BilingualSpeechEngine()
+    @State private var level = "A1"
     @State private var index = 0
     @State private var typed = ""
     @State private var completedCount = 0
+    @State private var totalCharsCompleted = 0
+    @State private var startedAt: Date? = nil
 
-    private let prompts: [(ru: String, zh: String)] = [
-        ("привет", "你好"),
-        ("спасибо", "谢谢"),
-        ("хорошо", "好的"),
-        ("университет", "大学"),
-        ("доброе утро", "早上好"),
-        ("как дела", "近来如何")
-    ]
+    private let levels = ["A1", "A2", "短句"]
+
+    private var prompts: [(ru: String, zh: String)] {
+        switch level {
+        case "A2":
+            return [
+                ("университет", "大学"),
+                ("библиотека", "图书馆"),
+                ("расписание", "时刻表"),
+                ("впечатление", "印象"),
+                ("путешествие", "旅行"),
+                ("обязательно", "一定，务必")
+            ]
+        case "短句":
+            return [
+                ("доброе утро", "早上好"),
+                ("как дела", "近来如何"),
+                ("большое спасибо", "非常感谢"),
+                ("до свидания", "再见"),
+                ("приятно познакомиться", "很高兴认识你"),
+                ("сколько это стоит", "这个多少钱")
+            ]
+        default:
+            return [
+                ("привет", "你好"),
+                ("спасибо", "谢谢"),
+                ("хорошо", "好的"),
+                ("книга", "书"),
+                ("город", "城市"),
+                ("чай", "茶")
+            ]
+        }
+    }
 
     private let keyboardRows = [
         ["й", "ц", "у", "к", "е", "н", "г", "ш", "щ", "з", "х"],
@@ -119,29 +157,68 @@ struct RussianTypingView: View {
         ["я", "ч", "с", "м", "и", "т", "ь", "б", "ю"]
     ]
 
+    private var charsPerMinute: Int {
+        guard let startedAt, totalCharsCompleted > 0 else { return 0 }
+        let minutes = max(Date().timeIntervalSince(startedAt) / 60.0, 0.1)
+        return Int((Double(totalCharsCompleted) / minutes).rounded())
+    }
+
     var body: some View {
-        let target = prompts[index]
-        let matched = RussianTextProcessor.normalizeRussianWord(typed) == RussianTextProcessor.normalizeRussianWord(target.ru)
+        let safeIndex = index % max(prompts.count, 1)
+        let target = prompts[safeIndex]
+        let eval = RussianToolsEngine.evaluateTyping(target: target.ru, typed: typed)
 
         List {
-            Section(ru ? "Задание \(index + 1)/\(prompts.count) · Выполнено: \(completedCount)" : "第 \(index + 1)/\(prompts.count) 词 · 已完成：\(completedCount)") {
-                Text(target.ru).font(.title.bold())
+            Section {
+                Picker(ru ? "Уровень" : "难度", selection: $level) {
+                    ForEach(levels, id: \.self) { lv in
+                        Text(lv).tag(lv)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: level) { _, _ in
+                    index = 0
+                    typed = ""
+                }
+            }
+
+            Section(ru ? "Задание \(safeIndex + 1)/\(prompts.count) · Готово: \(completedCount) · \(charsPerMinute) зн/мин" : "第 \(safeIndex + 1)/\(prompts.count) 题 · 已完成 \(completedCount) · 速度 \(charsPerMinute) 字/分") {
+                HStack {
+                    Text(target.ru).font(.title.bold())
+                    Spacer()
+                    Button {
+                        _ = speech.speakRussian(target.ru, ru: ru)
+                    } label: {
+                        Image(systemName: "speaker.wave.2")
+                    }
+                    .buttonStyle(.borderless)
+                }
                 Text(target.zh).font(.subheadline).foregroundStyle(.secondary)
 
                 TextField(ru ? "Наберите слово (клавиатура ЙЦУКЕН)" : "使用俄语键盘或下方键位输入", text: $typed)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .onChange(of: typed) { _, newValue in
+                        if startedAt == nil && !newValue.isEmpty { startedAt = Date() }
+                    }
 
                 HStack {
-                    if matched {
-                        Label(ru ? "Совпало!" : "输入正确！", systemImage: "checkmark.circle.fill")
+                    if eval.isComplete {
+                        Label(ru ? "Совпало! 100%" : "输入完全正确！", systemImage: "checkmark.circle.fill")
                             .foregroundStyle(.green)
+                    } else if !typed.isEmpty {
+                        Text(ru ? "Точность: \(eval.accuracyPercent)% (\(eval.matchedPrefixCount)/\(eval.totalTargetCount))" : "实时准确率：\(eval.accuracyPercent)%（前缀匹配 \(eval.matchedPrefixCount)/\(eval.totalTargetCount)）")
+                            .font(.caption)
+                            .foregroundStyle(eval.accuracyPercent >= 80 ? .blue : .orange)
                     }
                     Spacer()
                     Button(ru ? "Следующее" : "下一词") {
-                        if matched { completedCount += 1 }
+                        if eval.isComplete {
+                            completedCount += 1
+                            totalCharsCompleted += target.ru.count
+                        }
                         typed = ""
-                        index = (index + 1) % prompts.count
+                        index = (safeIndex + 1) % prompts.count
                     }
                     .buttonStyle(.borderedProminent)
                 }
@@ -211,6 +288,27 @@ struct CursivePreviewView: View {
                 }
                 .padding(.vertical, 6)
             }
+            Section(ru ? "Частые путаницы в прописи" : "高频易混手写体对照（重点避坑）") {
+                ForEach(RussianToolsEngine.cursiveConfusions) { item in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(item.printLetter).font(.headline)
+                            Text("→").foregroundStyle(.secondary)
+                            Text(item.printLetter)
+                                .font(.system(size: 22, weight: .regular, design: .serif).italic())
+                                .foregroundStyle(Color("PangyiAccent"))
+                            Spacer()
+                            Text(item.cursiveLookalike)
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        }
+                        Text(ru ? item.noteRu : item.noteZh)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
         }
         .navigationTitle(ru ? "Пропись" : "手写体预览")
         .navigationBarTitleDisplayMode(.inline)
@@ -251,6 +349,13 @@ struct NameTransliterationView: View {
                     Spacer()
                     if !russianName.isEmpty {
                         Button {
+                            UIPasteboard.general.string = russianName
+                        } label: {
+                            Image(systemName: "doc.on.doc")
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel(ru ? "Копировать" : "复制")
+                        Button {
                             _ = speech.speakRussian(russianName, ru: ru)
                         } label: {
                             Label(ru ? "Озвучить" : "试听", systemImage: "speaker.wave.2.fill")
@@ -259,6 +364,26 @@ struct NameTransliterationView: View {
                         .buttonStyle(.borderedProminent)
                     }
                 }
+            }
+
+            Section(ru ? "Частые китайские фамилии" : "常见中文姓氏标准俄文速查（点击填入）") {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 110))], spacing: 8) {
+                    ForEach(RussianToolsEngine.commonChineseSurnames) { s in
+                        Button {
+                            pinyinInput = s.pinyin
+                        } label: {
+                            VStack(spacing: 2) {
+                                Text("\(s.hanzi) · \(s.russian)").font(.subheadline.weight(.semibold))
+                                Text(s.pinyin).font(.caption2).foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.vertical, 4)
             }
         }
         .navigationTitle(ru ? "Транскрипция имён" : "姓名音译")
@@ -349,6 +474,28 @@ struct TranscriptionSyllablesView: View {
                         }
                         .buttonStyle(.bordered)
                     }
+                }
+            }
+            Section(ru ? "Правила редукции и оглушения" : "元音弱化与辅音清浊化高频规律") {
+                ForEach(RussianToolsEngine.phoneticReductionExamples) { ex in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(ex.word).font(.headline)
+                            Text(ex.ipa).font(.subheadline.monospaced()).foregroundStyle(Color("PangyiAccent"))
+                            Spacer()
+                            Button {
+                                wordInput = ex.word
+                                _ = speech.speakRussian(ex.word, lineID: ex.id, ru: ru)
+                            } label: {
+                                Image(systemName: "speaker.wave.2")
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                        Text(ru ? ex.ruleRu : ex.ruleZh)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 2)
                 }
             }
         }

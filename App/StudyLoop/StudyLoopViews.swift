@@ -54,18 +54,27 @@ final class StudyLoopSession: ObservableObject {
         resetDailyCounterIfNeeded()
         plan.completedDrillsToday += 1
         savePlan()
+        syncCheckInIfGoalMet()
     }
 
     func recordGame() {
         resetDailyCounterIfNeeded()
         plan.completedGamesToday += 1
         savePlan()
+        syncCheckInIfGoalMet()
     }
 
     func recordSpelling() {
         resetDailyCounterIfNeeded()
         plan.completedSpellingToday += 1
         savePlan()
+        syncCheckInIfGoalMet()
+    }
+
+    private func syncCheckInIfGoalMet() {
+        if plan.totalDoneToday >= max(1, plan.dailyNewTarget) {
+            _ = StudyRecordsEngine.recordCheckIn()
+        }
     }
 
     func savePlan() {
@@ -125,6 +134,15 @@ struct StudyPlanView: View {
                     Text(ru ? "Словарь пула: \(poolCount) · Избранное: \(savedCount) · К повторению: \(dueCount)" : "可用词池：\(poolCount) 词 · 收藏：\(savedCount) · 今日待复习：\(dueCount)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    let checkedToday = StudyRecordsEngine.loadCheckInDates().contains(StudyRecordsEngine.dayKey(for: Date()))
+                    Label(
+                        checkedToday
+                            ? (ru ? "Отметка за сегодня выполнена" : "今日学习打卡已同步完成")
+                            : (ru ? "Выполните цель дня для автоматической отметки" : "完成今日目标后将自动同步学习打卡"),
+                        systemImage: checkedToday ? "checkmark.seal.fill" : "flame"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(checkedToday ? .green : .orange)
                 }
                 .padding(.vertical, 4)
 
