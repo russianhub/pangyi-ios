@@ -581,3 +581,36 @@ public enum SentenceListeningQuizStore {
         }
     }
 }
+
+// MARK: - Device-Only Shadowed Sentence Marker & Loop Word Timer Minutes
+
+public enum SentenceShadowedStore {
+    public static let storageKey = "pangyi.listening.shadowedLineIDs.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> Set<String> {
+        Set(defaults.stringArray(forKey: storageKey) ?? [])
+    }
+
+    @discardableResult
+    public static func markShadowed(lineID: String, defaults: UserDefaults = .standard) -> Set<String> {
+        var set = load(defaults: defaults)
+        set.insert(lineID)
+        defaults.set(Array(set).sorted(), forKey: storageKey)
+        return set
+    }
+}
+
+public enum LoopWordTimerStore {
+    public static let storageKey = "pangyi.listening.loopWord.timerMinutes.v1"
+
+    public static func loadMinutes(defaults: UserDefaults = .standard) -> Int {
+        guard let raw = defaults.object(forKey: storageKey) else { return 0 }
+        if let i = raw as? Int { return max(0, i) }
+        if let n = raw as? NSNumber { return max(0, n.intValue) }
+        return 0
+    }
+
+    public static func saveMinutes(_ minutes: Int, defaults: UserDefaults = .standard) {
+        defaults.set(max(0, minutes), forKey: storageKey)
+    }
+}

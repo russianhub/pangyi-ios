@@ -109,6 +109,14 @@ public struct WordFlashcardRound: Hashable, Sendable {
         answeredWordIDs.count
     }
 
+    @discardableResult
+    public mutating func focus(wordID: String) -> Bool {
+        guard let idx = words.firstIndex(where: { $0.id == wordID }) else { return false }
+        currentIndex = idx
+        isRevealed = false
+        return true
+    }
+
     public var progressFraction: Double {
         guard !words.isEmpty else { return 0 }
         return min(max(Double(answeredWordIDs.count) / Double(words.count), 0), 1)
@@ -712,6 +720,38 @@ public struct WordBooksMemoryState: Hashable, Sendable {
             return existing
         }
         return startNewFlashcardRound(for: book, roundSize: roundSize ?? preferredRoundSize)
+    }
+
+    @discardableResult
+    public mutating func ensureFlashcardRound(
+        for book: WordBook,
+        focusingWordID wordID: String,
+        roundSize: WordRoundSize? = nil
+    ) -> WordFlashcardRound {
+        let size = roundSize ?? preferredRoundSize
+        if var existing = activeFlashcardRoundByBookID[book.id], existing.focus(wordID: wordID) {
+            activeFlashcardRoundByBookID[book.id] = existing
+            return existing
+        }
+        guard let targetIdx = book.words.firstIndex(where: { $0.id == wordID }) else {
+            return ensureFlashcardRound(for: book, roundSize: size)
+        }
+        let targetWord = book.words[targetIdx]
+        let remaining = progress(for: book.id).remainingWords(in: book).filter { $0.id != wordID }
+        let fallback = book.words.filter { $0.id != wordID }
+        let pool = remaining.isEmpty ? fallback : remaining
+        let maxCount = max(1, min(size.rawValue, book.words.count))
+        var roundWords = [targetWord] + Array(pool.prefix(maxCount - 1))
+        if roundWords.count < maxCount {
+            let existingIDs = Set(roundWords.map(\.id))
+            for w in fallback where !existingIDs.contains(w.id) && roundWords.count < maxCount {
+                roundWords.append(w)
+            }
+        }
+        var round = WordFlashcardRound(bookID: book.id, words: roundWords)
+        _ = round.focus(wordID: wordID)
+        activeFlashcardRoundByBookID[book.id] = round
+        return round
     }
 
     @discardableResult

@@ -240,6 +240,7 @@ struct StudyPlanView: View {
 
 private enum DrillPracticeMode: String, CaseIterable, Identifiable {
     case meaning
+    case pairing
     case listening
     case fillBlank
 
@@ -247,6 +248,7 @@ private enum DrillPracticeMode: String, CaseIterable, Identifiable {
     func label(ru: Bool) -> String {
         switch self {
         case .meaning: return ru ? "Значение" : "词义选择"
+        case .pairing: return ru ? "Пары" : "配对"
         case .listening: return ru ? "На слух" : "听辨选义"
         case .fillBlank: return ru ? "Пропуск" : "俄语填空"
         }
@@ -320,7 +322,20 @@ struct VocabDrillsView: View {
                 }
             }
 
-            if questions.isEmpty {
+            if mode == .pairing {
+                DrillPairingSection(
+                    ru: ru,
+                    pool: activePool,
+                    onCorrectMatch: { wid in
+                        wrongWordIDs = VocabDrillsProgressStore.removeWrong(wordID: wid)
+                        session.recordDrill()
+                    },
+                    onWrongMatch: { wid in
+                        wrongWordIDs = VocabDrillsProgressStore.recordWrong(wordID: wid)
+                    },
+                    onReload: { session.reloadWordBooks(using: api) }
+                )
+            } else if questions.isEmpty {
                 DrillEmptySection(ru: ru) {
                     session.reloadWordBooks(using: api)
                 }
@@ -411,6 +426,104 @@ struct VocabDrillsView: View {
             session.loadWordBooksIfNeeded(using: api)
         }
         .onDisappear { speech.stop() }
+    }
+}
+
+private struct DrillPairingSection: View {
+    let ru: Bool
+    let pool: [StudyPoolWord]
+    let onCorrectMatch: (String) -> Void
+    let onWrongMatch: (String) -> Void
+    let onReload: () -> Void
+
+    @State private var roundOffset = 0
+    @State private var selectedLeftID: String?
+    @State private var matchedIDs: Set<String> = []
+    @State private var feedback: String?
+
+    var body: some View {
+        let round = StudyLoopEngine.buildPairingRound(from: pool, offset: roundOffset, count: 4)
+        if round.leftItems.count < 2 {
+            Section {
+                Text(ru ? "Нужно минимум 2 слова для подбора пар. Загрузите словарь или добавьте слова в избранное." : "配对模式至少需要 2 个词：请先加载词书或收藏几个俄语单词。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Button(ru ? "Загрузить слова" : "加载词书", action: onReload)
+                    .buttonStyle(.borderedProminent)
+            }
+        } else {
+            Section(ru ? "Сопоставьте пары (\(matchedIDs.count)/\(round.leftItems.count))" : "俄中配对（已配对 \(matchedIDs.count)/\(round.leftItems.count)）") {
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(spacing: 8) {
+                        ForEach(round.leftItems) { item in
+                            let done = matchedIDs.contains(item.id)
+                            let active = selectedLeftID == item.id
+                            Button {
+                                guard !done else { return }
+                                selectedLeftID = item.id
+                                feedback = nil
+                            } label: {
+                                Text(item.stressed)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(done ? .secondary : .primary)
+                                    .frame(maxWidth: .infinity, minHeight: 40)
+                                    .padding(.horizontal, 6)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 10)
+                                            .fill(done ? Color.green.opacity(0.16) : (active ? Color("PangyiAccent").opacity(0.24) : Color.secondary.opacity(0.12)))
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(done)
+                        }
+                    }
+
+                    VStack(spacing: 8) {
+                        ForEach(round.rightItems) { item in
+                            let done = matchedIDs.contains(item.id)
+                            Button {
+                                guard !done, let leftID = selectedLeftID else { return }
+                                if leftID == item.id {
+                                    matchedIDs.insert(item.id)
+                                    selectedLeftID = nil
+                                    feedback = ru ? "Пара совпала!" : "配对正确！"
+                                    onCorrectMatch(item.id)
+                                } else {
+                                    feedback = ru ? "Не совпало — попробуйте другую пару." : "配对有误，已记入精练错词，请再试一次。"
+                                    onWrongMatch(leftID)
+                                }
+                            } label: {
+                                Text(item.meaningZh)
+                                    .font(.subheadline)
+                                    .foregroundStyle(done ? .secondary : .primary)
+                                    .lineLimit(2)
+                                    .frame(maxWidth: .infinity, minHeight: 40)
+                                    .padding(.horizontal, 6)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 10)
+                                            .fill(done ? Color.green.opacity(0.16) : Color.secondary.opacity(0.12))
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(done || selectedLeftID == nil)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+
+                if let feedback {
+                    Text(feedback).font(.caption).foregroundStyle(.secondary)
+                }
+
+                Button(ru ? "Следующие 4 слова" : "换下一组 4 词") {
+                    roundOffset = (roundOffset + 4) % max(1, pool.count)
+                    selectedLeftID = nil
+                    matchedIDs.removeAll()
+                    feedback = nil
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
     }
 }
 

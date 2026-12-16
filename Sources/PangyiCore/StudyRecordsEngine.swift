@@ -372,10 +372,10 @@ public enum StudyRecordsEngine {
 
 
 public extension StudyRecordsEngine {
-    static let localPointsFormulaZh = "本机积分 = 累计打卡天数 × 20 + 累计每日学习次数 × 5（仅保存在本机，无商城、无服务器）"
-    static let localPointsFormulaRu = "Локальные очки = дни отметок × 20 + сумма ежедневных занятий × 5 (только на устройстве, без магазина и сервера)"
+    public static let localPointsFormulaZh = "本机积分 = 累计打卡天数 × 20 + 累计每日学习次数 × 5（仅保存在本机，无商城、无服务器）"
+    public static let localPointsFormulaRu = "Локальные очки = дни отметок × 20 + сумма ежедневных занятий × 5 (только на устройстве, без магазина и сервера)"
 
-    static func computeLocalPoints(checkInDates: [String], dailyActivity: [String: Int]) -> Int {
+    public static func computeLocalPoints(checkInDates: [String], dailyActivity: [String: Int]) -> Int {
         let checkInDays = Set(checkInDates).count
         let totalSessions = dailyActivity.values.reduce(0, +)
         return checkInDays * 20 + totalSessions * 5
@@ -399,7 +399,7 @@ public struct CheckInCalendarDay: Identifiable, Equatable, Sendable {
 }
 
 public extension StudyRecordsEngine {
-    static func monthGridDays(
+    public static func monthGridDays(
         year: Int,
         month: Int,
         checkInDates: [String],
@@ -465,26 +465,26 @@ public struct DailyActivityPoint: Identifiable, Equatable, Sendable {
 }
 
 public extension StudyRecordsEngine {
-    static let lastReviewDayKey = "pangyi.records.lastReviewDay.v1"
-    static let lastSpellingDayKey = "pangyi.records.lastSpellingDay.v1"
+    public static let lastReviewDayKey = "pangyi.records.lastReviewDay.v1"
+    public static let lastSpellingDayKey = "pangyi.records.lastSpellingDay.v1"
 
-    static func markReviewedToday(today: Date = Date(), defaults: UserDefaults = .standard) {
+    public static func markReviewedToday(today: Date = Date(), defaults: UserDefaults = .standard) {
         defaults.set(dayKey(for: today), forKey: lastReviewDayKey)
     }
 
-    static func hasReviewedToday(today: Date = Date(), defaults: UserDefaults = .standard) -> Bool {
+    public static func hasReviewedToday(today: Date = Date(), defaults: UserDefaults = .standard) -> Bool {
         defaults.string(forKey: lastReviewDayKey) == dayKey(for: today)
     }
 
-    static func markSpellingAnsweredToday(today: Date = Date(), defaults: UserDefaults = .standard) {
+    public static func markSpellingAnsweredToday(today: Date = Date(), defaults: UserDefaults = .standard) {
         defaults.set(dayKey(for: today), forKey: lastSpellingDayKey)
     }
 
-    static func hasAnsweredSpellingToday(today: Date = Date(), defaults: UserDefaults = .standard) -> Bool {
+    public static func hasAnsweredSpellingToday(today: Date = Date(), defaults: UserDefaults = .standard) -> Bool {
         defaults.string(forKey: lastSpellingDayKey) == dayKey(for: today)
     }
 
-    static func deriveTodayTasks(
+    public static func deriveTodayTasks(
         checkInDates: [String],
         reviewedToday: Bool,
         spellingAnsweredToday: Bool,
@@ -514,7 +514,7 @@ public extension StudyRecordsEngine {
         ]
     }
 
-    static func recent14DaysActivity(
+    public static func recent14DaysActivity(
         activity: [String: Int],
         today: Date = Date(),
         calendar: Calendar = Calendar(identifier: .gregorian)

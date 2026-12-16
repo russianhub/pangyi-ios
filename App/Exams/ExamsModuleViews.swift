@@ -211,6 +211,7 @@ struct MockExamView: View {
     @State private var selectedExamType = "专四"
     @State private var answers: [String: Int] = [:]
     @State private var timedMode = false
+    @State private var remainingSeconds: Int = MockExamTimerStore.load() ?? 1800
     @State private var sessionStart = Date()
     @State private var showingSubmitSheet = false
     @State private var submittedElapsed = "00:00"
@@ -291,6 +292,8 @@ struct MockExamView: View {
                         submittedElapsed = formattedElapsed(now: Date())
                         savedMistakesConfirmed = false
                         MockExamDraftStore.clear()
+                        MockExamTimerStore.clear()
+                        remainingSeconds = 1800
                         showingSubmitSheet = true
                     } label: {
                         Label(ru ? "Сдать работу и посмотреть итоги" : "交卷并查看错题汇总", systemImage: "checkmark.seal.fill")
@@ -337,6 +340,20 @@ struct MockExamView: View {
         .accessibilityIdentifier("screen.mock")
         .onChange(of: answers) { _, newAnswers in
             MockExamDraftStore.save(newAnswers)
+        }
+        .onChange(of: remainingSeconds) { _, secs in
+            if secs <= 0 {
+                answers.removeAll()
+                MockExamDraftStore.clear()
+                MockExamTimerStore.clear()
+            } else {
+                MockExamTimerStore.save(seconds: secs)
+            }
+        }
+        .onDisappear {
+            if timedMode && remainingSeconds > 0 {
+                MockExamTimerStore.save(seconds: remainingSeconds)
+            }
         }
         .sheet(isPresented: $showingSubmitSheet) {
             let wrongList = filteredQuestions.filter { q in
@@ -587,6 +604,7 @@ struct MistakesReviewView: View {
     let api: APIClient
     @ObservedObject var session: ExamsSession
     var grammarSession: GrammarSession? = nil
+    var store: StudyRepository? = nil
 
     private func matchedGrammarLesson(for q: ExamQuestion) -> GrammarLesson? {
         let queries = [q.topicZh, q.topicRu] + q.keywords
@@ -661,6 +679,23 @@ struct MistakesReviewView: View {
                             if idx == q.correctIndex {
                                 session.markMistakeMastered(questionID: q.id)
                             }
+                        }
+                        if let store, !q.promptRu.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            let favID = "exam:mistake:\(q.id)"
+                            let saved = store.contains(id: favID)
+                            Button {
+                                store.upsertFavorite(StudyItem(
+                                    id: favID,
+                                    kind: .sentence,
+                                    russianText: RussianTextProcessor.stripAcuteAccents(from: q.promptRu),
+                                    stressedText: q.promptRu,
+                                    chineseMeaning: q.promptZh.isEmpty ? q.explanationZh : q.promptZh
+                                ))
+                            } label: {
+                                Label(saved ? (ru ? "Фраза сохранена" : "已收藏题干俄语") : (ru ? "В избранное (фраза)" : "收藏题干俄语"), systemImage: saved ? "star.fill" : "star")
+                                    .font(.caption)
+                            }
+                            .buttonStyle(.bordered)
                         }
                         if let grammarSession, let lesson = matchedGrammarLesson(for: q) {
                             NavigationLink {

@@ -173,3 +173,61 @@ public enum MovieClipProgressStore {
         defaults.set(id, forKey: storageKey)
     }
 }
+
+// MARK: - Device-Only Podcast Speed (Separate Key), Library Search Draft & Film Word Learned Marker
+
+public enum PodcastSpeedStore {
+    public static let storageKey = "pangyi.resources.podcast.rate.v1"
+    public static let defaultRate: Double = 0.45
+
+    public static func loadRate(defaults: UserDefaults = .standard) -> Double {
+        guard let raw = defaults.object(forKey: storageKey) else { return defaultRate }
+        let val: Double
+        if let d = raw as? Double {
+            val = d
+        } else if let f = raw as? Float {
+            val = Double(f)
+        } else if let n = raw as? NSNumber {
+            val = n.doubleValue
+        } else {
+            return defaultRate
+        }
+        return min(max(val, 0.30), 0.60)
+    }
+
+    public static func saveRate(_ rate: Double, defaults: UserDefaults = .standard) {
+        defaults.set(min(max(rate, 0.30), 0.60), forKey: storageKey)
+    }
+}
+
+public enum LibrarySearchDraftStore {
+    public static let storageKey = "pangyi.resources.library.lastQuery.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> String {
+        defaults.string(forKey: storageKey) ?? ""
+    }
+
+    public static func save(_ query: String, defaults: UserDefaults = .standard) {
+        defaults.set(query, forKey: storageKey)
+    }
+}
+
+public enum FilmWordLearnedStore {
+    public static let storageKey = "pangyi.resources.filmWords.learnedIDs.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> Set<String> {
+        Set(defaults.stringArray(forKey: storageKey) ?? [])
+    }
+
+    @discardableResult
+    public static func toggle(wordID: String, defaults: UserDefaults = .standard) -> Set<String> {
+        var set = load(defaults: defaults)
+        if set.contains(wordID) {
+            set.remove(wordID)
+        } else {
+            set.insert(wordID)
+        }
+        defaults.set(Array(set).sorted(), forKey: storageKey)
+        return set
+    }
+}

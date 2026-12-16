@@ -88,4 +88,19 @@ func testTypingRecentSpeedsStoreCapsAtTenNewestFirstAndDistinctKeys() {
         XCTAssertEqual(loaded.first?.cpm, 22)
         XCTAssertEqual(loaded.last?.cpm, 13)
     }
+
+func testSoftSignQuizBuilderReturnsSixValidQuestions() {
+        let suiteName = "pangyi.test.tools.softsign.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let questions = SoftSignQuizBuilder.buildQuestions(limit: 6)
+        XCTAssertEqual(questions.count, 6)
+        for q in questions {
+            XCTAssertEqual(q.options.count, 2)
+            XCTAssertTrue(q.options.indices.contains(q.correctIndex))
+        }
+        _ = SoftSignWrongStore.recordWrong(questionID: questions[0].id, defaults: defaults)
+        XCTAssertEqual(SoftSignWrongStore.load(defaults: defaults), [questions[0].id])
+    }
 }

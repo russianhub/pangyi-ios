@@ -63,7 +63,7 @@ struct CameraTranslateView: View {
                     }
                 }
                 if extractedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text(ru ? "Текста пока нет: выберите фото выше для локального распознавания или введите текст вручную." : "还没有识别文字：点击上方选择本机照片做离线识别，或直接在此输入文字后再翻译。")
+                    Text(ru ? "Распознанного текста пока нет: выберите фото или введите текст вручную." : "还没有识别文字，可以选一张图片或直接输入")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -433,7 +433,8 @@ struct DocumentTranslateView: View {
         let saved = DocumentDraftTextStore.load()
         return saved.isEmpty ? [] : [saved]
     }()
-    @State private var selectedChunkIndex = 0
+    @State private var selectedChunkIndex = DocumentConfirmedIndexStore.load() ?? 0
+    @State private var lastConfirmedChunkIndex: Int? = DocumentConfirmedIndexStore.load()
     @State private var sourceLanguage: Language = .russian
     @State private var translatedText: String?
     @State private var isTranslating = false
@@ -482,6 +483,14 @@ struct DocumentTranslateView: View {
 
             if !chunks.isEmpty {
                 Section(ru ? "Фрагмент \(selectedChunkIndex + 1)/\(chunks.count) — проверьте перед переводом" : "第 \(selectedChunkIndex + 1)/\(chunks.count) 段 · 核对文字后确认翻译") {
+                    if lastConfirmedChunkIndex == selectedChunkIndex {
+                        Text(ru ? "Подтверждено в прошлый раз" : "上次确认段落")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Color("PangyiAccent").opacity(0.16), in: Capsule())
+                            .foregroundStyle(Color("PangyiAccent"))
+                    }
                     Text(currentChunk).font(.body)
                     HStack {
                         Button {
@@ -604,6 +613,8 @@ struct DocumentTranslateView: View {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
 
         DocumentDraftTextStore.clear()
+        DocumentConfirmedIndexStore.clear()
+        lastConfirmedChunkIndex = nil
         fileName = url.lastPathComponent
         let extracted: String
         if url.pathExtension.lowercased() == "pdf" {
@@ -625,6 +636,8 @@ struct DocumentTranslateView: View {
         let clean = currentChunk.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
         DocumentDraftTextStore.save(clean)
+        DocumentConfirmedIndexStore.save(index: selectedChunkIndex)
+        lastConfirmedChunkIndex = selectedChunkIndex
         translateTask?.cancel()
         isTranslating = true
         errorText = nil
@@ -774,6 +787,9 @@ struct MediaTranslateView: View {
         .navigationTitle(ru ? "Аудио и видео перевод" : "音视频转写翻译")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.media")
+        .onChange(of: sourceLanguage) { _, newLang in
+            MediaTranscriptionLanguageStore.saveRaw(newLang == .chinese ? "zh" : "ru")
+        }
         .fileImporter(
             isPresented: $showingImporter,
             allowedContentTypes: [.audio, .movie],

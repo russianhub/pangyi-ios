@@ -418,3 +418,15 @@ public enum SpeakingScenarioScoreStore {
         defaults.set(all, forKey: storageKey)
     }
 }
+
+public extension SimultaneousHistoryStore {
+    @discardableResult
+    public static func delete(id: UUID, defaults: UserDefaults = .standard) -> [RehearsalSubtitleEntry] {
+        var list = load(defaults: defaults)
+        list.removeAll { $0.id == id }
+        if let data = try? JSONEncoder().encode(list) {
+            defaults.set(data, forKey: storageKey)
+        }
+        return list
+    }
+}

@@ -52,6 +52,7 @@ struct ResourceLibraryView: View {
     @State private var selectedWord: SelectedResourceWord?
     @State private var favVersion = 0
     @State private var selectedLevel = "ALL"
+    @State private var searchQuery = LibrarySearchDraftStore.load()
     @State private var lastSavedBookID: String? = AudiobookProgressStore.load().lastBookID
     @State private var lastSavedParagraphIndex: Int = AudiobookProgressStore.load().lastParagraphIndex
 
@@ -70,7 +71,13 @@ struct ResourceLibraryView: View {
                 .pickerStyle(.segmented)
             }
             if let allTexts = session.dataset?.libraryTexts {
-                let texts = selectedLevel == "ALL" ? allTexts : allTexts.filter { $0.level == selectedLevel }
+                let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+                let levelFiltered = selectedLevel == "ALL" ? allTexts : allTexts.filter { $0.level == selectedLevel }
+                let texts = q.isEmpty ? levelFiltered : levelFiltered.filter { doc in
+                    doc.titleZh.localizedCaseInsensitiveContains(q)
+                        || doc.titleRu.localizedCaseInsensitiveContains(q)
+                        || doc.paragraphs.contains { $0.ru.localizedCaseInsensitiveContains(q) || $0.zh.localizedCaseInsensitiveContains(q) }
+                }
                 ForEach(texts) { doc in
                     Section("\(doc.level) · \(doc.titleZh)") {
                         Text(doc.titleRu).font(.headline)
@@ -116,6 +123,10 @@ struct ResourceLibraryView: View {
         }
         .navigationTitle(ru ? "Библиотека примеров" : "原创文库")
         .accessibilityIdentifier("screen.library")
+        .searchable(text: $searchQuery, prompt: Text(ru ? "Поиск по учебникам" : "搜索课本与段落"))
+        .onChange(of: searchQuery) { _, newVal in
+            LibrarySearchDraftStore.save(newVal)
+        }
         .sheet(item: $selectedWord, onDismiss: { speech.stop() }) { item in
             WordLookupSheet(
                 token: item.token,
@@ -218,6 +229,7 @@ struct ResourceFilmWordsView: View {
     @State private var selectedTheme: String? = nil
     @State private var favVersion = 0
     @State private var lastClipID: String? = MovieClipProgressStore.loadLastClipID()
+    @State private var learnedIDs: Set<String> = FilmWordLearnedStore.load()
 
     private var themes: [String] {
         var seen = Set<String>()
@@ -289,7 +301,20 @@ struct ResourceFilmWordsView: View {
                             }
                             .buttonStyle(.borderless)
                         }
-                        Text(word.tagZh).font(.caption2).foregroundStyle(.teal)
+                        HStack {
+                            Text(word.tagZh).font(.caption2).foregroundStyle(.teal)
+                            Spacer()
+                            let isLearned = learnedIDs.contains(word.id)
+                            Button {
+                                learnedIDs = FilmWordLearnedStore.toggle(wordID: word.id)
+                            } label: {
+                                Label(isLearned ? (ru ? "Выучено" : "已记") : (ru ? "Отметить" : "标为已记"), systemImage: isLearned ? "checkmark.circle.fill" : "circle")
+                                    .font(.caption2)
+                            }
+                            .buttonStyle(.borderless)
+                            .foregroundStyle(isLearned ? .green : .secondary)
+                        }
+                        .opacity(learnedIDs.contains(word.id) ? 0.55 : 1.0)
                         RussianInteractiveText(text: word.sampleLineRu) { token in
                             MovieClipProgressStore.saveLastClipID(word.id)
                             lastClipID = word.id
@@ -360,11 +385,12 @@ struct ResourcePodcastsView: View {
     @State private var loopCurrentLine = false
     @State private var didRestorePodcast = false
     @State private var completedEpisodeIDs: Set<String> = Set(PodcastProgressStore.load().completedEpisodeIDs)
+    @State private var podcastRate: Float = Float(PodcastSpeedStore.loadRate())
     @State private var loopTask: Task<Void, Never>?
 
     private func startSentencePlay(line: ResourceBilingualLine) {
         loopTask?.cancel()
-        let rate = Float(ListeningSpeedStore.loadRate())
+        let rate = podcastRate
         if loopCurrentLine {
             loopTask = Task {
                 for _ in 0..<20 {
@@ -525,6 +551,9 @@ struct ResourcePodcastsView: View {
         .id(favVersion)
         .navigationTitle(ru ? "Мини-подкасты" : "原创听力小段")
         .accessibilityIdentifier("screen.podcasts")
+        .onChange(of: podcastRate) { _, newRate in
+            PodcastSpeedStore.saveRate(Double(newRate))
+        }
         .onAppear {
             let snap = PodcastProgressStore.load()
             completedEpisodeIDs = Set(snap.completedEpisodeIDs)

@@ -710,9 +710,9 @@ public enum ReadingNotesStore {
 }
 
 public extension ReadingNotesStore {
-    static let sessionNotesStorageKey = "pangyi.reading.sessionNotes.v1"
+    public static let sessionNotesStorageKey = "pangyi.reading.sessionNotes.v1"
 
-    static func loadReadingNotes(defaults: UserDefaults = .standard) -> [ReadingNote] {
+    public static func loadReadingNotes(defaults: UserDefaults = .standard) -> [ReadingNote] {
         guard let data = defaults.data(forKey: sessionNotesStorageKey),
               let decoded = try? JSONDecoder().decode([ReadingNote].self, from: data) else {
             return []
@@ -720,13 +720,67 @@ public extension ReadingNotesStore {
         return decoded
     }
 
-    static func saveReadingNotes(_ notes: [ReadingNote], defaults: UserDefaults = .standard) {
+    public static func saveReadingNotes(_ notes: [ReadingNote], defaults: UserDefaults = .standard) {
         if let data = try? JSONEncoder().encode(notes) {
             defaults.set(data, forKey: sessionNotesStorageKey)
         }
     }
 
-    static func clearReadingNotes(defaults: UserDefaults = .standard) {
+    public static func clearReadingNotes(defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: sessionNotesStorageKey)
+    }
+}
+
+// MARK: - Device-Only Reading Font Size (Small / Medium / Large) & Graded Last Article ID
+
+public enum ReadingFontSizeOption: String, CaseIterable, Codable, Identifiable, Sendable {
+    case small
+    case medium
+    case large
+
+    public var id: String { rawValue }
+
+    public var pointSize: Double {
+        switch self {
+        case .small: return 15
+        case .medium: return 17
+        case .large: return 21
+        }
+    }
+
+    public func label(ru: Bool) -> String {
+        switch self {
+        case .small: return ru ? "Мелкий" : "小"
+        case .medium: return ru ? "Средний" : "中"
+        case .large: return ru ? "Крупный" : "大"
+        }
+    }
+}
+
+public enum ReadingFontSizeStore {
+    public static let storageKey = "pangyi.reading.fontSize.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> ReadingFontSizeOption {
+        guard let raw = defaults.string(forKey: storageKey),
+              let opt = ReadingFontSizeOption(rawValue: raw) else {
+            return .medium
+        }
+        return opt
+    }
+
+    public static func save(_ option: ReadingFontSizeOption, defaults: UserDefaults = .standard) {
+        defaults.set(option.rawValue, forKey: storageKey)
+    }
+}
+
+public enum GradedReadingLastArticleStore {
+    public static let storageKey = "pangyi.reading.graded.lastArticleID.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: storageKey)
+    }
+
+    public static func save(_ articleID: String, defaults: UserDefaults = .standard) {
+        defaults.set(articleID, forKey: storageKey)
     }
 }

@@ -116,7 +116,7 @@ public enum LocalTeamTasksStore {
 }
 
 public struct LocalBackupBundle: Codable, Equatable, Sendable {
-    public static let currentSchemaVersion = 4
+    public static let currentSchemaVersion = 5
 
     public let schemaVersion: Int
     public let version: Int
@@ -136,12 +136,25 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
     public let simultaneousHistory: [RehearsalSubtitleEntry]
     public let mixedSpeechRate: Double?
     public let dialoguePartnerLastScenarioID: String?
+    // Schema 5 additions (optional/defaulted for schema 1/2/3/4 compatibility; zero media/photo/doc bytes)
+    public let vocabDrillsProgress: VocabDrillsProgressSnapshot?
+    public let wordGamesBestScores: WordGamesBestScores?
+    public let typingRecentSpeeds: [TypingSpeedRecord]
+    public let readingNotes: [ReadingNote]
+    public let caseDeclensionWrongIDs: [String]
+    public let verbMotionWrongIDs: [String]
+    public let prepositionCaseWrongIDs: [String]
+    public let speakingScenarioScores: [String: Int]
+    public let completedTeamTaskIDs: [String]
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, version, deviceOnly, generatedAtISO, items, checkInDates, teams
         case grammarProgress, wordBooksProgress, lookupHistory
         case dictationMistakeIDs, readingClozeProgress, spellingProgress
         case pronunciationRecentScores, simultaneousHistory, mixedSpeechRate, dialoguePartnerLastScenarioID
+        case vocabDrillsProgress, wordGamesBestScores, typingRecentSpeeds, readingNotes
+        case caseDeclensionWrongIDs, verbMotionWrongIDs, prepositionCaseWrongIDs
+        case speakingScenarioScores, completedTeamTaskIDs
     }
 
     public init(
@@ -161,7 +174,16 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
         pronunciationRecentScores: [PronunciationScoreEntry] = [],
         simultaneousHistory: [RehearsalSubtitleEntry] = [],
         mixedSpeechRate: Double? = nil,
-        dialoguePartnerLastScenarioID: String? = nil
+        dialoguePartnerLastScenarioID: String? = nil,
+        vocabDrillsProgress: VocabDrillsProgressSnapshot? = nil,
+        wordGamesBestScores: WordGamesBestScores? = nil,
+        typingRecentSpeeds: [TypingSpeedRecord] = [],
+        readingNotes: [ReadingNote] = [],
+        caseDeclensionWrongIDs: [String] = [],
+        verbMotionWrongIDs: [String] = [],
+        prepositionCaseWrongIDs: [String] = [],
+        speakingScenarioScores: [String: Int] = [:],
+        completedTeamTaskIDs: [String] = []
     ) {
         self.schemaVersion = schemaVersion
         self.version = version
@@ -180,6 +202,15 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
         self.simultaneousHistory = simultaneousHistory
         self.mixedSpeechRate = mixedSpeechRate
         self.dialoguePartnerLastScenarioID = dialoguePartnerLastScenarioID
+        self.vocabDrillsProgress = vocabDrillsProgress
+        self.wordGamesBestScores = wordGamesBestScores
+        self.typingRecentSpeeds = typingRecentSpeeds
+        self.readingNotes = readingNotes
+        self.caseDeclensionWrongIDs = caseDeclensionWrongIDs
+        self.verbMotionWrongIDs = verbMotionWrongIDs
+        self.prepositionCaseWrongIDs = prepositionCaseWrongIDs
+        self.speakingScenarioScores = speakingScenarioScores
+        self.completedTeamTaskIDs = completedTeamTaskIDs
     }
 
     public init(from decoder: Decoder) throws {
@@ -201,6 +232,15 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
         self.simultaneousHistory = try c.decodeIfPresent([RehearsalSubtitleEntry].self, forKey: .simultaneousHistory) ?? []
         self.mixedSpeechRate = try c.decodeIfPresent(Double.self, forKey: .mixedSpeechRate)
         self.dialoguePartnerLastScenarioID = try c.decodeIfPresent(String.self, forKey: .dialoguePartnerLastScenarioID)
+        self.vocabDrillsProgress = try c.decodeIfPresent(VocabDrillsProgressSnapshot.self, forKey: .vocabDrillsProgress)
+        self.wordGamesBestScores = try c.decodeIfPresent(WordGamesBestScores.self, forKey: .wordGamesBestScores)
+        self.typingRecentSpeeds = try c.decodeIfPresent([TypingSpeedRecord].self, forKey: .typingRecentSpeeds) ?? []
+        self.readingNotes = try c.decodeIfPresent([ReadingNote].self, forKey: .readingNotes) ?? []
+        self.caseDeclensionWrongIDs = try c.decodeIfPresent([String].self, forKey: .caseDeclensionWrongIDs) ?? []
+        self.verbMotionWrongIDs = try c.decodeIfPresent([String].self, forKey: .verbMotionWrongIDs) ?? []
+        self.prepositionCaseWrongIDs = try c.decodeIfPresent([String].self, forKey: .prepositionCaseWrongIDs) ?? []
+        self.speakingScenarioScores = try c.decodeIfPresent([String: Int].self, forKey: .speakingScenarioScores) ?? [:]
+        self.completedTeamTaskIDs = try c.decodeIfPresent([String].self, forKey: .completedTeamTaskIDs) ?? []
     }
 
     public static func make(
@@ -217,6 +257,15 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
         simultaneousHistory: [RehearsalSubtitleEntry] = [],
         mixedSpeechRate: Double? = nil,
         dialoguePartnerLastScenarioID: String? = nil,
+        vocabDrillsProgress: VocabDrillsProgressSnapshot? = nil,
+        wordGamesBestScores: WordGamesBestScores? = nil,
+        typingRecentSpeeds: [TypingSpeedRecord] = [],
+        readingNotes: [ReadingNote] = [],
+        caseDeclensionWrongIDs: [String] = [],
+        verbMotionWrongIDs: [String] = [],
+        prepositionCaseWrongIDs: [String] = [],
+        speakingScenarioScores: [String: Int] = [:],
+        completedTeamTaskIDs: [String] = [],
         now: Date = Date()
     ) -> LocalBackupBundle {
         LocalBackupBundle(
@@ -236,7 +285,16 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
             pronunciationRecentScores: pronunciationRecentScores,
             simultaneousHistory: simultaneousHistory,
             mixedSpeechRate: mixedSpeechRate,
-            dialoguePartnerLastScenarioID: dialoguePartnerLastScenarioID
+            dialoguePartnerLastScenarioID: dialoguePartnerLastScenarioID,
+            vocabDrillsProgress: vocabDrillsProgress,
+            wordGamesBestScores: wordGamesBestScores,
+            typingRecentSpeeds: typingRecentSpeeds,
+            readingNotes: readingNotes,
+            caseDeclensionWrongIDs: caseDeclensionWrongIDs,
+            verbMotionWrongIDs: verbMotionWrongIDs,
+            prepositionCaseWrongIDs: prepositionCaseWrongIDs,
+            speakingScenarioScores: speakingScenarioScores,
+            completedTeamTaskIDs: completedTeamTaskIDs
         )
     }
 
@@ -274,6 +332,15 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
             simultaneousHistory: SimultaneousHistoryStore.load(defaults: defaults),
             mixedSpeechRate: mixedRate,
             dialoguePartnerLastScenarioID: DialoguePartnerScenarioStore.loadLastScenarioID(defaults: defaults),
+            vocabDrillsProgress: VocabDrillsProgressStore.load(defaults: defaults),
+            wordGamesBestScores: WordGamesBestStore.load(defaults: defaults),
+            typingRecentSpeeds: TypingRecentSpeedsStore.load(defaults: defaults),
+            readingNotes: ReadingNotesStore.loadReadingNotes(defaults: defaults),
+            caseDeclensionWrongIDs: CaseDeclensionWrongStore.load(defaults: defaults),
+            verbMotionWrongIDs: VerbMotionWrongStore.load(defaults: defaults),
+            prepositionCaseWrongIDs: PrepositionCaseWrongStore.load(defaults: defaults),
+            speakingScenarioScores: SpeakingScenarioScoreStore.loadAll(defaults: defaults),
+            completedTeamTaskIDs: Array(LocalTeamTasksStore.loadCompletedIDs(defaults: defaults)).sorted(),
             now: now
         )
     }
@@ -487,6 +554,72 @@ public enum LocalCommunityEngine {
 
         if let scenarioID = bundle.dialoguePartnerLastScenarioID, !scenarioID.isEmpty {
             DialoguePartnerScenarioStore.saveLastScenarioID(scenarioID, defaults: defaults)
+        }
+
+        // Schema 5 merge-by-ID imports (never overwrite whole tables)
+        if let incomingDrills = bundle.vocabDrillsProgress {
+            var current = VocabDrillsProgressStore.load(defaults: defaults)
+            if current.lastModeRaw == nil {
+                current.lastModeRaw = incomingDrills.lastModeRaw
+            }
+            for wid in incomingDrills.wrongWordIDs where !current.wrongWordIDs.contains(wid) {
+                current.wrongWordIDs.append(wid)
+            }
+            VocabDrillsProgressStore.save(current, defaults: defaults)
+        }
+
+        if let incomingBest = bundle.wordGamesBestScores {
+            if let s = incomingBest.bestScrambleSeconds {
+                _ = WordGamesBestStore.recordScramble(seconds: s, defaults: defaults)
+            }
+            if let t = incomingBest.bestTimedScore {
+                _ = WordGamesBestStore.recordTimed(score: t, defaults: defaults)
+            }
+            if let sp = incomingBest.bestSpotErrorScore {
+                _ = WordGamesBestStore.recordSpotError(score: sp, defaults: defaults)
+            }
+        }
+
+        if !bundle.typingRecentSpeeds.isEmpty {
+            var byID: [String: TypingSpeedRecord] = [:]
+            for r in TypingRecentSpeedsStore.load(defaults: defaults) { byID[r.id] = r }
+            for r in bundle.typingRecentSpeeds where byID[r.id] == nil { byID[r.id] = r }
+            let merged = Array(byID.values.sorted { $0.recordedAt > $1.recordedAt }.prefix(TypingRecentSpeedsStore.maxCount))
+            if let data = try? JSONEncoder().encode(merged) {
+                defaults.set(data, forKey: TypingRecentSpeedsStore.storageKey)
+            }
+        }
+
+        if !bundle.readingNotes.isEmpty {
+            var existing = ReadingNotesStore.loadReadingNotes(defaults: defaults)
+            let existingIDs = Set(existing.map(\.id))
+            for note in bundle.readingNotes where !existingIDs.contains(note.id) {
+                existing.append(note)
+            }
+            ReadingNotesStore.saveReadingNotes(existing, defaults: defaults)
+        }
+
+        for qid in bundle.caseDeclensionWrongIDs {
+            _ = CaseDeclensionWrongStore.recordWrong(questionID: qid, defaults: defaults)
+        }
+        for qid in bundle.verbMotionWrongIDs {
+            _ = VerbMotionWrongStore.recordWrong(questionID: qid, defaults: defaults)
+        }
+        for qid in bundle.prepositionCaseWrongIDs {
+            _ = PrepositionCaseWrongStore.recordWrong(questionID: qid, defaults: defaults)
+        }
+
+        if !bundle.speakingScenarioScores.isEmpty {
+            let existing = SpeakingScenarioScoreStore.loadAll(defaults: defaults)
+            for (sid, sc) in bundle.speakingScenarioScores {
+                let mergedScore = max(existing[sid] ?? 0, sc)
+                SpeakingScenarioScoreStore.save(score: mergedScore, for: sid, defaults: defaults)
+            }
+        }
+
+        if !bundle.completedTeamTaskIDs.isEmpty {
+            let merged = LocalTeamTasksStore.loadCompletedIDs(defaults: defaults).union(bundle.completedTeamTaskIDs)
+            defaults.set(Array(merged).sorted(), forKey: LocalTeamTasksStore.storageKey)
         }
     }
 }

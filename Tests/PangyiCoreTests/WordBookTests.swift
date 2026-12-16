@@ -452,4 +452,23 @@ final class WordBookTests: XCTestCase {
         XCTAssertTrue(reloaded.progress(for: "campus").wrongWordIDs.isEmpty)
         XCTAssertFalse(reloaded.progress(for: "campus").masteredWordIDs.contains("d-1"))
     }
+
+func testEnsureFlashcardRoundFocusingLastWordID() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/wordbooks.json"))
+        let books = try WordBookCourse.decode(from: data)
+        guard let book = books.first, let targetWord = book.words.last else {
+            XCTFail("Expected non-empty wordbooks.json")
+            return
+        }
+
+        var state = WordBooksMemoryState()
+        state.selectActiveBook(book.id)
+        _ = state.ensureFlashcardRound(for: book, roundSize: .five)
+        let focused = state.ensureFlashcardRound(for: book, focusingWordID: targetWord.id, roundSize: .five)
+        XCTAssertEqual(focused.currentWord?.id, targetWord.id)
+    }
 }

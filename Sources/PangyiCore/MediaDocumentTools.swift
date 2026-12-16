@@ -288,3 +288,48 @@ public enum VoiceConversationHistoryStore {
         defaults.removeObject(forKey: storageKey)
     }
 }
+
+// MARK: - Device-Only Document Confirmed Chunk Index, Transcription Language & Voice Single Delete
+
+public enum DocumentConfirmedIndexStore {
+    public static let storageKey = "pangyi.media.document.lastConfirmedIndex.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> Int? {
+        guard let raw = defaults.object(forKey: storageKey) else { return nil }
+        if let i = raw as? Int { return max(0, i) }
+        if let n = raw as? NSNumber { return max(0, n.intValue) }
+        return nil
+    }
+
+    public static func save(index: Int, defaults: UserDefaults = .standard) {
+        defaults.set(max(0, index), forKey: storageKey)
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+public enum MediaTranscriptionLanguageStore {
+    public static let storageKey = "pangyi.media.transcription.lastLanguage.v1"
+
+    public static func loadRaw(defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: storageKey)
+    }
+
+    public static func saveRaw(_ raw: String, defaults: UserDefaults = .standard) {
+        defaults.set(raw, forKey: storageKey)
+    }
+}
+
+public extension VoiceConversationHistoryStore {
+    @discardableResult
+    public static func delete(id: String, defaults: UserDefaults = .standard) -> [VoiceConversationEntry] {
+        var list = load(defaults: defaults)
+        list.removeAll { $0.id == id }
+        if let data = try? JSONEncoder().encode(list) {
+            defaults.set(data, forKey: storageKey)
+        }
+        return list
+    }
+}

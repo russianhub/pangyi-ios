@@ -57,6 +57,11 @@ final class WordBooksSession: ObservableObject {
     }
 
     @discardableResult
+    func ensureFlashcardRound(for book: WordBook, focusingWordID wordID: String, roundSize: WordRoundSize? = nil) -> WordFlashcardRound {
+        state.ensureFlashcardRound(for: book, focusingWordID: wordID, roundSize: roundSize)
+    }
+
+    @discardableResult
     func startNewFlashcardRound(for book: WordBook, roundSize: WordRoundSize) -> WordFlashcardRound {
         state.startNewFlashcardRound(for: book, roundSize: roundSize)
     }
@@ -339,7 +344,8 @@ struct WordBooksHomeView: View {
                 if let lastID = bookProgress.lastWordID,
                    let lastWord = book.words.first(where: { $0.id == lastID }) {
                     Button {
-                        session.selectBook(book)
+                        session.selectActiveBook(book.id)
+                        _ = session.ensureFlashcardRound(for: book, focusingWordID: lastID)
                         activeFlashcardBook = book
                     } label: {
                         HStack(spacing: 8) {
@@ -358,6 +364,29 @@ struct WordBooksHomeView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("wordbooks.continueLastCard")
+                }
+
+                let wrongWords = book.words.filter { bookProgress.wrongWordIDs.contains($0.id) }
+                if !wrongWords.isEmpty {
+                    Button {
+                        session.selectActiveBook(book.id)
+                        session.startQuiz(for: book, focus: wrongWords, count: wrongWords.count)
+                        activeQuizBook = book
+                    } label: {
+                        Label(
+                            ru ? "Повторить только ошибки (\(wrongWords.count))" : "词书测验 · 只练错词（\(wrongWords.count) 词）",
+                            systemImage: "exclamationmark.arrow.circlepath"
+                        )
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.orange)
+                    .accessibilityIdentifier("wordbooks.quizWrongOnly")
+                } else {
+                    Text(ru ? "Ошибок пока нет — сначала пройдите один раунд теста." : "还没有错词，先做一轮测验")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
 
                 Label(

@@ -83,6 +83,7 @@ struct AlphabetHomeView: View {
     }
 
     var body: some View {
+        ScrollViewReader { scrollProxy in
         ScrollView {
             VStack(spacing: 18) {
                 heroBanner
@@ -175,9 +176,15 @@ struct AlphabetHomeView: View {
         }
         .onAppear {
             savedWrongIDs = AlphabetListeningMistakesStore.load()
+            if let lid = lastViewedLetterID {
+                DispatchQueue.main.async {
+                    scrollProxy.scrollTo(lid, anchor: .center)
+                }
+            }
         }
         .onDisappear {
             speechPlayer.stop()
+        }
         }
     }
 

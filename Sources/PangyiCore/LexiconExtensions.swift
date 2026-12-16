@@ -224,3 +224,105 @@ public enum AccentAnnotatorDraftStore {
         defaults.set(limited, forKey: storageKey)
     }
 }
+
+// MARK: - Stress Minimal Pairs Quiz (6 MCQs from existing homographs, keeping both замок senses)
+
+public struct StressMinimalPairQuestion: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let groupID: String
+    public let senseID: String
+    public let baseWord: String
+    public let meaningZh: String
+    public let options: [String]
+    public let correctIndex: Int
+    public let explanationZh: String
+
+    public init(
+        id: String,
+        groupID: String,
+        senseID: String,
+        baseWord: String,
+        meaningZh: String,
+        options: [String],
+        correctIndex: Int,
+        explanationZh: String
+    ) {
+        self.id = id
+        self.groupID = groupID
+        self.senseID = senseID
+        self.baseWord = baseWord
+        self.meaningZh = meaningZh
+        self.options = options
+        self.correctIndex = correctIndex
+        self.explanationZh = explanationZh
+    }
+}
+
+public enum StressMinimalPairQuizBuilder {
+    public static func buildQuestions(from homographs: [HomographGroup], limit: Int = 6) -> [StressMinimalPairQuestion] {
+        let validGroups = homographs.filter { $0.senses.count >= 2 }
+        guard !validGroups.isEmpty else { return [] }
+
+        // Ensure замок group comes first so both замок senses are guaranteed to be included
+        let ordered = validGroups.sorted { lhs, rhs in
+            let lIsZamok = lhs.baseWord.lowercased() == "замок"
+            let rIsZamok = rhs.baseWord.lowercased() == "замок"
+            if lIsZamok != rIsZamok { return lIsZamok }
+            return lhs.id < rhs.id
+        }
+
+        var result: [StressMinimalPairQuestion] = []
+        for group in ordered {
+            let distinctStressed = group.senses.map(\.stressed)
+            for (sIdx, sense) in group.senses.enumerated() {
+                if result.count >= limit { break }
+                let options = distinctStressed
+                let correctIndex = sIdx
+                result.append(
+                    StressMinimalPairQuestion(
+                        id: "stress-pair-\(group.id)-\(sense.id)",
+                        groupID: group.id,
+                        senseID: sense.id,
+                        baseWord: group.baseWord,
+                        meaningZh: sense.meaningZh,
+                        options: options,
+                        correctIndex: correctIndex,
+                        explanationZh: "表示「\(sense.meaningZh)」时重音为 \(sense.stressed)（例句：\(sense.exampleRu)）。"
+                    )
+                )
+            }
+            if result.count >= limit { break }
+        }
+        return result
+    }
+}
+
+public enum StressMinimalPairWrongStore {
+    public static let storageKey = "pangyi.lexicon.stressPairQuiz.wrongIDs.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> [String] {
+        defaults.stringArray(forKey: storageKey) ?? []
+    }
+
+    @discardableResult
+    public static func recordWrong(questionID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        if !list.contains(questionID) {
+            list.append(questionID)
+            defaults.set(list, forKey: storageKey)
+        }
+        return list
+    }
+
+    @discardableResult
+    public static func remove(questionID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        list.removeAll { $0 == questionID }
+        defaults.set(list, forKey: storageKey)
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}

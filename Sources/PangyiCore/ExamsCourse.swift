@@ -222,3 +222,24 @@ public enum ScanQuestionDraftStore {
         }
     }
 }
+
+// MARK: - Device-Only Mock Exam Remaining Seconds Persistence
+
+public enum MockExamTimerStore {
+    public static let storageKey = "pangyi.exams.mock.remainingSeconds.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> Int? {
+        guard let raw = defaults.object(forKey: storageKey) else { return nil }
+        if let i = raw as? Int { return max(0, i) }
+        if let n = raw as? NSNumber { return max(0, n.intValue) }
+        return nil
+    }
+
+    public static func save(seconds: Int, defaults: UserDefaults = .standard) {
+        defaults.set(max(0, seconds), forKey: storageKey)
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}

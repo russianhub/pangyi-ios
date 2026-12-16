@@ -340,6 +340,11 @@ struct WritingCorrectionView: View {
                         ? "Проверка орфографии и пунктуации работает локально. Новые облачные модели не вызываются."
                         : "写作纠错由本地正字法与标点规则完成，当前不调用新的云端模型。"
                 )
+                if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(ru ? "Сначала введите предложение на русском, затем проверьте." : "先输入一句俄语，再检查")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 TextEditor(text: $draft)
                     .frame(minHeight: 88)
                 Button {
@@ -447,6 +452,7 @@ struct GrammarTutorView: View {
     let ru: Bool
     let api: APIClient
     @ObservedObject var session: AssistSession
+    var store: StudyRepository? = nil
 
     @State private var query = ""
     @State private var recentQueries: [TutorQuestionHistoryEntry] = TutorHistoryStore.load()
@@ -699,6 +705,8 @@ struct SlavicComparisonView: View {
     let ru: Bool
     let api: APIClient
     @ObservedObject var session: AssistSession
+    var store: StudyRepository? = nil
+    @State private var savedSlavicIDs: Set<String> = []
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var selectedCategory = "ALL"
     @State private var searchText = ""
@@ -785,6 +793,24 @@ struct SlavicComparisonView: View {
                         slavicRow("塞尔维亚语 (SR)", item.sr)
                         slavicRow("保加利亚语 (BG)", item.bg)
                         Text(item.noteZh).font(.caption).foregroundStyle(.secondary)
+                                if let store {
+                                    let favID = "slavic:\(item.id)"
+                                    let isSaved = savedSlavicIDs.contains(favID) || store.contains(id: favID)
+                                    Button {
+                                        store.upsertFavorite(StudyItem(
+                                            id: favID,
+                                            kind: .sentence,
+                                            russianText: RussianTextProcessor.stripAcuteAccents(from: item.ru),
+                                            stressedText: item.ru,
+                                            chineseMeaning: "\(item.zh)（\(item.noteZh)）"
+                                        ))
+                                        savedSlavicIDs.insert(favID)
+                                    } label: {
+                                        Label(isSaved ? (ru ? "Сохранено" : "已收藏") : (ru ? "В избранное" : "收藏为句子"), systemImage: isSaved ? "star.fill" : "star")
+                                            .font(.caption)
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
                     }
                     .padding(.vertical, 4)
                 }

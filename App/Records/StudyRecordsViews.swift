@@ -5,6 +5,7 @@ import UIKit
 struct StudyStatisticsView: View {
     let ru: Bool
     let store: StudyRepository
+    @State private var selectedActivityDay: DailyActivityPoint? = nil
 
     @State private var summary = StudyStatisticsSummary(
         totalSaved: 0, wordCount: 0, sentenceCount: 0, dueCount: 0,
@@ -88,20 +89,30 @@ struct StudyStatisticsView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .bottom, spacing: 8) {
                         ForEach(points) { pt in
-                            VStack(spacing: 4) {
-                                Text("\(pt.count)")
-                                    .font(.caption2.monospacedDigit())
-                                    .foregroundStyle(pt.count > 0 ? .primary : .secondary)
-                                RoundedRectangle(cornerRadius: 4)
-                                    .fill(pt.count > 0 ? Color("PangyiAccent") : Color.secondary.opacity(0.2))
-                                    .frame(width: 18, height: max(6, CGFloat(pt.count) / CGFloat(maxVal) * 64))
-                                Text(pt.dayLabel)
-                                    .font(.system(size: 9).monospacedDigit())
-                                    .foregroundStyle(.secondary)
+                            Button {
+                                selectedActivityDay = pt
+                            } label: {
+                                VStack(spacing: 4) {
+                                    Text("\(pt.count)")
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(pt.count > 0 ? .primary : .secondary)
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(selectedActivityDay?.id == pt.id ? Color.orange : (pt.count > 0 ? Color("PangyiAccent") : Color.secondary.opacity(0.2)))
+                                        .frame(width: 18, height: max(6, CGFloat(pt.count) / CGFloat(maxVal) * 64))
+                                    Text(pt.dayLabel)
+                                        .font(.system(size: 9).monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
                             }
+                            .buttonStyle(.plain)
                         }
                     }
                     .padding(.vertical, 6)
+                }
+                if let picked = selectedActivityDay {
+                    Text(ru ? "Выбранный день \(picked.id): \(picked.count) занятий" : "已选日期 \(picked.id)：学习 \(picked.count) 次")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.primary)
                 }
             }
 
@@ -149,6 +160,7 @@ struct CheckInView: View {
     @State private var dates: [String] = []
     @State private var displayedYear: Int = Calendar(identifier: .gregorian).component(.year, from: Date())
     @State private var displayedMonth: Int = Calendar(identifier: .gregorian).component(.month, from: Date())
+    @State private var selectedDayKey: String? = nil
 
     private var todayKey: String { StudyRecordsEngine.dayKey(for: Date()) }
 
@@ -257,19 +269,32 @@ struct CheckInView: View {
                             Color.clear.frame(height: 32)
                         }
                         ForEach(grid.days) { cell in
-                            Text("\(cell.dayNumber)")
-                                .font(.caption.monospacedDigit().weight(cell.isToday ? .bold : .regular))
-                                .frame(width: 32, height: 32)
-                                .background(
-                                    Circle()
-                                        .fill(cell.isCheckedIn ? Color.green : Color.secondary.opacity(0.16))
-                                )
-                                .overlay(
-                                    Circle()
-                                        .stroke(cell.isToday ? Color("PangyiAccent") : Color.clear, lineWidth: 2)
-                                )
-                                .foregroundStyle(cell.isCheckedIn ? .white : .primary)
+                            let isSelected = selectedDayKey == cell.id
+                            Button {
+                                selectedDayKey = cell.id
+                            } label: {
+                                Text("\(cell.dayNumber)")
+                                    .font(.caption.monospacedDigit().weight(cell.isToday ? .bold : .regular))
+                                    .frame(width: 32, height: 32)
+                                    .background(
+                                        Circle()
+                                            .fill(cell.isCheckedIn ? Color.green : Color.secondary.opacity(0.16))
+                                    )
+                                    .overlay(
+                                        Circle()
+                                            .stroke(isSelected ? Color.orange : (cell.isToday ? Color("PangyiAccent") : Color.clear), lineWidth: 2)
+                                    )
+                                    .foregroundStyle(cell.isCheckedIn ? .white : .primary)
+                            }
+                            .buttonStyle(.plain)
                         }
+                    }
+
+                    if let pickedKey = selectedDayKey {
+                        let dayCount = StudyRecordsEngine.loadDailyStudyActivity()[pickedKey] ?? 0
+                        Text(ru ? "\(pickedKey): \(dayCount) занятий" : "\(pickedKey) 当日学习次数：\(dayCount) 次")
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(.primary)
                     }
 
                     if dates.isEmpty {
@@ -383,6 +408,11 @@ struct RewardsView: View {
                             .font(.caption)
                             .foregroundStyle(item.isCompleted ? .green : .secondary)
                     }
+                }
+                if todayTasks.allSatisfy(\.isCompleted) {
+                    Label(ru ? "Все три задания на сегодня выполнены!" : "今天的三项都完成了", systemImage: "checkmark.seal.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.green)
                 }
             }
 

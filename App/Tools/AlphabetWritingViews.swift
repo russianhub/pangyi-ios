@@ -12,6 +12,8 @@ struct PhonicsPracticeView: View {
     @State private var traceIndex = 0
     @State private var pairQuizIndex = 0
     @State private var pairQuizPickedLeft: Bool? = nil
+    @State private var lastSyllable: String? = PhonicsLastSyllableStore.load()
+    @State private var showingSoftSignQuiz = false
 
     private let traceLetters = ["А а", "Б б", "В в", "Г г", "Д д", "Ё ё", "Ж ж", "З з", "Й й", "Л л", "П п", "Ф ф", "Ц ц", "Ш ш", "Щ щ", "Я я"]
     private let syllables = ["ма", "мя", "ба", "па", "да", "та", "жа", "ша", "за", "са", "но", "нё"]
@@ -72,12 +74,29 @@ struct PhonicsPracticeView: View {
             Section(ru ? "Чтение по слогам (нажмите для озвучки)" : "音节拼读（点击听系统朗读）") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 64))], spacing: 8) {
                     ForEach(syllables, id: \.self) { syl in
-                        Button(syl) {
+                        let isLast = lastSyllable == syl
+                        Button {
+                            lastSyllable = syl
+                            PhonicsLastSyllableStore.save(syl)
                             _ = speech.speakRussian(syl, ru: ru)
+                        } label: {
+                            Text(isLast ? "\(syl) · " + (ru ? "прошл." : "上次") : syl)
                         }
                         .buttonStyle(.bordered)
+                        .tint(isLast ? Color("PangyiAccent") : .secondary)
                     }
                 }
+            }
+
+            Section(ru ? "Мягкий и твёрдый знак (ь / ъ)" : "软音符号与硬音符号听辨（6 题）") {
+                Button {
+                    showingSoftSignQuiz = true
+                } label: {
+                    Label(ru ? "Пройти тест ь / ъ (6 вопросов)" : "开始 ь / ъ 听辨小测（6 题 · 错题可重练）", systemImage: "ear.badge.checkmark")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("phonics.softSignQuiz")
             }
 
             Section(ru ? "Аудирование: выберите слог (локальная озвучка)" : "听音二选一（仅本机朗读）") {
@@ -148,6 +167,9 @@ struct PhonicsPracticeView: View {
         .navigationTitle(ru ? "Письмо и чтение" : "书写与拼读")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.phonics")
+        .sheet(isPresented: $showingSoftSignQuiz) {
+            SoftSignQuizSheet(ru: ru)
+        }
         .onAppear {
             if let saved = WritingPhonicsProgressStore.loadLastLetterID(),
                let idx = traceLetters.firstIndex(of: saved) {
@@ -305,7 +327,7 @@ struct RussianTypingView: View {
 
             Section(ru ? "Последние 10 замеров скорости (знаков/мин)" : "最近 10 次打字速度（字/分 · 仅本机）") {
                 if recentSpeeds.isEmpty {
-                    Text(ru ? "Записей пока нет: введите слово выше и нажмите «Следующее», чтобы сохранить скорость." : "还没有打字速度记录：完成上方任意俄语单词输入并点击「下一词」，即可记录最近 10 次速度。")
+                    Text(ru ? "Записей набора пока нет." : "还没有打字记录")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
@@ -319,6 +341,17 @@ struct RussianTypingView: View {
                                 .font(.subheadline.bold().monospacedDigit())
                                 .foregroundStyle(.primary)
                         }
+                    }
+                }
+                if bestCPM > 0 {
+                    HStack {
+                        Text(ru ? "Лучшая скорость" : "历史最佳速度")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("\(bestCPM) " + (ru ? "зн/мин" : "字/分"))
+                            .font(.subheadline.bold().monospacedDigit())
+                            .foregroundStyle(Color("PangyiAccent"))
                     }
                 }
             }
@@ -360,6 +393,11 @@ struct CursivePreviewView: View {
             }
 
             Section(ru ? "Печатный и курсивный вид" : "印刷体与手写斜体对照") {
+                if sampleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(ru ? "Сначала введите русский текст, чтобы увидеть курсив." : "先输入俄语，再预览手写体")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 VStack(alignment: .leading, spacing: 12) {
                     Text(ru ? "Печатный:" : "印刷体：").font(.caption).foregroundStyle(.secondary)
                     Text(sampleText).font(.system(size: max(18, fontSize - 8)))
@@ -474,12 +512,24 @@ struct NameTransliterationView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             ForEach(recentNames, id: \.self) { item in
-                                Button(item) {
-                                    pinyinInput = item
-                                    recentNames = NameTransliterationHistoryStore.record(item)
+                                HStack(spacing: 4) {
+                                    Button(item) {
+                                        pinyinInput = item
+                                        recentNames = NameTransliterationHistoryStore.record(item)
+                                    }
+                                    .font(.caption)
+                                    Button {
+                                        recentNames = NameTransliterationHistoryStore.remove(item)
+                                    } label: {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .buttonStyle(.plain)
                                 }
-                                .buttonStyle(.bordered)
-                                .font(.caption)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.secondary.opacity(0.12), in: Capsule())
                             }
                         }
                     }
@@ -573,7 +623,9 @@ struct NameTransliterationView: View {
 
 struct DialectsMapView: View {
     let ru: Bool
+    var store: StudyRepository? = nil
     @StateObject private var speech = BilingualSpeechEngine()
+    @State private var savedDialectIDs: Set<String> = []
 
     var body: some View {
         List {
@@ -607,6 +659,24 @@ struct DialectsMapView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Text("\(ru ? "Региональная черта:" : "地区特点（\(item.regionTagZh)）：") \(item.regionalReadZh)")
+                        if let store {
+                            let favID = "dialect:\(item.id)"
+                            let isSaved = savedDialectIDs.contains(favID) || store.contains(id: favID)
+                            Button {
+                                store.upsertFavorite(StudyItem(
+                                    id: favID,
+                                    kind: .sentence,
+                                    russianText: RussianTextProcessor.stripAcuteAccents(from: item.wordRu),
+                                    stressedText: item.wordRu,
+                                    chineseMeaning: "\(item.meaningZh)（\(item.regionTagZh)：\(item.regionalReadZh)）"
+                                ))
+                                savedDialectIDs.insert(favID)
+                            } label: {
+                                Label(isSaved ? (ru ? "Сохранено" : "已收藏") : (ru ? "В избранное" : "收藏为句子"), systemImage: isSaved ? "star.fill" : "star")
+                                    .font(.caption)
+                            }
+                            .buttonStyle(.bordered)
+                        }
                             .font(.caption)
                     }
                     .padding(.vertical, 4)
@@ -728,5 +798,118 @@ struct TranscriptionSyllablesView: View {
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.transcription")
         .onDisappear { speech.stop() }
+    }
+}
+
+
+private struct SoftSignQuizSheet: View {
+    let ru: Bool
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var speech = BilingualSpeechEngine()
+    @State private var questions: [SoftSignQuizQuestion] = []
+    @State private var index = 0
+    @State private var picked: Int? = nil
+    @State private var score = 0
+    @State private var finished = false
+    @State private var wrongOnly = false
+    @State private var savedWrongIDs: [String] = SoftSignWrongStore.load()
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if !savedWrongIDs.isEmpty && !finished {
+                    Section {
+                        Toggle(ru ? "Только прошлые ошибки (\(savedWrongIDs.count))" : "只练错题（\(savedWrongIDs.count) 题）", isOn: $wrongOnly)
+                            .onChange(of: wrongOnly) { _, _ in reloadQuestions() }
+                    }
+                }
+                if finished {
+                    Section {
+                        Text(ru ? "Итог: \(score)/\(questions.count)" : "软音符号听辨完成：答对 \(score) / \(questions.count) 题")
+                            .font(.headline)
+                        Button(ru ? "Начать заново" : "重新开始") { reloadQuestions() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                } else if questions.indices.contains(index) {
+                    let q = questions[index]
+                    Section(ru ? "Вопрос \(index + 1)/\(questions.count)" : "第 \(index + 1)/\(questions.count) 题") {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(q.maskedWord).font(.title2.bold()).foregroundStyle(.primary)
+                                Text(q.meaningZh).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button {
+                                _ = speech.speakRussian(q.fullWord, lineID: q.id, rate: 0.42, ru: ru)
+                            } label: {
+                                Label(ru ? "Слушать" : "听读", systemImage: "speaker.wave.2.fill").font(.caption)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        ForEach(Array(q.options.enumerated()), id: \.offset) { optIdx, opt in
+                            let answered = picked != nil
+                            let isRight = optIdx == q.correctIndex
+                            let isPicked = picked == optIdx
+                            Button {
+                                guard picked == nil else { return }
+                                picked = optIdx
+                                if isRight {
+                                    score += 1
+                                    savedWrongIDs = SoftSignWrongStore.remove(questionID: q.id)
+                                } else {
+                                    savedWrongIDs = SoftSignWrongStore.recordWrong(questionID: q.id)
+                                }
+                            } label: {
+                                HStack {
+                                    Image(systemName: !answered ? "circle" : (isRight ? "checkmark.circle.fill" : (isPicked ? "xmark.circle.fill" : "circle")))
+                                        .foregroundStyle(!answered ? .secondary : (isRight ? .green : (isPicked ? .red : .secondary)))
+                                    Text(opt).foregroundStyle(.primary)
+                                    Spacer()
+                                }
+                                .padding(.vertical, 4)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        if picked != nil {
+                            Text(q.explanationZh).font(.footnote).foregroundStyle(.secondary)
+                            Button(index + 1 < questions.count ? (ru ? "Дальше" : "下一题") : (ru ? "Завершить" : "查看结果")) {
+                                if index + 1 < questions.count {
+                                    index += 1
+                                    picked = nil
+                                } else {
+                                    finished = true
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
+                }
+            }
+            .navigationTitle(ru ? "Тест ь / ъ" : "软音符号听辨")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(ru ? "Закрыть" : "关闭") { dismiss() }
+                }
+            }
+            .onAppear { reloadQuestions() }
+            .onDisappear { speech.stop() }
+        }
+    }
+
+    private func reloadQuestions() {
+        let all = SoftSignQuizBuilder.buildQuestions(limit: 6)
+        savedWrongIDs = SoftSignWrongStore.load()
+        if wrongOnly && !savedWrongIDs.isEmpty {
+            let set = Set(savedWrongIDs)
+            let sub = all.filter { set.contains($0.id) }
+            questions = sub.isEmpty ? all : sub
+        } else {
+            questions = all
+        }
+        index = 0
+        picked = nil
+        score = 0
+        finished = false
     }
 }

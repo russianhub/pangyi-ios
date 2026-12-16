@@ -466,4 +466,8 @@ final class PangyiUITests: XCTestCase {
 func testRounds85To129HubEntriesOpenInOrder() {
         verifyEntriesInOrder(["drills", "games", "typing", "rewards", "statistics", "library"])
     }
+
+func testRounds130To174HubEntriesOpenInOrder() {
+        verifyEntriesInOrder(["forms", "grammar", "wordbooks", "statistics"])
+    }
 }

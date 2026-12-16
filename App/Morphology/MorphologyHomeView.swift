@@ -119,6 +119,7 @@ struct MorphologyHomeView: View {
     @State private var lastSpokenForm: String? = nil
     @State private var showingCaseQuiz = false
     @State private var showingVerbMotionQuiz = false
+    @State private var showingNumeralQuiz = false
     @Environment(\.colorScheme) private var colorScheme
 
     init(
@@ -171,6 +172,16 @@ struct MorphologyHomeView: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("morphology.verbMotionQuiz")
                 }
+
+                Button {
+                    showingNumeralQuiz = true
+                } label: {
+                    Label(ru ? "Числительные + существительные (8)" : "数词与名词一致小测（8 题 · 错题可重练）", systemImage: "number.circle")
+                        .font(.caption.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("morphology.numeralQuiz")
                 modeSwitcher
 
                 if let error = speechErrorMessage {
@@ -200,6 +211,9 @@ struct MorphologyHomeView: View {
         }
         .sheet(isPresented: $showingVerbMotionQuiz) {
             VerbMotionQuizSheet(ru: ru, paradigms: course.paradigms)
+        }
+        .sheet(isPresented: $showingNumeralQuiz) {
+            NumeralNounQuizSheet(ru: ru, paradigms: course.paradigms)
         }
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -997,6 +1011,122 @@ private struct VerbMotionQuizSheet: View {
     private func reloadQuestions() {
         let all = VerbMotionQuizBuilder.buildQuestions(from: paradigms, limit: 6)
         savedWrongIDs = VerbMotionWrongStore.load()
+        if wrongOnly && !savedWrongIDs.isEmpty {
+            let set = Set(savedWrongIDs)
+            let sub = all.filter { set.contains($0.id) }
+            questions = sub.isEmpty ? all : sub
+        } else {
+            questions = all
+        }
+        index = 0
+        picked = nil
+        score = 0
+        finished = false
+    }
+}
+
+
+private struct NumeralQuizOptionRow: View {
+    let text: String
+    let answered: Bool
+    let isRight: Bool
+    let isPicked: Bool
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack {
+                Image(systemName: !answered ? "circle" : (isRight ? "checkmark.circle.fill" : (isPicked ? "xmark.circle.fill" : "circle")))
+                    .foregroundStyle(!answered ? .secondary : (isRight ? .green : (isPicked ? .red : .secondary)))
+                Text(text).foregroundStyle(.primary)
+                Spacer()
+            }
+            .padding(.vertical, 4)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct NumeralNounQuizSheet: View {
+    let ru: Bool
+    let paradigms: [MorphologyParadigm]
+    @Environment(\.dismiss) private var dismiss
+    @State private var questions: [NumeralNounQuizQuestion] = []
+    @State private var index = 0
+    @State private var picked: Int? = nil
+    @State private var score = 0
+    @State private var finished = false
+    @State private var wrongOnly = false
+    @State private var savedWrongIDs: [String] = NumeralNounWrongStore.load()
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if !savedWrongIDs.isEmpty && !finished {
+                    Section {
+                        Toggle(ru ? "Только прошлые ошибки (\(savedWrongIDs.count))" : "只练错题（\(savedWrongIDs.count) 题）", isOn: $wrongOnly)
+                            .onChange(of: wrongOnly) { _, _ in reloadQuestions() }
+                    }
+                }
+                if finished {
+                    Section {
+                        Text(ru ? "Итог: \(score)/\(questions.count)" : "数词与名词一致小测完成：答对 \(score) / \(questions.count) 题")
+                            .font(.headline)
+                        Button(ru ? "Начать заново" : "重新开始") { reloadQuestions() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                } else if questions.indices.contains(index) {
+                    let q = questions[index]
+                    Section(ru ? "Вопрос \(index + 1)/\(questions.count)" : "第 \(index + 1)/\(questions.count) 题") {
+                        Text(ru ? "Выберите форму для «\(q.numeralLabelRu)» + \(q.nounMeaningZh):" : "数词「\(q.numeralLabelRu)」搭配名词 \(q.nounMeaningZh) 应选哪个词形？")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        ForEach(Array(q.options.enumerated()), id: \.offset) { optIdx, opt in
+                            NumeralQuizOptionRow(
+                                text: opt,
+                                answered: picked != nil,
+                                isRight: optIdx == q.correctIndex,
+                                isPicked: picked == optIdx
+                            ) {
+                                guard picked == nil else { return }
+                                picked = optIdx
+                                if optIdx == q.correctIndex {
+                                    score += 1
+                                    savedWrongIDs = NumeralNounWrongStore.remove(questionID: q.id)
+                                } else {
+                                    savedWrongIDs = NumeralNounWrongStore.recordWrong(questionID: q.id)
+                                }
+                            }
+                        }
+                        if picked != nil {
+                            Text(q.explanationZh).font(.footnote).foregroundStyle(.secondary)
+                            Button(index + 1 < questions.count ? (ru ? "Дальше" : "下一题") : (ru ? "Завершить" : "查看结果")) {
+                                if index + 1 < questions.count {
+                                    index += 1
+                                    picked = nil
+                                } else {
+                                    finished = true
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
+                }
+            }
+            .navigationTitle(ru ? "Числительные и падежи" : "数词与名词一致")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(ru ? "Закрыть" : "关闭") { dismiss() }
+                }
+            }
+            .onAppear { reloadQuestions() }
+        }
+    }
+
+    private func reloadQuestions() {
+        let all = NumeralNounQuizBuilder.buildQuestions(from: paradigms, limit: 8)
+        savedWrongIDs = NumeralNounWrongStore.load()
         if wrongOnly && !savedWrongIDs.isEmpty {
             let set = Set(savedWrongIDs)
             let sub = all.filter { set.contains($0.id) }

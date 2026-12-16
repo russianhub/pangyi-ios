@@ -223,8 +223,16 @@ struct LocalTeamsDemoView: View {
             Section(ru ? "Мои локальные группы" : "本机小组列表") {
                 ForEach(teams) { team in
                     VStack(alignment: .leading, spacing: 6) {
+                        let teamTasks = LocalTeamTasksStore.defaultTasks(for: team.id)
+                        let doneTaskCount = teamTasks.filter { completedTaskIDs.contains($0.id) }.count
                         HStack {
                             Text(team.name).font(.headline)
+                            Text(ru ? "Готово \(doneTaskCount)/3" : "已完成 \(doneTaskCount)/3")
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(doneTaskCount == 3 ? Color.green.opacity(0.2) : Color.secondary.opacity(0.14), in: Capsule())
+                                .foregroundStyle(doneTaskCount == 3 ? .green : .secondary)
                             Spacer()
                             Text("\(min(savedCount, team.targetWords))/\(team.targetWords)")
                                 .font(.caption.monospacedDigit())

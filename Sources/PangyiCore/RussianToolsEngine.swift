@@ -588,3 +588,134 @@ public enum WritingPhonicsProgressStore {
         defaults.set(id, forKey: storageKey)
     }
 }
+
+// MARK: - Soft Sign (ь) vs Hard Sign (ъ) Listening/Distinction Quiz (6 MCQs from existing alphabet examples)
+
+public struct SoftSignQuizQuestion: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let maskedWord: String
+    public let fullWord: String
+    public let meaningZh: String
+    public let options: [String]
+    public let correctIndex: Int
+    public let explanationZh: String
+
+    public init(
+        id: String,
+        maskedWord: String,
+        fullWord: String,
+        meaningZh: String,
+        options: [String],
+        correctIndex: Int,
+        explanationZh: String
+    ) {
+        self.id = id
+        self.maskedWord = maskedWord
+        self.fullWord = fullWord
+        self.meaningZh = meaningZh
+        self.options = options
+        self.correctIndex = correctIndex
+        self.explanationZh = explanationZh
+    }
+}
+
+public enum SoftSignQuizBuilder {
+    public static func buildQuestions(from letters: [RussianLetter] = [], limit: Int = 6) -> [SoftSignQuizQuestion] {
+        var pool: [(word: String, meaningZh: String, isSoft: Bool, note: String)] = []
+        var seen: Set<String> = []
+
+        for letter in letters {
+            let ex = letter.exampleWord
+            let lower = ex.lowercased()
+            if lower.contains("ь") && !lower.contains("ъ") && seen.insert(lower).inserted {
+                pool.append((ex, letter.exampleMeaningZh, true, "「\(ex)」中的软音符号 ь 使前面辅音软化（例词来自字母表）。"))
+            } else if lower.contains("ъ") && !lower.contains("ь") && seen.insert(lower).inserted {
+                pool.append((ex, letter.exampleMeaningZh, false, "「\(ex)」中的硬音符号 ъ 起到隔音作用，前辅音保持硬音（例词来自字母表）。"))
+            }
+        }
+
+        // Supplement with already-included alphabet/course example words if letters array is partial
+        let fallbacks: [(word: String, meaningZh: String, isSoft: Bool, note: String)] = [
+            ("тетра́дь", "笔记本", true, "「тетра́дь」词尾使用软音符号 ь，使 д 软化。"),
+            ("объе́кт", "对象/项目", false, "「объе́кт」前缀 об- 接 е 时使用硬音符号 ъ 隔音。"),
+            ("семья́", "家庭", true, "「семья́」词根内使用软音符号 ь 隔音并软化 м。"),
+            ("подъе́зд", "楼道/单元门", false, "「подъе́зд」前缀 под- 接 е 时使用硬音符号 ъ 隔音。"),
+            ("день", "白天/天", true, "「день」词尾使用软音符号 ь，使 н 软化。"),
+            ("съесть", "吃掉", false, "「съесть」前缀 с- 接 е 时使用硬音符号 ъ 隔音。")
+        ]
+        for fb in fallbacks where pool.count < limit {
+            let k = fb.word.lowercased()
+            if seen.insert(k).inserted {
+                pool.append(fb)
+            }
+        }
+
+        let opts = ["ь（软音符号）", "ъ（硬音符号）"]
+        return pool.prefix(limit).enumerated().map { idx, item in
+            let masked = item.word
+                .replacingOccurrences(of: "ь", with: "___")
+                .replacingOccurrences(of: "ъ", with: "___")
+            return SoftSignQuizQuestion(
+                id: "soft-sign-\(idx + 1)-\(item.word)",
+                maskedWord: masked,
+                fullWord: item.word,
+                meaningZh: item.meaningZh,
+                options: opts,
+                correctIndex: item.isSoft ? 0 : 1,
+                explanationZh: item.note
+            )
+        }
+    }
+}
+
+public enum SoftSignWrongStore {
+    public static let storageKey = "pangyi.tools.softSignQuiz.wrongIDs.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> [String] {
+        defaults.stringArray(forKey: storageKey) ?? []
+    }
+
+    @discardableResult
+    public static func recordWrong(questionID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        if !list.contains(questionID) {
+            list.append(questionID)
+            defaults.set(list, forKey: storageKey)
+        }
+        return list
+    }
+
+    @discardableResult
+    public static func remove(questionID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        list.removeAll { $0 == questionID }
+        defaults.set(list, forKey: storageKey)
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+public enum PhonicsLastSyllableStore {
+    public static let storageKey = "pangyi.tools.phonics.lastSyllable.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: storageKey)
+    }
+
+    public static func save(_ syllable: String, defaults: UserDefaults = .standard) {
+        defaults.set(syllable, forKey: storageKey)
+    }
+}
+
+public extension NameTransliterationHistoryStore {
+    @discardableResult
+    public static func remove(_ name: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        list.removeAll { $0 == name }
+        defaults.set(list, forKey: storageKey)
+        return list
+    }
+}

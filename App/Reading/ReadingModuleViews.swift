@@ -239,6 +239,7 @@ struct ReusableArticleReaderView: View {
     @State private var noteSaveAsFavorite = false
     @State private var selectedAnswers: [String: Int] = [:]
     @State private var clozeAnswers: [String: Int] = [:]
+    @State private var fontSizeOption: ReadingFontSizeOption = ReadingFontSizeStore.load()
     @State private var speechFailed = false
     @State private var favoritedSentenceIDs: Set<String> = []
 
@@ -282,6 +283,8 @@ struct ReusableArticleReaderView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             session.markRead(articleID: articleID)
+            GradedReadingLastArticleStore.save(articleID)
+            fontSizeOption = ReadingFontSizeStore.load()
             clozeAnswers = ReadingClozeProgressStore.load(articleID: articleID).mapValues(\.selectedIndex)
             session.loadArticleIfNeeded(id: articleID, using: api)
         }
@@ -784,6 +787,7 @@ struct GradedArticlesView: View {
     let api: APIClient
     let store: StudyRepository
     @ObservedObject var session: ReadingSession
+    @State private var lastGradedArticleID: String? = GradedReadingLastArticleStore.load()
 
     @State private var selectedLevel: ReadingLevel? = nil
 
@@ -990,7 +994,7 @@ struct ReadingNotesView: View {
             if visibleNotes.isEmpty {
                 Section {
                     ContentUnavailableView {
-                        Label(ru ? "Заметок пока нет" : "暂无阅读笔记", systemImage: "note.text")
+                        Label(searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? (ru ? "Заметок пока нет" : "暂无阅读笔记") : (ru ? "Ничего не найдено" : "未找到匹配的阅读笔记"), systemImage: searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "note.text" : "magnifyingglass")
                     } description: {
                         Text(ru ? "Откройте любую статью в разделе чтения и нажмите «Заметка» под предложением." : "可在「阅读点词」或「分级阅读」中点击任意句子下方的「记笔记」来创建。")
                     }

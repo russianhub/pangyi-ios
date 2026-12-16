@@ -358,3 +358,58 @@ public enum StudyPlanGoalStore {
         defaults.set(min(max(goal, 5), 100), forKey: storageKey)
     }
 }
+
+// MARK: - Vocab Drills Pairing Mode (4 words per round, left Russian / right shuffled Chinese)
+
+public struct VocabPairingItem: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let russian: String
+    public let stressed: String
+    public let meaningZh: String
+
+    public init(id: String, russian: String, stressed: String, meaningZh: String) {
+        self.id = id
+        self.russian = russian
+        self.stressed = stressed
+        self.meaningZh = meaningZh
+    }
+}
+
+public struct VocabPairingRound: Equatable, Sendable {
+    public let leftItems: [VocabPairingItem]
+    public let rightItems: [VocabPairingItem]
+
+    public init(leftItems: [VocabPairingItem], rightItems: [VocabPairingItem]) {
+        self.leftItems = leftItems
+        self.rightItems = rightItems
+    }
+}
+
+public extension StudyLoopEngine {
+    public static func buildPairingRound(
+        from pool: [StudyPoolWord],
+        offset: Int = 0,
+        count: Int = 4
+    ) -> VocabPairingRound {
+        guard !pool.isEmpty else { return VocabPairingRound(leftItems: [], rightItems: []) }
+        let take = min(count, pool.count)
+        var picked: [VocabPairingItem] = []
+        var seen: Set<String> = []
+        for i in 0..<pool.count where picked.count < take {
+            let w = pool[(offset + i) % pool.count]
+            if seen.insert(w.id).inserted {
+                picked.append(VocabPairingItem(id: w.id, russian: w.russian, stressed: w.stressed, meaningZh: w.meaningZh))
+            }
+        }
+        // Deterministic rotation/shuffle so right column order differs from left when take > 1
+        var right = picked
+        if right.count > 1 {
+            let shift = max(1, (offset + 1) % right.count)
+            right = Array(right[shift...]) + Array(right[..<shift])
+            if right.count >= 4 {
+                right.swapAt(0, 2)
+            }
+        }
+        return VocabPairingRound(leftItems: picked, rightItems: right)
+    }
+}

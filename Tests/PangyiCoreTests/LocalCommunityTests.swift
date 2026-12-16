@@ -76,7 +76,7 @@ final class LocalCommunityTests: XCTestCase {
             wordBooksProgress: wbSnap,
             lookupHistory: history
         )
-        XCTAssertEqual(bundle.schemaVersion, 4)
+        XCTAssertEqual(bundle.schemaVersion, 5)
 
         let decoded = try LocalBackupBundle.decode(from: Data(bundle.encodedJSON().utf8))
         XCTAssertEqual(decoded.grammarProgress?.lastVisitedLessonID, "l1")
@@ -113,11 +113,11 @@ func testBackupSchema4RoundTripMergeAndBackwardCompatibility() throws {
             mixedSpeechRate: 0.48,
             dialoguePartnerLastScenarioID: "cafe-1"
         )
-        XCTAssertEqual(incoming.schemaVersion, 4)
+        XCTAssertEqual(incoming.schemaVersion, 5)
 
         let json = incoming.encodedJSON()
         let decoded = try LocalBackupBundle.decode(from: Data(json.utf8))
-        XCTAssertEqual(decoded.schemaVersion, 4)
+        XCTAssertEqual(decoded.schemaVersion, 5)
         XCTAssertEqual(decoded.dictationMistakeIDs, ["remote-d2"])
         XCTAssertEqual(decoded.mixedSpeechRate, 0.48)
         XCTAssertEqual(decoded.dialoguePartnerLastScenarioID, "cafe-1")
@@ -146,5 +146,54 @@ func testBackupSchema4RoundTripMergeAndBackwardCompatibility() throws {
         XCTAssertEqual(v3Decoded.schemaVersion, 3)
         XCTAssertTrue(v3Decoded.readingClozeProgress.isEmpty)
         XCTAssertNil(v3Decoded.dialoguePartnerLastScenarioID)
+    }
+
+func testBackupSchema5RoundTripMergeAndSchema1To4Compat() throws {
+        let suiteName = "pangyi.test.backup.schema5.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        _ = VocabDrillsProgressStore.recordWrong(wordID: "local-w1", defaults: defaults)
+        _ = CaseDeclensionWrongStore.recordWrong(questionID: "local-c1", defaults: defaults)
+
+        let incoming = LocalBackupBundle.make(
+            items: [],
+            checkInDates: ["2026-12-16"],
+            teams: [],
+            vocabDrillsProgress: VocabDrillsProgressSnapshot(lastModeRaw: "pairing", wrongWordIDs: ["remote-w2"]),
+            wordGamesBestScores: WordGamesBestScores(bestScrambleSeconds: 8, bestTimedScore: 50, bestSpotErrorScore: 30),
+            typingRecentSpeeds: [TypingSpeedRecord(cpm: 145)],
+            readingNotes: [],
+            caseDeclensionWrongIDs: ["remote-c2"],
+            verbMotionWrongIDs: ["vm-1-idti-directed"],
+            prepositionCaseWrongIDs: ["prep-1-bez"],
+            speakingScenarioScores: ["restaurant": 90],
+            completedTeamTaskIDs: ["local-team-a1:collect-1"]
+        )
+        XCTAssertEqual(incoming.schemaVersion, 5)
+
+        let data = Data(incoming.encodedJSON().utf8)
+        let decoded = try LocalBackupBundle.decode(from: data)
+        XCTAssertEqual(decoded.schemaVersion, 5)
+
+        let repo = StudyRepository(persistence: InMemoryStudyPersistence())
+        LocalCommunityEngine.restoreBackup(decoded, into: repo, defaults: defaults)
+
+        XCTAssertEqual(Set(VocabDrillsProgressStore.load(defaults: defaults).wrongWordIDs), Set(["local-w1", "remote-w2"]))
+        XCTAssertEqual(WordGamesBestStore.load(defaults: defaults).bestTimedScore, 50)
+        XCTAssertEqual(TypingRecentSpeedsStore.load(defaults: defaults).first?.cpm, 145)
+        XCTAssertEqual(Set(CaseDeclensionWrongStore.load(defaults: defaults)), Set(["local-c1", "remote-c2"]))
+        XCTAssertEqual(VerbMotionWrongStore.load(defaults: defaults), ["vm-1-idti-directed"])
+        XCTAssertEqual(PrepositionCaseWrongStore.load(defaults: defaults), ["prep-1-bez"])
+        XCTAssertEqual(SpeakingScenarioScoreStore.lastScore(for: "restaurant", defaults: defaults), 90)
+        XCTAssertTrue(LocalTeamTasksStore.loadCompletedIDs(defaults: defaults).contains("local-team-a1:collect-1"))
+
+        // Schema 4 JSON without schema 5 fields still decodes cleanly
+        let v4JSON = #"{"schemaVersion":4,"version":1,"deviceOnly":true,"generatedAtISO":"2026-12-01T00:00:00Z","items":[],"checkInDates":[],"teams":[],"dictationMistakeIDs":["d1"]}"#
+        let v4Decoded = try LocalBackupBundle.decode(from: Data(v4JSON.utf8))
+        XCTAssertEqual(v4Decoded.schemaVersion, 4)
+        XCTAssertEqual(v4Decoded.dictationMistakeIDs, ["d1"])
+        XCTAssertTrue(v4Decoded.typingRecentSpeeds.isEmpty)
+        XCTAssertTrue(v4Decoded.caseDeclensionWrongIDs.isEmpty)
     }
 }

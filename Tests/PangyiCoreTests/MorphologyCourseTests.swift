@@ -412,4 +412,26 @@ func testCaseDeclensionQuiz8QuestionsAndVerbMotionQuiz6Questions() throws {
         _ = VerbMotionWrongStore.recordWrong(questionID: verbQuestions[0].id, defaults: defaults)
         XCTAssertEqual(VerbMotionWrongStore.load(defaults: defaults), [verbQuestions[0].id])
     }
+
+func testNumeralNounQuizBuilderReturnsEightValidQuestionsFromExistingParadigms() throws {
+        let suiteName = "pangyi.test.morph.numeral.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/morphology-course.json"))
+        let course = try MorphologyCourse.decode(from: data)
+
+        let questions = NumeralNounQuizBuilder.buildQuestions(from: course.paradigms, limit: 8)
+        XCTAssertEqual(questions.count, 8)
+        for q in questions {
+            XCTAssertGreaterThanOrEqual(q.options.count, 2)
+            XCTAssertTrue(q.options.indices.contains(q.correctIndex))
+        }
+        _ = NumeralNounWrongStore.recordWrong(questionID: questions[0].id, defaults: defaults)
+        XCTAssertEqual(NumeralNounWrongStore.load(defaults: defaults), [questions[0].id])
+    }
 }

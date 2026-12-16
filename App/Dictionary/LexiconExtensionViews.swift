@@ -267,6 +267,7 @@ struct ContextDisambiguationView: View {
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var favVersion = 0
     @State private var selectedSenses: [String: String] = ContextDisambiguationStore.loadAll()
+    @State private var showingStressPairQuiz = false
 
     var body: some View {
         List {
@@ -274,6 +275,16 @@ struct ContextDisambiguationView: View {
                 Text(ru ? "Омографы вроде «замок» сохраняются в избранное раздельно по значениям (за́мок ≠ замо́к)." : "同形异音词（如 замок：за\u{0301}мок 城堡 vs замо\u{0301}к 锁）按独立义项收藏，绝不合并为同一词条。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                if let groups = session.dataset?.homographs, !groups.isEmpty {
+                    Button {
+                        showingStressPairQuiz = true
+                    } label: {
+                        Label(ru ? "Тест: минимальные пары ударения (6)" : "重音最小对立小测（6 题 · 含 замок 两义项）", systemImage: "waveform.path.ecg")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("context.stressPairQuiz")
+                }
             }
 
             if let groups = session.dataset?.homographs {
@@ -334,6 +345,9 @@ struct ContextDisambiguationView: View {
         .navigationTitle(ru ? "Значение в контексте" : "语境辨义")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.context")
+        .sheet(isPresented: $showingStressPairQuiz) {
+            StressMinimalPairQuizSheet(ru: ru, homographs: session.dataset?.homographs ?? [])
+        }
         .onAppear {
             selectedSenses = ContextDisambiguationStore.loadAll()
             session.loadIfNeeded(using: api)
@@ -411,5 +425,107 @@ struct AccentMarkView: View {
             }
             AccentAnnotatorDraftStore.save(inputText)
         }
+    }
+}
+
+
+private struct StressMinimalPairQuizSheet: View {
+    let ru: Bool
+    let homographs: [HomographGroup]
+    @Environment(\.dismiss) private var dismiss
+    @State private var questions: [StressMinimalPairQuestion] = []
+    @State private var index = 0
+    @State private var picked: Int? = nil
+    @State private var score = 0
+    @State private var finished = false
+    @State private var wrongOnly = false
+    @State private var savedWrongIDs: [String] = StressMinimalPairWrongStore.load()
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if !savedWrongIDs.isEmpty && !finished {
+                    Section {
+                        Toggle(ru ? "Только прошлые ошибки (\(savedWrongIDs.count))" : "只练错题（\(savedWrongIDs.count) 题）", isOn: $wrongOnly)
+                            .onChange(of: wrongOnly) { _, _ in reloadQuestions() }
+                    }
+                }
+                if finished {
+                    Section {
+                        Text(ru ? "Итог: \(score)/\(questions.count)" : "重音最小对立完成：答对 \(score) / \(questions.count) 题")
+                            .font(.headline)
+                        Button(ru ? "Начать заново" : "重新开始") { reloadQuestions() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                } else if questions.indices.contains(index) {
+                    let q = questions[index]
+                    Section(ru ? "Вопрос \(index + 1)/\(questions.count)" : "第 \(index + 1)/\(questions.count) 题") {
+                        Text(ru ? "Выберите правильное ударение для «\(q.meaningZh)»:" : "表示中文意思「\(q.meaningZh)」时，请选出正确的重音词形：")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        ForEach(Array(q.options.enumerated()), id: \.offset) { optIdx, opt in
+                            let answered = picked != nil
+                            let isRight = optIdx == q.correctIndex
+                            let isPicked = picked == optIdx
+                            Button {
+                                guard picked == nil else { return }
+                                picked = optIdx
+                                if isRight {
+                                    score += 1
+                                    savedWrongIDs = StressMinimalPairWrongStore.remove(questionID: q.id)
+                                } else {
+                                    savedWrongIDs = StressMinimalPairWrongStore.recordWrong(questionID: q.id)
+                                }
+                            } label: {
+                                HStack {
+                                    Image(systemName: !answered ? "circle" : (isRight ? "checkmark.circle.fill" : (isPicked ? "xmark.circle.fill" : "circle")))
+                                        .foregroundStyle(!answered ? .secondary : (isRight ? .green : (isPicked ? .red : .secondary)))
+                                    Text(opt).font(.title3.weight(.semibold)).foregroundStyle(.primary)
+                                    Spacer()
+                                }
+                                .padding(.vertical, 4)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        if picked != nil {
+                            Text(q.explanationZh).font(.footnote).foregroundStyle(.secondary)
+                            Button(index + 1 < questions.count ? (ru ? "Дальше" : "下一题") : (ru ? "Завершить" : "查看结果")) {
+                                if index + 1 < questions.count {
+                                    index += 1
+                                    picked = nil
+                                } else {
+                                    finished = true
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
+                }
+            }
+            .navigationTitle(ru ? "Пары ударений" : "重音最小对立")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(ru ? "Закрыть" : "关闭") { dismiss() }
+                }
+            }
+            .onAppear { reloadQuestions() }
+        }
+    }
+
+    private func reloadQuestions() {
+        let all = StressMinimalPairQuizBuilder.buildQuestions(from: homographs, limit: 6)
+        savedWrongIDs = StressMinimalPairWrongStore.load()
+        if wrongOnly && !savedWrongIDs.isEmpty {
+            let set = Set(savedWrongIDs)
+            let sub = all.filter { set.contains($0.id) }
+            questions = sub.isEmpty ? all : sub
+        } else {
+            questions = all
+        }
+        index = 0
+        picked = nil
+        score = 0
+        finished = false
     }
 }

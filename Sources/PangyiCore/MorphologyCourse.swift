@@ -1027,3 +1027,134 @@ public enum VerbMotionWrongStore {
         defaults.removeObject(forKey: storageKey)
     }
 }
+
+// MARK: - Numeral + Noun Agreement Quiz (8 MCQs strictly from existing noun paradigm forms)
+
+public struct NumeralNounQuizQuestion: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let paradigmID: String
+    public let numeral: Int
+    public let numeralLabelRu: String
+    public let nounMeaningZh: String
+    public let options: [String]
+    public let correctIndex: Int
+    public let explanationZh: String
+
+    public init(
+        id: String,
+        paradigmID: String,
+        numeral: Int,
+        numeralLabelRu: String,
+        nounMeaningZh: String,
+        options: [String],
+        correctIndex: Int,
+        explanationZh: String
+    ) {
+        self.id = id
+        self.paradigmID = paradigmID
+        self.numeral = numeral
+        self.numeralLabelRu = numeralLabelRu
+        self.nounMeaningZh = nounMeaningZh
+        self.options = options
+        self.correctIndex = correctIndex
+        self.explanationZh = explanationZh
+    }
+}
+
+public enum NumeralNounQuizBuilder {
+    public static func buildQuestions(from paradigms: [MorphologyParadigm], limit: Int = 8) -> [NumeralNounQuizQuestion] {
+        let nouns = paradigms.filter { $0.kind == .noun }
+        struct NounForms {
+            let paradigm: MorphologyParadigm
+            let nomSg: String
+            let genSg: String
+            let genPl: String
+            let nomPl: String
+        }
+        var usable: [NounForms] = []
+        for n in nouns {
+            let rows = n.groups.flatMap(\.rows)
+            guard let c1 = rows.first(where: { $0.caseNumber == 1 }),
+                  let c2 = rows.first(where: { $0.caseNumber == 2 }),
+                  let genPl = c2.secondaryForm, !genPl.isEmpty,
+                  let nomPl = c1.secondaryForm, !nomPl.isEmpty else {
+                continue
+            }
+            usable.append(NounForms(paradigm: n, nomSg: c1.primaryForm, genSg: c2.primaryForm, genPl: genPl, nomPl: nomPl))
+        }
+        guard !usable.isEmpty else { return [] }
+
+        let ruleSpecs: [(num: Int, label: String, pick: (NounForms) -> String, ruleZh: String)] = [
+            (1, "оди́н / одна́ / одно́ (1)", { $0.nomSg }, "数词 1 搭配第一格单数"),
+            (2, "два / две (2)", { $0.genSg }, "数词 2–4 搭配第二格（属格）单数"),
+            (3, "три (3)", { $0.genSg }, "数词 2–4 搭配第二格（属格）单数"),
+            (4, "четы́ре (4)", { $0.genSg }, "数词 2–4 搭配第二格（属格）单数"),
+            (5, "пять (5)", { $0.genPl }, "数词 5 及以上搭配第二格（属格）复数"),
+            (6, "шесть (6)", { $0.genPl }, "数词 5 及以上搭配第二格（属格）复数"),
+            (7, "семь (7)", { $0.genPl }, "数词 5 及以上搭配第二格（属格）复数"),
+            (10, "де́сять (10)", { $0.genPl }, "数词 5 及以上搭配第二格（属格）复数")
+        ]
+
+        var result: [NumeralNounQuizQuestion] = []
+        for (idx, rule) in ruleSpecs.prefix(limit).enumerated() {
+            let item = usable[idx % usable.count]
+            let correct = rule.pick(item)
+            var distractors = Array(Set([item.nomSg, item.genSg, item.genPl, item.nomPl])).filter { $0 != correct }.sorted()
+            if distractors.count < 2 {
+                for other in usable where other.paradigm.id != item.paradigm.id {
+                    let cand = other.genPl
+                    if cand != correct && !distractors.contains(cand) {
+                        distractors.append(cand)
+                    }
+                    if distractors.count >= 3 { break }
+                }
+            }
+            var opts = Array(distractors.prefix(3))
+            let insertAt = idx % (opts.count + 1)
+            opts.insert(correct, at: insertAt)
+            result.append(
+                NumeralNounQuizQuestion(
+                    id: "numeral-quiz-\(idx + 1)-\(item.paradigm.id)-\(rule.num)",
+                    paradigmID: item.paradigm.id,
+                    numeral: rule.num,
+                    numeralLabelRu: rule.label,
+                    nounMeaningZh: "\(item.paradigm.stressedLemma)（\(item.paradigm.meaningZh)）",
+                    options: opts,
+                    correctIndex: insertAt,
+                    explanationZh: "\(rule.ruleZh)：\(rule.num) + \(item.paradigm.stressedLemma) 应选用 \(correct)。"
+                )
+            )
+        }
+        return result
+    }
+}
+
+public enum NumeralNounWrongStore {
+    public static let storageKey = "pangyi.morphology.numeralQuiz.wrongIDs.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> [String] {
+        defaults.stringArray(forKey: storageKey) ?? []
+    }
+
+    @discardableResult
+    public static func recordWrong(questionID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        if !list.contains(questionID) {
+            list.append(questionID)
+            defaults.set(list, forKey: storageKey)
+        }
+        return list
+    }
+
+    @discardableResult
+    public static func remove(questionID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        list.removeAll { $0 == questionID }
+        defaults.set(list, forKey: storageKey)
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}

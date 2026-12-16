@@ -133,7 +133,7 @@ struct LearningStack<Content: View>: View {
                         } else if id == "topics" {
                             GrammarTopicsExamView(ru: locale.usesRussian, api: api, session: exams)
                         } else if id == "mistakes" {
-                            MistakesReviewView(ru: locale.usesRussian, api: api, session: exams, grammarSession: grammar)
+                            MistakesReviewView(ru: locale.usesRussian, api: api, session: exams, grammarSession: grammar, store: store)
                         } else if id == "scanQuestion" {
                             ScanQuestionView(ru: locale.usesRussian, api: api, session: exams, store: store)
                         } else if id == "camera" {
@@ -159,7 +159,7 @@ struct LearningStack<Content: View>: View {
                         } else if id == "names" {
                             NameTransliterationView(ru: locale.usesRussian)
                         } else if id == "dialects" {
-                            DialectsMapView(ru: locale.usesRussian)
+                            DialectsMapView(ru: locale.usesRussian, store: store)
                         } else if id == "transcription" {
                             TranscriptionSyllablesView(ru: locale.usesRussian)
                         } else if id == "roots" {
@@ -175,11 +175,11 @@ struct LearningStack<Content: View>: View {
                         } else if id == "writing" {
                             WritingCorrectionView(ru: locale.usesRussian, api: api)
                         } else if id == "tutor" {
-                            GrammarTutorView(ru: locale.usesRussian, api: api, session: assist)
+                            GrammarTutorView(ru: locale.usesRussian, api: api, session: assist, store: store)
                         } else if id == "dialogue" {
                             DialoguePartnerView(ru: locale.usesRussian, api: api, session: assist, store: store)
                         } else if id == "slavic" {
-                            SlavicComparisonView(ru: locale.usesRussian, api: api, session: assist)
+                            SlavicComparisonView(ru: locale.usesRussian, api: api, session: assist, store: store)
                         } else if id == "library" {
                             ResourceLibraryView(ru: locale.usesRussian, api: api, store: store, session: resources)
                         } else if id == "videos" {
@@ -316,7 +316,20 @@ private struct SavedWords: View {
     let openReview: () -> Void
 
     @State private var query = ""
+    enum SortOrder: String, CaseIterable, Identifiable {
+        case defaultOrder, dueFirst, newestFirst
+        var id: String { rawValue }
+        func label(ru: Bool) -> String {
+            switch self {
+            case .defaultOrder: return ru ? "По умолчанию" : "默认"
+            case .dueFirst: return ru ? "Сначала на сегодня" : "今日到期优先"
+            case .newestFirst: return ru ? "Сначала новые" : "最近加入"
+            }
+        }
+    }
+
     @State private var filter: FilterKind = .all
+    @State private var sortOrder: SortOrder = .defaultOrder
     @State private var selectedArticleID = "ALL"
     @State private var items: [StudyItem] = []
 
@@ -341,7 +354,7 @@ private struct SavedWords: View {
 
     private var visibleItems: [StudyItem] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return items.filter { item in
+        let filtered = items.filter { item in
             let kindOK: Bool = {
                 switch filter {
                 case .all: return true

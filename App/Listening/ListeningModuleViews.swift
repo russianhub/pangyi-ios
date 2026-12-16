@@ -144,6 +144,7 @@ struct ListeningCourseView: View {
     @State private var loopTask: Task<Void, Never>?
     @State private var shadowLineID: String?
     @State private var shadowScores: [String: Int] = [:]
+    @State private var shadowedLineIDs: Set<String> = SentenceShadowedStore.load()
     @State private var savedLineIDs: Set<String> = []
     @State private var activeLineIndex: Int = SentenceListeningProgressStore.load()?.lineIndex ?? 0
     @State private var quizSnapshot: SentenceListeningQuizSnapshot = SentenceListeningQuizStore.load()
@@ -387,6 +388,7 @@ struct ListeningCourseView: View {
                                     if recognizer.isRecording && shadowLineID == line.id {
                                         recognizer.stop()
                                         let eval = PronunciationScorer.evaluate(recognized: recognizer.transcript, target: line.ruText)
+                                        shadowedLineIDs = SentenceShadowedStore.markShadowed(lineID: line.id)
                                         shadowScores[line.id] = eval.score
                                     } else {
                                         speech.stop()
@@ -452,7 +454,7 @@ struct WordPlaylistView: View {
     @State private var isPlaying = false
     @State private var singleLoop = false
     @State private var speechRate: Float = Float(ListeningSpeedStore.loadRate())
-    @State private var timerMinutes = 0
+    @State private var timerMinutes = LoopWordTimerStore.loadMinutes()
     @State private var playbackTask: Task<Void, Never>?
     @StateObject private var speech = BilingualSpeechEngine()
 
@@ -545,6 +547,9 @@ struct WordPlaylistView: View {
         .navigationTitle(ru ? "Слова на повторе" : "循环听词")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.playlist")
+        .onChange(of: timerMinutes) { _, mins in
+            LoopWordTimerStore.saveMinutes(mins)
+        }
         .onChange(of: queue.currentIndex) { _, _ in
             LoopWordProgressStore.save(lastWordID: queue.currentItem?.id, isLooping: queue.isLooping)
         }
@@ -700,7 +705,7 @@ struct DictationPracticeView: View {
                     .tint(.orange)
                     .accessibilityIdentifier("dictation.practiceSavedWrong")
                 } else {
-                    Text(ru ? "Ошибок пока нет: начните диктант ниже, и трудные слова сохранятся здесь для повторной тренировки." : "暂无听写错题：完成下方听写后，写错的词句会自动留在这里，下次可直接只练错题。")
+                    Text(ru ? "Ошибок пока нет — сначала пройдите один раунд диктанта." : "还没有错题，可以先听写一轮")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

@@ -721,7 +721,7 @@ struct PronunciationPracticeView: View {
 
             Section(ru ? "Последние 10 оценок (локально)" : "最近 10 次跟读分数（仅本机）") {
                 if recentScores.isEmpty {
-                    Text(ru ? "Оценок пока нет: нажмите «Начать локальную запись» выше, прочитайте фразу и остановите запись, чтобы увидеть результат." : "还没有跟读分数：点击上方「开始本机跟读录音」，跟读一句并停止即可保存最近 10 次记录。")
+                    Text(ru ? "Оценок пока нет" : "还没有跟读分数")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
@@ -737,6 +737,16 @@ struct PronunciationPracticeView: View {
                                 .foregroundStyle(entry.score >= 80 ? .green : (entry.score >= 50 ? .orange : .red))
                         }
                         .padding(.vertical, 2)
+                    }
+                    let avg = Int((Double(recentScores.map(\.score).reduce(0, +)) / Double(max(1, recentScores.count))).rounded())
+                    HStack {
+                        Text(ru ? "Средний балл (последние \(recentScores.count))" : "最近 \(recentScores.count) 次平均分")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("\(avg)")
+                            .font(.headline.monospacedDigit())
+                            .foregroundStyle(Color("PangyiAccent"))
                     }
                 }
             }
@@ -939,6 +949,11 @@ struct VoiceInterpretView: View {
                             }
                         }
                         .padding(.vertical, 2)
+                    }
+                    .onDelete { offsets in
+                        for idx in offsets where history.indices.contains(idx) {
+                            history = VoiceConversationHistoryStore.delete(id: history[idx].id)
+                        }
                     }
                 } header: {
                     HStack {

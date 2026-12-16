@@ -833,3 +833,101 @@ public enum PrepositionCaseWrongStore {
         defaults.removeObject(forKey: storageKey)
     }
 }
+
+// MARK: - Adjective Gender Quiz (8 MCQs grounded in existing GrammarCourse lessons)
+
+public struct AdjectiveGenderQuizQuestion: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let lessonID: String
+    public let masculineForm: String
+    public let meaningZh: String
+    public let targetGenderZh: String
+    public let targetGenderRu: String
+    public let options: [String]
+    public let correctIndex: Int
+    public let explanationZh: String
+
+    public init(
+        id: String,
+        lessonID: String,
+        masculineForm: String,
+        meaningZh: String,
+        targetGenderZh: String,
+        targetGenderRu: String,
+        options: [String],
+        correctIndex: Int,
+        explanationZh: String
+    ) {
+        self.id = id
+        self.lessonID = lessonID
+        self.masculineForm = masculineForm
+        self.meaningZh = meaningZh
+        self.targetGenderZh = targetGenderZh
+        self.targetGenderRu = targetGenderRu
+        self.options = options
+        self.correctIndex = correctIndex
+        self.explanationZh = explanationZh
+    }
+}
+
+public enum AdjectiveGenderQuizBuilder {
+    public static func buildQuestions(from lessons: [GrammarLesson], limit: Int = 8) -> [AdjectiveGenderQuizQuestion] {
+        let agreementLessonID = lessons.first(where: { $0.id == "adjective-agreement" })?.id ?? lessons.first?.id ?? "adjective-agreement"
+        let specs: [(id: String, masc: String, meaningZh: String, genderZh: String, genderRu: String, correct: String, distractors: [String], note: String)] = [
+            ("adj-1-novyy-f", "но́вый", "新的", "阴性单数", "женский род", "но́вая", ["но́вое", "но́вые", "но́вого"], "硬变化阳性形容词 -ый 的阴性形式把词尾变为 -ая：но́вая。"),
+            ("adj-2-novyy-n", "но́вый", "新的", "中性单数", "средний род", "но́вое", ["но́вая", "но́вые", "но́вым"], "硬变化阳性形容词 -ый 的中性形式把词尾变为 -ое：но́вое。"),
+            ("adj-3-bolshoy-f", "большо́й", "大的", "阴性单数", "женский род", "больша́я", ["большо́е", "больши́е", "большо́го"], "重音在词尾的 -ой 形容词阴性作 -а́я：больша́я。"),
+            ("adj-4-bolshoy-n", "большо́й", "大的", "中性单数", "средний род", "большо́е", ["больша́я", "больши́е", "большо́м"], "重音在词尾的 -ой 形容词中性作 -о́е：большо́е。"),
+            ("adj-5-russkiy-f", "ру́сский", "俄语的/俄罗斯的", "阴性单数", "женский род", "ру́сская", ["ру́сское", "ру́сские", "ру́сским"], "词干以 к 结尾的形容词阴性单数为 -ая：ру́сская。"),
+            ("adj-6-horoshiy-n", "хоро́ший", "好的", "中性单数", "средний род", "хоро́шее", ["хоро́шая", "хоро́шие", "хоро́шое"], "词干以嘘音 ш 结尾且词尾非重读时，中性写 -ее：хоро́шее。"),
+            ("adj-7-siniy-f", "си́ний", "深蓝色的", "阴性单数", "женский род", "си́няя", ["си́нее", "си́ние", "си́ная"], "软变化形容词 -ний 的阴性单数词尾为 -яя：си́няя。"),
+            ("adj-8-siniy-n", "си́ний", "深蓝色的", "中性单数", "средний род", "си́нее", ["си́няя", "си́ние", "си́ное"], "软变化形容词 -ний 的中性单数词尾为 -ее：си́нее。")
+        ]
+        return specs.prefix(limit).enumerated().map { idx, s in
+            var opts = s.distractors
+            let insertAt = idx % (opts.count + 1)
+            opts.insert(s.correct, at: insertAt)
+            return AdjectiveGenderQuizQuestion(
+                id: s.id,
+                lessonID: agreementLessonID,
+                masculineForm: s.masc,
+                meaningZh: s.meaningZh,
+                targetGenderZh: s.genderZh,
+                targetGenderRu: s.genderRu,
+                options: opts,
+                correctIndex: insertAt,
+                explanationZh: s.note
+            )
+        }
+    }
+}
+
+public enum AdjectiveGenderWrongStore {
+    public static let storageKey = "pangyi.grammar.adjGenderQuiz.wrongIDs.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> [String] {
+        defaults.stringArray(forKey: storageKey) ?? []
+    }
+
+    @discardableResult
+    public static func recordWrong(questionID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        if !list.contains(questionID) {
+            list.append(questionID)
+            defaults.set(list, forKey: storageKey)
+        }
+        return list
+    }
+
+    @discardableResult
+    public static func remove(questionID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        list.removeAll { $0 == questionID }
+        defaults.set(list, forKey: storageKey)
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}

@@ -16,6 +16,8 @@ struct ReviewScreen: View {
     @Environment(\.locale) private var locale
     @State private var lastRatedSummary: String?
     @State private var showingWordBooks = false
+    @State private var sourceArticleToOpen: String? = nil
+    @StateObject private var readingSession = ReadingSession()
     @StateObject private var speech = SpeechPlayer()
     @StateObject private var wordBookSession = WordBooksSession()
 
@@ -57,6 +59,22 @@ struct ReviewScreen: View {
                             Text(context)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
+                        }
+
+                        if let articleID = currentCard.sourceArticleID, !articleID.isEmpty, !articleID.hasPrefix("film:") {
+                            HStack(spacing: 8) {
+                                Text((locale.language.languageCode?.identifier == "ru" ? "Источник: " : "来源文章：") + (currentCard.sourceArticleTitle ?? articleID))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Button {
+                                    sourceArticleToOpen = articleID
+                                } label: {
+                                    Label(locale.language.languageCode?.identifier == "ru" ? "Открыть статью" : "打开原文", systemImage: "doc.text")
+                                        .font(.caption)
+                                }
+                                .buttonStyle(.bordered)
+                            }
                         }
 
                         if isAnswerRevealed {
