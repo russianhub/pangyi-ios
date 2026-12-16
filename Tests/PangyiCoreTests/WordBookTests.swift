@@ -429,4 +429,46 @@ final class WordBookTests: XCTestCase {
         XCTAssertTrue(memory.shelfBookIDs.isEmpty)
         XCTAssertNil(memory.activeBookID)
     }
+
+    func testWordBookProgressPersistsPerBookWithoutCrossBookLeakage() {
+        let suiteName = "pangyi.wordbooks.persist.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        var state = WordBooksMemoryState()
+        state.selectActiveBook("daily")
+        state.markWordKnown(bookID: "daily", wordID: "d-1")
+        state.recordQuizOutcome(bookID: "daily", wordID: "d-2", isCorrect: false)
+        state.selectActiveBook("campus")
+        state.markWordKnown(bookID: "campus", wordID: "c-1")
+        state.save(to: defaults)
+
+        let reloaded = WordBooksMemoryState.load(from: defaults)
+        XCTAssertEqual(reloaded.activeBookID, "campus")
+        XCTAssertEqual(reloaded.progress(for: "daily").masteredWordIDs, Set(["d-1"]))
+        XCTAssertEqual(reloaded.progress(for: "daily").wrongWordIDs, Set(["d-2"]))
+        XCTAssertEqual(reloaded.progress(for: "daily").lastWordID, "d-2")
+        XCTAssertEqual(reloaded.progress(for: "campus").masteredWordIDs, Set(["c-1"]))
+        XCTAssertTrue(reloaded.progress(for: "campus").wrongWordIDs.isEmpty)
+        XCTAssertFalse(reloaded.progress(for: "campus").masteredWordIDs.contains("d-1"))
+    }
+
+func testEnsureFlashcardRoundFocusingLastWordID() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/wordbooks.json"))
+        let books = try WordBookCourse.decode(from: data)
+        guard let book = books.first, let targetWord = book.words.last else {
+            XCTFail("Expected non-empty wordbooks.json")
+            return
+        }
+
+        var state = WordBooksMemoryState()
+        state.selectActiveBook(book.id)
+        _ = state.ensureFlashcardRound(for: book, roundSize: .five)
+        let focused = state.ensureFlashcardRound(for: book, focusingWordID: targetWord.id, roundSize: .five)
+        XCTAssertEqual(focused.currentWord?.id, targetWord.id)
+    }
 }

@@ -81,4 +81,46 @@ final class SpeakingCourseTests: XCTestCase {
         XCTAssertEqual(zhToRu.russianText, "Спасибо за помощь")
         XCTAssertEqual(zhToRu.chineseText, "谢谢你的帮助")
     }
+
+    func testPronunciationRecentScoresStoreKeepsMaxTenNewestFirst() {
+        let suiteName = "pangyi.pron.recent.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        for i in 1...12 {
+            _ = PronunciationRecentScoresStore.record(
+                phraseID: "p-\(i)",
+                phraseText: "Слово \(i)",
+                score: 50 + i,
+                defaults: defaults
+            )
+        }
+        let loaded = PronunciationRecentScoresStore.load(defaults: defaults)
+        XCTAssertEqual(loaded.count, 10)
+        XCTAssertEqual(loaded.first?.phraseText, "Слово 12")
+        XCTAssertEqual(loaded.first?.score, 62)
+        XCTAssertEqual(loaded.last?.phraseText, "Слово 3")
+    }
+
+    func testSimultaneousHistoryStoreKeepsMaxFifteenAndClears() {
+        let suiteName = "pangyi.sim.hist.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        for i in 1...18 {
+            let entry = RehearsalSubtitleEntry(
+                sourceText: "Фраза \(i)",
+                translatedText: "句子 \(i)",
+                sourceLanguage: .russian
+            )
+            _ = SimultaneousHistoryStore.record(entry, defaults: defaults)
+        }
+        let loaded = SimultaneousHistoryStore.load(defaults: defaults)
+        XCTAssertEqual(loaded.count, 15)
+        XCTAssertEqual(loaded.first?.russianText, "Фраза 18")
+        XCTAssertEqual(loaded.last?.russianText, "Фраза 4")
+
+        SimultaneousHistoryStore.clear(defaults: defaults)
+        XCTAssertTrue(SimultaneousHistoryStore.load(defaults: defaults).isEmpty)
+    }
 }

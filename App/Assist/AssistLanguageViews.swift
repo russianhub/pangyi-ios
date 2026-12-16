@@ -39,9 +39,18 @@ private struct CloudModelNoticeBanner: View {
 struct AITranslateAssistView: View {
     let ru: Bool
     let api: APIClient
+    var store: StudyRepository? = nil
 
     @State private var inputText = "Я каждый день изучаю русский язык в библиотеке."
+    @State private var savedVariantIDs: Set<String> = []
     @State private var direction: Language = .russian
+    @State private var selectedScenarioID: String = AITranslateScenarioStore.loadLastScenarioID() ?? "daily"
+    private let scenarios: [(id: String, zh: String, ru: String)] = [
+        ("daily", "日常交流", "Повседневное"),
+        ("campus", "留学课堂", "Учёба"),
+        ("business", "商务邮件", "Деловое"),
+        ("travel", "旅游出行", "Путешествия")
+    ]
     @State private var confirmedText = ""
     @State private var translatedResult = ""
     @State private var isTranslating = false
@@ -59,6 +68,16 @@ struct AITranslateAssistView: View {
                         ? "Новые облачные модели не вызываются. Используется существующий лимит перевода после подтверждения."
                         : "当前不调用新的云端模型。翻译复用现有接口（每日 300 次额度），需确认文本后再发送，失败不自动重发。"
                 )
+
+                Picker(ru ? "Сценарий" : "使用场景", selection: $selectedScenarioID) {
+                    ForEach(scenarios, id: \.id) { sc in
+                        Text(ru ? sc.ru : sc.zh).tag(sc.id)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: selectedScenarioID) { _, newID in
+                    AITranslateScenarioStore.saveLastScenarioID(newID)
+                }
 
                 Picker(ru ? "Направление" : "翻译方向", selection: $direction) {
                     Text(ru ? "Рус → Кит" : "俄 → 中").tag(Language.russian)
@@ -90,9 +109,33 @@ struct AITranslateAssistView: View {
                 }
 
                 if !translatedResult.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(ru ? "Результат перевода" : "译文结果")
-                            .font(.headline)
+                    let baseRu = direction == .russian ? (confirmedText.isEmpty ? inputText : confirmedText) : translatedResult
+                    let baseZh = direction == .russian ? translatedResult : (confirmedText.isEmpty ? inputText : confirmedText)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(ru ? "Результат перевода" : "译文结果（直译）")
+                                .font(.headline)
+                            Spacer()
+                            if let store {
+                                let favID = "sentence:ai:base:\(abs(baseRu.hashValue))"
+                                Button {
+                                    store.upsertFavorite(StudyItem(
+                                        id: favID,
+                                        kind: .sentence,
+                                        russianText: baseRu,
+                                        chineseMeaning: baseZh
+                                    ))
+                                    savedVariantIDs.insert(favID)
+                                } label: {
+                                    Label(
+                                        savedVariantIDs.contains(favID) ? (ru ? "Сохранено" : "已收藏") : (ru ? "В избранное" : "收藏为句子"),
+                                        systemImage: savedVariantIDs.contains(favID) ? "star.fill" : "star"
+                                    )
+                                    .font(.caption)
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                        }
                         Text(translatedResult)
                             .textSelection(.enabled)
                         if !confirmedText.isEmpty {
@@ -104,6 +147,59 @@ struct AITranslateAssistView: View {
                     .padding()
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+
+                    let variants = LocalTranslationAlternativesEngine.buildLocalVariants(
+                        sourceText: confirmedText.isEmpty ? inputText : confirmedText,
+                        literalTranslation: translatedResult
+                    )
+                    if !variants.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(ru ? "Локальные варианты стиля (без облачной модели)" : "本地意译与语气对照（本地替换表，不调用云端大模型）")
+                                .font(.headline)
+                            ForEach(variants) { variant in
+                                let vRu = direction == .russian ? baseRu : variant.text
+                                let vZh = direction == .russian ? variant.text : baseZh
+                                let vFavID = "sentence:ai:\(variant.id):\(abs(vRu.hashValue))"
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text(variant.labelZh)
+                                            .font(.caption.bold())
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 3)
+                                            .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                                            .foregroundStyle(Color("PangyiAccent"))
+                                        Spacer()
+                                        if let store {
+                                            Button {
+                                                store.upsertFavorite(StudyItem(
+                                                    id: vFavID,
+                                                    kind: .sentence,
+                                                    russianText: vRu,
+                                                    chineseMeaning: vZh
+                                                ))
+                                                savedVariantIDs.insert(vFavID)
+                                            } label: {
+                                                Label(
+                                                    savedVariantIDs.contains(vFavID) ? (ru ? "Сохранено" : "已收藏") : (ru ? "В избранное" : "收藏为句子"),
+                                                    systemImage: savedVariantIDs.contains(vFavID) ? "star.fill" : "star"
+                                                )
+                                                .font(.caption2)
+                                            }
+                                            .buttonStyle(.bordered)
+                                        }
+                                    }
+                                    Text(variant.text).font(.subheadline)
+                                    Text(variant.noteZh).font(.caption2).foregroundStyle(.secondary)
+                                }
+                                .padding(10)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                            }
+                        }
+                        .padding()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    }
                 }
 
                 if !hints.isEmpty {
@@ -148,7 +244,7 @@ struct SyntaxAnalysisView: View {
     let ru: Bool
     let api: APIClient
 
-    @State private var inputText = "Студент пишет письмо другу в библиотеке."
+    @State private var inputText = SyntaxAnalyzerDraftStore.load() ?? "Студент пишет письмо другу в библиотеке."
     @State private var translation = ""
     @State private var isTranslating = false
     @State private var errorText: String?
@@ -197,6 +293,9 @@ struct SyntaxAnalysisView: View {
         }
         .navigationTitle(ru ? "Разбор предложения" : "句子解析")
         .accessibilityIdentifier("screen.syntax")
+        .onChange(of: inputText) { _, newVal in
+            SyntaxAnalyzerDraftStore.save(newVal)
+        }
     }
 
     private func confirmAndTranslate() async {
@@ -219,12 +318,18 @@ struct WritingCorrectionView: View {
     let api: APIClient
 
     @State private var draft = "сегодня я пишу письмо в шкoле и жыву в общежитии"
+    @State private var acceptedSuggestionIDs: Set<String> = []
+    @State private var isApplyingAcceptedFix = false
     @State private var translation = ""
     @State private var isTranslating = false
     @State private var errorText: String?
 
     private var issues: [WritingIssue] {
         RussianWritingChecker.check(draft)
+    }
+
+    private var fixSuggestions: [WritingFixSuggestion] {
+        RussianWritingChecker.suggestFixes(draft)
     }
 
     var body: some View {
@@ -235,6 +340,11 @@ struct WritingCorrectionView: View {
                         ? "Проверка орфографии и пунктуации работает локально. Новые облачные модели не вызываются."
                         : "写作纠错由本地正字法与标点规则完成，当前不调用新的云端模型。"
                 )
+                if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(ru ? "Сначала введите предложение на русском, затем проверьте." : "先输入一句俄语，再检查")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 TextEditor(text: $draft)
                     .frame(minHeight: 88)
                 Button {
@@ -251,17 +361,46 @@ struct WritingCorrectionView: View {
                 }
             }
 
-            Section(ru ? "Найденные замечания" : "本地规则检查结果") {
-                if issues.isEmpty {
+            Section(ru ? "Построчные предложения (принимайте по одному)" : "逐条修改建议（可单独接受）") {
+                if fixSuggestions.isEmpty && issues.isEmpty {
                     Label(ru ? "Явных ошибок по локальным правилам не найдено." : "未发现明显的基础拼写或格式问题。", systemImage: "checkmark.circle")
                         .foregroundStyle(.green)
                 } else {
-                    Button {
-                        draft = RussianWritingChecker.autoFix(draft)
-                    } label: {
-                        Label(ru ? "Исправить формат и орфографию" : "一键应用基础格式与拼写修正", systemImage: "wand.and.stars")
+                    ForEach(fixSuggestions) { suggestion in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(suggestion.ruleTitleZh)
+                                .font(.subheadline.weight(.semibold))
+                            HStack(spacing: 6) {
+                                Text(suggestion.beforeSnippet)
+                                    .font(.caption)
+                                    .strikethrough()
+                                    .foregroundStyle(.red)
+                                Image(systemName: "arrow.right")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                Text(suggestion.afterSnippet)
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(.green)
+                            }
+                            let isAccepted = acceptedSuggestionIDs.contains(suggestion.id)
+                            Button {
+                                isApplyingAcceptedFix = true
+                                draft = suggestion.appliedText
+                                acceptedSuggestionIDs.insert(suggestion.id)
+                                WritingAcceptedSuggestionsStore.save(text: draft, acceptedIDs: acceptedSuggestionIDs)
+                                isApplyingAcceptedFix = false
+                            } label: {
+                                Label(
+                                    isAccepted ? (ru ? "Принято" : "已接受此项") : (ru ? "Принять эту правку" : "接受此项修改"),
+                                    systemImage: isAccepted ? "checkmark.circle.fill" : "checkmark.circle"
+                                )
+                                .font(.caption)
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                        .padding(.vertical, 4)
                     }
-                    .buttonStyle(.borderedProminent)
+
                     ForEach(issues) { issue in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
@@ -281,6 +420,17 @@ struct WritingCorrectionView: View {
         }
         .navigationTitle(ru ? "Проверка письма" : "写作纠错")
         .accessibilityIdentifier("screen.writing")
+        .onAppear {
+            acceptedSuggestionIDs = WritingAcceptedSuggestionsStore.load(forText: draft)
+        }
+        .onChange(of: draft) { _, newDraft in
+            if !isApplyingAcceptedFix {
+                acceptedSuggestionIDs.removeAll()
+                WritingAcceptedSuggestionsStore.clear()
+            } else {
+                WritingAcceptedSuggestionsStore.save(text: newDraft, acceptedIDs: acceptedSuggestionIDs)
+            }
+        }
     }
 
     private func translateDraft() async {
@@ -302,8 +452,10 @@ struct GrammarTutorView: View {
     let ru: Bool
     let api: APIClient
     @ObservedObject var session: AssistSession
+    var store: StudyRepository? = nil
 
     @State private var query = ""
+    @State private var recentQueries: [TutorQuestionHistoryEntry] = TutorHistoryStore.load()
     @StateObject private var speech = BilingualSpeechEngine()
 
     private var filteredQA: [TutorQAItem] {
@@ -317,6 +469,21 @@ struct GrammarTutorView: View {
                     text: session.dataset?.cloudModelNotice ?? "当前不调用新的云端模型，问答内容来自本地规则与内置语法知识。"
                 )
             }
+            if !recentQueries.isEmpty {
+                Section(ru ? "Недавние вопросы (до 20)" : "最近提问（最多 20 条）") {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(recentQueries) { entry in
+                                Button(entry.query) {
+                                    query = entry.query
+                                }
+                                .font(.caption)
+                                .buttonStyle(.bordered)
+                            }
+                        }
+                    }
+                }
+            }
             if session.isLoading && session.dataset == nil {
                 ProgressView()
             } else if let error = session.errorMessage, session.dataset == nil {
@@ -324,7 +491,7 @@ struct GrammarTutorView: View {
             } else {
                 Section(ru ? "Частые вопросы (оригинальные примеры)" : "语法问答（旁译原创示例）") {
                     if filteredQA.isEmpty {
-                        Text(ru ? "Ничего не найдено. Попробуйте ключевые слова: падеж, вид, ударение." : "未匹配到相关条目，可尝试搜索：六格、体、重音、运动动词。")
+                        Text(ru ? "Совпадений нет: ответы основаны на локальных правилах, это не облачный репетитор. Попробуйте: падеж, вид, ударение." : "未匹配到内置词条：当前为本地规则问答，不是云端导师。可尝试搜索：六格、体、重音、运动动词、比较级。")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     } else {
@@ -354,8 +521,14 @@ struct GrammarTutorView: View {
             }
         }
         .searchable(text: $query, prompt: ru ? "Поиск по грамматике" : "搜索语法问题（如：六格、完成体）")
+        .onSubmit(of: .search) {
+            recentQueries = TutorHistoryStore.record(query: query)
+        }
         .navigationTitle(ru ? "Вопросы и ответы" : "语法问答")
         .accessibilityIdentifier("screen.tutor")
+        .onAppear {
+            recentQueries = TutorHistoryStore.load()
+        }
         .task { await session.load(api: api, ru: ru) }
         .onDisappear { speech.stop() }
     }
@@ -365,10 +538,14 @@ struct DialoguePartnerView: View {
     let ru: Bool
     let api: APIClient
     @ObservedObject var session: AssistSession
+    var store: StudyRepository? = nil
 
     @State private var selectedIndex = 0
+    @State private var turnIndex = 0
     @State private var userReply = ""
     @State private var showFollowUp = false
+    @State private var didRestoreScenario = false
+    @State private var savedPartnerIDs: Set<String> = []
     @StateObject private var speech = BilingualSpeechEngine()
 
     var body: some View {
@@ -376,21 +553,40 @@ struct DialoguePartnerView: View {
             VStack(alignment: .leading, spacing: 14) {
                 CloudModelNoticeBanner(
                     text: ru
-                        ? "Диалог работает по локальным сценариям. Новые облачные модели не вызываются."
-                        : "当前不调用新的云端模型，语伴练习由本地情景规则与原创范例驱动。"
+                        ? "Диалог работает по локальным сценариям (4 реплики на тему). Новые облачные модели не вызываются."
+                        : "当前不调用新的云端模型，语伴练习由本地情景规则与原创 4 轮范例驱动。"
                 )
 
                 if let prompts = session.dataset?.dialoguePrompts, !prompts.isEmpty {
                     let current = prompts[min(selectedIndex, prompts.count - 1)]
-                    Picker(ru ? "Тема" : "场景", selection: $selectedIndex) {
-                        ForEach(prompts.indices, id: \.self) { idx in
-                            Text(prompts[idx].topicZh).tag(idx)
+                    let turns = current.allTurns
+                    let safeTurnIdx = min(turnIndex, max(0, turns.count - 1))
+                    let turn = turns[safeTurnIdx]
+
+                    HStack {
+                        Picker(ru ? "Тема" : "场景", selection: $selectedIndex) {
+                            ForEach(prompts.indices, id: \.self) { idx in
+                                Text(prompts[idx].topicZh).tag(idx)
+                            }
                         }
-                    }
-                    .pickerStyle(.menu)
-                    .onChange(of: selectedIndex) { _, _ in
-                        userReply = ""
-                        showFollowUp = false
+                        .pickerStyle(.menu)
+                        .onChange(of: selectedIndex) { _, newIdx in
+                            turnIndex = 0
+                            userReply = ""
+                            showFollowUp = false
+                            if prompts.indices.contains(newIdx) {
+                                DialoguePartnerScenarioStore.saveLastScenarioID(prompts[newIdx].id)
+                            }
+                        }
+
+                        Spacer()
+
+                        Text(ru ? "Раунд \(safeTurnIdx + 1)/\(turns.count)" : "第 \(safeTurnIdx + 1) / \(turns.count) 轮")
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                            .foregroundStyle(Color("PangyiAccent"))
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
@@ -398,14 +594,33 @@ struct DialoguePartnerView: View {
                             Text(ru ? "Собеседник" : "对方说").font(.caption.bold()).foregroundStyle(.secondary)
                             Spacer()
                             Button {
-                                _ = speech.speakRussian(current.partnerRu, lineID: current.id + "-p", rate: 0.45, ru: ru)
+                                _ = speech.speakRussian(turn.partnerRu, lineID: "\(current.id)-t\(safeTurnIdx)", rate: 0.45, ru: ru)
                             } label: {
                                 Label(ru ? "Слушать" : "朗读", systemImage: "speaker.wave.2.fill").font(.caption)
                             }
+                            if let store {
+                                let favID = "dialogue:partner:\(current.id):t\(safeTurnIdx)"
+                                let isSaved = savedPartnerIDs.contains(favID) || store.contains(id: favID)
+                                Button {
+                                    store.upsertFavorite(StudyItem(
+                                        id: favID,
+                                        kind: .sentence,
+                                        russianText: RussianTextProcessor.stripAcuteAccents(from: turn.partnerRu),
+                                        stressedText: turn.partnerRu,
+                                        chineseMeaning: turn.partnerZh,
+                                        contextSentence: current.topicZh
+                                    ))
+                                    savedPartnerIDs.insert(favID)
+                                } label: {
+                                    Label(isSaved ? (ru ? "Сохранено" : "已收藏") : (ru ? "В избранное" : "收藏对方俄语"), systemImage: isSaved ? "star.fill" : "star")
+                                        .font(.caption)
+                                }
+                                .buttonStyle(.bordered)
+                            }
                         }
-                        Text(current.partnerRu).font(.headline)
-                        Text(current.partnerZh).font(.subheadline).foregroundStyle(.secondary)
-                        Text(current.hintZh).font(.caption).foregroundStyle(.teal)
+                        Text(turn.partnerRu).font(.headline)
+                        Text(turn.partnerZh).font(.subheadline).foregroundStyle(.secondary)
+                        Text(turn.hintZh).font(.caption).foregroundStyle(.teal)
                     }
                     .padding()
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -416,7 +631,7 @@ struct DialoguePartnerView: View {
 
                     HStack {
                         Button(ru ? "Подставить пример" : "填入参考回复") {
-                            userReply = current.sampleReplyRu
+                            userReply = turn.sampleReplyRu
                         }
                         .buttonStyle(.bordered)
 
@@ -428,14 +643,35 @@ struct DialoguePartnerView: View {
                     }
 
                     if showFollowUp {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(ru ? "Ответ собеседника" : "情景回应").font(.caption.bold()).foregroundStyle(.secondary)
-                            Text(current.followUpRu).font(.headline)
-                            Text(current.followUpZh).font(.subheadline).foregroundStyle(.secondary)
-                            Divider()
-                            Text(ru ? "Образец: \(current.sampleReplyRu)" : "参考表达：\(current.sampleReplyRu)")
+                        VStack(alignment: .leading, spacing: 8) {
+                            if safeTurnIdx == 0 {
+                                Text(ru ? "Ответ собеседника" : "情景回应").font(.caption.bold()).foregroundStyle(.secondary)
+                                Text(current.followUpRu).font(.headline)
+                                Text(current.followUpZh).font(.subheadline).foregroundStyle(.secondary)
+                                Divider()
+                            }
+                            Text(ru ? "Образец: \(turn.sampleReplyRu)" : "参考表达：\(turn.sampleReplyRu)")
                                 .font(.footnote)
-                            Text(current.sampleReplyZh).font(.caption).foregroundStyle(.secondary)
+                            Text(turn.sampleReplyZh).font(.caption).foregroundStyle(.secondary)
+
+                            HStack {
+                                if safeTurnIdx + 1 < turns.count {
+                                    Button(ru ? "Следующий раунд" : "进入第 \(safeTurnIdx + 2) 轮") {
+                                        turnIndex = safeTurnIdx + 1
+                                        userReply = ""
+                                        showFollowUp = false
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                } else {
+                                    Button(ru ? "Повторить сценарий" : "重新练习本场景") {
+                                        turnIndex = 0
+                                        userReply = ""
+                                        showFollowUp = false
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
+                            }
+                            .padding(.top, 4)
                         }
                         .padding()
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -451,7 +687,16 @@ struct DialoguePartnerView: View {
         }
         .navigationTitle(ru ? "Речевой партнёр" : "语伴对话")
         .accessibilityIdentifier("screen.dialogue")
-        .task { await session.load(api: api, ru: ru) }
+        .task {
+            await session.load(api: api, ru: ru)
+            if !didRestoreScenario,
+               let prompts = session.dataset?.dialoguePrompts,
+               let savedID = DialoguePartnerScenarioStore.loadLastScenarioID(),
+               let idx = prompts.firstIndex(where: { $0.id == savedID }) {
+                didRestoreScenario = true
+                selectedIndex = idx
+            }
+        }
         .onDisappear { speech.stop() }
     }
 }
@@ -460,6 +705,8 @@ struct SlavicComparisonView: View {
     let ru: Bool
     let api: APIClient
     @ObservedObject var session: AssistSession
+    var store: StudyRepository? = nil
+    @State private var savedSlavicIDs: Set<String> = []
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var selectedCategory = "ALL"
     @State private var searchText = ""
@@ -481,6 +728,8 @@ struct SlavicComparisonView: View {
         return byCat.filter {
             $0.zh.lowercased().contains(q)
                 || $0.ru.lowercased().contains(q)
+                || ($0.uk?.lowercased().contains(q) == true)
+                || ($0.be?.lowercased().contains(q) == true)
                 || $0.pl.lowercased().contains(q)
                 || $0.cs.lowercased().contains(q)
                 || $0.category.lowercased().contains(q)
@@ -533,11 +782,35 @@ struct SlavicComparisonView: View {
                             .buttonStyle(.borderless)
                         }
                         slavicRow("俄语 (RU)", item.ru)
+                        if let uk = item.uk, !uk.isEmpty {
+                            slavicRow("乌克兰语 (UK)", uk)
+                        }
+                        if let be = item.be, !be.isEmpty {
+                            slavicRow("白俄罗斯语 (BE)", be)
+                        }
                         slavicRow("波兰语 (PL)", item.pl)
                         slavicRow("捷克语 (CS)", item.cs)
                         slavicRow("塞尔维亚语 (SR)", item.sr)
                         slavicRow("保加利亚语 (BG)", item.bg)
                         Text(item.noteZh).font(.caption).foregroundStyle(.secondary)
+                                if let store {
+                                    let favID = "slavic:\(item.id)"
+                                    let isSaved = savedSlavicIDs.contains(favID) || store.contains(id: favID)
+                                    Button {
+                                        store.upsertFavorite(StudyItem(
+                                            id: favID,
+                                            kind: .sentence,
+                                            russianText: RussianTextProcessor.stripAcuteAccents(from: item.ru),
+                                            stressedText: item.ru,
+                                            chineseMeaning: "\(item.zh)（\(item.noteZh)）"
+                                        ))
+                                        savedSlavicIDs.insert(favID)
+                                    } label: {
+                                        Label(isSaved ? (ru ? "Сохранено" : "已收藏") : (ru ? "В избранное" : "收藏为句子"), systemImage: isSaved ? "star.fill" : "star")
+                                            .font(.caption)
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
                     }
                     .padding(.vertical, 4)
                 }

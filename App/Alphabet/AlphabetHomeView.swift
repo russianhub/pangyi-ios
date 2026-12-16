@@ -42,9 +42,11 @@ struct AlphabetHomeView: View {
 
     @State private var selectedFilter: AlphabetFilter = .all
     @State private var masteredIDs: Set<String> = []
-    @State private var lastViewedLetterID: String?
+    @State private var lastViewedLetterID: String? = UserDefaults.standard.string(forKey: "pangyi.alphabet.lastViewedLetterID.v1")
     @State private var selectedLetter: RussianLetter?
     @State private var isShowingQuiz = false
+    @State private var isShowingListeningDrill = false
+    @State private var savedWrongIDs: [String] = AlphabetListeningMistakesStore.load()
 
     private let gridColumns = [
         GridItem(.adaptive(minimum: 94, maximum: 132), spacing: 12)
@@ -75,10 +77,54 @@ struct AlphabetHomeView: View {
         )
     }
 
+    private var savedWrongLetters: [RussianLetter] {
+        let byID = Dictionary(uniqueKeysWithValues: sortedLetters.map { ($0.id, $0) })
+        return savedWrongIDs.compactMap { byID[$0] }
+    }
+
     var body: some View {
+        ScrollViewReader { scrollProxy in
         ScrollView {
             VStack(spacing: 18) {
                 heroBanner
+
+                if !savedWrongLetters.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Label(ru ? "Ошибки прошлых раундов" : "上次听错（点击再听）", systemImage: "ear.trianglebadge.exclamationmark")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.orange)
+                            Spacer()
+                            Button(ru ? "Очистить" : "清空") {
+                                AlphabetListeningMistakesStore.clear()
+                                savedWrongIDs = []
+                            }
+                            .font(.caption)
+                        }
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(savedWrongLetters) { letter in
+                                    Button {
+                                        _ = speechPlayer.play(letter.audioText)
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Text(letter.displayPair).font(.subheadline.bold())
+                                            Image(systemName: "speaker.wave.2.fill").font(.caption2)
+                                        }
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 6)
+                                        .background(Color.orange.opacity(0.14), in: Capsule())
+                                        .foregroundStyle(.primary)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                    .padding(12)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+
                 filterBar
 
                 if filteredLetters.isEmpty {
@@ -94,6 +140,12 @@ struct AlphabetHomeView: View {
         .background(pageBackground.ignoresSafeArea())
         .navigationTitle(ru ? "Алфавит" : "俄语字母表")
         .navigationBarTitleDisplayMode(.large)
+        .accessibilityIdentifier("screen.alphabet")
+        .onChange(of: lastViewedLetterID) { _, newID in
+            if let newID, !newID.isEmpty {
+                UserDefaults.standard.set(newID, forKey: "pangyi.alphabet.lastViewedLetterID.v1")
+            }
+        }
         .navigationDestination(item: $selectedLetter) { letter in
             AlphabetDetailView(
                 ru: ru,
@@ -113,8 +165,26 @@ struct AlphabetHomeView: View {
                 isShowingQuiz = false
             }
         }
+        .sheet(isPresented: $isShowingListeningDrill, onDismiss: {
+            savedWrongIDs = AlphabetListeningMistakesStore.load()
+        }) {
+            AlphabetListeningDrillSheet(
+                ru: ru,
+                letters: sortedLetters,
+                speechPlayer: speechPlayer
+            )
+        }
+        .onAppear {
+            savedWrongIDs = AlphabetListeningMistakesStore.load()
+            if let lid = lastViewedLetterID {
+                DispatchQueue.main.async {
+                    scrollProxy.scrollTo(lid, anchor: .center)
+                }
+            }
+        }
         .onDisappear {
             speechPlayer.stop()
+        }
         }
     }
 
@@ -198,6 +268,26 @@ struct AlphabetHomeView: View {
                     quizButton
                 }
             }
+
+            Button {
+                speechPlayer.stop()
+                isShowingListeningDrill = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "ear.and.waveform")
+                    Text(ru ? "Слушать и выбрать букву (33 буквы)" : "听发音选字母（33 字母专项练耳）")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .padding(.horizontal, 12)
+                .background(.white.opacity(0.20))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .disabled(sortedLetters.count < 4)
         }
         .padding(18)
         .background(
@@ -431,5 +521,145 @@ private struct AlphabetCardPressStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+    }
+}
+
+private struct AlphabetListeningDrillSheet: View {
+    let ru: Bool
+    let letters: [RussianLetter]
+    @ObservedObject var speechPlayer: SpeechPlayer
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var index = 0
+    @State private var selectedIndex: Int?
+    @State private var score = 0
+    @State private var wrongLetters: [RussianLetter] = []
+    @State private var finished = false
+
+    private var questions: [AlphabetListeningQuestion] {
+        AlphabetListeningQuizBuilder.buildQuestions(from: letters, limit: 10)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 18) {
+                if finished {
+                    VStack(spacing: 14) {
+                        Text(ru ? "Раунд завершён: \(score) / \(questions.count)" : "本轮听音完成：答对 \(score) / \(questions.count)")
+                            .font(.headline)
+                        if wrongLetters.isEmpty {
+                            Label(ru ? "Ошибок нет!" : "本轮全部听对！", systemImage: "checkmark.seal.fill")
+                                .foregroundStyle(.green)
+                        } else {
+                            Text(ru ? "Ошибочные буквы (нажмите, чтобы прослушать снова):" : "本轮听错字母（点击再听一遍）：")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            ForEach(wrongLetters) { letter in
+                                HStack {
+                                    Text(letter.displayPair).font(.title3.bold())
+                                    Text(letter.nameRu).font(.subheadline).foregroundStyle(.secondary)
+                                    Spacer()
+                                    Button {
+                                        _ = speechPlayer.play(letter.audioText)
+                                    } label: {
+                                        Label(ru ? "Слушать" : "再听一遍", systemImage: "speaker.wave.2.fill")
+                                            .font(.caption)
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                            }
+                        }
+                        Button(ru ? "Закрыть" : "完成返回") { dismiss() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    Spacer()
+                } else if questions.indices.contains(index) {
+                    let q = questions[index]
+                    Text(ru ? "Вопрос \(index + 1) / \(questions.count) · Верно: \(score)" : "第 \(index + 1) / \(questions.count) 题 · 已答对 \(score) 题")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+
+                    Button {
+                        _ = speechPlayer.play(q.target.audioText)
+                    } label: {
+                        Label(ru ? "Прослушать букву" : "播放字母发音", systemImage: "speaker.wave.2.fill")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                        ForEach(Array(q.options.enumerated()), id: \.offset) { optIdx, option in
+                            let chosen = selectedIndex == optIdx
+                            let isCorrect = optIdx == q.correctIndex
+                            Button {
+                                guard selectedIndex == nil else { return }
+                                selectedIndex = optIdx
+                                if isCorrect {
+                                    score += 1
+                                } else {
+                                    AlphabetListeningMistakesStore.recordWrong(letterID: q.target.id)
+                                    if !wrongLetters.contains(where: { $0.id == q.target.id }) {
+                                        wrongLetters.append(q.target)
+                                    }
+                                }
+                            } label: {
+                                VStack(spacing: 4) {
+                                    Text(option.displayPair)
+                                        .font(.title.weight(.bold))
+                                    Text(option.nameRu)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 16)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 14)
+                                        .fill(
+                                            selectedIndex == nil
+                                                ? Color(.secondarySystemGroupedBackground)
+                                                : (isCorrect ? Color.green.opacity(0.22) : (chosen ? Color.red.opacity(0.20) : Color(.secondarySystemGroupedBackground)))
+                                        )
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    if selectedIndex != nil {
+                        Text(q.target.pronunciationZh)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                        Button(index + 1 < questions.count ? (ru ? "Дальше" : "下一题") : (ru ? "Завершить" : "完成练习")) {
+                            if index + 1 < questions.count {
+                                index += 1
+                                selectedIndex = nil
+                            } else {
+                                finished = true
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    Spacer()
+                } else {
+                    Text(ru ? "Недостаточно букв для упражнения." : "字母数量不足，无法开始听音练习。")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding()
+            .navigationTitle(ru ? "Слушать и выбрать букву" : "听发音选字母")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(ru ? "Закрыть" : "关闭") { dismiss() }
+                }
+            }
+            .onDisappear { speechPlayer.stop() }
+        }
     }
 }

@@ -1,17 +1,57 @@
 import PangyiCore
 import SwiftUI
+import UIKit
 
 struct StudyStatisticsView: View {
     let ru: Bool
     let store: StudyRepository
+    @State private var selectedActivityDay: DailyActivityPoint? = nil
 
     @State private var summary = StudyStatisticsSummary(
         totalSaved: 0, wordCount: 0, sentenceCount: 0, dueCount: 0,
         masteredCount: 0, totalReviews: 0, checkInDays: 0, currentStreak: 0
     )
+    @State private var bars: [StudyRecordsEngine.DailyActivityBar] = []
+    @State private var weekTotal = 0
 
     var body: some View {
         List {
+            Section(ru ? "Активность за 14 дней (локально)" : "近 14 天本机学习次数") {
+                let maxCount = max(1, bars.map(\.count).max() ?? 1)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .bottom, spacing: 6) {
+                        ForEach(bars) { bar in
+                            VStack(spacing: 4) {
+                                Text(bar.count > 0 ? "\(bar.count)" : "")
+                                    .font(.system(size: 9).monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                RoundedRectangle(cornerRadius: 4)
+                                    .fill(bar.isToday ? Color("PangyiAccent") : (bar.count > 0 ? Color.blue.opacity(0.75) : Color.secondary.opacity(0.18)))
+                                    .frame(height: max(6, CGFloat(bar.count) / CGFloat(maxCount) * 76))
+                                Text(bar.dayNumber)
+                                    .font(.system(size: 9).monospacedDigit())
+                                    .foregroundStyle(bar.isToday ? Color("PangyiAccent") : .secondary)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .frame(height: 112, alignment: .bottom)
+                    HStack {
+                        Text(ru ? "Итого за эту неделю" : "本周合计学习次数")
+                            .font(.subheadline.weight(.medium))
+                        Spacer()
+                        Text(ru ? "\(weekTotal)" : "\(weekTotal) 次")
+                            .font(.subheadline.monospacedDigit().bold())
+                            .foregroundStyle(Color("PangyiAccent"))
+                    }
+                    .padding(.top, 2)
+                    Text(ru ? "Данные сохраняются в UserDefaults и не отправляются на сервер." : "按本机 UserDefaults 每日学习次数实时绘制，不上传服务器。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 4)
+            }
+
             Section(ru ? "Прогресс освоения" : "熟练度概览") {
                 let ratio = summary.totalSaved > 0 ? Double(summary.masteredCount) / Double(summary.totalSaved) : 0
                 VStack(alignment: .leading, spacing: 6) {
@@ -41,6 +81,41 @@ struct StudyStatisticsView: View {
                 statRow(ru ? "Всего повторений" : "累计复习次数", "\(summary.totalReviews)")
             }
 
+            Section(ru ? "Активность за последние 14 дней" : "最近 14 天学习次数（无记录显示 0）") {
+                let points = StudyRecordsEngine.recent14DaysActivity(
+                    activity: StudyRecordsEngine.loadDailyStudyActivity()
+                )
+                let maxVal = max(1, points.map(\.count).max() ?? 1)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .bottom, spacing: 8) {
+                        ForEach(points) { pt in
+                            Button {
+                                selectedActivityDay = pt
+                            } label: {
+                                VStack(spacing: 4) {
+                                    Text("\(pt.count)")
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(pt.count > 0 ? .primary : .secondary)
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(selectedActivityDay?.id == pt.id ? Color.orange : (pt.count > 0 ? Color("PangyiAccent") : Color.secondary.opacity(0.2)))
+                                        .frame(width: 18, height: max(6, CGFloat(pt.count) / CGFloat(maxVal) * 64))
+                                    Text(pt.dayLabel)
+                                        .font(.system(size: 9).monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                }
+                if let picked = selectedActivityDay {
+                    Text(ru ? "Выбранный день \(picked.id): \(picked.count) занятий" : "已选日期 \(picked.id)：学习 \(picked.count) 次")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.primary)
+                }
+            }
+
             Section(ru ? "Регулярность" : "打卡记录") {
                 statRow(ru ? "Дней с отметкой" : "累计打卡天数", "\(summary.checkInDays)")
                 statRow(ru ? "Текущая серия" : "当前连续打卡", "\(summary.currentStreak) 天")
@@ -64,6 +139,9 @@ struct StudyStatisticsView: View {
             dueItems: store.dueItems(),
             checkInDates: dates
         )
+        let activity = StudyRecordsEngine.loadDailyStudyActivity()
+        bars = StudyRecordsEngine.recent14DayActivity(activity: activity)
+        weekTotal = StudyRecordsEngine.currentWeekTotal(activity: activity)
     }
 
     private func statRow(_ title: String, _ value: String) -> some View {
@@ -80,8 +158,24 @@ struct CheckInView: View {
     let store: StudyRepository
 
     @State private var dates: [String] = []
+    @State private var displayedYear: Int = Calendar(identifier: .gregorian).component(.year, from: Date())
+    @State private var displayedMonth: Int = Calendar(identifier: .gregorian).component(.month, from: Date())
+    @State private var selectedDayKey: String? = nil
 
     private var todayKey: String { StudyRecordsEngine.dayKey(for: Date()) }
+
+    private func shiftMonth(by delta: Int) {
+        var comps = DateComponents()
+        comps.year = displayedYear
+        comps.month = displayedMonth
+        comps.day = 1
+        let cal = Calendar(identifier: .gregorian)
+        if let base = cal.date(from: comps),
+           let shifted = cal.date(byAdding: .month, value: delta, to: base) {
+            displayedYear = cal.component(.year, from: shifted)
+            displayedMonth = cal.component(.month, from: shifted)
+        }
+    }
     private var checkedInToday: Bool { dates.contains(todayKey) }
     private var streak: Int { StudyRecordsEngine.currentStreak(dates: dates) }
 
@@ -94,9 +188,15 @@ struct CheckInView: View {
                     Text(ru ? "Всего отметок на устройстве: \(dates.count)" : "本机累计打卡：\(dates.count) 天")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                    Text(ru ? "Отметка доступна только за сегодняшний день (прошедшие дни отметить нельзя)." : "规则说明：仅可记录今天，不支持补记昨天或提前打卡。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
 
                     Button {
-                        dates = StudyRecordsEngine.recordCheckIn()
+                        let now = Date()
+                        guard StudyRecordsEngine.canRecordCheckIn(for: now, today: now) else { return }
+                        dates = StudyRecordsEngine.recordCheckIn(date: now)
+                        StudyRecordsEngine.recordDailyStudyActivity(count: 1, date: now)
                         let summary = StudyRecordsEngine.computeStatistics(
                             items: store.allItems(),
                             dueItems: store.dueItems(),
@@ -112,31 +212,95 @@ struct CheckInView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(checkedInToday)
+
+                    ShareLink(item: StudyRecordsEngine.makeCheckInShareText(streak: streak, totalDays: dates.count, ru: ru)) {
+                        Label(ru ? "Поделиться текстом (без сервера)" : "分享打卡文案（纯文本，不含服务器）", systemImage: "square.and.arrow.up")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
                 }
                 .padding()
                 .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(ru ? "Последние 14 дней" : "近 14 天打卡日历")
-                        .font(.headline)
-                    let recentDays = Self.recentDayCells(dates: dates)
+                    HStack {
+                        Button {
+                            shiftMonth(by: -1)
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.subheadline.weight(.semibold))
+                                .padding(6)
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel(ru ? "Предыдущий месяц" : "上一个月")
+
+                        Spacer()
+
+                        Text(String(format: "%04d-%02d", displayedYear, displayedMonth))
+                            .font(.headline.monospacedDigit())
+                            .foregroundStyle(.primary)
+
+                        Spacer()
+
+                        Button {
+                            shiftMonth(by: 1)
+                        } label: {
+                            Image(systemName: "chevron.right")
+                                .font(.subheadline.weight(.semibold))
+                                .padding(6)
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel(ru ? "Следующий месяц" : "下一个月")
+                    }
+
+                    let weekdays = ru ? ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"] : ["一", "二", "三", "四", "五", "六", "日"]
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 8) {
-                        ForEach(recentDays, id: \.key) { cell in
-                            VStack(spacing: 3) {
-                                Text(cell.dayLabel)
+                        ForEach(weekdays, id: \.self) { wd in
+                            Text(wd)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        let grid = StudyRecordsEngine.monthGridDays(
+                            year: displayedYear,
+                            month: displayedMonth,
+                            checkInDates: dates
+                        )
+                        ForEach(0..<grid.leadingEmptySlots, id: \.self) { _ in
+                            Color.clear.frame(height: 32)
+                        }
+                        ForEach(grid.days) { cell in
+                            let isSelected = selectedDayKey == cell.id
+                            Button {
+                                selectedDayKey = cell.id
+                            } label: {
+                                Text("\(cell.dayNumber)")
                                     .font(.caption.monospacedDigit().weight(cell.isToday ? .bold : .regular))
                                     .frame(width: 32, height: 32)
                                     .background(
                                         Circle()
-                                            .fill(cell.checked ? Color.green.opacity(0.85) : Color.secondary.opacity(0.12))
+                                            .fill(cell.isCheckedIn ? Color.green : Color.secondary.opacity(0.16))
                                     )
                                     .overlay(
                                         Circle()
-                                            .stroke(cell.isToday ? Color("PangyiAccent") : Color.clear, lineWidth: 2)
+                                            .stroke(isSelected ? Color.orange : (cell.isToday ? Color("PangyiAccent") : Color.clear), lineWidth: 2)
                                     )
-                                    .foregroundStyle(cell.checked ? .white : .primary)
+                                    .foregroundStyle(cell.isCheckedIn ? .white : .primary)
                             }
+                            .buttonStyle(.plain)
                         }
+                    }
+
+                    if let pickedKey = selectedDayKey {
+                        let dayCount = StudyRecordsEngine.loadDailyStudyActivity()[pickedKey] ?? 0
+                        Text(ru ? "\(pickedKey): \(dayCount) занятий" : "\(pickedKey) 当日学习次数：\(dayCount) 次")
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(.primary)
+                    }
+
+                    if dates.isEmpty {
+                        Text(ru ? "Отметок в календаре пока нет: нажмите «Отметиться сегодня» выше, чтобы зажечь первый день." : "打卡月历还没有任何记录：点击上方「立即完成今日打卡」，点亮你的第一天。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .padding()
@@ -196,10 +360,63 @@ struct RewardsView: View {
     let store: StudyRepository
 
     @State private var tasks: [StudyRewardTask] = []
+    @State private var localPoints = 0
 
     var body: some View {
         List {
-            Section(ru ? "Локальные задания и награды" : "本机任务与成就") {
+            Section(ru ? "Локальные баллы (только на устройстве)" : "本机学习积分（无商城、无联网）") {
+                HStack {
+                    Label(ru ? "Накоплено баллов" : "当前本机积分", systemImage: "star.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.orange)
+                    Spacer()
+                    Text("\(localPoints)")
+                        .font(.title3.bold().monospacedDigit())
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+                Text(ru ? StudyRecordsEngine.localPointsFormulaRu : StudyRecordsEngine.localPointsFormulaZh)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                let doneCount = tasks.filter(\.isCompleted).count
+                HStack {
+                    Text(ru ? "Выполнено вех: \(doneCount)/\(tasks.count)" : "已达成里程碑：\(doneCount) / \(tasks.count)")
+                        .font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Button(ru ? "Обновить" : "立即刷新") { refresh() }
+                        .font(.caption)
+                }
+            }
+
+            Section(ru ? "Задания на сегодня (вычисляются из записей)" : "今日 3 项自动推导任务（无手动勾选）") {
+                let todayTasks = StudyRecordsEngine.deriveTodayTasks(
+                    checkInDates: StudyRecordsEngine.loadCheckInDates(),
+                    reviewedToday: StudyRecordsEngine.hasReviewedToday(),
+                    spellingAnsweredToday: StudyRecordsEngine.hasAnsweredSpellingToday()
+                )
+                ForEach(todayTasks) { item in
+                    HStack(spacing: 10) {
+                        Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(item.isCompleted ? .green : .secondary)
+                        Text(ru ? item.titleRu : item.titleZh)
+                            .font(.subheadline)
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Text(item.isCompleted ? (ru ? "Выполнено" : "已完成") : (ru ? "Ожидает" : "未完成"))
+                            .font(.caption)
+                            .foregroundStyle(item.isCompleted ? .green : .secondary)
+                    }
+                }
+                if todayTasks.allSatisfy(\.isCompleted) {
+                    Label(ru ? "Все три задания на сегодня выполнены!" : "今天的三项都完成了", systemImage: "checkmark.seal.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.green)
+                }
+            }
+
+            Section(ru ? "Локальные задания и награды" : "本机任务与里程碑") {
                 ForEach(tasks) { task in
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
@@ -219,7 +436,7 @@ struct RewardsView: View {
                 }
             }
             Section {
-                Text(ru ? "Прогресс заданий вычисляется из локального хранилища без сервера." : "任务进度直接从本机收藏、复习与打卡记录计算，不涉及积分充值或云端排行。")
+                Text(ru ? "Прогресс заданий вычисляется из локального хранилища без сервера." : "任务进度直接从本机收藏、复习与打卡记录实时计算，完成后自动刷新，不涉及积分充值或云端排行。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -238,6 +455,10 @@ struct RewardsView: View {
             checkInDates: dates
         )
         tasks = StudyRecordsEngine.computeRewards(summary: summary, checkedInToday: dates.contains(today))
+        localPoints = StudyRecordsEngine.computeLocalPoints(
+            checkInDates: dates,
+            dailyActivity: StudyRecordsEngine.loadDailyStudyActivity()
+        )
     }
 }
 
@@ -246,23 +467,98 @@ struct WidgetsPreviewView: View {
     let store: StudyRepository
 
     @State private var snapshot = WidgetSnapshot(savedCount: 0, dueCount: 0, streakDays: 0, checkedInToday: false, updatedAtISO: "")
+    @State private var selectedTheme = StudyRecordsEngine.loadWidgetTheme()
+    @State private var copiedNotice = false
+    @State private var lastFeatureTitle: String = "" 
+
+    private let themeOptions: [(id: String, titleZh: String, titleRu: String, colors: [Color])] = [
+        ("ocean", "海蓝", "Океан", [Color(red: 0.16, green: 0.38, blue: 0.89), Color(red: 0, green: 0.60, blue: 0.64)]),
+        ("sunset", "暖橙", "Закат", [Color(red: 0.88, green: 0.36, blue: 0.16), Color(red: 0.95, green: 0.62, blue: 0.22)]),
+        ("forest", "松绿", "Лес", [Color(red: 0.12, green: 0.52, blue: 0.38), Color(red: 0.24, green: 0.68, blue: 0.50)]),
+        ("indigo", "夜靛", "Индиго", [Color(red: 0.28, green: 0.24, blue: 0.68), Color(red: 0.45, green: 0.34, blue: 0.82)])
+    ]
+
+    private var activeGradientColors: [Color] {
+        themeOptions.first(where: { $0.id == selectedTheme })?.colors ?? themeOptions[0].colors
+    }
 
     var body: some View {
+        let sentence = StudyRecordsEngine.dailySentence()
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "info.circle.fill").foregroundStyle(.blue)
                     Text(ru
-                         ? "Системный Widget Extension ещё не подключён к проекту. Ниже показан предпросмотр виджета внутри приложения и локальный JSON-экспорт данных."
-                         : "当前工程尚未接入系统小组件（Widget Extension），因此暂无法直接在 iOS 主屏幕搜索到旁译小组件。下方提供 App 内小组件预览与可供后续小组件读取的本机数据出口。")
+                         ? "Виджет-карточки работают внутри приложения (без системного Widget Extension). Выбранная тема сохраняется локально."
+                         : "当前在 App 内提供每日一句与待复习数卡片（未新建系统 Widget Extension），主题色保存在本机，支持一键复制。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 .padding(12)
                 .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
 
-                Text(ru ? "Предпросмотр виджета (App)" : "App 内小组件样式预览")
-                    .font(.headline)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(ru ? "Тема карточек" : "选择卡片主题色")
+                        .font(.headline)
+                    HStack(spacing: 10) {
+                        ForEach(themeOptions, id: \.id) { opt in
+                            Button {
+                                selectedTheme = opt.id
+                                StudyRecordsEngine.saveWidgetTheme(opt.id)
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Circle()
+                                        .fill(LinearGradient(colors: opt.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                                        .frame(width: 14, height: 14)
+                                    Text(ru ? opt.titleRu : opt.titleZh)
+                                        .font(.caption.weight(.medium))
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(
+                                    Capsule().fill(selectedTheme == opt.id ? Color("PangyiAccent").opacity(0.18) : Color.secondary.opacity(0.12))
+                                )
+                                .overlay(
+                                    Capsule().stroke(selectedTheme == opt.id ? Color("PangyiAccent") : Color.clear, lineWidth: 1.5)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Label(ru ? "Фраза дня" : "每日一句", systemImage: "quote.opening")
+                            .font(.caption.bold())
+                            .foregroundStyle(.white.opacity(0.9))
+                        Spacer()
+                        Button {
+                            UIPasteboard.general.string = "\(sentence.ru)\n\(sentence.zh)"
+                            copiedNotice = true
+                        } label: {
+                            Label(copiedNotice ? (ru ? "Скопировано" : "已复制") : (ru ? "Копировать" : "复制"), systemImage: copiedNotice ? "checkmark" : "doc.on.doc")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(Color.white.opacity(0.22), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Text(sentence.ru)
+                        .font(.title3.bold())
+                        .foregroundStyle(.white)
+                    Text(sentence.zh)
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.9))
+                }
+                .padding()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    LinearGradient(colors: activeGradientColors, startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 20)
+                )
 
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -280,7 +576,7 @@ struct WidgetsPreviewView: View {
                     .padding()
                     .frame(maxWidth: .infinity, minHeight: 130, alignment: .leading)
                     .background(
-                        LinearGradient(colors: [Color(red: 0.16, green: 0.38, blue: 0.89), Color(red: 0, green: 0.60, blue: 0.64)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                        LinearGradient(colors: activeGradientColors, startPoint: .topLeading, endPoint: .bottomTrailing),
                         in: RoundedRectangle(cornerRadius: 20)
                     )
 
@@ -303,6 +599,13 @@ struct WidgetsPreviewView: View {
                             Spacer()
                             Text(snapshot.checkedInToday ? "✓" : "未打卡").foregroundStyle(snapshot.checkedInToday ? .green : .secondary)
                         }.font(.subheadline)
+                        HStack {
+                            Text(ru ? "Недавно" : "最近学习")
+                            Spacer()
+                            Text(lastFeatureTitle.isEmpty ? (ru ? "Нет" : "暂无") : lastFeatureTitle)
+                                .lineLimit(1)
+                                .foregroundStyle(.secondary)
+                        }.font(.caption)
                     }
                     .padding()
                     .frame(maxWidth: .infinity, minHeight: 130, alignment: .leading)
@@ -310,22 +613,8 @@ struct WidgetsPreviewView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(ru ? "Как добавить виджет (после подключения Widget Extension)" : "iOS 主屏幕添加步骤说明")
-                        .font(.headline)
-                    Text("1. 长按 iOS 主屏幕空白处，点击左上角「编辑」→「添加小组件」。")
-                        .font(.footnote)
-                    Text("2. 接入 Widget Extension 后，在列表搜索「旁译」并选择小号或中号卡片。")
-                        .font(.footnote)
-                    Text("3. 小组件将直接读取本机导出的 WidgetSnapshot 数据，无需联网。")
-                        .font(.footnote)
-                }
-                .padding()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
-
-                VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(ru ? "Локальный экспорт данных (WidgetSnapshot)" : "主屏幕数据出口（本机已同步写入）")
+                        Text(ru ? "Локальный экспорт данных (WidgetSnapshot)" : "本机卡片数据快照")
                             .font(.headline)
                         Spacer()
                         Button(ru ? "Обновить" : "刷新数据") { refresh() }
@@ -347,6 +636,7 @@ struct WidgetsPreviewView: View {
     }
 
     private func refresh() {
+        selectedTheme = StudyRecordsEngine.loadWidgetTheme()
         let dates = StudyRecordsEngine.loadCheckInDates()
         let today = StudyRecordsEngine.dayKey(for: Date())
         let summary = StudyRecordsEngine.computeStatistics(
@@ -355,5 +645,11 @@ struct WidgetsPreviewView: View {
             checkInDates: dates
         )
         snapshot = StudyRecordsEngine.exportWidgetSnapshot(summary: summary, checkedInToday: dates.contains(today))
+        if let featureID = StudyRecordsEngine.loadLastOpenedFeature(),
+           let feature = LearningFeature.all.first(where: { $0.id == featureID }) {
+            lastFeatureTitle = feature.title(ru)
+        } else {
+            lastFeatureTitle = ""
+        }
     }
 }

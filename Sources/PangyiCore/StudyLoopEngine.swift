@@ -134,3 +134,282 @@ public enum StudyLoopEngine {
         return a == b
     }
 }
+
+// MARK: - Device-Only Spelling Progress Persistence
+
+public struct SpellingProgressSnapshot: Codable, Equatable, Sendable {
+    public var lastBookID: String?
+    public var answeredWordIDsByBookID: [String: [String]]
+
+    public init(lastBookID: String? = nil, answeredWordIDsByBookID: [String: [String]] = [:]) {
+        self.lastBookID = lastBookID
+        self.answeredWordIDsByBookID = answeredWordIDsByBookID
+    }
+}
+
+public enum SpellingProgressStore {
+    public static let storageKey = "pangyi.spelling.progress.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> SpellingProgressSnapshot {
+        guard let data = defaults.data(forKey: storageKey),
+              let snap = try? JSONDecoder().decode(SpellingProgressSnapshot.self, from: data) else {
+            return SpellingProgressSnapshot()
+        }
+        return snap
+    }
+
+    public static func save(_ snapshot: SpellingProgressSnapshot, defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(snapshot) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+
+    public static func saveLastBookID(_ bookID: String, defaults: UserDefaults = .standard) {
+        var snap = load(defaults: defaults)
+        snap.lastBookID = bookID
+        save(snap, defaults: defaults)
+    }
+
+    @discardableResult
+    public static func recordAnswered(bookID: String, wordID: String, defaults: UserDefaults = .standard) -> SpellingProgressSnapshot {
+        var snap = load(defaults: defaults)
+        snap.lastBookID = bookID
+        var list = snap.answeredWordIDsByBookID[bookID] ?? []
+        if !list.contains(wordID) {
+            list.append(wordID)
+        }
+        snap.answeredWordIDsByBookID[bookID] = list
+        save(snap, defaults: defaults)
+        return snap
+    }
+
+    public static func answeredIDs(for bookID: String, defaults: UserDefaults = .standard) -> Set<String> {
+        Set(load(defaults: defaults).answeredWordIDsByBookID[bookID] ?? [])
+    }
+
+    public static func nextUnansweredIndex(in wordIDs: [String], bookID: String, defaults: UserDefaults = .standard) -> Int {
+        guard !wordIDs.isEmpty else { return 0 }
+        let answered = answeredIDs(for: bookID, defaults: defaults)
+        if let idx = wordIDs.firstIndex(where: { !answered.contains($0) }) {
+            return idx
+        }
+        return 0
+    }
+
+    public static func clear(bookID: String, defaults: UserDefaults = .standard) {
+        var snap = load(defaults: defaults)
+        snap.answeredWordIDsByBookID.removeValue(forKey: bookID)
+        save(snap, defaults: defaults)
+    }
+}
+
+// MARK: - Device-Only Vocab Drills Progress Persistence
+
+public struct VocabDrillsProgressSnapshot: Codable, Equatable, Sendable {
+    public var lastModeRaw: String?
+    public var wrongWordIDs: [String]
+
+    public init(lastModeRaw: String? = nil, wrongWordIDs: [String] = []) {
+        self.lastModeRaw = lastModeRaw
+        self.wrongWordIDs = wrongWordIDs
+    }
+}
+
+public enum VocabDrillsProgressStore {
+    public static let storageKey = "pangyi.drills.progress.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> VocabDrillsProgressSnapshot {
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode(VocabDrillsProgressSnapshot.self, from: data) else {
+            return VocabDrillsProgressSnapshot()
+        }
+        return decoded
+    }
+
+    public static func save(_ snapshot: VocabDrillsProgressSnapshot, defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(snapshot) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+
+    public static func saveMode(_ modeRaw: String, defaults: UserDefaults = .standard) {
+        var snap = load(defaults: defaults)
+        snap.lastModeRaw = modeRaw
+        save(snap, defaults: defaults)
+    }
+
+    @discardableResult
+    public static func recordWrong(wordID: String, defaults: UserDefaults = .standard) -> [String] {
+        var snap = load(defaults: defaults)
+        if !snap.wrongWordIDs.contains(wordID) {
+            snap.wrongWordIDs.append(wordID)
+            save(snap, defaults: defaults)
+        }
+        return snap.wrongWordIDs
+    }
+
+    @discardableResult
+    public static func removeWrong(wordID: String, defaults: UserDefaults = .standard) -> [String] {
+        var snap = load(defaults: defaults)
+        let before = snap.wrongWordIDs.count
+        snap.wrongWordIDs.removeAll { $0 == wordID }
+        if snap.wrongWordIDs.count != before {
+            save(snap, defaults: defaults)
+        }
+        return snap.wrongWordIDs
+    }
+
+    public static func clearWrong(defaults: UserDefaults = .standard) {
+        var snap = load(defaults: defaults)
+        snap.wrongWordIDs = []
+        save(snap, defaults: defaults)
+    }
+}
+
+// MARK: - Device-Only Word Games Best Scores
+
+public struct WordGamesBestScores: Codable, Equatable, Sendable {
+    public var bestScrambleSeconds: Int?
+    public var bestTimedScore: Int?
+    public var bestSpotErrorScore: Int?
+
+    public init(
+        bestScrambleSeconds: Int? = nil,
+        bestTimedScore: Int? = nil,
+        bestSpotErrorScore: Int? = nil
+    ) {
+        self.bestScrambleSeconds = bestScrambleSeconds
+        self.bestTimedScore = bestTimedScore
+        self.bestSpotErrorScore = bestSpotErrorScore
+    }
+}
+
+public enum WordGamesBestStore {
+    public static let storageKey = "pangyi.games.best.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> WordGamesBestScores {
+        if let data = defaults.data(forKey: storageKey),
+           let decoded = try? JSONDecoder().decode(WordGamesBestScores.self, from: data) {
+            return decoded
+        }
+        return WordGamesBestScores()
+    }
+
+    public static func save(_ scores: WordGamesBestScores, defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(scores) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+
+    @discardableResult
+    public static func recordScramble(seconds: Int, defaults: UserDefaults = .standard) -> WordGamesBestScores {
+        let clamped = max(1, seconds)
+        var scores = load(defaults: defaults)
+        if scores.bestScrambleSeconds == nil || clamped < (scores.bestScrambleSeconds ?? Int.max) {
+            scores.bestScrambleSeconds = clamped
+            save(scores, defaults: defaults)
+        }
+        return scores
+    }
+
+    @discardableResult
+    public static func recordTimed(score: Int, defaults: UserDefaults = .standard) -> WordGamesBestScores {
+        let clamped = max(0, score)
+        var scores = load(defaults: defaults)
+        if scores.bestTimedScore == nil || clamped > (scores.bestTimedScore ?? -1) {
+            scores.bestTimedScore = clamped
+            save(scores, defaults: defaults)
+        }
+        return scores
+    }
+
+    @discardableResult
+    public static func recordSpotError(score: Int, defaults: UserDefaults = .standard) -> WordGamesBestScores {
+        let clamped = max(0, score)
+        var scores = load(defaults: defaults)
+        if scores.bestSpotErrorScore == nil || clamped > (scores.bestSpotErrorScore ?? -1) {
+            scores.bestSpotErrorScore = clamped
+            save(scores, defaults: defaults)
+        }
+        return scores
+    }
+}
+
+// MARK: - Device-Only Study Plan Daily Goal Persistence
+
+public enum StudyPlanGoalStore {
+    public static let storageKey = "pangyi.studyPlan.dailyGoal.v1"
+    public static let defaultGoal = 15
+
+    public static func loadGoal(defaults: UserDefaults = .standard) -> Int {
+        guard let raw = defaults.object(forKey: storageKey) else { return defaultGoal }
+        let val: Int
+        if let i = raw as? Int {
+            val = i
+        } else if let n = raw as? NSNumber {
+            val = n.intValue
+        } else {
+            return defaultGoal
+        }
+        return min(max(val, 5), 100)
+    }
+
+    public static func saveGoal(_ goal: Int, defaults: UserDefaults = .standard) {
+        defaults.set(min(max(goal, 5), 100), forKey: storageKey)
+    }
+}
+
+// MARK: - Vocab Drills Pairing Mode (4 words per round, left Russian / right shuffled Chinese)
+
+public struct VocabPairingItem: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let russian: String
+    public let stressed: String
+    public let meaningZh: String
+
+    public init(id: String, russian: String, stressed: String, meaningZh: String) {
+        self.id = id
+        self.russian = russian
+        self.stressed = stressed
+        self.meaningZh = meaningZh
+    }
+}
+
+public struct VocabPairingRound: Equatable, Sendable {
+    public let leftItems: [VocabPairingItem]
+    public let rightItems: [VocabPairingItem]
+
+    public init(leftItems: [VocabPairingItem], rightItems: [VocabPairingItem]) {
+        self.leftItems = leftItems
+        self.rightItems = rightItems
+    }
+}
+
+public extension StudyLoopEngine {
+    public static func buildPairingRound(
+        from pool: [StudyPoolWord],
+        offset: Int = 0,
+        count: Int = 4
+    ) -> VocabPairingRound {
+        guard !pool.isEmpty else { return VocabPairingRound(leftItems: [], rightItems: []) }
+        let take = min(count, pool.count)
+        var picked: [VocabPairingItem] = []
+        var seen: Set<String> = []
+        for i in 0..<pool.count where picked.count < take {
+            let w = pool[(offset + i) % pool.count]
+            if seen.insert(w.id).inserted {
+                picked.append(VocabPairingItem(id: w.id, russian: w.russian, stressed: w.stressed, meaningZh: w.meaningZh))
+            }
+        }
+        // Deterministic rotation/shuffle so right column order differs from left when take > 1
+        var right = picked
+        if right.count > 1 {
+            let shift = max(1, (offset + 1) % right.count)
+            right = Array(right[shift...]) + Array(right[..<shift])
+            if right.count >= 4 {
+                right.swapAt(0, 2)
+            }
+        }
+        return VocabPairingRound(leftItems: picked, rightItems: right)
+    }
+}

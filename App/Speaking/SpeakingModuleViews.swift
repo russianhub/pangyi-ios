@@ -12,7 +12,7 @@ final class SpeakingSession: ObservableObject {
     @Published var isLoading = false
     @Published var loadError: ServiceError?
     @Published var completedTurnIDs: [String: Set<String>] = [:]
-    @Published var rehearsalEntries: [RehearsalSubtitleEntry] = []
+    @Published var rehearsalEntries: [RehearsalSubtitleEntry] = SimultaneousHistoryStore.load()
 
     private var loadTask: Task<Void, Never>?
 
@@ -195,6 +195,10 @@ struct SpeakingScenarioView: View {
     let ru: Bool
     let api: APIClient
     @ObservedObject var session: SpeakingSession
+    var store: StudyRepository? = nil
+
+    @State private var lastScenarioID: String? = SpeakingScenarioStore.loadLastScenarioID()
+    @State private var scenarioScores: [String: Int] = SpeakingScenarioScoreStore.loadAll()
 
     var body: some View {
         List {
@@ -232,11 +236,27 @@ struct SpeakingScenarioView: View {
                     }
                 }
             } else if let scenarios = session.course?.scenarios {
+                if let lastID = lastScenarioID,
+                   let lastScenario = scenarios.first(where: { $0.id == lastID }) {
+                    Section(ru ? "Последний сценарий" : "继续上次场景") {
+                        NavigationLink {
+                            ScenarioDialoguePracticeView(scenario: lastScenario, ru: ru, session: session, store: store)
+                        } label: {
+                            HStack {
+                                Image(systemName: "clock.arrow.circlepath")
+                                    .foregroundStyle(Color("PangyiAccent"))
+                                Text(lastScenario.title(ru: ru))
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                        }
+                    }
+                }
                 Section(ru ? "Сценарии (\(scenarios.count))" : "情景列表（\(scenarios.count) 个）") {
                     ForEach(scenarios) { scenario in
                         let done = session.completedTurnIDs[scenario.id]?.count ?? 0
+                        let lastScore = scenarioScores[scenario.id]
                         NavigationLink {
-                            ScenarioDialoguePracticeView(scenario: scenario, ru: ru, session: session)
+                            ScenarioDialoguePracticeView(scenario: scenario, ru: ru, session: session, store: store)
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
@@ -251,7 +271,7 @@ struct SpeakingScenarioView: View {
                                         .foregroundStyle(.secondary)
                                     Spacer()
                                     if done > 0 {
-                                        Text("\(done)/\(scenario.turns.count)")
+                                        Text(lastScore != nil ? "\(done)/\(scenario.turns.count) · \(lastScore!)分" : "\(done)/\(scenario.turns.count)")
                                             .font(.caption.monospacedDigit())
                                             .foregroundStyle(.green)
                                     }
@@ -272,6 +292,8 @@ struct SpeakingScenarioView: View {
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.scenario")
         .onAppear {
+            lastScenarioID = SpeakingScenarioStore.loadLastScenarioID()
+            scenarioScores = SpeakingScenarioScoreStore.loadAll()
             session.loadIfNeeded(using: api)
         }
     }
@@ -281,6 +303,7 @@ private struct ScenarioDialoguePracticeView: View {
     let scenario: SpeakingScenario
     let ru: Bool
     @ObservedObject var session: SpeakingSession
+    var store: StudyRepository? = nil
 
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var currentIndex = 0
@@ -288,6 +311,7 @@ private struct ScenarioDialoguePracticeView: View {
     @State private var showStressed = true
     @State private var showTranslation = true
     @State private var speechAlert = false
+    @State private var savedPartnerTurnIDs: Set<String> = []
 
     private var currentTurn: SpeakingTurn {
         scenario.turns[min(currentIndex, max(0, scenario.turns.count - 1))]
@@ -330,9 +354,32 @@ private struct ScenarioDialoguePracticeView: View {
                                 .font(.caption)
                         }
                         .buttonStyle(.borderedProminent)
+                        if let store {
+                            let favID = "speaking:partner:\(scenario.id):\(currentTurn.id)"
+                            let isSaved = savedPartnerTurnIDs.contains(currentTurn.id) || store.contains(id: favID)
+                            Button {
+                                let item = StudyItem(
+                                    id: favID,
+                                    kind: .sentence,
+                                    russianText: currentTurn.partnerRu,
+                                    stressedText: currentTurn.partnerStressedRu,
+                                    chineseMeaning: currentTurn.partnerZh,
+                                    contextSentence: scenario.titleZh
+                                )
+                                store.upsertFavorite(item)
+                                savedPartnerTurnIDs.insert(currentTurn.id)
+                            } label: {
+                                Label(isSaved ? (ru ? "Сохранено" : "已收藏") : (ru ? "В избранное" : "收藏对方俄语"), systemImage: isSaved ? "star.fill" : "star")
+                                    .font(.caption)
+                            }
+                            .buttonStyle(.bordered)
+                        }
                         if speechAlert {
                             Text("speech.unavailable").font(.caption).foregroundStyle(.orange)
                         }
+                    }
+                    .onAppear {
+                        SpeakingScenarioStore.saveLastScenarioID(scenario.id)
                     }
                 }
                 .padding(.vertical, 4)
@@ -347,6 +394,9 @@ private struct ScenarioDialoguePracticeView: View {
                         if option.isCorrect {
                             session.markTurnCompleted(scenarioID: scenario.id, turnID: currentTurn.id)
                         }
+                        let doneCount = session.completedTurnIDs[scenario.id]?.count ?? 0
+                        let pct = Int((Double(doneCount) / Double(max(1, scenario.turns.count)) * 100.0).rounded())
+                        SpeakingScenarioScoreStore.save(score: pct, for: scenario.id)
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(alignment: .top, spacing: 10) {
@@ -452,7 +502,17 @@ struct PronunciationPracticeView: View {
     @StateObject private var recognizer = OnDeviceSpeechRecognizer()
     @State private var sampleIndex = 0
     @State private var evaluation: PronunciationEvaluation?
-    @State private var bestScores: [String: Int] = (UserDefaults.standard.dictionary(forKey: "pangyi.pronunciation.best.v1") as? [String: Int]) ?? [:]
+    @State private var filterGroup: String = "ALL"
+    @State private var recentScores: [PronunciationScoreEntry] = PronunciationRecentScoresStore.load()
+    @State private var bestScores: [String: Int] = {
+        guard let raw = UserDefaults.standard.dictionary(forKey: "pangyi.pronunciation.best.v1") else { return [:] }
+        var out: [String: Int] = [:]
+        for (k, v) in raw {
+            if let num = v as? NSNumber { out[k] = num.intValue }
+            else if let i = v as? Int { out[k] = i }
+        }
+        return out
+    }()
 
     private struct PracticeLine: Identifiable {
         let id: String
@@ -508,8 +568,25 @@ struct PronunciationPracticeView: View {
         ]
     }
 
+    private var filteredLines: [PracticeLine] {
+        switch filterGroup {
+        case "ш":
+            let m = practiceLines.filter { $0.ruText.lowercased().contains("ш") }
+            return m.isEmpty ? practiceLines : m
+        case "р":
+            let m = practiceLines.filter { $0.ruText.lowercased().contains("р") }
+            return m.isEmpty ? practiceLines : m
+        case "stress":
+            let m = practiceLines.filter { $0.stressedRu.contains("\u{0301}") }
+            return m.isEmpty ? practiceLines : m
+        default:
+            return practiceLines
+        }
+    }
+
     private var currentLine: PracticeLine {
-        practiceLines[min(sampleIndex, max(0, practiceLines.count - 1))]
+        let list = filteredLines
+        return list[min(sampleIndex, max(0, list.count - 1))]
     }
 
     var body: some View {
@@ -525,7 +602,21 @@ struct PronunciationPracticeView: View {
                 }
             }
 
-            Section(ru ? "Целевая фраза (\(sampleIndex + 1)/\(practiceLines.count))" : "目标跟读句（\(sampleIndex + 1)/\(practiceLines.count)）") {
+            Section {
+                Picker(ru ? "Группа звуков" : "专项筛选", selection: $filterGroup) {
+                    Text(ru ? "Все" : "全部").tag("ALL")
+                    Text("ш").tag("ш")
+                    Text("р").tag("р")
+                    Text(ru ? "Ударение" : "重音").tag("stress")
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: filterGroup) { _, _ in
+                    sampleIndex = 0
+                    evaluation = nil
+                }
+            }
+
+            Section(ru ? "Целевая фраза (\(sampleIndex + 1)/\(filteredLines.count))" : "目标跟读句（\(sampleIndex + 1)/\(filteredLines.count)）") {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(currentLine.stressedRu)
                         .font(.title3.weight(.semibold))
@@ -551,7 +642,7 @@ struct PronunciationPracticeView: View {
                         Button {
                             recognizer.stop()
                             evaluation = nil
-                            sampleIndex = (sampleIndex + 1) % practiceLines.count
+                            sampleIndex = (sampleIndex + 1) % max(1, filteredLines.count)
                         } label: {
                             Label(ru ? "Другая фраза" : "换一句", systemImage: "arrow.triangle.2.circlepath")
                                 .font(.caption)
@@ -627,6 +718,38 @@ struct PronunciationPracticeView: View {
                     .padding(.vertical, 4)
                 }
             }
+
+            Section(ru ? "Последние 10 оценок (локально)" : "最近 10 次跟读分数（仅本机）") {
+                if recentScores.isEmpty {
+                    Text(ru ? "Оценок пока нет" : "还没有跟读分数")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(recentScores) { entry in
+                        HStack(alignment: .center, spacing: 10) {
+                            Text(entry.phraseText)
+                                .font(.subheadline)
+                                .foregroundStyle(.primary)
+                                .lineLimit(2)
+                            Spacer()
+                            Text("\(entry.score)")
+                                .font(.headline.monospacedDigit())
+                                .foregroundStyle(entry.score >= 80 ? .green : (entry.score >= 50 ? .orange : .red))
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    let avg = Int((Double(recentScores.map(\.score).reduce(0, +)) / Double(max(1, recentScores.count))).rounded())
+                    HStack {
+                        Text(ru ? "Средний балл (последние \(recentScores.count))" : "最近 \(recentScores.count) 次平均分")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("\(avg)")
+                            .font(.headline.monospacedDigit())
+                            .foregroundStyle(Color("PangyiAccent"))
+                    }
+                }
+            }
         }
         .navigationTitle(ru ? "Оценка произношения" : "跟读评分")
         .navigationBarTitleDisplayMode(.inline)
@@ -638,8 +761,16 @@ struct PronunciationPracticeView: View {
                 bestScores[currentLine.id] = newEval.score
                 UserDefaults.standard.set(bestScores, forKey: "pangyi.pronunciation.best.v1")
             }
+            recentScores = PronunciationRecentScoresStore.record(
+                phraseID: currentLine.id,
+                phraseText: currentLine.ruText,
+                score: newEval.score
+            )
         }
-        .onAppear { session.loadIfNeeded(using: api) }
+        .onAppear {
+            recentScores = PronunciationRecentScoresStore.load()
+            session.loadIfNeeded(using: api)
+        }
         .onDisappear {
             recognizer.stop()
             speech.stop()
@@ -662,7 +793,7 @@ struct VoiceInterpretView: View {
     @State private var isTranslating = false
     @State private var diagnostic: TranslationDiagnostic?
     @State private var activeTask: Task<Void, Never>?
-    @State private var history: [InterpretHistoryEntry] = []
+    @State private var history: [VoiceConversationEntry] = VoiceConversationHistoryStore.load()
 
     private struct InterpretHistoryEntry: Identifiable {
         let id = UUID()
@@ -800,18 +931,17 @@ struct VoiceInterpretView: View {
                 Section {
                     ForEach(history) { item in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(item.sourceText).font(.subheadline)
-                            Text(item.translatedText).font(.footnote).foregroundStyle(.secondary)
+                            Text(item.russianText).font(.subheadline)
+                            Text(item.chineseText).font(.footnote).foregroundStyle(.secondary)
                             HStack(spacing: 12) {
                                 Button {
-                                    UIPasteboard.general.string = item.translatedText
+                                    UIPasteboard.general.string = item.chineseText
                                 } label: {
                                     Label(ru ? "Копировать" : "复制", systemImage: "doc.on.doc").font(.caption2)
                                 }
                                 .buttonStyle(.borderless)
-                                let ruText = item.sourceLanguage == .russian ? item.sourceText : item.translatedText
                                 Button {
-                                    _ = speech.speakRussian(ruText, lineID: item.id.uuidString, ru: ru)
+                                    _ = speech.speakRussian(item.russianText, lineID: item.id, ru: ru)
                                 } label: {
                                     Label(ru ? "Озвучить" : "朗读俄语", systemImage: "speaker.wave.2").font(.caption2)
                                 }
@@ -820,11 +950,16 @@ struct VoiceInterpretView: View {
                         }
                         .padding(.vertical, 2)
                     }
+                    .onDelete { offsets in
+                        for idx in offsets where history.indices.contains(idx) {
+                            history = VoiceConversationHistoryStore.delete(id: history[idx].id)
+                        }
+                    }
                 } header: {
                     HStack {
                         Text(ru ? "История сеанса (\(history.count))" : "本次对译记录（\(history.count) 条）")
                         Spacer()
-                        Button(ru ? "Очистить" : "清空") { history.removeAll() }
+                        Button(ru ? "Очистить" : "清空") { VoiceConversationHistoryStore.clear(); history.removeAll() }
                             .font(.caption)
                     }
                 }
@@ -833,6 +968,9 @@ struct VoiceInterpretView: View {
         .navigationTitle(ru ? "Голосовой перевод" : "语音对译")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.interpret")
+        .onAppear {
+            history = VoiceConversationHistoryStore.load()
+        }
         .onDisappear {
             activeTask?.cancel()
             recognizer.stop()
@@ -858,7 +996,9 @@ struct VoiceInterpretView: View {
                 switch result {
                 case .success(let output):
                     translatedText = output.translation
-                    history.insert(InterpretHistoryEntry(sourceText: clean, translatedText: output.translation, sourceLanguage: sourceLanguage), at: 0)
+                    let ruLine = sourceLanguage == .russian ? clean : output.translation
+                    let zhLine = sourceLanguage == .russian ? output.translation : clean
+                    history = VoiceConversationHistoryStore.record(russianText: ruLine, chineseText: zhLine)
                 case .failure(let diag):
                     diagnostic = diag
                 }
@@ -871,7 +1011,7 @@ struct VoiceInterpretView: View {
     }
 }
 
-// MARK: - 4. simultaneous (同声传译：逐句听译排练，非持续上传音频)
+// MARK: - 4. simultaneous (同声传译：连续本机听写与双语字幕草稿，每段手动确认翻译)
 
 struct SimultaneousRehearsalView: View {
     let ru: Bool
@@ -883,9 +1023,16 @@ struct SimultaneousRehearsalView: View {
 
     @State private var sourceLanguage: Language = .russian
     @State private var pendingSentence: String = ""
+    @State private var draftSegments: [DraftSegment] = []
     @State private var isTranslating = false
     @State private var diagnostic: TranslationDiagnostic?
     @State private var activeTask: Task<Void, Never>?
+
+    private struct DraftSegment: Identifiable {
+        let id = UUID()
+        let text: String
+        let language: Language
+    }
 
     private var recognizerLocale: String {
         sourceLanguage == .russian ? "ru-RU" : "zh-Hans-CN"
@@ -895,7 +1042,7 @@ struct SimultaneousRehearsalView: View {
         List {
             Section {
                 Label {
-                    Text(ru ? "Пофразовая репетиция перевода (не потоковый синхронный перевод с загрузкой аудио). Вы подтверждаете каждую фразу по очереди, а ниже одновременно отображаются двуязычные субтитры." : "逐句听译排练（非持续上传音频的实时同传）：本模式每次仅本机听写一句并由您手动确认一次，随后在下方同步呈现中俄双语字幕。")
+                    Text(ru ? "Непрерывная локальная диктовка и черновики двуязычных субтитров (аудио не загружается). Перевод каждого сегмента требует ручного подтверждения." : "连续本机听写与双语字幕草稿（音频不上传）：可连续听写切分草稿段落，每一段翻译均须手动点击确认，失败不自动重发。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } icon: {
@@ -915,12 +1062,13 @@ struct SimultaneousRehearsalView: View {
                 }
             }
 
-            Section(ru ? "Текущая фраза для подтверждения" : "当前排练句（一句确认一次）") {
+            Section(ru ? "Локальная диктовка в черновик" : "本机连续听写与字幕草稿") {
                 Button {
                     if recognizer.isRecording {
                         recognizer.stop()
-                        if !recognizer.transcript.isEmpty {
-                            pendingSentence = recognizer.transcript
+                        let clean = recognizer.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !clean.isEmpty {
+                            pendingSentence = clean
                         }
                     } else {
                         speech.stop()
@@ -930,7 +1078,7 @@ struct SimultaneousRehearsalView: View {
                 } label: {
                     HStack {
                         Image(systemName: recognizer.isRecording ? "stop.circle.fill" : "mic.circle.fill")
-                        Text(recognizer.isRecording ? (ru ? "Завершить фразу" : "结束本句录音") : (ru ? "Надиктовать 1 фразу (локально)" : "本机听写一句"))
+                        Text(recognizer.isRecording ? (ru ? "Остановить диктовку" : "暂停本机听写") : (ru ? "Начать локальную диктовку" : "开始本机连续听写"))
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -945,7 +1093,7 @@ struct SimultaneousRehearsalView: View {
                 }
 
                 TextField(
-                    ru ? "Проверьте фразу перед переводом…" : "确认本句文字后再生成双语字幕…",
+                    ru ? "Черновик фразы (можно исправить)…" : "当前听写草稿（可手动微调）…",
                     text: $pendingSentence,
                     axis: .vertical
                 )
@@ -958,12 +1106,23 @@ struct SimultaneousRehearsalView: View {
 
                 HStack {
                     Button {
-                        confirmCurrentSentence()
+                        let clean = pendingSentence.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !clean.isEmpty else { return }
+                        draftSegments.append(DraftSegment(text: clean, language: sourceLanguage))
+                        pendingSentence = ""
+                    } label: {
+                        Label(ru ? "В черновик" : "加入草稿队列", systemImage: "text.badge.plus")
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(pendingSentence.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                    Button {
+                        confirmSentence(pendingSentence, lang: sourceLanguage, clearPending: true, draftID: nil)
                     } label: {
                         if isTranslating {
                             ProgressView()
                         } else {
-                            Label(ru ? "Подтвердить фразу" : "确认本句并显示双语字幕", systemImage: "checkmark.circle.fill")
+                            Label(ru ? "Подтвердить перевод" : "手动确认翻译", systemImage: "checkmark.circle.fill")
                         }
                     }
                     .buttonStyle(.borderedProminent)
@@ -971,7 +1130,6 @@ struct SimultaneousRehearsalView: View {
                     .accessibilityIdentifier("simultaneous.confirm")
 
                     if isTranslating {
-                        Spacer()
                         Button(ru ? "Отмена" : "取消", role: .cancel) {
                             activeTask?.cancel()
                             activeTask = nil
@@ -988,9 +1146,30 @@ struct SimultaneousRehearsalView: View {
                 }
             }
 
+            if !draftSegments.isEmpty {
+                Section(ru ? "Черновики субтитров (требуется подтверждение)" : "待确认字幕草稿（\(draftSegments.count) 段）") {
+                    ForEach(draftSegments) { seg in
+                        HStack(alignment: .center, spacing: 10) {
+                            Text(seg.text)
+                                .font(.subheadline)
+                            Spacer()
+                            Button(ru ? "Перевести" : "确认翻译") {
+                                confirmSentence(seg.text, lang: seg.language, clearPending: false, draftID: seg.id)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .font(.caption)
+                            .disabled(isTranslating)
+                        }
+                    }
+                    .onDelete { offsets in
+                        draftSegments.remove(atOffsets: offsets)
+                    }
+                }
+            }
+
             Section {
                 if session.rehearsalEntries.isEmpty {
-                    Text(ru ? "Подтверждённые двуязычные субтитры появятся здесь." : "确认句子后，中俄双语字幕将同时显示在此处。")
+                    Text(ru ? "Подтверждённые двуязычные субтитры появятся здесь." : "手动确认草稿段落后，中俄双语字幕将同步显示在此处。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } else {
@@ -1021,6 +1200,7 @@ struct SimultaneousRehearsalView: View {
                     Spacer()
                     if !session.rehearsalEntries.isEmpty {
                         Button(ru ? "Очистить" : "清空记录") {
+                            SimultaneousHistoryStore.clear()
                             session.rehearsalEntries.removeAll()
                         }
                         .font(.caption)
@@ -1031,6 +1211,9 @@ struct SimultaneousRehearsalView: View {
         .navigationTitle(ru ? "Пофразовая репетиция" : "同声传译（逐句排练）")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.simultaneous")
+        .onAppear {
+            session.rehearsalEntries = SimultaneousHistoryStore.load()
+        }
         .onDisappear {
             activeTask?.cancel()
             recognizer.stop()
@@ -1038,13 +1221,12 @@ struct SimultaneousRehearsalView: View {
         }
     }
 
-    private func confirmCurrentSentence() {
-        let clean = pendingSentence.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func confirmSentence(_ rawText: String, lang: Language, clearPending: Bool, draftID: UUID?) {
+        let clean = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
         activeTask?.cancel()
         isTranslating = true
         diagnostic = nil
-        let lang = sourceLanguage
         let service = TranslationService(api: api)
 
         activeTask = Task {
@@ -1059,8 +1241,13 @@ struct SimultaneousRehearsalView: View {
                         translatedText: output.translation,
                         sourceLanguage: lang
                     )
-                    session.rehearsalEntries.insert(entry, at: 0)
-                    pendingSentence = ""
+                    session.rehearsalEntries = SimultaneousHistoryStore.record(entry)
+                    if clearPending {
+                        pendingSentence = ""
+                    }
+                    if let draftID {
+                        draftSegments.removeAll { $0.id == draftID }
+                    }
                 case .failure(let diag):
                     diagnostic = diag
                 }

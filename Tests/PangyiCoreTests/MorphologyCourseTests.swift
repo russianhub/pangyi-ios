@@ -55,7 +55,7 @@ final class MorphologyCourseTests: XCTestCase {
         let course = try loadRealCourse()
         XCTAssertEqual(course.version, 1)
         XCTAssertEqual(course.language, "ru")
-        XCTAssertEqual(course.paradigms.count, 12)
+        XCTAssertEqual(course.paradigms.count, 18)
         XCTAssertEqual(course.paradigms.first?.id, "kniga")
         XCTAssertEqual(course.questions.count, 30)
 
@@ -139,8 +139,10 @@ final class MorphologyCourseTests: XCTestCase {
         let course = try loadRealCourse()
         let nouns = course.paradigms.filter { $0.kind == .noun }
         let verbs = course.paradigms.filter { $0.kind == .verb }
+        let adjectives = course.paradigms.filter { $0.kind == .adjective }
         XCTAssertEqual(nouns.count, 6)
-        XCTAssertEqual(verbs.count, 6)
+        XCTAssertEqual(verbs.count, 10)
+        XCTAssertEqual(adjectives.count, 2)
 
         for noun in nouns {
             XCTAssertNotNil(noun.animacyZh)
@@ -335,5 +337,101 @@ final class MorphologyCourseTests: XCTestCase {
         let formRound = MorphologyPracticeRound.makeRound(from: course, filter: .formOrGrammar, limit: 10, seed: 7)
         XCTAssertEqual(formRound.totalCount, 10)
         XCTAssertTrue(formRound.questionIDs.allSatisfy { course.question(withID: $0)?.kind == .formOrGrammar })
+    }
+
+    func testMorphologyProgressStorePersistsParadigmAndKeepsZamokSensesSeparate() {
+        let suiteName = "pangyi.morph.progress.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        MorphologyProgressStore.saveLastParadigmID("idti-directed", defaults: defaults)
+        _ = MorphologyProgressStore.recordAnswer(
+            questionID: "q-zamok-castle",
+            isCorrect: false,
+            isStress: true,
+            stressTargetID: "zamok-castle",
+            defaults: defaults
+        )
+        _ = MorphologyProgressStore.recordAnswer(
+            questionID: "q-zamok-lock",
+            isCorrect: false,
+            isStress: true,
+            stressTargetID: "zamok-lock",
+            defaults: defaults
+        )
+
+        let snap = MorphologyProgressStore.load(defaults: defaults)
+        XCTAssertEqual(snap.lastParadigmID, "idti-directed")
+        XCTAssertEqual(snap.wrongStressItemIDs, Set(["zamok-castle", "zamok-lock"]))
+
+        _ = MorphologyProgressStore.recordAnswer(
+            questionID: "q-zamok-castle",
+            isCorrect: true,
+            isStress: true,
+            stressTargetID: "zamok-castle",
+            defaults: defaults
+        )
+        let afterFix = MorphologyProgressStore.load(defaults: defaults)
+        XCTAssertEqual(afterFix.wrongStressItemIDs, Set(["zamok-lock"]))
+    }
+
+func testCaseDeclensionQuiz8QuestionsAndVerbMotionQuiz6Questions() throws {
+        let suiteName = "pangyi.test.morph.quizzes.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/morphology-course.json"))
+        let course = try MorphologyCourse.decode(from: data)
+
+        // Preserve zamok-castle, zamok-lock, idti, and idti-directed
+        let ids = Set(course.paradigms.map(\.id))
+        XCTAssertTrue(ids.contains("zamok-castle"))
+        XCTAssertTrue(ids.contains("zamok-lock"))
+        XCTAssertTrue(ids.contains("idti"))
+        XCTAssertTrue(ids.contains("idti-directed"))
+
+        let caseQuestions = CaseDeclensionQuizBuilder.buildQuestions(from: course.paradigms, limit: 8)
+        XCTAssertEqual(caseQuestions.count, 8)
+        for q in caseQuestions {
+            XCTAssertGreaterThanOrEqual(q.options.count, 2)
+            XCTAssertTrue(q.options.indices.contains(q.correctIndex))
+        }
+        _ = CaseDeclensionWrongStore.recordWrong(questionID: caseQuestions[0].id, defaults: defaults)
+        XCTAssertEqual(CaseDeclensionWrongStore.load(defaults: defaults), [caseQuestions[0].id])
+
+        let verbQuestions = VerbMotionQuizBuilder.buildQuestions(from: course.paradigms, limit: 6)
+        XCTAssertEqual(verbQuestions.count, 6)
+        for q in verbQuestions {
+            XCTAssertEqual(q.options.count, 2)
+            XCTAssertTrue(q.options.indices.contains(q.correctIndex))
+        }
+        _ = VerbMotionWrongStore.recordWrong(questionID: verbQuestions[0].id, defaults: defaults)
+        XCTAssertEqual(VerbMotionWrongStore.load(defaults: defaults), [verbQuestions[0].id])
+    }
+
+func testNumeralNounQuizBuilderReturnsEightValidQuestionsFromExistingParadigms() throws {
+        let suiteName = "pangyi.test.morph.numeral.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/morphology-course.json"))
+        let course = try MorphologyCourse.decode(from: data)
+
+        let questions = NumeralNounQuizBuilder.buildQuestions(from: course.paradigms, limit: 8)
+        XCTAssertEqual(questions.count, 8)
+        for q in questions {
+            XCTAssertGreaterThanOrEqual(q.options.count, 2)
+            XCTAssertTrue(q.options.indices.contains(q.correctIndex))
+        }
+        _ = NumeralNounWrongStore.recordWrong(questionID: questions[0].id, defaults: defaults)
+        XCTAssertEqual(NumeralNounWrongStore.load(defaults: defaults), [questions[0].id])
     }
 }

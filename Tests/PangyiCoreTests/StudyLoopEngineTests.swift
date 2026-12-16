@@ -18,4 +18,72 @@ final class StudyLoopEngineTests: XCTestCase {
         XCTAssertFalse(StudyLoopEngine.isSpellingMatch(input: "елка", target: "ёлка", lenientYo: false))
         XCTAssertTrue(StudyLoopEngine.isSpellingMatch(input: "книга", target: "кни\u{0301}га"))
     }
+
+    func testSpellingProgressStoreRemembersLastBookAndIsolatesAnsweredWords() {
+        let suiteName = "pangyi.spelling.prog.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        _ = SpellingProgressStore.recordAnswered(bookID: "book-a1", wordID: "w1", defaults: defaults)
+        _ = SpellingProgressStore.recordAnswered(bookID: "book-a1", wordID: "w2", defaults: defaults)
+        XCTAssertEqual(SpellingProgressStore.load(defaults: defaults).lastBookID, "book-a1")
+        XCTAssertEqual(
+            SpellingProgressStore.nextUnansweredIndex(in: ["w1", "w2", "w3"], bookID: "book-a1", defaults: defaults),
+            2
+        )
+        // Switching to another book does not collide
+        XCTAssertEqual(
+            SpellingProgressStore.nextUnansweredIndex(in: ["w1", "w2", "w3"], bookID: "book-a2", defaults: defaults),
+            0
+        )
+    }
+
+func testVocabDrillsProgressStoreAndWordGamesBestStore() {
+        let suiteName = "pangyi.test.drills.games.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        VocabDrillsProgressStore.saveMode("listening", defaults: defaults)
+        _ = VocabDrillsProgressStore.recordWrong(wordID: "w1", defaults: defaults)
+        _ = VocabDrillsProgressStore.recordWrong(wordID: "w2", defaults: defaults)
+        XCTAssertEqual(VocabDrillsProgressStore.load(defaults: defaults).lastModeRaw, "listening")
+        XCTAssertEqual(VocabDrillsProgressStore.load(defaults: defaults).wrongWordIDs, ["w1", "w2"])
+
+        _ = VocabDrillsProgressStore.removeWrong(wordID: "w1", defaults: defaults)
+        XCTAssertEqual(VocabDrillsProgressStore.load(defaults: defaults).wrongWordIDs, ["w2"])
+
+        _ = WordGamesBestStore.recordScramble(seconds: 12, defaults: defaults)
+        _ = WordGamesBestStore.recordScramble(seconds: 7, defaults: defaults)
+        _ = WordGamesBestStore.recordScramble(seconds: 15, defaults: defaults)
+        _ = WordGamesBestStore.recordTimed(score: 40, defaults: defaults)
+        _ = WordGamesBestStore.recordTimed(score: 20, defaults: defaults)
+        _ = WordGamesBestStore.recordSpotError(score: 30, defaults: defaults)
+        let best = WordGamesBestStore.load(defaults: defaults)
+        XCTAssertEqual(best.bestScrambleSeconds, 7)
+        XCTAssertEqual(best.bestTimedScore, 40)
+        XCTAssertEqual(best.bestSpotErrorScore, 30)
+    }
+
+func testVocabPairingRoundAndPairingModePersistence() {
+        let suiteName = "pangyi.test.pairing.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let pool = [
+            StudyPoolWord(id: "w1", russian: "дом", stressed: "дом", meaningZh: "房子", sourceTag: "A1"),
+            StudyPoolWord(id: "w2", russian: "книга", stressed: "кни́га", meaningZh: "书", sourceTag: "A1"),
+            StudyPoolWord(id: "w3", russian: "вода", stressed: "вода́", meaningZh: "水", sourceTag: "A1"),
+            StudyPoolWord(id: "w4", russian: "чай", stressed: "чай", meaningZh: "茶", sourceTag: "A1")
+        ]
+        let round = StudyLoopEngine.buildPairingRound(from: pool, offset: 0, count: 4)
+        XCTAssertEqual(round.leftItems.count, 4)
+        XCTAssertEqual(round.rightItems.count, 4)
+        XCTAssertEqual(Set(round.leftItems.map(\.id)), Set(round.rightItems.map(\.id)))
+        XCTAssertNotEqual(round.leftItems.map(\.id), round.rightItems.map(\.id))
+
+        VocabDrillsProgressStore.saveMode("pairing", defaults: defaults)
+        _ = VocabDrillsProgressStore.recordWrong(wordID: "w2", defaults: defaults)
+        XCTAssertEqual(VocabDrillsProgressStore.load(defaults: defaults).lastModeRaw, "pairing")
+        XCTAssertEqual(VocabDrillsProgressStore.load(defaults: defaults).wrongWordIDs, ["w2"])
+    }
 }

@@ -3,9 +3,15 @@ import PangyiCore
 
 @MainActor
 final class GrammarSession: ObservableObject {
-    @Published var state = GrammarCourseProgressState()
+    @Published var state: GrammarCourseProgressState {
+        didSet {
+            state.save()
+        }
+    }
 
-    init() {}
+    init() {
+        self.state = GrammarCourseProgressState.load()
+    }
 
     func progress(for lessonID: String) -> GrammarLessonProgress {
         state.progress(for: lessonID)
@@ -85,11 +91,18 @@ struct GrammarHomeView: View {
     let course: GrammarCourse
     @ObservedObject var session: GrammarSession
     let searchFirst: Bool
+    let paradigms: [MorphologyParadigm]
+    let examQuestions: [ExamQuestion]
+    let initialLessonID: String?
+    let openFeature: ((String) -> Void)?
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var searchQuery = ""
     @State private var isSearchExpanded: Bool
     @State private var selectedLesson: GrammarLesson?
+    @State private var didAutoResume = false
+    @State private var showingPrepQuiz = false
+    @State private var showingAdjGenderQuiz = false
     @FocusState private var isSearchFocused: Bool
 
     private let warmButtonColor = Color(red: 0.80, green: 0.27, blue: 0.13)
@@ -98,13 +111,32 @@ struct GrammarHomeView: View {
         ru: Bool,
         course: GrammarCourse,
         session: GrammarSession,
-        searchFirst: Bool = false
+        searchFirst: Bool = false,
+        paradigms: [MorphologyParadigm] = [],
+        examQuestions: [ExamQuestion] = [],
+        initialLessonID: String? = nil,
+        openFeature: ((String) -> Void)? = nil
     ) {
         self.ru = ru
         self.course = course
         self.session = session
         self.searchFirst = searchFirst
+        self.paradigms = paradigms
+        self.examQuestions = examQuestions
+        self.initialLessonID = initialLessonID
+        self.openFeature = openFeature
         self._isSearchExpanded = State(initialValue: searchFirst)
+    }
+
+    private var knowledgeHits: [KnowledgeSearchHit] {
+        guard searchFirst else { return [] }
+        return LocalKnowledgeIndexer.search(
+            query: searchQuery,
+            grammar: course.lessons,
+            paradigms: paradigms,
+            exams: examQuestions,
+            ru: ru
+        )
     }
 
     private var groupedSections: [GrammarGroupedSection] {
@@ -126,13 +158,74 @@ struct GrammarHomeView: View {
                     searchBar
                 }
 
-                if searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    continueLearningBanner
+                if searchFirst && !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    if knowledgeHits.isEmpty {
+                        emptySearchCard
+                    } else {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(ru ? "Локальный индекс знаний (\(knowledgeHits.count))" : "本地知识点检索结果（\(knowledgeHits.count) 条 · 仅查本机课程，不新开网络搜索）")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            ForEach(knowledgeHits) { hit in
+                                Button {
+                                    switch hit.kind {
+                                    case .grammar:
+                                        if let lesson = course.lessons.first(where: { $0.id == hit.targetID }) {
+                                            selectedLesson = lesson
+                                        }
+                                    case .morphology:
+                                        openFeature?("forms")
+                                    case .exam:
+                                        openFeature?("topics")
+                                    }
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: hit.kind == .grammar ? "text.book.closed.fill" : (hit.kind == .morphology ? "tablecells" : "doc.text.magnifyingglass"))
+                                            .foregroundStyle(Color("PangyiAccent"))
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(hit.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                                            Text(hit.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    .padding(12)
+                                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
                 }
 
-                if groupedSections.isEmpty {
+                if searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    continueLearningBanner
+                    if !searchFirst {
+                        Button {
+                            showingPrepQuiz = true
+                        } label: {
+                            Label(ru ? "Мини-тест: предлоги и падежи (8)" : "前置词与格小测（8 题 · 错题可重练）", systemImage: "checklist")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("grammar.prepositionQuiz")
+
+                        Button {
+                            showingAdjGenderQuiz = true
+                        } label: {
+                            Label(ru ? "Мини-тест: род прилагательных (8)" : "形容词性小测（8 题 · 错题可重练）", systemImage: "textformat.abc")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("grammar.adjGenderQuiz")
+                    }
+                }
+
+                if groupedSections.isEmpty && !searchFirst {
                     emptySearchCard
-                } else {
+                } else if !groupedSections.isEmpty {
                     ForEach(groupedSections) { section in
                         chapterSection(section)
                     }
@@ -143,8 +236,15 @@ struct GrammarHomeView: View {
             .padding(.bottom, 32)
         }
         .background(pageBackground.ignoresSafeArea())
-        .navigationTitle(ru ? "Грамматика" : "俄语语法")
+        .navigationTitle(searchFirst ? (ru ? "Поиск знаний" : "搜知识点") : (ru ? "Грамматика" : "俄语语法"))
         .navigationBarTitleDisplayMode(.large)
+        .accessibilityIdentifier(searchFirst ? "screen.knowledge" : "screen.grammar")
+        .sheet(isPresented: $showingPrepQuiz) {
+            PrepositionCaseQuizSheet(ru: ru, lessons: course.lessons)
+        }
+        .sheet(isPresented: $showingAdjGenderQuiz) {
+            AdjectiveGenderQuizSheet(ru: ru, lessons: course.lessons)
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -162,6 +262,17 @@ struct GrammarHomeView: View {
                         .foregroundStyle(Color("PangyiAccent"))
                 }
                 .accessibilityLabel(ru ? "Поиск по грамматике" : "搜索语法")
+            }
+        }
+        .onAppear {
+            if !didAutoResume {
+                didAutoResume = true
+                if let targetID = initialLessonID,
+                   let target = course.lessons.first(where: { $0.id == targetID }) {
+                    selectedLesson = target
+                } else if !searchFirst, let last = session.state.lastVisitedLesson(in: course) {
+                    selectedLesson = last
+                }
             }
         }
         .navigationDestination(item: $selectedLesson) { lesson in
@@ -495,5 +606,230 @@ struct GrammarHomeView: View {
         .padding(.horizontal, 20)
         .background(Color(.secondarySystemGroupedBackground))
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+
+private struct PrepositionCaseQuizSheet: View {
+    let ru: Bool
+    let lessons: [GrammarLesson]
+    @Environment(\.dismiss) private var dismiss
+    @State private var questions: [PrepositionCaseQuizQuestion] = []
+    @State private var index = 0
+    @State private var picked: Int? = nil
+    @State private var score = 0
+    @State private var finished = false
+    @State private var wrongOnly = false
+    @State private var savedWrongIDs: [String] = PrepositionCaseWrongStore.load()
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if !savedWrongIDs.isEmpty && !finished {
+                    Section {
+                        Toggle(ru ? "Только прошлые ошибки (\(savedWrongIDs.count))" : "只练错题（\(savedWrongIDs.count) 题）", isOn: $wrongOnly)
+                            .onChange(of: wrongOnly) { _, _ in reloadQuestions() }
+                    }
+                }
+                if finished {
+                    Section {
+                        Text(ru ? "Итог: \(score)/\(questions.count)" : "前置词与格小测完成：答对 \(score) / \(questions.count) 题")
+                            .font(.headline)
+                        Button(ru ? "Начать заново" : "重新开始") { reloadQuestions() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                } else if questions.indices.contains(index) {
+                    let q = questions[index]
+                    Section(ru ? "Вопрос \(index + 1)/\(questions.count)" : "第 \(index + 1)/\(questions.count) 题") {
+                        Text(ru ? "Какой падеж требует предлог «\(q.preposition)»?" : "前置词「\(q.preposition)」要求搭配哪个格？")
+                            .font(.headline)
+                        Text(q.contextExampleRu).font(.subheadline).foregroundStyle(.secondary)
+                        Text(q.contextExampleZh).font(.caption).foregroundStyle(.secondary)
+                        ForEach(Array(q.options.enumerated()), id: \.offset) { optIdx, opt in
+                            let answered = picked != nil
+                            let isRight = optIdx == q.correctIndex
+                            let isPicked = picked == optIdx
+                            Button {
+                                guard picked == nil else { return }
+                                picked = optIdx
+                                if isRight {
+                                    score += 1
+                                    savedWrongIDs = PrepositionCaseWrongStore.remove(questionID: q.id)
+                                } else {
+                                    savedWrongIDs = PrepositionCaseWrongStore.recordWrong(questionID: q.id)
+                                }
+                            } label: {
+                                HStack {
+                                    Image(systemName: !answered ? "circle" : (isRight ? "checkmark.circle.fill" : (isPicked ? "xmark.circle.fill" : "circle")))
+                                        .foregroundStyle(!answered ? .secondary : (isRight ? .green : (isPicked ? .red : .secondary)))
+                                    Text(opt).foregroundStyle(.primary)
+                                    Spacer()
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        if picked != nil {
+                            Text(q.explanationZh).font(.footnote).foregroundStyle(.secondary)
+                            Button(index + 1 < questions.count ? (ru ? "Дальше" : "下一题") : (ru ? "Завершить" : "查看结果")) {
+                                if index + 1 < questions.count {
+                                    index += 1
+                                    picked = nil
+                                } else {
+                                    finished = true
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
+                }
+            }
+            .navigationTitle(ru ? "Предлоги и падежи" : "前置词与格小测")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(ru ? "Закрыть" : "关闭") { dismiss() }
+                }
+            }
+            .onAppear { reloadQuestions() }
+        }
+    }
+
+    private func reloadQuestions() {
+        let all = PrepositionCaseQuizBuilder.buildQuestions(from: lessons, limit: 8)
+        savedWrongIDs = PrepositionCaseWrongStore.load()
+        if wrongOnly && !savedWrongIDs.isEmpty {
+            let set = Set(savedWrongIDs)
+            let sub = all.filter { set.contains($0.id) }
+            questions = sub.isEmpty ? all : sub
+        } else {
+            questions = all
+        }
+        index = 0
+        picked = nil
+        score = 0
+        finished = false
+    }
+}
+
+
+private struct AdjectiveGenderOptionRow: View {
+    let text: String
+    let answered: Bool
+    let isRight: Bool
+    let isPicked: Bool
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack {
+                Image(systemName: !answered ? "circle" : (isRight ? "checkmark.circle.fill" : (isPicked ? "xmark.circle.fill" : "circle")))
+                    .foregroundStyle(!answered ? .secondary : (isRight ? .green : (isPicked ? .red : .secondary)))
+                Text(text).foregroundStyle(.primary)
+                Spacer()
+            }
+            .padding(.vertical, 4)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct AdjectiveGenderQuizSheet: View {
+    let ru: Bool
+    let lessons: [GrammarLesson]
+    @Environment(\.dismiss) private var dismiss
+    @State private var questions: [AdjectiveGenderQuizQuestion] = []
+    @State private var index = 0
+    @State private var picked: Int? = nil
+    @State private var score = 0
+    @State private var finished = false
+    @State private var wrongOnly = false
+    @State private var savedWrongIDs: [String] = AdjectiveGenderWrongStore.load()
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if !savedWrongIDs.isEmpty && !finished {
+                    Section {
+                        Toggle(ru ? "Только прошлые ошибки (\(savedWrongIDs.count))" : "只练错题（\(savedWrongIDs.count) 题）", isOn: $wrongOnly)
+                            .onChange(of: wrongOnly) { _, _ in reloadQuestions() }
+                    }
+                } else if savedWrongIDs.isEmpty && !finished {
+                    Section {
+                        Text(ru ? "Ошибок пока нет: ответьте на 8 вопросов ниже, сложные формы сохранятся здесь." : "还没有错题：完成下方 8 道形容词性练习后，错题会自动留在这里供重练。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                if finished {
+                    Section {
+                        Text(ru ? "Итог: \(score)/\(questions.count)" : "形容词性小测完成：答对 \(score) / \(questions.count) 题")
+                            .font(.headline)
+                        Button(ru ? "Начать заново" : "重新开始") { reloadQuestions() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                } else if questions.indices.contains(index) {
+                    let q = questions[index]
+                    Section(ru ? "Вопрос \(index + 1)/\(questions.count)" : "第 \(index + 1)/\(questions.count) 题") {
+                        Text(ru ? "Прилагательное «\(q.masculineForm)» — \(q.targetGenderRu):" : "阳性形容词「\(q.masculineForm)」（\(q.meaningZh)）的\(q.targetGenderZh)形式是？")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        ForEach(Array(q.options.enumerated()), id: \.offset) { optIdx, opt in
+                            AdjectiveGenderOptionRow(
+                                text: opt,
+                                answered: picked != nil,
+                                isRight: optIdx == q.correctIndex,
+                                isPicked: picked == optIdx
+                            ) {
+                                guard picked == nil else { return }
+                                picked = optIdx
+                                if optIdx == q.correctIndex {
+                                    score += 1
+                                    savedWrongIDs = AdjectiveGenderWrongStore.remove(questionID: q.id)
+                                } else {
+                                    savedWrongIDs = AdjectiveGenderWrongStore.recordWrong(questionID: q.id)
+                                }
+                            }
+                        }
+                        if picked != nil {
+                            Text(q.explanationZh).font(.footnote).foregroundStyle(.secondary)
+                            Button(index + 1 < questions.count ? (ru ? "Дальше" : "下一题") : (ru ? "Завершить" : "查看结果")) {
+                                if index + 1 < questions.count {
+                                    index += 1
+                                    picked = nil
+                                } else {
+                                    finished = true
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
+                }
+            }
+            .navigationTitle(ru ? "Род прилагательных" : "形容词性小测")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(ru ? "Закрыть" : "关闭") { dismiss() }
+                }
+            }
+            .onAppear { reloadQuestions() }
+        }
+    }
+
+    private func reloadQuestions() {
+        let all = AdjectiveGenderQuizBuilder.buildQuestions(from: lessons, limit: 8)
+        savedWrongIDs = AdjectiveGenderWrongStore.load()
+        if wrongOnly && !savedWrongIDs.isEmpty {
+            let set = Set(savedWrongIDs)
+            let sub = all.filter { set.contains($0.id) }
+            questions = sub.isEmpty ? all : sub
+        } else {
+            questions = all
+        }
+        index = 0
+        picked = nil
+        score = 0
+        finished = false
     }
 }

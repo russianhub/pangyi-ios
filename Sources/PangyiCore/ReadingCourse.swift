@@ -458,6 +458,8 @@ public struct ReadingNote: Codable, Identifiable, Equatable, Hashable, Sendable 
             stressedText: excerptRu,
             chineseMeaning: meaning,
             contextSentence: articleTitleZh,
+            sourceArticleID: articleID,
+            sourceArticleTitle: articleTitleZh,
             createdAt: createdAt
         )
     }
@@ -474,5 +476,311 @@ public struct ReadingJumpTarget: Equatable, Hashable, Sendable {
         self.paragraphIndex = paragraphIndex
         self.sentenceRange = sentenceRange
         self.expectedVersion = expectedVersion
+    }
+}
+
+
+public struct ReadingClozeQuestion: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let sentenceMaskedRu: String
+    public let sentenceZh: String
+    public let answer: String
+    public let options: [String]
+    public let correctIndex: Int
+
+    public init(
+        id: String,
+        sentenceMaskedRu: String,
+        sentenceZh: String,
+        answer: String,
+        options: [String],
+        correctIndex: Int
+    ) {
+        self.id = id
+        self.sentenceMaskedRu = sentenceMaskedRu
+        self.sentenceZh = sentenceZh
+        self.answer = answer
+        self.options = options
+        self.correctIndex = correctIndex
+    }
+}
+
+public enum ReadingClozeBuilder {
+    public static func buildQuestions(for article: ReadingArticle, count: Int = 3) -> [ReadingClozeQuestion] {
+        let sentences = article.allSentences
+        guard !sentences.isEmpty else { return [] }
+        let keywordPool = article.keywords.map { RussianTextProcessor.stripAcuteAccents(from: $0.word) }.filter { !$0.isEmpty }
+        var usedAnswers = Set<String>()
+        var results: [ReadingClozeQuestion] = []
+
+        for (sIdx, sentence) in sentences.enumerated() {
+            if results.count >= count { break }
+            let cleanSentence = RussianTextProcessor.stripAcuteAccents(from: sentence.ruText)
+            let tokens = RussianTextProcessor.tokenize(cleanSentence).filter { $0.kind == .russianWord }
+            let chosenToken = tokens.first { tok in
+                let lower = tok.surface.lowercased()
+                return !usedAnswers.contains(lower) && keywordPool.contains { $0.lowercased() == lower || lower.hasPrefix($0.lowercased().prefix(4)) }
+            } ?? tokens.first { tok in
+                let lower = tok.surface.lowercased()
+                return tok.surface.count >= 4 && !usedAnswers.contains(lower)
+            }
+            guard let target = chosenToken else { continue }
+            let answer = target.surface
+            usedAnswers.insert(answer.lowercased())
+
+            let masked: String
+            if let range = cleanSentence.range(of: answer) {
+                masked = cleanSentence.replacingCharacters(in: range, with: "___")
+            } else {
+                masked = cleanSentence + " (___)"
+            }
+
+            var distractors: [String] = []
+            for kw in keywordPool {
+                if kw.lowercased() != answer.lowercased() && !distractors.contains(where: { $0.lowercased() == kw.lowercased() }) {
+                    distractors.append(kw)
+                }
+                if distractors.count == 2 { break }
+            }
+            for fallback in ["город", "время", "слово"] where distractors.count < 2 {
+                if fallback.lowercased() != answer.lowercased() && !distractors.contains(fallback) {
+                    distractors.append(fallback)
+                }
+            }
+            var options = [answer] + distractors
+            let shift = (sIdx + results.count) % options.count
+            if shift > 0 {
+                options = Array(options[shift...]) + Array(options[..<shift])
+            }
+            let correctIdx = options.firstIndex(of: answer) ?? 0
+            results.append(ReadingClozeQuestion(
+                id: "cloze-\(article.id)-\(results.count + 1)",
+                sentenceMaskedRu: masked,
+                sentenceZh: sentence.zhText,
+                answer: answer,
+                options: options,
+                correctIndex: correctIdx
+            ))
+        }
+        return results
+    }
+}
+
+
+public enum NewsReadStore {
+    public static let storageKey = "pangyi.news.readIDs.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> Set<String> {
+        Set(defaults.stringArray(forKey: storageKey) ?? [])
+    }
+
+    @discardableResult
+    public static func markRead(_ newsID: String, defaults: UserDefaults = .standard) -> Set<String> {
+        var set = load(defaults: defaults)
+        set.insert(newsID)
+        defaults.set(Array(set).sorted(), forKey: storageKey)
+        return set
+    }
+}
+
+// MARK: - Device-Only Reading Cloze Progress Persistence
+
+public struct ReadingClozeAnswer: Codable, Equatable, Sendable {
+    public let selectedIndex: Int
+    public let isCorrect: Bool
+
+    public init(selectedIndex: Int, isCorrect: Bool) {
+        self.selectedIndex = selectedIndex
+        self.isCorrect = isCorrect
+    }
+}
+
+public enum ReadingClozeProgressStore {
+    public static let storageKey = "pangyi.reading.cloze.v1"
+
+    public static func loadAll(defaults: UserDefaults = .standard) -> [String: [String: ReadingClozeAnswer]] {
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode([String: [String: ReadingClozeAnswer]].self, from: data) else {
+            return [:]
+        }
+        return decoded
+    }
+
+    public static func load(articleID: String, defaults: UserDefaults = .standard) -> [String: ReadingClozeAnswer] {
+        loadAll(defaults: defaults)[articleID] ?? [:]
+    }
+
+    @discardableResult
+    public static func record(
+        articleID: String,
+        clozeID: String,
+        selectedIndex: Int,
+        isCorrect: Bool,
+        defaults: UserDefaults = .standard
+    ) -> [String: ReadingClozeAnswer] {
+        var all = loadAll(defaults: defaults)
+        var articleMap = all[articleID] ?? [:]
+        articleMap[clozeID] = ReadingClozeAnswer(selectedIndex: selectedIndex, isCorrect: isCorrect)
+        all[articleID] = articleMap
+        if let data = try? JSONEncoder().encode(all) {
+            defaults.set(data, forKey: storageKey)
+        }
+        return articleMap
+    }
+
+    public static func clear(articleID: String, defaults: UserDefaults = .standard) {
+        var all = loadAll(defaults: defaults)
+        all.removeValue(forKey: articleID)
+        if let data = try? JSONEncoder().encode(all) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+}
+
+// MARK: - Device-Only Reading Notes Persistence
+
+public struct ReadingNoteEntry: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let articleID: String
+    public let articleTitle: String
+    public let body: String
+    public let createdAt: Date
+
+    public init(
+        id: String = UUID().uuidString,
+        articleID: String,
+        articleTitle: String,
+        body: String,
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.articleID = articleID
+        self.articleTitle = articleTitle
+        self.body = body
+        self.createdAt = createdAt
+    }
+}
+
+public enum ReadingNotesStore {
+    public static let storageKey = "pangyi.reading.notes.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> [ReadingNoteEntry] {
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode([ReadingNoteEntry].self, from: data) else {
+            return []
+        }
+        return decoded
+    }
+
+    @discardableResult
+    public static func add(
+        articleID: String,
+        articleTitle: String,
+        body: String,
+        defaults: UserDefaults = .standard
+    ) -> [ReadingNoteEntry] {
+        let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return load(defaults: defaults) }
+        var list = load(defaults: defaults)
+        list.insert(
+            ReadingNoteEntry(articleID: articleID, articleTitle: articleTitle, body: trimmed),
+            at: 0
+        )
+        save(list, defaults: defaults)
+        return list
+    }
+
+    @discardableResult
+    public static func delete(id: String, defaults: UserDefaults = .standard) -> [ReadingNoteEntry] {
+        var list = load(defaults: defaults)
+        list.removeAll { $0.id == id }
+        save(list, defaults: defaults)
+        return list
+    }
+
+    public static func clearAll(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+
+    private static func save(_ list: [ReadingNoteEntry], defaults: UserDefaults) {
+        if let data = try? JSONEncoder().encode(list) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+}
+
+public extension ReadingNotesStore {
+    public static let sessionNotesStorageKey = "pangyi.reading.sessionNotes.v1"
+
+    public static func loadReadingNotes(defaults: UserDefaults = .standard) -> [ReadingNote] {
+        guard let data = defaults.data(forKey: sessionNotesStorageKey),
+              let decoded = try? JSONDecoder().decode([ReadingNote].self, from: data) else {
+            return []
+        }
+        return decoded
+    }
+
+    public static func saveReadingNotes(_ notes: [ReadingNote], defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(notes) {
+            defaults.set(data, forKey: sessionNotesStorageKey)
+        }
+    }
+
+    public static func clearReadingNotes(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: sessionNotesStorageKey)
+    }
+}
+
+// MARK: - Device-Only Reading Font Size (Small / Medium / Large) & Graded Last Article ID
+
+public enum ReadingFontSizeOption: String, CaseIterable, Codable, Identifiable, Sendable {
+    case small
+    case medium
+    case large
+
+    public var id: String { rawValue }
+
+    public var pointSize: Double {
+        switch self {
+        case .small: return 15
+        case .medium: return 17
+        case .large: return 21
+        }
+    }
+
+    public func label(ru: Bool) -> String {
+        switch self {
+        case .small: return ru ? "Мелкий" : "小"
+        case .medium: return ru ? "Средний" : "中"
+        case .large: return ru ? "Крупный" : "大"
+        }
+    }
+}
+
+public enum ReadingFontSizeStore {
+    public static let storageKey = "pangyi.reading.fontSize.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> ReadingFontSizeOption {
+        guard let raw = defaults.string(forKey: storageKey),
+              let opt = ReadingFontSizeOption(rawValue: raw) else {
+            return .medium
+        }
+        return opt
+    }
+
+    public static func save(_ option: ReadingFontSizeOption, defaults: UserDefaults = .standard) {
+        defaults.set(option.rawValue, forKey: storageKey)
+    }
+}
+
+public enum GradedReadingLastArticleStore {
+    public static let storageKey = "pangyi.reading.graded.lastArticleID.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: storageKey)
+    }
+
+    public static func save(_ articleID: String, defaults: UserDefaults = .standard) {
+        defaults.set(articleID, forKey: storageKey)
     }
 }

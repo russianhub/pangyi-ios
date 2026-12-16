@@ -138,4 +138,53 @@ final class ReadingCourseTests: XCTestCase {
         let validPayload = ReadingNewsPayload(version: 1, language: "ru", items: [validSample])
         XCTAssertTrue(ReadingValidator.isValid(news: validPayload))
     }
+
+    func testReadingClozeBuilderProducesThreeClozeQuestionsPerArticle() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/reading-articles.json"))
+        struct ReadingArticlesFile: Decodable { let articles: [ReadingArticle] }
+        let decoded = try JSONDecoder().decode(ReadingArticlesFile.self, from: data)
+        XCTAssertEqual(decoded.articles.count, 9)
+        for article in decoded.articles {
+            XCTAssertEqual(article.questions.count, 3)
+            let cloze = ReadingClozeBuilder.buildQuestions(for: article, count: 3)
+            XCTAssertEqual(cloze.count, 3, "Expected 3 cloze questions for \(article.id)")
+            for item in cloze {
+                XCTAssertTrue(item.sentenceMaskedRu.contains("___"))
+                XCTAssertGreaterThanOrEqual(item.options.count, 2)
+                XCTAssertTrue(item.options.indices.contains(item.correctIndex))
+                XCTAssertEqual(item.options[item.correctIndex], item.answer)
+            }
+        }
+    }
+
+    func testReadingClozeProgressStoreIsolatesArticlesAndPersistsCorrectness() {
+        let suiteName = "pangyi.reading.cloze.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        _ = ReadingClozeProgressStore.record(
+            articleID: "a1-morning",
+            clozeID: "c1",
+            selectedIndex: 2,
+            isCorrect: true,
+            defaults: defaults
+        )
+        _ = ReadingClozeProgressStore.record(
+            articleID: "a2-train",
+            clozeID: "c1",
+            selectedIndex: 0,
+            isCorrect: false,
+            defaults: defaults
+        )
+
+        let m = ReadingClozeProgressStore.load(articleID: "a1-morning", defaults: defaults)
+        let t = ReadingClozeProgressStore.load(articleID: "a2-train", defaults: defaults)
+        XCTAssertEqual(m["c1"], ReadingClozeAnswer(selectedIndex: 2, isCorrect: true))
+        XCTAssertEqual(t["c1"], ReadingClozeAnswer(selectedIndex: 0, isCorrect: false))
+        XCTAssertTrue(ReadingClozeProgressStore.load(articleID: "b1-other", defaults: defaults).isEmpty)
+    }
 }

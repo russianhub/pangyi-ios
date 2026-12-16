@@ -443,3 +443,79 @@ public enum AlphabetQuizEngine {
         return Array(candidates.shuffled(using: &rng).prefix(count))
     }
 }
+
+
+public struct AlphabetListeningQuestion: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let target: RussianLetter
+    public let options: [RussianLetter]
+    public let correctIndex: Int
+
+    public init(id: String, target: RussianLetter, options: [RussianLetter], correctIndex: Int) {
+        self.id = id
+        self.target = target
+        self.options = options
+        self.correctIndex = correctIndex
+    }
+}
+
+public enum AlphabetListeningQuizBuilder {
+    public static func buildQuestions(from letters: [RussianLetter], limit: Int = 10) -> [AlphabetListeningQuestion] {
+        guard letters.count >= 4 else { return [] }
+        let total = min(limit, letters.count)
+        let step = max(1, letters.count / total)
+        var result: [AlphabetListeningQuestion] = []
+        for idx in 0..<total {
+            let targetIdx = (idx * step) % letters.count
+            let target = letters[targetIdx]
+            var distractors: [RussianLetter] = []
+            for offset in [1, 3, 7, 11, 17] where distractors.count < 3 {
+                let candidate = letters[(targetIdx + offset) % letters.count]
+                if candidate.id != target.id && !distractors.contains(where: { $0.id == candidate.id }) {
+                    distractors.append(candidate)
+                }
+            }
+            var options = [target] + distractors
+            let rot = idx % options.count
+            if rot > 0 {
+                options = Array(options[rot...]) + Array(options[..<rot])
+            }
+            let correctIdx = options.firstIndex(where: { $0.id == target.id }) ?? 0
+            result.append(AlphabetListeningQuestion(
+                id: "alpha-listen-\(target.id)-\(idx)",
+                target: target,
+                options: options,
+                correctIndex: correctIdx
+            ))
+        }
+        return result
+    }
+}
+
+
+public enum AlphabetListeningMistakesStore {
+    public static let storageKey = "pangyi.alphabet.listening.wrongIDs.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> [String] {
+        defaults.stringArray(forKey: storageKey) ?? []
+    }
+
+    public static func save(_ letterIDs: [String], defaults: UserDefaults = .standard) {
+        var seen = Set<String>()
+        let unique = letterIDs.filter { seen.insert($0).inserted }
+        defaults.set(unique, forKey: storageKey)
+    }
+
+    @discardableResult
+    public static func recordWrong(letterID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        list.removeAll { $0 == letterID }
+        list.insert(letterID, at: 0)
+        save(list, defaults: defaults)
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}

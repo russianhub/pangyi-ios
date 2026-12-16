@@ -8,6 +8,7 @@ import PangyiCore
 final class ExamsSession: ObservableObject {
     @Published var course: ExamCourse?
     @Published var grammarLessons: [GrammarLesson] = []
+    @Published var morphologyParadigms: [MorphologyParadigm] = []
     @Published var isLoading = false
     @Published var loadError: ServiceError?
     @Published var mistakes: [ExamMistakeRecord] = []
@@ -36,6 +37,9 @@ final class ExamsSession: ObservableObject {
                 self?.course = loaded
                 if let g = try? await api.grammar(), !Task.isCancelled {
                     self?.grammarLessons = g.lessons
+                }
+                if let m = try? await api.morphology(), !Task.isCancelled {
+                    self?.morphologyParadigms = m.paradigms
                 }
             } catch is CancellationError {
                 return
@@ -207,7 +211,11 @@ struct MockExamView: View {
     @State private var selectedExamType = "专四"
     @State private var answers: [String: Int] = [:]
     @State private var timedMode = false
+    @State private var remainingSeconds: Int = MockExamTimerStore.load() ?? 1800
     @State private var sessionStart = Date()
+    @State private var showingSubmitSheet = false
+    @State private var submittedElapsed = "00:00"
+    @State private var savedMistakesConfirmed = false
 
     private let examTypes = ["专四", "专八", "等级考试"]
 
@@ -276,9 +284,24 @@ struct MockExamView: View {
                         Button(ru ? "Сбросить" : "重新作答") {
                             answers.removeAll()
                             sessionStart = Date()
+                            savedMistakesConfirmed = false
                         }
                         .font(.caption)
                     }
+                    Button {
+                        submittedElapsed = formattedElapsed(now: Date())
+                        savedMistakesConfirmed = false
+                        MockExamDraftStore.clear()
+                        MockExamTimerStore.clear()
+                        remainingSeconds = 1800
+                        showingSubmitSheet = true
+                    } label: {
+                        Label(ru ? "Сдать работу и посмотреть итоги" : "交卷并查看错题汇总", systemImage: "checkmark.seal.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(answeredCount == 0)
+                    .accessibilityIdentifier("mock.submitExam")
                 }
             }
 
@@ -315,6 +338,78 @@ struct MockExamView: View {
         .navigationTitle(ru ? "Пробные экзамены" : "模拟考试")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.mock")
+        .onChange(of: answers) { _, newAnswers in
+            MockExamDraftStore.save(newAnswers)
+        }
+        .onChange(of: remainingSeconds) { _, secs in
+            if secs <= 0 {
+                answers.removeAll()
+                MockExamDraftStore.clear()
+                MockExamTimerStore.clear()
+            } else {
+                MockExamTimerStore.save(seconds: secs)
+            }
+        }
+        .onDisappear {
+            if timedMode && remainingSeconds > 0 {
+                MockExamTimerStore.save(seconds: remainingSeconds)
+            }
+        }
+        .sheet(isPresented: $showingSubmitSheet) {
+            let wrongList = filteredQuestions.filter { q in
+                guard let picked = answers[q.id] else { return false }
+                return picked != q.correctIndex
+            }
+            NavigationStack {
+                List {
+                    Section(ru ? "Итоги экзамена" : "交卷成绩单") {
+                        LabeledContent(ru ? "Верно" : "答对题数", value: "\(correctCount) / \(filteredQuestions.count)")
+                        LabeledContent(ru ? "Время" : "本次用时", value: submittedElapsed)
+                        LabeledContent(ru ? "Ошибок" : "错题数量", value: "\(wrongList.count)")
+                    }
+                    if !wrongList.isEmpty {
+                        Section {
+                            Button {
+                                for q in wrongList {
+                                    session.recordAnswer(questionID: q.id, isCorrect: false)
+                                }
+                                savedMistakesConfirmed = true
+                            } label: {
+                                Label(
+                                    savedMistakesConfirmed
+                                        ? (ru ? "Ошибки сохранены в тетрадь" : "已一键记入错题本")
+                                        : (ru ? "Добавить ошибки в тетрадь (\(wrongList.count))" : "一键将 \(wrongList.count) 道错题记入错题本"),
+                                    systemImage: savedMistakesConfirmed ? "checkmark.circle.fill" : "tray.and.arrow.down.fill"
+                                )
+                                .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                        Section(ru ? "Список ошибок" : "错题列表") {
+                            ForEach(wrongList) { q in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(q.promptRu).font(.subheadline.weight(.semibold))
+                                    Text((ru ? "Верный ответ: " : "正确答案：") + q.options[q.correctIndex])
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(.green)
+                                    Text(ru ? q.explanationRu : q.explanationZh)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .padding(.vertical, 2)
+                            }
+                        }
+                    }
+                }
+                .navigationTitle(ru ? "Результаты" : "模拟考试交卷页")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(ru ? "Готово" : "关闭") { showingSubmitSheet = false }
+                    }
+                }
+            }
+        }
         .onAppear { session.loadIfNeeded(using: api) }
         .onDisappear { speech.stop() }
     }
@@ -327,8 +422,11 @@ struct PastPapersView: View {
     let api: APIClient
     @ObservedObject var session: ExamsSession
 
-    @State private var selectedYear: Int? = nil
+    @State private var selectedYear: Int? = PastPapersFilterStore.loadYear()
+    @State private var selectedExamType: String? = PastPapersFilterStore.loadExamType()
     @State private var answers: [String: Int] = [:]
+
+    private let examTypes = ["专四", "专八", "等级考试"]
 
     private var years: [Int] {
         Array(Set((session.course?.questions ?? []).map(\.year))).sorted(by: >)
@@ -336,8 +434,11 @@ struct PastPapersView: View {
 
     private var filtered: [ExamQuestion] {
         let all = session.course?.questions ?? []
-        guard let selectedYear else { return all }
-        return all.filter { $0.year == selectedYear }
+        return all.filter { q in
+            if let selectedYear, q.year != selectedYear { return false }
+            if let selectedExamType, q.examType != selectedExamType { return false }
+            return true
+        }
     }
 
     var body: some View {
@@ -352,6 +453,15 @@ struct PastPapersView: View {
                         yearChip(nil, title: ru ? "Все годы" : "全部年份")
                         ForEach(years, id: \.self) { yr in
                             yearChip(yr, title: "\(yr)")
+                        }
+                    }
+                }
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        examTypeChip(nil, title: ru ? "Все типы" : "全部题型")
+                        ForEach(examTypes, id: \.self) { t in
+                            examTypeChip(t, title: t)
                         }
                     }
                 }
@@ -376,6 +486,23 @@ struct PastPapersView: View {
         let active = selectedYear == year
         return Button {
             selectedYear = year
+            PastPapersFilterStore.saveYear(year)
+        } label: {
+            Text(title)
+                .font(.caption.weight(.medium))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(active ? Color("PangyiAccent") : Color.secondary.opacity(0.12)))
+                .foregroundStyle(active ? .white : .primary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func examTypeChip(_ examType: String?, title: String) -> some View {
+        let active = selectedExamType == examType
+        return Button {
+            selectedExamType = examType
+            PastPapersFilterStore.saveExamType(examType)
         } label: {
             Text(title)
                 .font(.caption.weight(.medium))
@@ -395,7 +522,7 @@ struct GrammarTopicsExamView: View {
     let api: APIClient
     @ObservedObject var session: ExamsSession
 
-    @State private var selectedTopic: String? = nil
+    @State private var selectedTopic: String? = GrammarTopicsFilterStore.load()
     @State private var answers: [String: Int] = [:]
 
     private var topicList: [(id: String, label: String)] {
@@ -426,11 +553,21 @@ struct GrammarTopicsExamView: View {
                 }
             }
 
-            ForEach(filtered) { q in
+            if filtered.isEmpty {
                 Section {
-                    ExamQuestionCard(question: q, ru: ru, selectedIndex: answers[q.id]) { idx in
-                        answers[q.id] = idx
-                        session.recordAnswer(questionID: q.id, isCorrect: idx == q.correctIndex)
+                    ContentUnavailableView {
+                        Label(ru ? "Заданий по этой теме нет" : "当前专项暂无匹配试题", systemImage: "line.3.horizontal.decrease.circle")
+                    } description: {
+                        Text(ru ? "Выберите другую грамматическую тему выше или дождитесь загрузки локального банка заданий." : "当前筛选条件下暂无试题，请切换上方其他语法专项，或检查题库是否已加载。")
+                    }
+                }
+            } else {
+                ForEach(filtered) { q in
+                    Section {
+                        ExamQuestionCard(question: q, ru: ru, selectedIndex: answers[q.id]) { idx in
+                            answers[q.id] = idx
+                            session.recordAnswer(questionID: q.id, isCorrect: idx == q.correctIndex)
+                        }
                     }
                 }
             }
@@ -438,6 +575,9 @@ struct GrammarTopicsExamView: View {
         .navigationTitle(ru ? "Грамматика по темам" : "语法专项")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.topics")
+        .onChange(of: selectedTopic) { _, newTopic in
+            GrammarTopicsFilterStore.save(newTopic)
+        }
         .onAppear { session.loadIfNeeded(using: api) }
     }
 
@@ -463,10 +603,31 @@ struct MistakesReviewView: View {
     let ru: Bool
     let api: APIClient
     @ObservedObject var session: ExamsSession
+    var grammarSession: GrammarSession? = nil
+    var store: StudyRepository? = nil
+
+    private func matchedGrammarLesson(for q: ExamQuestion) -> GrammarLesson? {
+        let queries = [q.topicZh, q.topicRu] + q.keywords
+        for query in queries {
+            let hits = LocalKnowledgeIndexer.search(
+                query: query,
+                grammar: session.grammarLessons,
+                paradigms: [],
+                exams: [],
+                ru: ru
+            )
+            if let hit = hits.first(where: { $0.kind == .grammar }),
+               let lesson = session.grammarLessons.first(where: { $0.id == hit.targetID }) {
+                return lesson
+            }
+        }
+        return nil
+    }
 
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var answers: [String: Int] = [:]
     @State private var selectedExamType = "ALL"
+    @State private var todayOnly = false
 
     private let filterTypes = ["ALL", "专四", "专八", "等级考试"]
 
@@ -475,8 +636,11 @@ struct MistakesReviewView: View {
     }
 
     var body: some View {
+        let todayKey = StudyRecordsEngine.dayKey(for: Date())
+        let todayIDs = Set(session.mistakes.filter { StudyRecordsEngine.dayKey(for: $0.lastWrongAt) == todayKey }.map(\.questionID))
         let allItems = session.mistakeQuestions()
-        let items = selectedExamType == "ALL" ? allItems : allItems.filter { $0.examType == selectedExamType }
+        let byType = selectedExamType == "ALL" ? allItems : allItems.filter { $0.examType == selectedExamType }
+        let items = todayOnly ? byType.filter { todayIDs.contains($0.id) } : byType
         List {
             Section {
                 Text(ru ? "Сюда попадают только задания, в которых вы ошиблись на этом устройстве." : "本页仅收录您在本机模拟考试、历年试题或语法专项中答错的题目，答对后自动移出错题本。")
@@ -489,6 +653,8 @@ struct MistakesReviewView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    Toggle(ru ? "Только ошибки за сегодня" : "只看今天答错（按本机日期）", isOn: $todayOnly)
+                        .font(.subheadline)
                 }
             }
 
@@ -514,6 +680,41 @@ struct MistakesReviewView: View {
                                 session.markMistakeMastered(questionID: q.id)
                             }
                         }
+                        if let store, !q.promptRu.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            let favID = "exam:mistake:\(q.id)"
+                            let saved = store.contains(id: favID)
+                            Button {
+                                store.upsertFavorite(StudyItem(
+                                    id: favID,
+                                    kind: .sentence,
+                                    russianText: RussianTextProcessor.stripAcuteAccents(from: q.promptRu),
+                                    stressedText: q.promptRu,
+                                    chineseMeaning: q.promptZh.isEmpty ? q.explanationZh : q.promptZh
+                                ))
+                            } label: {
+                                Label(saved ? (ru ? "Фраза сохранена" : "已收藏题干俄语") : (ru ? "В избранное (фраза)" : "收藏题干俄语"), systemImage: saved ? "star.fill" : "star")
+                                    .font(.caption)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        if let grammarSession, let lesson = matchedGrammarLesson(for: q) {
+                            NavigationLink {
+                                GrammarCourseView(
+                                    api: api,
+                                    ru: ru,
+                                    session: grammarSession,
+                                    searchFirst: false,
+                                    initialLessonID: lesson.id
+                                )
+                            } label: {
+                                Label(
+                                    ru ? "Открыть урок: \(lesson.titleRu)" : "查看对应语法课：\(lesson.titleZh)",
+                                    systemImage: "book.pages"
+                                )
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Color("PangyiAccent"))
+                            }
+                        }
                     } header: {
                         Text(ru ? "Ошибок: \(wrongCount(for: q.id))" : "累计答错 \(wrongCount(for: q.id)) 次")
                     }
@@ -534,17 +735,33 @@ struct ScanQuestionView: View {
     let ru: Bool
     let api: APIClient
     @ObservedObject var session: ExamsSession
+    var store: StudyRepository? = nil
 
     @State private var selectedPhoto: PhotosPickerItem?
-    @State private var recognizedText = ""
+    @State private var recognizedText = ScanQuestionDraftStore.load()
     @State private var isRecognizing = false
     @State private var ocrError: String?
+    @State private var savedIDs: Set<String> = []
+
+    private var cleanedQuery: String {
+        DocumentTextChunker.cleanupOCRText(recognizedText)
+    }
 
     private var matchResult: ExamQuestionMatcher.MatchResult {
         ExamQuestionMatcher.search(
-            query: recognizedText,
+            query: cleanedQuery,
             questions: session.course?.questions ?? [],
             grammarLessons: session.grammarLessons
+        )
+    }
+
+    private var knowledgeHits: [KnowledgeSearchHit] {
+        LocalKnowledgeIndexer.search(
+            query: cleanedQuery,
+            grammar: session.grammarLessons,
+            paradigms: session.morphologyParadigms,
+            exams: session.course?.questions ?? [],
+            ru: ru
         )
     }
 
@@ -594,7 +811,31 @@ struct ScanQuestionView: View {
                 Section(ru ? "Похожие задания (\(matchResult.matchedQuestions.count))" : "匹配到的本地试题（\(matchResult.matchedQuestions.count)）") {
                     ForEach(matchResult.matchedQuestions.prefix(5)) { q in
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(q.promptRu).font(.headline)
+                            HStack(alignment: .top) {
+                                Text(q.promptRu).font(.headline)
+                                Spacer()
+                                if let store {
+                                    let itemID = "exam:\(q.id)"
+                                    let isSaved = savedIDs.contains(q.id) || store.contains(id: itemID)
+                                    Button {
+                                        let item = StudyItem(
+                                            id: itemID,
+                                            kind: .sentence,
+                                            russianText: RussianTextProcessor.stripAcuteAccents(from: q.promptRu),
+                                            stressedText: q.promptRu,
+                                            lemma: nil,
+                                            chineseMeaning: q.promptZh,
+                                            contextSentence: q.explanationZh
+                                        )
+                                        store.upsertFavorite(item)
+                                        savedIDs.insert(q.id)
+                                    } label: {
+                                        Label(isSaved ? (ru ? "Сохранено" : "已收藏") : (ru ? "В избранное" : "收藏"), systemImage: isSaved ? "bookmark.fill" : "bookmark")
+                                            .font(.caption)
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
+                            }
                             Text(q.explanation(ru: ru)).font(.footnote).foregroundStyle(.secondary)
                         }
                         .padding(.vertical, 2)
@@ -614,10 +855,31 @@ struct ScanQuestionView: View {
                     }
                 }
             }
+
+            if !knowledgeHits.isEmpty {
+                Section(ru ? "Локальный индекс знаний (\(knowledgeHits.count))" : "本机知识库命中（\(knowledgeHits.count)）") {
+                    ForEach(knowledgeHits.prefix(8)) { hit in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(hit.title).font(.subheadline.weight(.semibold))
+                            Text(hit.subtitle).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            } else if !cleanedQuery.isEmpty && matchResult.matchedQuestions.isEmpty && matchResult.matchedGrammarLessonIDs.isEmpty {
+                Section {
+                    Text(ru ? "В локальных материалах нет подходящих записей." : "本机资料里没有对应条目")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
         .navigationTitle(ru ? "Поиск задания по фото" : "拍照搜题")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.scanQuestion")
+        .onChange(of: recognizedText) { _, newVal in
+            ScanQuestionDraftStore.save(newVal)
+        }
         .onAppear { session.loadIfNeeded(using: api) }
     }
 
@@ -648,7 +910,7 @@ struct ScanQuestionView: View {
             }.value
 
             if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                recognizedText = text
+                recognizedText = DocumentTextChunker.cleanupOCRText(text)
             } else {
                 ocrError = ru ? "Текст на фото не распознан. Отредактируйте поле ниже вручную." : "未从图片中识别到清晰文字，请直接在下方输入框修改或输入题目。"
             }

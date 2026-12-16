@@ -3,11 +3,17 @@ import PangyiCore
 
 @MainActor
 final class WordBooksSession: ObservableObject {
-    @Published var state = WordBooksMemoryState()
+    @Published var state: WordBooksMemoryState {
+        didSet {
+            state.save()
+        }
+    }
 
     @Published var quizzes: [String: WordQuizSession] = [:]
 
-    init() {}
+    init() {
+        self.state = WordBooksMemoryState.load()
+    }
 
     var shelfBookIDs: [String] {
         state.shelfBookIDs
@@ -48,6 +54,11 @@ final class WordBooksSession: ObservableObject {
 
     func ensureFlashcardRound(for book: WordBook, roundSize: WordRoundSize? = nil) -> WordFlashcardRound {
         state.ensureFlashcardRound(for: book, roundSize: roundSize)
+    }
+
+    @discardableResult
+    func ensureFlashcardRound(for book: WordBook, focusingWordID wordID: String, roundSize: WordRoundSize? = nil) -> WordFlashcardRound {
+        state.ensureFlashcardRound(for: book, focusingWordID: wordID, roundSize: roundSize)
     }
 
     @discardableResult
@@ -328,6 +339,54 @@ struct WordBooksHomeView: View {
                         startStudyButton(book: book, resuming: hasInProgressRound)
                         startQuizButton(book: book)
                     }
+                }
+
+                if let lastID = bookProgress.lastWordID,
+                   let lastWord = book.words.first(where: { $0.id == lastID }) {
+                    Button {
+                        session.selectActiveBook(book.id)
+                        _ = session.ensureFlashcardRound(for: book, focusingWordID: lastID)
+                        activeFlashcardBook = book
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "arrow.uturn.forward.circle.fill")
+                            Text(ru ? "Продолжить карточку: \(lastWord.lemma)" : "继续这一张：\(lastWord.lemma)")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text(lastWord.meaningZh)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .background(warmButtonColor.opacity(colorScheme == .dark ? 0.22 : 0.10), in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("wordbooks.continueLastCard")
+                }
+
+                let wrongWords = book.words.filter { bookProgress.wrongWordIDs.contains($0.id) }
+                if !wrongWords.isEmpty {
+                    Button {
+                        session.selectActiveBook(book.id)
+                        session.startQuiz(for: book, focus: wrongWords, count: wrongWords.count)
+                        activeQuizBook = book
+                    } label: {
+                        Label(
+                            ru ? "Повторить только ошибки (\(wrongWords.count))" : "词书测验 · 只练错词（\(wrongWords.count) 词）",
+                            systemImage: "exclamationmark.arrow.circlepath"
+                        )
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.orange)
+                    .accessibilityIdentifier("wordbooks.quizWrongOnly")
+                } else {
+                    Text(ru ? "Ошибок пока нет — сначала пройдите один раунд теста." : "还没有错词，先做一轮测验")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
 
                 Label(

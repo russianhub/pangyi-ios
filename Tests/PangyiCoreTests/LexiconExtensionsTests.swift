@@ -27,4 +27,84 @@ final class LexiconExtensionsTests: XCTestCase {
         XCTAssertEqual(res.annotatedText, "Приве\u{0301}т, за\u{0301}мок!")
         XCTAssertEqual(res.ambiguousWords.map(\.baseWord), ["замок"])
     }
+
+    func testExpandedLexiconDatasetHasSixteenRootsFourteenHomographsAndTwoZamokSenses() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/lexicon-extensions.json"))
+        let ds = try LexiconExtensionDataset.decode(from: data)
+        XCTAssertGreaterThanOrEqual(ds.rootFamilies.count, 16)
+        XCTAssertGreaterThanOrEqual(ds.homographs.count, 14)
+        let zamok = ds.homographs.first(where: { $0.baseWord == "замок" })
+        XCTAssertEqual(zamok?.senses.count, 2)
+    }
+
+    func testWordRootQuizBuilderGeneratesSixQuestionsWithValidAnswerIndex() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/lexicon-extensions.json"))
+        let ds = try LexiconExtensionDataset.decode(from: data)
+
+        let questions = WordRootQuizBuilder.buildQuestions(from: ds.rootFamilies, limit: 6)
+        XCTAssertEqual(questions.count, 6)
+        for q in questions {
+            XCTAssertGreaterThanOrEqual(q.options.count, 2)
+            XCTAssertTrue(q.options.indices.contains(q.correctIndex))
+            XCTAssertFalse(q.root.isEmpty)
+        }
+    }
+
+func testContextDisambiguationStoreAndZamokSeparateFavoriteIDs() throws {
+        let suiteName = "pangyi.test.context.disambig.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/lexicon-extensions.json"))
+        let ds = try LexiconExtensionDataset.decode(from: data)
+
+        guard let zamok = ds.homographs.first(where: { $0.baseWord.lowercased() == "замок" }) else {
+            XCTFail("Expected замок homograph group")
+            return
+        }
+        XCTAssertGreaterThanOrEqual(zamok.senses.count, 2)
+        let fav1 = zamok.senses[0].makeFavoriteStudyItem(baseWord: zamok.baseWord)
+        let fav2 = zamok.senses[1].makeFavoriteStudyItem(baseWord: zamok.baseWord)
+        XCTAssertNotEqual(fav1.id, fav2.id)
+
+        ContextDisambiguationStore.save(groupID: zamok.id, senseID: zamok.senses[1].id, defaults: defaults)
+        XCTAssertEqual(ContextDisambiguationStore.selectedSenseID(for: zamok.id, defaults: defaults), zamok.senses[1].id)
+    }
+
+func testStressMinimalPairQuizIncludesBothZamokSenses() throws {
+        let suiteName = "pangyi.test.lexicon.stresspair.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/lexicon-extensions.json"))
+        let ds = try LexiconExtensionDataset.decode(from: data)
+
+        let questions = StressMinimalPairQuizBuilder.buildQuestions(from: ds.homographs, limit: 6)
+        XCTAssertEqual(questions.count, 6)
+        let zamokQs = questions.filter { $0.baseWord.lowercased() == "замок" }
+        XCTAssertEqual(zamokQs.count, 2)
+        XCTAssertNotEqual(zamokQs[0].senseID, zamokQs[1].senseID)
+        for q in questions {
+            XCTAssertGreaterThanOrEqual(q.options.count, 2)
+            XCTAssertTrue(q.options.indices.contains(q.correctIndex))
+        }
+        _ = StressMinimalPairWrongStore.recordWrong(questionID: questions[0].id, defaults: defaults)
+        XCTAssertEqual(StressMinimalPairWrongStore.load(defaults: defaults), [questions[0].id])
+    }
 }

@@ -13,10 +13,24 @@ struct ReviewScreen: View {
     @State private var refreshTask: Task<Void, Never>?
     @State private var refreshError: LocalizedStringKey?
     @State private var confirmsRefresh = false
+    @Environment(\.locale) private var locale
+    @State private var lastRatedSummary: String?
+    @State private var showingWordBooks = false
+    @State private var sourceArticleToOpen: String? = nil
+    @StateObject private var readingSession = ReadingSession()
     @StateObject private var speech = SpeechPlayer()
+    @StateObject private var wordBookSession = WordBooksSession()
 
     var body: some View {
         List {
+            if let lastRatedSummary {
+                Section {
+                    Label(lastRatedSummary, systemImage: "calendar.badge.checkmark")
+                        .font(.footnote)
+                        .foregroundStyle(.green)
+                }
+            }
+
             if let currentCard = dueItems.first {
                 Section {
                     VStack(alignment: .leading, spacing: 12) {
@@ -45,6 +59,22 @@ struct ReviewScreen: View {
                             Text(context)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
+                        }
+
+                        if let articleID = currentCard.sourceArticleID, !articleID.isEmpty, !articleID.hasPrefix("film:") {
+                            HStack(spacing: 8) {
+                                Text((locale.language.languageCode?.identifier == "ru" ? "Источник: " : "来源文章：") + (currentCard.sourceArticleTitle ?? articleID))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Button {
+                                    sourceArticleToOpen = articleID
+                                } label: {
+                                    Label(locale.language.languageCode?.identifier == "ru" ? "Открыть статью" : "打开原文", systemImage: "doc.text")
+                                        .font(.caption)
+                                }
+                                .buttonStyle(.bordered)
+                            }
                         }
 
                         if isAnswerRevealed {
@@ -117,11 +147,28 @@ struct ReviewScreen: View {
                 }
             } else {
                 Section {
-                    ContentUnavailableView(
-                        allItems.isEmpty ? "review.empty.title" : "review.done.title",
-                        systemImage: allItems.isEmpty ? "bookmark" : "checkmark.circle",
-                        description: Text(allItems.isEmpty ? "review.empty.description" : "review.done.description")
-                    )
+                    VStack(spacing: 12) {
+                        Text(locale.language.languageCode?.identifier == "ru" ? "На сегодня к повторению: 0" : "今日到期卡片：0 张")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        ContentUnavailableView(
+                            allItems.isEmpty ? "review.empty.title" : "review.done.title",
+                            systemImage: allItems.isEmpty ? "bookmark" : "checkmark.circle",
+                            description: Text(allItems.isEmpty ? "review.empty.description" : "review.done.description")
+                        )
+                        Button {
+                            showingWordBooks = true
+                        } label: {
+                            Label(
+                                locale.language.languageCode?.identifier == "ru" ? "Открыть словари" : "去词书学新词",
+                                systemImage: "books.vertical.fill"
+                            )
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("review.openWordBooks")
+                    }
+                    .padding(.vertical, 6)
                 }
             }
 
@@ -155,6 +202,23 @@ struct ReviewScreen: View {
         }
         .accessibilityIdentifier("review.screen")
         .navigationTitle("tab.review")
+        .sheet(isPresented: $showingWordBooks, onDismiss: reload) {
+            NavigationStack {
+                WordBookCourse(
+                    api: api,
+                    ru: locale.language.languageCode?.identifier == "ru",
+                    store: studyRepository,
+                    session: wordBookSession
+                )
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(locale.language.languageCode?.identifier == "ru" ? "Закрыть" : "关闭") {
+                            showingWordBooks = false
+                        }
+                    }
+                }
+            }
+        }
         .searchable(text: $searchText, prompt: Text("study.search"))
         .onAppear(perform: reload)
         .onDisappear {
@@ -187,7 +251,13 @@ struct ReviewScreen: View {
     private func rateCurrent(remembered: Bool) {
         guard let current = dueItems.first else { return }
         speech.stop()
-        studyRepository.recordReview(id: current.id, remembered: remembered)
+        let now = Date()
+        let nextState = current.reviewState.rated(remembered: remembered, at: now)
+        let dueDay = StudyRecordsEngine.dayKey(for: nextState.dueAt)
+        lastRatedSummary = "「\(current.stressedText ?? current.russianText)」已记录（\(remembered ? "记住" : "忘记")），下次到期：\(dueDay)"
+        studyRepository.recordReview(id: current.id, remembered: remembered, at: now)
+        StudyRecordsEngine.recordDailyStudyActivity(count: 1, date: now)
+        StudyRecordsEngine.markReviewedToday(today: now)
         reload()
     }
 

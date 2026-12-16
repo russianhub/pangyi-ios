@@ -77,10 +77,11 @@ struct LearningStack<Content: View>: View {
                             }
                         }
                     case .feature(let id):
+                        let _ = StudyRecordsEngine.saveLastOpenedFeature(id)
                         if id == "translate" {
                             TranslationScreen(api: api, studyRepository: store)
                         } else if id == "grammar" || id == "knowledge" {
-                            GrammarCourseView(api: api, ru: locale.usesRussian, session: grammar, searchFirst: id == "knowledge")
+                            GrammarCourseView(api: api, ru: locale.usesRussian, session: grammar, searchFirst: id == "knowledge", openFeature: { path.append(.feature($0)) })
                         } else if id == "grammarDemo" {
                             LearningPractice(id: "grammar", ru: locale.usesRussian)
                         } else if id == "forms" || id == "stress" {
@@ -100,15 +101,15 @@ struct LearningStack<Content: View>: View {
                         } else if id == "lookup" {
                             QuickLookupScreen(api: api, studyRepository: store, ru: locale.usesRussian)
                         } else if id == "favorites" {
-                            SavedWords(store: store)
+                            SavedWords(store: store, api: api, ru: locale.usesRussian, openReview: { path.removeAll(); openTab("review") })
                         } else if id == "listenSample" {
                             ListeningCourseView(api: api, ru: locale.usesRussian, store: store, session: listening)
                         } else if id == "playlist" {
-                            WordPlaylistView(ru: locale.usesRussian, store: store)
+                            WordPlaylistView(ru: locale.usesRussian, store: store, api: api)
                         } else if id == "dictation" {
-                            DictationPracticeView(ru: locale.usesRussian, session: listening)
+                            DictationPracticeView(ru: locale.usesRussian, session: listening, api: api)
                         } else if id == "mixedSpeech" {
-                            MixedSpeechView(ru: locale.usesRussian)
+                            MixedSpeechView(ru: locale.usesRussian, store: store)
                         } else if id == "readingSample" {
                             ReadingSampleView(ru: locale.usesRussian, api: api, store: store, session: reading)
                         } else if id == "articles" {
@@ -118,7 +119,7 @@ struct LearningStack<Content: View>: View {
                         } else if id == "news" {
                             NewsReadingView(ru: locale.usesRussian, api: api, store: store, session: reading)
                         } else if id == "scenario" {
-                            SpeakingScenarioView(ru: locale.usesRussian, api: api, session: speaking)
+                            SpeakingScenarioView(ru: locale.usesRussian, api: api, session: speaking, store: store)
                         } else if id == "pronunciation" {
                             PronunciationPracticeView(ru: locale.usesRussian, api: api, session: speaking)
                         } else if id == "interpret" {
@@ -132,15 +133,15 @@ struct LearningStack<Content: View>: View {
                         } else if id == "topics" {
                             GrammarTopicsExamView(ru: locale.usesRussian, api: api, session: exams)
                         } else if id == "mistakes" {
-                            MistakesReviewView(ru: locale.usesRussian, api: api, session: exams)
+                            MistakesReviewView(ru: locale.usesRussian, api: api, session: exams, grammarSession: grammar, store: store)
                         } else if id == "scanQuestion" {
-                            ScanQuestionView(ru: locale.usesRussian, api: api, session: exams)
+                            ScanQuestionView(ru: locale.usesRussian, api: api, session: exams, store: store)
                         } else if id == "camera" {
-                            CameraTranslateView(ru: locale.usesRussian, api: api, store: store)
+                            CameraTranslateView(ru: locale.usesRussian, api: api, store: store, listening: listening)
                         } else if id == "alternatives" {
-                            TranslationAlternativesView(ru: locale.usesRussian, api: api)
+                            TranslationAlternativesView(ru: locale.usesRussian, api: api, store: store)
                         } else if id == "document" {
-                            DocumentTranslateView(ru: locale.usesRussian, api: api, store: store)
+                            DocumentTranslateView(ru: locale.usesRussian, api: api, store: store, listening: listening)
                         } else if id == "media" {
                             MediaTranslateView(ru: locale.usesRussian, api: api, store: store)
                         } else if id == "plan" {
@@ -158,7 +159,7 @@ struct LearningStack<Content: View>: View {
                         } else if id == "names" {
                             NameTransliterationView(ru: locale.usesRussian)
                         } else if id == "dialects" {
-                            DialectsMapView(ru: locale.usesRussian)
+                            DialectsMapView(ru: locale.usesRussian, store: store)
                         } else if id == "transcription" {
                             TranscriptionSyllablesView(ru: locale.usesRussian)
                         } else if id == "roots" {
@@ -168,17 +169,17 @@ struct LearningStack<Content: View>: View {
                         } else if id == "accentMark" {
                             AccentMarkView(ru: locale.usesRussian, api: api, session: lexiconExtensions)
                         } else if id == "aiTranslate" {
-                            AITranslateAssistView(ru: locale.usesRussian, api: api)
+                            AITranslateAssistView(ru: locale.usesRussian, api: api, store: store)
                         } else if id == "syntax" {
                             SyntaxAnalysisView(ru: locale.usesRussian, api: api)
                         } else if id == "writing" {
                             WritingCorrectionView(ru: locale.usesRussian, api: api)
                         } else if id == "tutor" {
-                            GrammarTutorView(ru: locale.usesRussian, api: api, session: assist)
+                            GrammarTutorView(ru: locale.usesRussian, api: api, session: assist, store: store)
                         } else if id == "dialogue" {
-                            DialoguePartnerView(ru: locale.usesRussian, api: api, session: assist)
+                            DialoguePartnerView(ru: locale.usesRussian, api: api, session: assist, store: store)
                         } else if id == "slavic" {
-                            SlavicComparisonView(ru: locale.usesRussian, api: api, session: assist)
+                            SlavicComparisonView(ru: locale.usesRussian, api: api, session: assist, store: store)
                         } else if id == "library" {
                             ResourceLibraryView(ru: locale.usesRussian, api: api, store: store, session: resources)
                         } else if id == "videos" {
@@ -296,30 +297,188 @@ private struct LearningHub: View {
 }
 
 private struct SavedWords: View {
-    let store: StudyRepository
-    @State private var query = ""
-    var body: some View {
-        let items = store.allItems().filter {
-            query.isEmpty || [$0.russianText, $0.chineseMeaning, $0.lemma ?? ""]
-                .contains { $0.localizedCaseInsensitiveContains(query) }
-        }
-        List(items) { item in
-            VStack(alignment: .leading, spacing: 6) {
-                Text(item.stressedText ?? item.russianText).font(.headline)
-                Text(item.chineseMeaning)
-                if let context = item.contextSentence { Text(context).foregroundStyle(.secondary) }
+    enum FilterKind: String, CaseIterable, Identifiable {
+        case all, word, sentence, dueToday
+        var id: String { rawValue }
+        func label(ru: Bool) -> String {
+            switch self {
+            case .all: return ru ? "Все" : "全部"
+            case .word: return ru ? "Слова" : "单词"
+            case .sentence: return ru ? "Фразы" : "句子"
+            case .dueToday: return ru ? "На сегодня" : "今日到期"
             }
         }
-        .overlay {
-            if items.isEmpty {
-                if query.isEmpty {
-                    ContentUnavailableView("review.empty.title", systemImage: "bookmark", description: Text("review.empty.description"))
-                } else {
-                    ContentUnavailableView.search(text: query)
+    }
+
+    let store: StudyRepository
+    let api: APIClient
+    let ru: Bool
+    let openReview: () -> Void
+
+    @State private var query = ""
+    enum SortOrder: String, CaseIterable, Identifiable {
+        case defaultOrder, dueFirst, newestFirst
+        var id: String { rawValue }
+        func label(ru: Bool) -> String {
+            switch self {
+            case .defaultOrder: return ru ? "По умолчанию" : "默认"
+            case .dueFirst: return ru ? "Сначала на сегодня" : "今日到期优先"
+            case .newestFirst: return ru ? "Сначала новые" : "最近加入"
+            }
+        }
+    }
+
+    @State private var filter: FilterKind = .all
+    @State private var sortOrder: SortOrder = .defaultOrder
+    @State private var selectedArticleID = "ALL"
+    @State private var items: [StudyItem] = []
+
+    private var sourceArticles: [(id: String, title: String)] {
+        var seen = Set<String>()
+        var result: [(id: String, title: String)] = []
+        for item in items {
+            if let aid = item.sourceArticleID, !aid.isEmpty, seen.insert(aid).inserted {
+                result.append((id: aid, title: item.sourceArticleTitle ?? aid))
+            }
+        }
+        return result
+    }
+    private struct LookupSelection: Identifiable {
+        let id = UUID()
+        let token: RussianTextToken
+        let context: String
+    }
+
+    @State private var lookupSelection: LookupSelection?
+    @StateObject private var speech = SpeechPlayer()
+
+    private var visibleItems: [StudyItem] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let filtered = items.filter { item in
+            let kindOK: Bool = {
+                switch filter {
+                case .all: return true
+                case .word: return item.kind == .word
+                case .sentence: return item.kind == .sentence
+                case .dueToday: return item.isDue()
+                }
+            }()
+            guard kindOK else { return false }
+            if selectedArticleID != "ALL", item.sourceArticleID != selectedArticleID {
+                return false
+            }
+            guard !q.isEmpty else { return true }
+            return [item.russianText, item.stressedText ?? "", item.chineseMeaning, item.lemma ?? ""]
+                .contains { $0.localizedCaseInsensitiveContains(q) }
+        }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Picker(ru ? "Тип" : "筛选类型", selection: $filter) {
+                    ForEach(FilterKind.allCases) { f in
+                        Text(f.label(ru: ru)).tag(f)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                if !sourceArticles.isEmpty {
+                    Picker(ru ? "Статья" : "来源文章", selection: $selectedArticleID) {
+                        Text(ru ? "Все источники" : "全部来源").tag("ALL")
+                        ForEach(sourceArticles, id: \.id) { art in
+                            Text(art.title).tag(art.id)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                }
+            }
+
+            if visibleItems.isEmpty {
+                Section {
+                    if query.isEmpty && filter == .dueToday {
+                        ContentUnavailableView(
+                            ru ? "На сегодня всё повторено" : "今日暂无到期收藏",
+                            systemImage: "checkmark.seal",
+                            description: Text(ru ? "Переключитесь на «Все» или добавьте новые слова из чтения и словаря." : "当前没有今天到期需要复习的条目，可切换「全部」查看或去词典/阅读收藏新词。")
+                        )
+                    } else if query.isEmpty {
+                        ContentUnavailableView("review.empty.title", systemImage: "bookmark", description: Text("review.empty.description"))
+                    } else {
+                        ContentUnavailableView.search(text: query)
+                    }
+                }
+            } else {
+                Section(ru ? "Записи (\(visibleItems.count))" : "收藏条目（\(visibleItems.count)）") {
+                    ForEach(visibleItems) { item in
+                        Button {
+                            if item.kind == .word {
+                                let tok = RussianTextProcessor.tokenize(item.russianText).first { $0.kind == .russianWord }
+                                if let tok {
+                                    lookupSelection = LookupSelection(
+                                        token: tok,
+                                        context: item.contextSentence ?? item.russianText
+                                    )
+                                } else {
+                                    openReview()
+                                }
+                            } else {
+                                openReview()
+                            }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text(item.stressedText ?? item.russianText).font(.headline).foregroundStyle(.primary)
+                                    Spacer()
+                                    if item.kind == .sentence {
+                                        Button {
+                                            _ = speech.play(item.russianText)
+                                        } label: {
+                                            Image(systemName: "speaker.wave.2.fill")
+                                                .foregroundStyle(Color("PangyiAccent"))
+                                        }
+                                        .buttonStyle(.borderless)
+                                        .accessibilityLabel(ru ? "Прослушать фразу" : "朗读收藏句子")
+                                    }
+                                    Text(item.kind == .word ? (ru ? "слово" : "单词") : (ru ? "фраза" : "句子"))
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Text(item.chineseMeaning).foregroundStyle(.secondary)
+                                if let title = item.sourceArticleTitle, !title.isEmpty {
+                                    Label(ru ? "Из статьи: \(title)" : "来源文章：\(title)", systemImage: "doc.text")
+                                        .font(.caption2)
+                                        .foregroundStyle(.teal)
+                                }
+                                if let context = item.contextSentence, !context.isEmpty {
+                                    Text(context).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                }
+                            }
+                            .padding(.vertical, 2)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .onDelete { offsets in
+                        let ids = Set(offsets.map { visibleItems[$0].id })
+                        store.removeItems(ids: ids)
+                        items = store.allItems()
+                    }
                 }
             }
         }
         .navigationTitle("study.saved.list")
+        .accessibilityIdentifier("screen.favorites")
         .searchable(text: $query, prompt: Text("study.search"))
+        .onAppear { items = store.allItems() }
+        .sheet(item: $lookupSelection, onDismiss: { speech.stop() }) { selection in
+            WordLookupSheet(
+                token: selection.token,
+                contextSentence: selection.context,
+                api: api,
+                studyRepository: store,
+                onSpeak: { speech.play($0) }
+            )
+        }
+        .onDisappear { speech.stop() }
     }
 }

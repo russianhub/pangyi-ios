@@ -19,7 +19,7 @@ final class ReadingSession: ObservableObject {
 
     @Published var lastReadArticleID: String?
     @Published var completedQuestionIDs: [String: Set<String>] = [:]
-    @Published var sessionNotes: [ReadingNote] = []
+    @Published var sessionNotes: [ReadingNote] = ReadingNotesStore.loadReadingNotes()
 
     private var listTask: Task<Void, Never>?
     private var articleTasks: [String: Task<Void, Never>] = [:]
@@ -153,6 +153,7 @@ final class ReadingSession: ObservableObject {
             isFavoriteExcerpt: isFavoriteExcerpt
         )
         sessionNotes.insert(note, at: 0)
+        ReadingNotesStore.saveReadingNotes(sessionNotes)
         if isFavoriteExcerpt {
             store.upsertFavorite(note.makeFavoriteStudyItem())
         }
@@ -170,6 +171,7 @@ final class ReadingSession: ObservableObject {
         } else {
             store.removeItems(ids: ["reading:excerpt:\(updated.id)"])
         }
+        ReadingNotesStore.saveReadingNotes(sessionNotes)
     }
 
     func deleteNote(id: String, store: StudyRepository) {
@@ -177,6 +179,16 @@ final class ReadingSession: ObservableObject {
             store.removeItems(ids: ["reading:excerpt:\(existing.id)"])
         }
         sessionNotes.removeAll { $0.id == id }
+        ReadingNotesStore.saveReadingNotes(sessionNotes)
+    }
+
+    func clearAllNotes(store: StudyRepository) {
+        let favIDs = sessionNotes.filter(\.isFavoriteExcerpt).map { "reading:excerpt:\($0.id)" }
+        if !favIDs.isEmpty {
+            store.removeItems(ids: favIDs)
+        }
+        sessionNotes.removeAll()
+        ReadingNotesStore.clearReadingNotes()
     }
 }
 
@@ -226,6 +238,8 @@ struct ReusableArticleReaderView: View {
     @State private var noteInput = ""
     @State private var noteSaveAsFavorite = false
     @State private var selectedAnswers: [String: Int] = [:]
+    @State private var clozeAnswers: [String: Int] = [:]
+    @State private var fontSizeOption: ReadingFontSizeOption = ReadingFontSizeStore.load()
     @State private var speechFailed = false
     @State private var favoritedSentenceIDs: Set<String> = []
 
@@ -269,7 +283,13 @@ struct ReusableArticleReaderView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             session.markRead(articleID: articleID)
+            GradedReadingLastArticleStore.save(articleID)
+            fontSizeOption = ReadingFontSizeStore.load()
+            clozeAnswers = ReadingClozeProgressStore.load(articleID: articleID).mapValues(\.selectedIndex)
             session.loadArticleIfNeeded(id: articleID, using: api)
+        }
+        .onChange(of: articleID) { _, newID in
+            clozeAnswers = ReadingClozeProgressStore.load(articleID: newID).mapValues(\.selectedIndex)
         }
         .onDisappear {
             speech.stop()
@@ -280,7 +300,9 @@ struct ReusableArticleReaderView: View {
                 contextSentence: ctx.sentence,
                 api: api,
                 studyRepository: store,
-                onSpeak: { speech.play($0) }
+                onSpeak: { speech.play($0) },
+                sourceArticleID: articleID,
+                sourceArticleTitle: article?.localizedTitle(ru: ru) ?? fallbackTitle
             )
         }
         .sheet(item: $noteAnchor) { anchor in
@@ -448,6 +470,56 @@ struct ReusableArticleReaderView: View {
                                 .buttonStyle(.borderless)
                                 .accessibilityLabel(ru ? "Озвучить \(kw.word)" : "朗读 \(kw.word)")
                             }
+                        }
+                    }
+                }
+
+                let clozeQuestions = ReadingClozeBuilder.buildQuestions(for: article, count: 3)
+                if !clozeQuestions.isEmpty {
+                    Section(ru ? "Заполните пропуски (\(clozeQuestions.count))" : "文章选词填空（\(clozeQuestions.count) 题）") {
+                        ForEach(Array(clozeQuestions.enumerated()), id: \.element.id) { cIdx, cq in
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("\(cIdx + 1). \(cq.sentenceMaskedRu)")
+                                    .font(.subheadline.weight(.semibold))
+                                Text(cq.sentenceZh)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                HStack(spacing: 8) {
+                                    ForEach(Array(cq.options.enumerated()), id: \.offset) { optIdx, opt in
+                                        let picked = clozeAnswers[cq.id]
+                                        let isCorrect = optIdx == cq.correctIndex
+                                        let isPicked = picked == optIdx
+                                        Button(opt) {
+                                            clozeAnswers[cq.id] = optIdx
+                                            _ = ReadingClozeProgressStore.record(
+                                                articleID: article.id,
+                                                clozeID: cq.id,
+                                                selectedIndex: optIdx,
+                                                isCorrect: optIdx == cq.correctIndex
+                                            )
+                                        }
+                                        .font(.caption.weight(.medium))
+                                        .buttonStyle(.bordered)
+                                        .tint(picked == nil ? .secondary : (isCorrect ? .green : (isPicked ? .red : .secondary)))
+                                    }
+                                }
+                                if let picked = clozeAnswers[cq.id] {
+                                    Text(picked == cq.correctIndex
+                                         ? (ru ? "Верно: \(cq.answer)" : "填空正确：\(cq.answer)")
+                                         : (ru ? "Правильный ответ: \(cq.answer)" : "参考答案：\(cq.answer)"))
+                                        .font(.caption)
+                                        .foregroundStyle(picked == cq.correctIndex ? .green : .orange)
+                                }
+                            }
+                            .padding(.vertical, 4)
+                        }
+                        if clozes.allSatisfy({ clozeAnswers[$0.id] != nil }) {
+                            Label(
+                                ru ? "Все пропуски заполнены! Перейдите к вопросам на понимание ниже или откройте следующую статью." : "本篇填空已全部完成！可以继续做下方阅读理解题，或切换下一篇分级短文。",
+                                systemImage: "checkmark.seal.fill"
+                            )
+                            .font(.caption)
+                            .foregroundStyle(.green)
                         }
                     }
                 }
@@ -715,6 +787,7 @@ struct GradedArticlesView: View {
     let api: APIClient
     let store: StudyRepository
     @ObservedObject var session: ReadingSession
+    @State private var lastGradedArticleID: String? = GradedReadingLastArticleStore.load()
 
     @State private var selectedLevel: ReadingLevel? = nil
 
@@ -815,6 +888,7 @@ struct GradedArticlesView: View {
         }
         .navigationTitle(ru ? "Градированное чтение" : "分级阅读")
         .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("screen.articles")
         .onAppear {
             session.loadListIfNeeded(using: api)
         }
@@ -899,7 +973,7 @@ struct ReadingNotesView: View {
         List {
             Section {
                 Label {
-                    Text(ru ? "Постоянно сохраняются только выдержки, отмеченные как избранные. Остальные заметки хранятся только в текущей сессии." : "存储说明：只有您明确收藏的摘录会持久化保存；其他阅读笔记仅在当前会话保存。")
+                    Text(ru ? "Обычные заметки и избранные выдержки сохраняются локально на этом устройстве (без загрузки в сеть). Избранные выдержки также добавляются в повторение с указанием статьи." : "存储说明：普通阅读笔记与收藏摘录均保存在本机（不上传云端）；收藏摘录会同步进入收藏夹并附带文章标题与 ID。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } icon: {
@@ -908,12 +982,19 @@ struct ReadingNotesView: View {
                 }
 
                 Toggle(ru ? "Только избранные выдержки" : "仅看持久收藏摘录", isOn: $favoritesOnly)
+                if !session.sessionNotes.isEmpty {
+                    Button(role: .destructive) {
+                        session.clearAllNotes(store: store)
+                    } label: {
+                        Label(ru ? "Очистить все заметки" : "清空全部阅读笔记", systemImage: "trash")
+                    }
+                }
             }
 
             if visibleNotes.isEmpty {
                 Section {
                     ContentUnavailableView {
-                        Label(ru ? "Заметок пока нет" : "暂无阅读笔记", systemImage: "note.text")
+                        Label(searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? (ru ? "Заметок пока нет" : "暂无阅读笔记") : (ru ? "Ничего не найдено" : "未找到匹配的阅读笔记"), systemImage: searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "note.text" : "magnifyingglass")
                     } description: {
                         Text(ru ? "Откройте любую статью в разделе чтения и нажмите «Заметка» под предложением." : "可在「阅读点词」或「分级阅读」中点击任意句子下方的「记笔记」来创建。")
                     }
@@ -933,6 +1014,7 @@ struct ReadingNotesView: View {
         }
         .navigationTitle(ru ? "Заметки чтения" : "阅读笔记")
         .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("screen.notes")
         .searchable(text: $searchText, prompt: Text(ru ? "Поиск по заметкам" : "搜索笔记或摘录"))
         .sheet(item: $editingNote) { note in
             NavigationStack {
@@ -1024,6 +1106,22 @@ struct ReadingNotesView: View {
                 }
 
                 Button {
+                    session.updateNote(
+                        id: note.id,
+                        noteText: note.noteText,
+                        isFavoriteExcerpt: !note.isFavoriteExcerpt,
+                        store: store
+                    )
+                } label: {
+                    Label(
+                        note.isFavoriteExcerpt ? (ru ? "В избранном" : "已收进收藏") : (ru ? "В избранное" : "收进收藏"),
+                        systemImage: note.isFavoriteExcerpt ? "bookmark.fill" : "bookmark"
+                    )
+                    .font(.caption)
+                }
+                .buttonStyle(.borderless)
+
+                Button {
                     editDraftText = note.noteText
                     editFavoriteFlag = note.isFavoriteExcerpt
                     editingNote = note
@@ -1071,6 +1169,8 @@ struct NewsReadingView: View {
     @State private var selectedTopic: String? = nil
     @State private var dateFilter: NewsDateFilter = .all
     @State private var activeItem: ReadingNewsItem?
+    @State private var readIDs: Set<String> = NewsReadStore.load()
+    @State private var unreadOnly = false
 
     private var topics: [(id: String, label: String)] {
         var seen = Set<String>()
@@ -1087,6 +1187,7 @@ struct NewsReadingView: View {
             .max() ?? Date()
 
         return session.newsItems.filter { item in
+            if unreadOnly && readIDs.contains(item.id) { return false }
             if let selectedTopic, item.topic != selectedTopic { return false }
             guard dateFilter != .all, let itemDate = Self.isoDateFormatter.date(from: item.publishedDate) else {
                 return true
@@ -1127,6 +1228,9 @@ struct NewsReadingView: View {
                 }
                 .pickerStyle(.segmented)
 
+                Toggle(ru ? "Только непрочитанные" : "只看未读", isOn: $unreadOnly)
+                    .font(.subheadline)
+
                 if !topics.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -1162,6 +1266,7 @@ struct NewsReadingView: View {
                 Section(ru ? "Материалы (\(filteredItems.count))" : "时事短文（\(filteredItems.count) 篇）") {
                     ForEach(filteredItems) { item in
                         Button {
+                            readIDs = NewsReadStore.markRead(item.id)
                             activeItem = item
                         } label: {
                             newsRow(item)
@@ -1174,7 +1279,9 @@ struct NewsReadingView: View {
         }
         .navigationTitle(ru ? "Чтение новостей" : "时事阅读")
         .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("screen.news")
         .onAppear {
+            readIDs = NewsReadStore.load()
             session.loadNewsIfNeeded(using: api)
         }
         .sheet(item: $activeItem) { item in
@@ -1212,6 +1319,14 @@ struct NewsReadingView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
+                if readIDs.contains(item.id) {
+                    Text(ru ? "Прочитано" : "已读")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.green.opacity(0.14), in: Capsule())
+                        .foregroundStyle(.green)
+                }
                 Text(item.publishedDate)
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)

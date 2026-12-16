@@ -3,6 +3,7 @@ import Foundation
 public enum MorphologyWordKind: String, Codable, CaseIterable, Sendable, Equatable {
     case noun
     case verb
+    case adjective
 }
 
 public enum MorphologyQuestionKind: String, Codable, CaseIterable, Sendable, Equatable {
@@ -356,6 +357,10 @@ public struct MorphologyCourse: Codable, Sendable, Equatable {
                       paradigm.groups[1].rows.count == 4,
                       paradigm.groups[2].rows.count == 2 else {
                     throw MorphologyCourseError.incompleteParadigm(id: paradigm.id, reason: "Verb group row counts must be 6 / 4 / 2")
+                }
+            case .adjective:
+                guard paradigm.groups.count >= 3 else {
+                    throw MorphologyCourseError.incompleteParadigm(id: paradigm.id, reason: "Adjective must have at least 3 form groups")
                 }
             }
 
@@ -722,5 +727,434 @@ private struct SeededRandomNumberGenerator: RandomNumberGenerator {
         z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
         z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
         return z ^ (z >> 31)
+    }
+}
+
+
+// MARK: - Device-Only Morphology Progress & Stress Mistakes Persistence
+
+public struct MorphologyProgressSnapshot: Codable, Equatable, Sendable {
+    public var lastParadigmID: String?
+    public var answeredQuestionIDs: Set<String>
+    public var wrongQuestionIDs: Set<String>
+    public var wrongStressItemIDs: Set<String>
+
+    public init(
+        lastParadigmID: String? = nil,
+        answeredQuestionIDs: Set<String> = [],
+        wrongQuestionIDs: Set<String> = [],
+        wrongStressItemIDs: Set<String> = []
+    ) {
+        self.lastParadigmID = lastParadigmID
+        self.answeredQuestionIDs = answeredQuestionIDs
+        self.wrongQuestionIDs = wrongQuestionIDs
+        self.wrongStressItemIDs = wrongStressItemIDs
+    }
+}
+
+public enum MorphologyProgressStore {
+    public static let storageKey = "pangyi.morphology.progress.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> MorphologyProgressSnapshot {
+        guard let data = defaults.data(forKey: storageKey),
+              let snap = try? JSONDecoder().decode(MorphologyProgressSnapshot.self, from: data) else {
+            return MorphologyProgressSnapshot()
+        }
+        return snap
+    }
+
+    public static func save(_ snapshot: MorphologyProgressSnapshot, defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(snapshot) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+
+    public static func saveLastParadigmID(_ id: String, defaults: UserDefaults = .standard) {
+        var snap = load(defaults: defaults)
+        snap.lastParadigmID = id
+        save(snap, defaults: defaults)
+    }
+
+    @discardableResult
+    public static func recordAnswer(
+        questionID: String,
+        isCorrect: Bool,
+        isStress: Bool,
+        stressTargetID: String? = nil,
+        defaults: UserDefaults = .standard
+    ) -> MorphologyProgressSnapshot {
+        var snap = load(defaults: defaults)
+        snap.answeredQuestionIDs.insert(questionID)
+        if isCorrect {
+            snap.wrongQuestionIDs.remove(questionID)
+            if isStress {
+                snap.wrongStressItemIDs.remove(stressTargetID ?? questionID)
+            }
+        } else {
+            snap.wrongQuestionIDs.insert(questionID)
+            if isStress {
+                snap.wrongStressItemIDs.insert(stressTargetID ?? questionID)
+            }
+        }
+        save(snap, defaults: defaults)
+        return snap
+    }
+}
+
+// MARK: - Case Declension Quiz (8 MCQs from existing noun paradigms) & Verb Motion Quiz (6 MCQs)
+
+public struct CaseDeclensionQuizQuestion: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let paradigmID: String
+    public let lemma: String
+    public let stressedLemma: String
+    public let meaningZh: String
+    public let caseLabelZh: String
+    public let caseLabelRu: String
+    public let options: [String]
+    public let correctIndex: Int
+    public let explanationZh: String
+
+    public init(
+        id: String,
+        paradigmID: String,
+        lemma: String,
+        stressedLemma: String,
+        meaningZh: String,
+        caseLabelZh: String,
+        caseLabelRu: String,
+        options: [String],
+        correctIndex: Int,
+        explanationZh: String
+    ) {
+        self.id = id
+        self.paradigmID = paradigmID
+        self.lemma = lemma
+        self.stressedLemma = stressedLemma
+        self.meaningZh = meaningZh
+        self.caseLabelZh = caseLabelZh
+        self.caseLabelRu = caseLabelRu
+        self.options = options
+        self.correctIndex = correctIndex
+        self.explanationZh = explanationZh
+    }
+}
+
+public enum CaseDeclensionQuizBuilder {
+    public static func buildQuestions(from paradigms: [MorphologyParadigm], limit: Int = 8) -> [CaseDeclensionQuizQuestion] {
+        let nouns = paradigms.filter { $0.kind == .noun }
+        guard !nouns.isEmpty else { return [] }
+
+        var candidates: [(MorphologyParadigm, MorphologyFormRow, [String])] = []
+        for noun in nouns {
+            let rows = noun.groups.flatMap(\.rows).filter { ($0.caseNumber ?? 0) >= 2 && ($0.caseNumber ?? 0) <= 6 }
+            let allForms = Array(Set(noun.groups.flatMap(\.rows).map(\.primaryForm))).sorted()
+            for row in rows {
+                candidates.append((noun, row, allForms))
+            }
+        }
+        guard !candidates.isEmpty else { return [] }
+
+        // Pick deterministic spread across nouns (up to `limit`, default 8)
+        var picked: [(MorphologyParadigm, MorphologyFormRow, [String])] = []
+        let targetCount = min(limit, candidates.count)
+        let strideStep = max(1, candidates.count / max(1, targetCount))
+        var idx = 0
+        var usedIDs: Set<String> = []
+        while picked.count < targetCount && idx < candidates.count {
+            let item = candidates[idx]
+            let qid = "case-quiz-\(item.0.id)-\(item.1.id)"
+            if !usedIDs.contains(qid) {
+                usedIDs.insert(qid)
+                picked.append(item)
+            }
+            idx += strideStep
+        }
+        for item in candidates where picked.count < targetCount {
+            let qid = "case-quiz-\(item.0.id)-\(item.1.id)"
+            if !usedIDs.contains(qid) {
+                usedIDs.insert(qid)
+                picked.append(item)
+            }
+        }
+
+        let globalPool = Array(Set(nouns.flatMap { $0.groups.flatMap(\.rows).map(\.primaryForm) })).sorted()
+        return picked.enumerated().map { i, item in
+            let (noun, row, ownForms) = item
+            let correct = row.primaryForm
+            var distractors = ownForms.filter { $0 != correct }
+            if distractors.count < 3 {
+                for f in globalPool where f != correct && !distractors.contains(f) {
+                    distractors.append(f)
+                    if distractors.count == 3 { break }
+                }
+            }
+            var opts = Array(distractors.prefix(3))
+            let insertAt = i % (opts.count + 1)
+            opts.insert(correct, at: insertAt)
+            return CaseDeclensionQuizQuestion(
+                id: "case-quiz-\(noun.id)-\(row.id)",
+                paradigmID: noun.id,
+                lemma: noun.lemma,
+                stressedLemma: noun.stressedLemma,
+                meaningZh: noun.meaningZh,
+                caseLabelZh: row.labelZh,
+                caseLabelRu: row.labelRu,
+                options: opts,
+                correctIndex: insertAt,
+                explanationZh: "名词 \(noun.stressedLemma)（\(noun.meaningZh)）的\(row.labelZh)单数词形为 \(correct)。"
+            )
+        }
+    }
+}
+
+public enum CaseDeclensionWrongStore {
+    public static let storageKey = "pangyi.morphology.caseQuiz.wrongIDs.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> [String] {
+        defaults.stringArray(forKey: storageKey) ?? []
+    }
+
+    @discardableResult
+    public static func recordWrong(questionID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        if !list.contains(questionID) {
+            list.append(questionID)
+            defaults.set(list, forKey: storageKey)
+        }
+        return list
+    }
+
+    @discardableResult
+    public static func remove(questionID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        list.removeAll { $0 == questionID }
+        defaults.set(list, forKey: storageKey)
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+public struct VerbMotionQuizQuestion: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let paradigmID: String
+    public let promptZh: String
+    public let promptRu: String
+    public let options: [String]
+    public let correctIndex: Int
+    public let explanationZh: String
+
+    public init(
+        id: String,
+        paradigmID: String,
+        promptZh: String,
+        promptRu: String,
+        options: [String],
+        correctIndex: Int,
+        explanationZh: String
+    ) {
+        self.id = id
+        self.paradigmID = paradigmID
+        self.promptZh = promptZh
+        self.promptRu = promptRu
+        self.options = options
+        self.correctIndex = correctIndex
+        self.explanationZh = explanationZh
+    }
+}
+
+public enum VerbMotionQuizBuilder {
+    public static func buildQuestions(from paradigms: [MorphologyParadigm], limit: Int = 6) -> [VerbMotionQuizQuestion] {
+        let byID = Dictionary(paradigms.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let opts = ["定向单次运动动词", "不定向/往返多次运动动词"]
+        let specs: [(id: String, paradigmID: String, formRu: String, isDirected: Bool, note: String)] = [
+            ("vm-1-idti-directed", "idti-directed", "идти́（现在时 иду́ / идёшь）", true, "идти́ 表示朝单一方向正在进行的单次步行，属于定向单次运动动词。"),
+            ("vm-2-khodit", "khodit", "ходи́ть（现在时 хожу́ / хо́дишь）", false, "ходи́ть 表示经常、往返或多方向步行，属于不定向运动动词。"),
+            ("vm-3-yekhat", "yekhat", "е́хать（现在时 е́ду / е́дешь）", true, "е́хать 表示乘车朝单一方向进行的单次移动，属于定向单次运动动词。"),
+            ("vm-4-yezdit", "yezdit", "е́здить（现在时 е́зжу / е́здишь）", false, "е́здить 表示经常或往返乘车出行，属于不定向运动动词。"),
+            ("vm-5-idti-past", "idti", "шёл / шла（来自 идти́）", true, "шёл / шла 是定向动词 идти́ 的过去时，强调单次定向步行过程。"),
+            ("vm-6-khodit-past", "khodit", "ходи́л / ходи́ла（来自 ходи́ть）", false, "ходи́л / ходи́ла 是不定向动词 ходи́ть 的过去时，常表示往返去过某地。")
+        ]
+        var result: [VerbMotionQuizQuestion] = []
+        for s in specs.prefix(limit) {
+            let p = byID[s.paradigmID] ?? byID["idti"]
+            let pid = p?.id ?? s.paradigmID
+            result.append(
+                VerbMotionQuizQuestion(
+                    id: s.id,
+                    paradigmID: pid,
+                    promptZh: "动词词形「\(s.formRu)」属于哪一类运动动词？",
+                    promptRu: "К какой группе глаголов движения относится форма «\(s.formRu)»?",
+                    options: opts,
+                    correctIndex: s.isDirected ? 0 : 1,
+                    explanationZh: s.note
+                )
+            )
+        }
+        return result
+    }
+}
+
+public enum VerbMotionWrongStore {
+    public static let storageKey = "pangyi.morphology.verbMotionQuiz.wrongIDs.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> [String] {
+        defaults.stringArray(forKey: storageKey) ?? []
+    }
+
+    @discardableResult
+    public static func recordWrong(questionID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        if !list.contains(questionID) {
+            list.append(questionID)
+            defaults.set(list, forKey: storageKey)
+        }
+        return list
+    }
+
+    @discardableResult
+    public static func remove(questionID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        list.removeAll { $0 == questionID }
+        defaults.set(list, forKey: storageKey)
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+// MARK: - Numeral + Noun Agreement Quiz (8 MCQs strictly from existing noun paradigm forms)
+
+public struct NumeralNounQuizQuestion: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let paradigmID: String
+    public let numeral: Int
+    public let numeralLabelRu: String
+    public let nounMeaningZh: String
+    public let options: [String]
+    public let correctIndex: Int
+    public let explanationZh: String
+
+    public init(
+        id: String,
+        paradigmID: String,
+        numeral: Int,
+        numeralLabelRu: String,
+        nounMeaningZh: String,
+        options: [String],
+        correctIndex: Int,
+        explanationZh: String
+    ) {
+        self.id = id
+        self.paradigmID = paradigmID
+        self.numeral = numeral
+        self.numeralLabelRu = numeralLabelRu
+        self.nounMeaningZh = nounMeaningZh
+        self.options = options
+        self.correctIndex = correctIndex
+        self.explanationZh = explanationZh
+    }
+}
+
+public enum NumeralNounQuizBuilder {
+    public static func buildQuestions(from paradigms: [MorphologyParadigm], limit: Int = 8) -> [NumeralNounQuizQuestion] {
+        let nouns = paradigms.filter { $0.kind == .noun }
+        struct NounForms {
+            let paradigm: MorphologyParadigm
+            let nomSg: String
+            let genSg: String
+            let genPl: String
+            let nomPl: String
+        }
+        var usable: [NounForms] = []
+        for n in nouns {
+            let rows = n.groups.flatMap(\.rows)
+            guard let c1 = rows.first(where: { $0.caseNumber == 1 }),
+                  let c2 = rows.first(where: { $0.caseNumber == 2 }),
+                  let genPl = c2.secondaryForm, !genPl.isEmpty,
+                  let nomPl = c1.secondaryForm, !nomPl.isEmpty else {
+                continue
+            }
+            usable.append(NounForms(paradigm: n, nomSg: c1.primaryForm, genSg: c2.primaryForm, genPl: genPl, nomPl: nomPl))
+        }
+        guard !usable.isEmpty else { return [] }
+
+        let ruleSpecs: [(num: Int, label: String, pick: (NounForms) -> String, ruleZh: String)] = [
+            (1, "оди́н / одна́ / одно́ (1)", { $0.nomSg }, "数词 1 搭配第一格单数"),
+            (2, "два / две (2)", { $0.genSg }, "数词 2–4 搭配第二格（属格）单数"),
+            (3, "три (3)", { $0.genSg }, "数词 2–4 搭配第二格（属格）单数"),
+            (4, "четы́ре (4)", { $0.genSg }, "数词 2–4 搭配第二格（属格）单数"),
+            (5, "пять (5)", { $0.genPl }, "数词 5 及以上搭配第二格（属格）复数"),
+            (6, "шесть (6)", { $0.genPl }, "数词 5 及以上搭配第二格（属格）复数"),
+            (7, "семь (7)", { $0.genPl }, "数词 5 及以上搭配第二格（属格）复数"),
+            (10, "де́сять (10)", { $0.genPl }, "数词 5 及以上搭配第二格（属格）复数")
+        ]
+
+        var result: [NumeralNounQuizQuestion] = []
+        for (idx, rule) in ruleSpecs.prefix(limit).enumerated() {
+            let item = usable[idx % usable.count]
+            let correct = rule.pick(item)
+            var distractors = Array(Set([item.nomSg, item.genSg, item.genPl, item.nomPl])).filter { $0 != correct }.sorted()
+            if distractors.count < 2 {
+                for other in usable where other.paradigm.id != item.paradigm.id {
+                    let cand = other.genPl
+                    if cand != correct && !distractors.contains(cand) {
+                        distractors.append(cand)
+                    }
+                    if distractors.count >= 3 { break }
+                }
+            }
+            var opts = Array(distractors.prefix(3))
+            let insertAt = idx % (opts.count + 1)
+            opts.insert(correct, at: insertAt)
+            result.append(
+                NumeralNounQuizQuestion(
+                    id: "numeral-quiz-\(idx + 1)-\(item.paradigm.id)-\(rule.num)",
+                    paradigmID: item.paradigm.id,
+                    numeral: rule.num,
+                    numeralLabelRu: rule.label,
+                    nounMeaningZh: "\(item.paradigm.stressedLemma)（\(item.paradigm.meaningZh)）",
+                    options: opts,
+                    correctIndex: insertAt,
+                    explanationZh: "\(rule.ruleZh)：\(rule.num) + \(item.paradigm.stressedLemma) 应选用 \(correct)。"
+                )
+            )
+        }
+        return result
+    }
+}
+
+public enum NumeralNounWrongStore {
+    public static let storageKey = "pangyi.morphology.numeralQuiz.wrongIDs.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> [String] {
+        defaults.stringArray(forKey: storageKey) ?? []
+    }
+
+    @discardableResult
+    public static func recordWrong(questionID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        if !list.contains(questionID) {
+            list.append(questionID)
+            defaults.set(list, forKey: storageKey)
+        }
+        return list
+    }
+
+    @discardableResult
+    public static func remove(questionID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        list.removeAll { $0 == questionID }
+        defaults.set(list, forKey: storageKey)
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
     }
 }

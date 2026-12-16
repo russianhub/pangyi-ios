@@ -12,22 +12,30 @@ public enum WordRoundSize: Int, CaseIterable, Identifiable, Codable, Hashable, S
     }
 }
 
-public struct WordBookProgress: Hashable, Sendable {
+public struct WordBookProgress: Codable, Hashable, Sendable {
     public let bookID: String
     public private(set) var masteredWordIDs: Set<String>
     public private(set) var reviewWordIDs: Set<String>
     public private(set) var wrongWordIDs: Set<String>
+    public var lastWordID: String?
 
     public init(
         bookID: String,
         masteredWordIDs: Set<String> = [],
         reviewWordIDs: Set<String> = [],
-        wrongWordIDs: Set<String> = []
+        wrongWordIDs: Set<String> = [],
+        lastWordID: String? = nil
     ) {
         self.bookID = bookID
         self.masteredWordIDs = masteredWordIDs
         self.reviewWordIDs = reviewWordIDs
         self.wrongWordIDs = wrongWordIDs
+        self.lastWordID = lastWordID
+    }
+
+    public func unlearnedCount(in book: WordBook) -> Int {
+        let touched = masteredWordIDs.union(reviewWordIDs).union(wrongWordIDs)
+        return book.words.filter { !touched.contains($0.id) }.count
     }
 
     public func masteredCount(in book: WordBook) -> Int {
@@ -99,6 +107,14 @@ public struct WordFlashcardRound: Hashable, Sendable {
 
     public var completedCount: Int {
         answeredWordIDs.count
+    }
+
+    @discardableResult
+    public mutating func focus(wordID: String) -> Bool {
+        guard let idx = words.firstIndex(where: { $0.id == wordID }) else { return false }
+        currentIndex = idx
+        isRevealed = false
+        return true
     }
 
     public var progressFraction: Double {
@@ -707,6 +723,38 @@ public struct WordBooksMemoryState: Hashable, Sendable {
     }
 
     @discardableResult
+    public mutating func ensureFlashcardRound(
+        for book: WordBook,
+        focusingWordID wordID: String,
+        roundSize: WordRoundSize? = nil
+    ) -> WordFlashcardRound {
+        let size = roundSize ?? preferredRoundSize
+        if var existing = activeFlashcardRoundByBookID[book.id], existing.focus(wordID: wordID) {
+            activeFlashcardRoundByBookID[book.id] = existing
+            return existing
+        }
+        guard let targetIdx = book.words.firstIndex(where: { $0.id == wordID }) else {
+            return ensureFlashcardRound(for: book, roundSize: size)
+        }
+        let targetWord = book.words[targetIdx]
+        let remaining = progress(for: book.id).remainingWords(in: book).filter { $0.id != wordID }
+        let fallback = book.words.filter { $0.id != wordID }
+        let pool = remaining.isEmpty ? fallback : remaining
+        let maxCount = max(1, min(size.rawValue, book.words.count))
+        var roundWords = [targetWord] + Array(pool.prefix(maxCount - 1))
+        if roundWords.count < maxCount {
+            let existingIDs = Set(roundWords.map(\.id))
+            for w in fallback where !existingIDs.contains(w.id) && roundWords.count < maxCount {
+                roundWords.append(w)
+            }
+        }
+        var round = WordFlashcardRound(bookID: book.id, words: roundWords)
+        _ = round.focus(wordID: wordID)
+        activeFlashcardRoundByBookID[book.id] = round
+        return round
+    }
+
+    @discardableResult
     public mutating func startNewFlashcardRound(
         for book: WordBook,
         roundSize: WordRoundSize
@@ -728,18 +776,67 @@ public struct WordBooksMemoryState: Hashable, Sendable {
     public mutating func markWordKnown(bookID: String, wordID: String) {
         var bookProgress = progress(for: bookID)
         bookProgress.markKnown(wordID: wordID)
+        bookProgress.lastWordID = wordID
         progressByBookID[bookID] = bookProgress
     }
 
     public mutating func markWordAgain(bookID: String, wordID: String) {
         var bookProgress = progress(for: bookID)
         bookProgress.markAgain(wordID: wordID)
+        bookProgress.lastWordID = wordID
         progressByBookID[bookID] = bookProgress
     }
 
     public mutating func recordQuizOutcome(bookID: String, wordID: String, isCorrect: Bool) {
         var bookProgress = progress(for: bookID)
         bookProgress.recordQuizOutcome(wordID: wordID, isCorrect: isCorrect)
+        bookProgress.lastWordID = wordID
         progressByBookID[bookID] = bookProgress
+    }
+
+    public static let storageKey = "pangyi.wordbooks.progress.v1"
+
+    public func save(to defaults: UserDefaults = .standard) {
+        let snapshot = WordBooksProgressSnapshot(
+            shelfBookIDs: shelfBookIDs,
+            activeBookID: activeBookID,
+            preferredRoundSize: preferredRoundSize,
+            progressByBookID: progressByBookID
+        )
+        if let data = try? JSONEncoder().encode(snapshot) {
+            defaults.set(data, forKey: Self.storageKey)
+        }
+    }
+
+    public static func load(from defaults: UserDefaults = .standard) -> WordBooksMemoryState {
+        var state = WordBooksMemoryState()
+        guard let data = defaults.data(forKey: Self.storageKey),
+              let snapshot = try? JSONDecoder().decode(WordBooksProgressSnapshot.self, from: data) else {
+            return state
+        }
+        state.shelfBookIDs = snapshot.shelfBookIDs
+        state.activeBookID = snapshot.activeBookID
+        state.preferredRoundSize = snapshot.preferredRoundSize
+        state.progressByBookID = snapshot.progressByBookID
+        return state
+    }
+}
+
+public struct WordBooksProgressSnapshot: Codable, Equatable, Sendable {
+    public let shelfBookIDs: [String]
+    public let activeBookID: String?
+    public let preferredRoundSize: WordRoundSize
+    public let progressByBookID: [String: WordBookProgress]
+
+    public init(
+        shelfBookIDs: [String],
+        activeBookID: String?,
+        preferredRoundSize: WordRoundSize,
+        progressByBookID: [String: WordBookProgress]
+    ) {
+        self.shelfBookIDs = shelfBookIDs
+        self.activeBookID = activeBookID
+        self.preferredRoundSize = preferredRoundSize
+        self.progressByBookID = progressByBookID
     }
 }

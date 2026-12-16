@@ -155,6 +155,12 @@ struct SettingsScreen: View {
     let api: APIClient
     let studyRepository: StudyRepository
     @State private var confirmsClear = false
+    @State private var lookupHistoryCount = LookupHistoryStore.load().count
+    @State private var simultaneousHistoryCount = SimultaneousHistoryStore.load().count
+            voiceConversationCount = VoiceConversationHistoryStore.load().count
+            hasCapturedMediaTexts = MediaLocalTextCleaner.hasAnyCapturedText()
+    @State private var voiceConversationCount = VoiceConversationHistoryStore.load().count
+    @State private var hasCapturedMediaTexts = MediaLocalTextCleaner.hasAnyCapturedText()
 
     var body: some View {
         Form {
@@ -164,12 +170,74 @@ struct SettingsScreen: View {
                 }
             }
             .pickerStyle(.menu)
-                .accessibilityIdentifier("settings.interfaceLanguage")
+            .accessibilityIdentifier("settings.interfaceLanguage")
             Section("settings.service") {
                 Label(api.isConfigured ? "service.configured" : "service.unconfigured",
                       systemImage: api.isConfigured ? "network" : "network.slash")
                 if api.isConfigured { ServiceCheck(api: api) }
                 Text("settings.privacy").foregroundStyle(.secondary)
+            }
+            Section(language == .russian ? "Локальные учебные данные" : "本机练习数据") {
+                Text(
+                    language == .russian
+                        ? "Избранное, ошибки, прогресс по грамматике, прогресс по словарям и история поиска хранятся только на этом телефоне и не загружаются на сервер. Вход в аккаунт не требуется."
+                        : "收藏、错题、语法进度、词书进度、查词历史都只保存在这台手机本地，不会上传服务器，也不需要登录账号。"
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
+                Button(role: .destructive) {
+                    LookupHistoryStore.clear()
+                    TutorHistoryStore.clear()
+                    lookupHistoryCount = 0
+                } label: {
+                    Text(
+                        language == .russian
+                            ? "Очистить историю поиска и вопросов (\(lookupHistoryCount))"
+                            : "清空查词与问答历史（查词 \(lookupHistoryCount) 条）"
+                    )
+                }
+                .disabled(lookupHistoryCount == 0 && TutorHistoryStore.load().isEmpty)
+                .accessibilityIdentifier("settings.clearLookupHistory")
+
+                Button(role: .destructive) {
+                    SimultaneousHistoryStore.clear()
+                    simultaneousHistoryCount = 0
+                } label: {
+                    Text(
+                        language == .russian
+                            ? "Очистить субтитры синхронного перевода (\(simultaneousHistoryCount))"
+                            : "清空同声传译本机记录（当前 \(simultaneousHistoryCount) 条）"
+                    )
+                }
+                .disabled(simultaneousHistoryCount == 0)
+                .accessibilityIdentifier("settings.clearSimultaneousHistory")
+
+                Button(role: .destructive) {
+                    VoiceConversationHistoryStore.clear()
+                    voiceConversationCount = 0
+                } label: {
+                    Text(
+                        language == .russian
+                            ? "Очистить историю голосового перевода (\(voiceConversationCount))"
+                            : "清空语音对译本机记录（当前 \(voiceConversationCount) 条）"
+                    )
+                }
+                .disabled(voiceConversationCount == 0)
+                .accessibilityIdentifier("settings.clearVoiceConversationHistory")
+
+                Button(role: .destructive) {
+                    MediaLocalTextCleaner.clearAllCapturedTexts()
+                    hasCapturedMediaTexts = false
+                } label: {
+                    Text(
+                        language == .russian
+                            ? "Очистить распознанный текст фото/документов/медиа"
+                            : "清空拍照、文档、音视频留下的文字"
+                    )
+                }
+                .disabled(!hasCapturedMediaTexts)
+                .accessibilityIdentifier("settings.clearMediaCapturedTexts")
             }
             Section("settings.account") {
                 Text("settings.account.pending").foregroundStyle(.secondary)
@@ -180,11 +248,20 @@ struct SettingsScreen: View {
                         Button("study.clear.all", role: .destructive) {
                             studyRepository.clearAllFavorites()
                             studyRepository.clearSessionHistory()
+                            LookupHistoryStore.clear()
+                            TutorHistoryStore.clear()
+                            SimultaneousHistoryStore.clear()
+                            lookupHistoryCount = 0
+                            simultaneousHistoryCount = 0
                         }
                     }
             }
         }
         .navigationTitle("tab.profile")
+        .onAppear {
+            lookupHistoryCount = LookupHistoryStore.load().count
+            simultaneousHistoryCount = SimultaneousHistoryStore.load().count
+        }
     }
 }
 

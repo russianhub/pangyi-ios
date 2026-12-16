@@ -417,4 +417,57 @@ final class PangyiUITests: XCTestCase {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
     }
+
+    @MainActor
+    func testRounds10To20ListeningAndKnowledgeEntriesOpen() {
+        let app = launchApp()
+        let ids = ["dictation", "playlist", "mixedSpeech", "knowledge"]
+        for id in ids {
+            openLearningFeature(app, id: id)
+            let screen = app.descendants(matching: .any)["screen.\(id)"].firstMatch
+            XCTAssertTrue(screen.waitForExistence(timeout: 8), "Expected screen.\(id)")
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
+    @MainActor
+    func testRounds21To32FavoritesPhonicsTypingAndAccentMarkOpen() {
+        verifyEntriesInOrder(["favorites", "phonics", "typing", "accentMark"])
+    }
+
+    @MainActor
+    func testRounds33To50HubEntriesOpenInOrder() {
+        verifyEntriesInOrder(["podcasts", "filmWords", "mock", "plan", "cursive", "names", "slavic"])
+    }
+
+    @MainActor
+    func testRounds51To68HubEntriesOpenInOrder() {
+        verifyEntriesInOrder(["news", "notes", "pastPapers", "dialects"])
+    }
+
+    @MainActor
+    func testRounds69To84HubEntriesOpenInOrder() {
+        verifyEntriesInOrder(["dictation", "pronunciation", "checkIn", "roots"])
+    }
+
+    @MainActor
+    func testHomeContinueCardWhenPresentUsesLaunchApp() {
+        let app = launchApp()
+        let continueBtn = app.buttons["home.continue"].firstMatch
+        if continueBtn.waitForExistence(timeout: 4) && continueBtn.isHittable {
+            continueBtn.tap()
+            let back = app.navigationBars.buttons.firstMatch
+            if back.waitForExistence(timeout: 5) {
+                back.tap()
+            }
+        }
+    }
+
+func testRounds85To129HubEntriesOpenInOrder() {
+        verifyEntriesInOrder(["drills", "games", "typing", "rewards", "statistics", "library"])
+    }
+
+func testRounds130To174HubEntriesOpenInOrder() {
+        verifyEntriesInOrder(["forms", "grammar", "wordbooks", "statistics"])
+    }
 }

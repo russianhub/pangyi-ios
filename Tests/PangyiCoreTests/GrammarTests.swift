@@ -27,17 +27,17 @@ final class GrammarTests: XCTestCase {
         return try GrammarCourse.decode(from: data)
     }
 
-    func testDecodeRealDatasetHas12Lessons36Examples48Questions() throws {
+    func testDecodeRealDatasetHas17Lessons51Examples68Questions() throws {
         let course = try loadCourse()
         XCTAssertEqual(course.version, 1)
         XCTAssertEqual(course.language, "ru")
-        XCTAssertEqual(course.lessons.count, 12)
+        XCTAssertEqual(course.lessons.count, 17)
         XCTAssertEqual(course.lessons.first?.id, "noun-gender")
 
         let totalExamples = course.lessons.reduce(0) { $0 + $1.examples.count }
         let totalQuestions = course.lessons.reduce(0) { $0 + $1.questions.count }
-        XCTAssertEqual(totalExamples, 36)
-        XCTAssertEqual(totalQuestions, 48)
+        XCTAssertEqual(totalExamples, 51)
+        XCTAssertEqual(totalQuestions, 68)
 
         for lesson in course.lessons {
             XCTAssertEqual(lesson.examples.count, 3, "Lesson \(lesson.id) should have 3 examples")
@@ -54,9 +54,9 @@ final class GrammarTests: XCTestCase {
         let course = try loadCourse()
         let sections = course.groupedLessons()
         XCTAssertEqual(sections.map(\.group), [.basics, .cases, .verbs])
-        XCTAssertEqual(sections[0].lessons.count, 3)
-        XCTAssertEqual(sections[1].lessons.count, 6)
-        XCTAssertEqual(sections[2].lessons.count, 3)
+        XCTAssertEqual(sections[0].lessons.count, 5)
+        XCTAssertEqual(sections[1].lessons.count, 7)
+        XCTAssertEqual(sections[2].lessons.count, 5)
         XCTAssertEqual(
             Array(course.lessons.prefix(3).map(\.id)),
             ["noun-gender", "noun-plural", "adjective-agreement"]
@@ -305,5 +305,107 @@ final class GrammarTests: XCTestCase {
         XCTAssertNil(state.submitAnswer(for: lesson, optionIndex: -1))
         XCTAssertNil(state.submitAnswer(for: lesson, optionIndex: 3))
         XCTAssertEqual(state.attempt(for: lesson).answeredCount, 0)
+    }
+
+    func testLocalKnowledgeIndexerFindsGrammarMorphologyAndExams() throws {
+        let course = try loadCourse()
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let morphData = try Data(contentsOf: root.appendingPathComponent("backend/data/morphology.json"))
+        let morph = try MorphologyCourse.decode(from: morphData)
+        let examsData = try Data(contentsOf: root.appendingPathComponent("backend/data/exams-course.json"))
+        let exams = try ExamCourse.decode(from: examsData)
+
+        let hits = LocalKnowledgeIndexer.search(
+            query: "格",
+            grammar: course.lessons,
+            paradigms: morph.paradigms,
+            exams: exams.questions,
+            ru: false
+        )
+        XCTAssertTrue(hits.contains(where: { $0.kind == .grammar }))
+        XCTAssertTrue(hits.contains(where: { $0.kind == .exam }))
+        XCTAssertTrue(LocalKnowledgeIndexer.search(query: "   ", grammar: course.lessons, paradigms: morph.paradigms, exams: exams.questions).isEmpty)
+    }
+
+    func testGrammarProgressPersistsSelectedAnswersCorrectnessAndLastLessonAcrossLaunches() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/grammar.json"))
+        let course = try GrammarCourse.decode(from: data)
+        let lesson = try XCTUnwrap(course.lessons.first)
+        XCTAssertGreaterThanOrEqual(lesson.questions.count, 2)
+
+        let suiteName = "pangyi.grammar.persist.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        var state = GrammarCourseProgressState()
+        let q1 = lesson.questions[0]
+        let q2 = lesson.questions[1]
+        let wrongIdx = (q2.answerIndex + 1) % q2.options.count
+
+        _ = state.submitAnswer(for: lesson, optionIndex: q1.answerIndex)
+        state.advance(for: lesson)
+        _ = state.submitAnswer(for: lesson, optionIndex: wrongIdx)
+        state.save(to: defaults)
+
+        let reloaded = GrammarCourseProgressState.load(from: defaults)
+        XCTAssertEqual(reloaded.lastVisitedLessonID, lesson.id)
+        let prog = reloaded.progress(for: lesson.id)
+        XCTAssertEqual(prog.selectedIndexByQuestionID[q1.id], q1.answerIndex)
+        XCTAssertEqual(prog.latestCorrectnessByQuestionID[q1.id], true)
+        XCTAssertEqual(prog.selectedIndexByQuestionID[q2.id], wrongIdx)
+        XCTAssertEqual(prog.latestCorrectnessByQuestionID[q2.id], false)
+    }
+
+func testPrepositionCaseQuizBuilderReturnsEightValidQuestions() throws {
+        let suiteName = "pangyi.test.grammar.prepquiz.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/grammar.json"))
+        let course = try GrammarCourse.decode(from: data)
+        XCTAssertEqual(course.lessons.count, 17)
+
+        let questions = PrepositionCaseQuizBuilder.buildQuestions(from: course.lessons, limit: 8)
+        XCTAssertEqual(questions.count, 8)
+        for q in questions {
+            XCTAssertGreaterThanOrEqual(q.options.count, 2)
+            XCTAssertTrue(q.options.indices.contains(q.correctIndex))
+        }
+        _ = PrepositionCaseWrongStore.recordWrong(questionID: questions[0].id, defaults: defaults)
+        XCTAssertEqual(PrepositionCaseWrongStore.load(defaults: defaults), [questions[0].id])
+    }
+
+func testAdjectiveGenderQuizBuilderReturnsEightValidQuestions() throws {
+        let suiteName = "pangyi.test.grammar.adjgender.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/grammar.json"))
+        let course = try GrammarCourse.decode(from: data)
+        XCTAssertEqual(course.lessons.count, 17)
+
+        let questions = AdjectiveGenderQuizBuilder.buildQuestions(from: course.lessons, limit: 8)
+        XCTAssertEqual(questions.count, 8)
+        for q in questions {
+            XCTAssertGreaterThanOrEqual(q.options.count, 2)
+            XCTAssertTrue(q.options.indices.contains(q.correctIndex))
+        }
+        _ = AdjectiveGenderWrongStore.recordWrong(questionID: questions[0].id, defaults: defaults)
+        XCTAssertEqual(AdjectiveGenderWrongStore.load(defaults: defaults), [questions[0].id])
     }
 }

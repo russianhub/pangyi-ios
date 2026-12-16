@@ -5,11 +5,39 @@ public struct SlavicComparisonPhrase: Codable, Equatable, Identifiable, Sendable
     public let category: String
     public let zh: String
     public let ru: String
+    public let uk: String?
+    public let be: String?
     public let pl: String
     public let cs: String
     public let sr: String
     public let bg: String
     public let noteZh: String
+
+    public init(
+        id: String,
+        category: String,
+        zh: String,
+        ru: String,
+        uk: String? = nil,
+        be: String? = nil,
+        pl: String,
+        cs: String,
+        sr: String,
+        bg: String,
+        noteZh: String
+    ) {
+        self.id = id
+        self.category = category
+        self.zh = zh
+        self.ru = ru
+        self.uk = uk
+        self.be = be
+        self.pl = pl
+        self.cs = cs
+        self.sr = sr
+        self.bg = bg
+        self.noteZh = noteZh
+    }
 }
 
 public struct TutorQAItem: Codable, Equatable, Identifiable, Sendable {
@@ -19,6 +47,22 @@ public struct TutorQAItem: Codable, Equatable, Identifiable, Sendable {
     public let answerZh: String
     public let exampleRu: String
     public let exampleZh: String
+}
+
+public struct DialogueExtraTurn: Codable, Equatable, Sendable {
+    public let partnerRu: String
+    public let partnerZh: String
+    public let hintZh: String
+    public let sampleReplyRu: String
+    public let sampleReplyZh: String
+
+    public init(partnerRu: String, partnerZh: String, hintZh: String, sampleReplyRu: String, sampleReplyZh: String) {
+        self.partnerRu = partnerRu
+        self.partnerZh = partnerZh
+        self.hintZh = hintZh
+        self.sampleReplyRu = sampleReplyRu
+        self.sampleReplyZh = sampleReplyZh
+    }
 }
 
 public struct DialoguePromptItem: Codable, Equatable, Identifiable, Sendable {
@@ -31,6 +75,18 @@ public struct DialoguePromptItem: Codable, Equatable, Identifiable, Sendable {
     public let sampleReplyZh: String
     public let followUpRu: String
     public let followUpZh: String
+    public let extraTurns: [DialogueExtraTurn]?
+
+    public var allTurns: [DialogueExtraTurn] {
+        let first = DialogueExtraTurn(
+            partnerRu: partnerRu,
+            partnerZh: partnerZh,
+            hintZh: hintZh,
+            sampleReplyRu: sampleReplyRu,
+            sampleReplyZh: sampleReplyZh
+        )
+        return [first] + (extraTurns ?? [])
+    }
 }
 
 public struct AssistCourseDataset: Codable, Equatable, Sendable {
@@ -212,6 +268,7 @@ public enum RussianWritingChecker {
         for p in [",", ".", "?", "!"] {
             out = out.replacingOccurrences(of: " \(p)", with: p)
         }
+        out = ensureSpaceAfterComma(out)
         let fixes: [(String, String)] = [
             ("жы", "жи"), ("шы", "ши"), ("чя", "ча"), ("щя", "ща"), ("чю", "чу"), ("щю", "щу"),
             ("Жы", "Жи"), ("Шы", "Ши"), ("Чя", "Ча"), ("Щя", "Ща"), ("Чю", "Чу"), ("Щю", "Щу")
@@ -239,5 +296,313 @@ public enum LocalTutorMatcher {
             || item.keywords.contains(where: { $0.lowercased().contains(q) || q.contains($0.lowercased()) })
         }
         return matched
+    }
+}
+
+
+public struct WritingFixSuggestion: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let ruleTitleZh: String
+    public let beforeSnippet: String
+    public let afterSnippet: String
+    public let appliedText: String
+
+    public init(id: String, ruleTitleZh: String, beforeSnippet: String, afterSnippet: String, appliedText: String) {
+        self.id = id
+        self.ruleTitleZh = ruleTitleZh
+        self.beforeSnippet = beforeSnippet
+        self.afterSnippet = afterSnippet
+        self.appliedText = appliedText
+    }
+}
+
+public extension RussianWritingChecker {
+    static func ensureSpaceAfterComma(_ text: String) -> String {
+        let chars = Array(text)
+        var out = ""
+        for i in chars.indices {
+            out.append(chars[i])
+            if chars[i] == ",", i + 1 < chars.count {
+                let next = chars[i + 1]
+                if !next.isWhitespace && next != "\"" && next != "»" && next != ")" {
+                    out.append(" ")
+                }
+            }
+        }
+        return out
+    }
+
+    static func suggestFixes(_ text: String) -> [WritingFixSuggestion] {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+        var suggestions: [WritingFixSuggestion] = []
+
+        if let first = trimmed.first, first.isLetter && first.isLowercase {
+            let cap = String(first).uppercased(with: Locale(identifier: "ru_RU")) + trimmed.dropFirst()
+            suggestions.append(WritingFixSuggestion(
+                id: "fix-cap-start",
+                ruleTitleZh: "句首字母大写",
+                beforeSnippet: String(trimmed.prefix(12)),
+                afterSnippet: String(cap.prefix(12)),
+                appliedText: cap
+            ))
+        }
+
+        let commaFixed = ensureSpaceAfterComma(trimmed)
+        if commaFixed != trimmed {
+            suggestions.append(WritingFixSuggestion(
+                id: "fix-comma-space",
+                ruleTitleZh: "逗号后补充空格",
+                beforeSnippet: trimmed,
+                afterSnippet: commaFixed,
+                appliedText: commaFixed
+            ))
+        }
+
+        let orthoPairs: [(String, String, String)] = [
+            ("жы", "жи", "жи/ши 正字法"), ("шы", "ши", "жи/ши 正字法"),
+            ("чя", "ча", "ча/ща 正字法"), ("щя", "ща", "ча/ща 正字法"),
+            ("чю", "чу", "чу/щу 正字法"), ("щю", "щу", "чу/щу 正字法"),
+            ("Жы", "Жи", "жи/ши 正字法"), ("Шы", "Ши", "жи/ши 正字法"),
+            ("Чя", "Ча", "ча/ща 正字法"), ("Щя", "Ща", "ча/ща 正字法"),
+            ("Чю", "Чу", "чу/щу 正字法"), ("Щю", "Щу", "чу/щу 正字法")
+        ]
+        for (bad, good, label) in orthoPairs where trimmed.contains(bad) {
+            let fixed = trimmed.replacingOccurrences(of: bad, with: good)
+            suggestions.append(WritingFixSuggestion(
+                id: "fix-ortho-\(bad)",
+                ruleTitleZh: "\(label)（\(bad) → \(good)）",
+                beforeSnippet: bad,
+                afterSnippet: good,
+                appliedText: fixed
+            ))
+        }
+
+        if let last = trimmed.last, ![".", "!", "?", "…"].contains(last) {
+            let ended = trimmed + "."
+            suggestions.append(WritingFixSuggestion(
+                id: "fix-end-period",
+                ruleTitleZh: "补充句末句号",
+                beforeSnippet: String(trimmed.suffix(12)),
+                afterSnippet: String(ended.suffix(13)),
+                appliedText: ended
+            ))
+        }
+        return suggestions
+    }
+}
+
+public enum LocalTranslationTone: String, CaseIterable, Identifiable, Sendable {
+    case idiomatic
+    case formal
+    case casual
+    case classroom
+
+    public var id: String { rawValue }
+    public var labelZh: String {
+        switch self {
+        case .idiomatic: return "本地意译"
+        case .formal: return "正式语气"
+        case .casual: return "口语语气"
+        case .classroom: return "课堂表达"
+        }
+    }
+}
+
+public struct LocalToneVariant: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let tone: LocalTranslationTone
+    public let labelZh: String
+    public let text: String
+    public let noteZh: String
+
+    public init(id: String, tone: LocalTranslationTone, labelZh: String, text: String, noteZh: String) {
+        self.id = id
+        self.tone = tone
+        self.labelZh = labelZh
+        self.text = text
+        self.noteZh = noteZh
+    }
+}
+
+public enum LocalTranslationAlternativesEngine {
+    private static let formalReplacements: [(String, String)] = [
+        ("你好", "您好"), ("谢谢", "非常感谢"), ("再见", "再会"),
+        ("Привет", "Здравствуйте"), ("Пока", "До свидания"), ("Спасибо", "Благодарю вас"),
+        ("ты", "вы"), ("Ты", "Вы"), ("Скажи", "Скажите"), ("Помоги", "Помогите")
+    ]
+    private static let casualReplacements: [(String, String)] = [
+        ("您好", "你好"), ("非常感谢", "谢啦"), ("请问", "问一下"),
+        ("Здравствуйте", "Привет"), ("До свидания", "Пока"), ("Благодарю вас", "Спасибо"),
+        ("Скажите, пожалуйста", "Слушай, скажи")
+    ]
+    private static let classroomReplacements: [(String, String)] = [
+        ("请问", "老师，请问"), ("谢谢", "谢谢老师"), ("你好", "老师好"),
+        ("Привет", "Добрый день"), ("Спасибо", "Большое спасибо")
+    ]
+
+    public static func applyReplacements(_ text: String, pairs: [(String, String)]) -> String {
+        var out = text
+        for (src, dst) in pairs {
+            out = out.replacingOccurrences(of: src, with: dst)
+        }
+        return out
+    }
+
+    public static func buildLocalVariants(sourceText: String, literalTranslation: String?) -> [LocalToneVariant] {
+        let base = (literalTranslation?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
+            ?? sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !base.isEmpty else { return [] }
+
+        let idiomatic = applyReplacements(base, pairs: [("我想要", "我想来一份"), ("非常好的", "很棒的"), ("去到", "前往")])
+        let formal = applyReplacements(base, pairs: formalReplacements)
+        let casual = applyReplacements(base, pairs: casualReplacements)
+        let classroom = applyReplacements(base, pairs: classroomReplacements)
+
+        return [
+            LocalToneVariant(id: "tone-idiomatic", tone: .idiomatic, labelZh: LocalTranslationTone.idiomatic.labelZh, text: idiomatic, noteZh: "基于本地短语替换表润色，不调用云端大模型。"),
+            LocalToneVariant(id: "tone-formal", tone: .formal, labelZh: LocalTranslationTone.formal.labelZh, text: formal, noteZh: "使用尊称与书面礼貌替换表（如 вы / Здравствуйте / 您好）。"),
+            LocalToneVariant(id: "tone-casual", tone: .casual, labelZh: LocalTranslationTone.casual.labelZh, text: casual, noteZh: "使用日常口语替换表（如 Привет / Пока）。"),
+            LocalToneVariant(id: "tone-classroom", tone: .classroom, labelZh: LocalTranslationTone.classroom.labelZh, text: classroom, noteZh: "适合课堂提问与师生交流的礼貌句式。")
+        ]
+    }
+}
+
+
+public struct TutorQuestionHistoryEntry: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let query: String
+    public let askedAt: Date
+
+    public init(id: String? = nil, query: String, askedAt: Date = Date()) {
+        let clean = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.id = id ?? clean.lowercased()
+        self.query = clean
+        self.askedAt = askedAt
+    }
+}
+
+public enum TutorHistoryStore {
+    public static let storageKey = "pangyi.tutor.history.v1"
+    public static let maxEntries = 20
+
+    public static func load(defaults: UserDefaults = .standard) -> [TutorQuestionHistoryEntry] {
+        guard let data = defaults.data(forKey: storageKey) else { return [] }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return (try? decoder.decode([TutorQuestionHistoryEntry].self, from: data)) ?? []
+    }
+
+    @discardableResult
+    public static func record(
+        query: String,
+        at date: Date = Date(),
+        defaults: UserDefaults = .standard
+    ) -> [TutorQuestionHistoryEntry] {
+        let clean = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return load(defaults: defaults) }
+        var list = load(defaults: defaults)
+        let entry = TutorQuestionHistoryEntry(query: clean, askedAt: date)
+        list.removeAll { $0.id == entry.id }
+        list.insert(entry, at: 0)
+        if list.count > maxEntries {
+            list = Array(list.prefix(maxEntries))
+        }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        if let data = try? encoder.encode(list) {
+            defaults.set(data, forKey: storageKey)
+        }
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+// MARK: - Device-Only Dialogue Partner Last Scenario Persistence
+
+public enum DialoguePartnerScenarioStore {
+    public static let storageKey = "pangyi.dialogue.partner.lastScenario.v1"
+
+    public static func loadLastScenarioID(defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: storageKey)
+    }
+
+    public static func saveLastScenarioID(_ id: String, defaults: UserDefaults = .standard) {
+        defaults.set(id, forKey: storageKey)
+    }
+}
+
+// MARK: - Device-Only Assist Module Draft & Selection Stores
+
+public enum SyntaxAnalyzerDraftStore {
+    public static let storageKey = "pangyi.assist.syntax.lastSentence.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: storageKey)
+    }
+
+    public static func save(_ sentence: String, defaults: UserDefaults = .standard) {
+        defaults.set(sentence, forKey: storageKey)
+    }
+}
+
+public struct WritingAcceptedSnapshot: Codable, Equatable, Sendable {
+    public var text: String
+    public var acceptedIDs: [String]
+
+    public init(text: String = "", acceptedIDs: [String] = []) {
+        self.text = text
+        self.acceptedIDs = acceptedIDs
+    }
+}
+
+public enum WritingAcceptedSuggestionsStore {
+    public static let storageKey = "pangyi.assist.writing.accepted.v1"
+
+    public static func load(forText text: String, defaults: UserDefaults = .standard) -> Set<String> {
+        guard let data = defaults.data(forKey: storageKey),
+              let snap = try? JSONDecoder().decode(WritingAcceptedSnapshot.self, from: data),
+              snap.text == text else {
+            return []
+        }
+        return Set(snap.acceptedIDs)
+    }
+
+    public static func save(text: String, acceptedIDs: Set<String>, defaults: UserDefaults = .standard) {
+        let snap = WritingAcceptedSnapshot(text: text, acceptedIDs: Array(acceptedIDs).sorted())
+        if let data = try? JSONEncoder().encode(snap) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+public enum AITranslateScenarioStore {
+    public static let storageKey = "pangyi.assist.aiTranslate.lastScenario.v1"
+
+    public static func loadLastScenarioID(defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: storageKey)
+    }
+
+    public static func saveLastScenarioID(_ id: String, defaults: UserDefaults = .standard) {
+        defaults.set(id, forKey: storageKey)
+    }
+}
+
+public enum BilingualCompareDraftStore {
+    public static let storageKey = "pangyi.assist.compare.lastSource.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: storageKey)
+    }
+
+    public static func save(_ text: String, defaults: UserDefaults = .standard) {
+        defaults.set(text, forKey: storageKey)
     }
 }

@@ -102,9 +102,8 @@ struct LocalSyncDemoView: View {
     private func refresh() {
         let items = store.allItems()
         let dates = StudyRecordsEngine.loadCheckInDates()
-        let teams = LocalCommunityEngine.loadLocalTeams()
         summary = LocalBackupSummary.make(items: items, checkInDates: dates)
-        backupJSON = LocalBackupBundle.make(items: items, checkInDates: dates, teams: teams).encodedJSON()
+        backupJSON = LocalBackupBundle.exportCurrent(items: items).encodedJSON()
     }
 
     private func handleImport(_ result: Result<[URL], Error>) {
@@ -114,22 +113,13 @@ struct LocalSyncDemoView: View {
         do {
             let data = try Data(contentsOf: url)
             let bundle = try LocalBackupBundle.decode(from: data)
-            var addedItems = 0
-            for item in bundle.items where !store.contains(id: item.id) {
-                store.upsertFavorite(item)
-                addedItems += 1
-            }
-            _ = LocalCommunityEngine.mergeCheckInDates(bundle.checkInDates)
-            var existingTeams = LocalCommunityEngine.loadLocalTeams()
-            let existingTeamIDs = Set(existingTeams.map(\.id))
-            for team in bundle.teams where !existingTeamIDs.contains(team.id) {
-                existingTeams.append(team)
-            }
-            LocalCommunityEngine.saveLocalTeams(existingTeams)
+            let beforeCount = store.allItems().count
+            LocalCommunityEngine.restoreBackup(bundle, into: store)
+            let addedItems = max(0, store.allItems().count - beforeCount)
             refresh()
             statusMessage = ru
-                ? "Импорт завершён: добавлено записей — \(addedItems)."
-                : "已离线合并备份：新增收藏 \(addedItems) 条，打卡与目标已去重合并。"
+                ? "Импорт завершён (схема v\(bundle.schemaVersion)): добавлено записей — \(addedItems). Прогресс и история объединены."
+                : "已离线合并备份（v\(bundle.schemaVersion)）：新增收藏 \(addedItems) 条，打卡、语法/词书进度与查词历史已去重合并。"
         } catch {
             statusMessage = ru ? "Не удалось прочитать файл резервной копии." : "备份文件格式无效，未修改本机数据。"
         }
@@ -141,11 +131,20 @@ struct LocalRankingDemoView: View {
     let store: StudyRepository
 
     @State private var entries: [LocalRankingMilestone] = []
+    @State private var weekTotal: Int = 0
 
     var body: some View {
         List {
             Section {
                 LocalOnlyBanner(ru: ru)
+                HStack {
+                    Text(ru ? "Учебных сессий на этой неделе (локально)" : "本周本机学习次数")
+                        .font(.subheadline)
+                    Spacer()
+                    Text(ru ? "\(weekTotal)" : "\(weekTotal) 次")
+                        .font(.subheadline.bold().monospacedDigit())
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
             }
             Section(ru ? "Локальное сравнение с целями" : "本机目标档位对照（无联网榜单）") {
                 ForEach(entries) { entry in
@@ -179,6 +178,7 @@ struct LocalRankingDemoView: View {
                 items: store.allItems(),
                 checkInDates: StudyRecordsEngine.loadCheckInDates()
             )
+            weekTotal = StudyRecordsEngine.currentWeekTotal(activity: StudyRecordsEngine.loadDailyStudyActivity())
         }
     }
 }
@@ -191,6 +191,7 @@ struct LocalTeamsDemoView: View {
     @State private var newTeamName = ""
     @State private var newTarget = 50
     @State private var savedCount = 0
+    @State private var completedTaskIDs: Set<String> = LocalTeamTasksStore.loadCompletedIDs()
 
     var body: some View {
         List {
@@ -222,8 +223,16 @@ struct LocalTeamsDemoView: View {
             Section(ru ? "Мои локальные группы" : "本机小组列表") {
                 ForEach(teams) { team in
                     VStack(alignment: .leading, spacing: 6) {
+                        let teamTasks = LocalTeamTasksStore.defaultTasks(for: team.id)
+                        let doneTaskCount = teamTasks.filter { completedTaskIDs.contains($0.id) }.count
                         HStack {
                             Text(team.name).font(.headline)
+                            Text(ru ? "Готово \(doneTaskCount)/3" : "已完成 \(doneTaskCount)/3")
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(doneTaskCount == 3 ? Color.green.opacity(0.2) : Color.secondary.opacity(0.14), in: Capsule())
+                                .foregroundStyle(doneTaskCount == 3 ? .green : .secondary)
                             Spacer()
                             Text("\(min(savedCount, team.targetWords))/\(team.targetWords)")
                                 .font(.caption.monospacedDigit())
@@ -231,6 +240,27 @@ struct LocalTeamsDemoView: View {
                         }
                         ProgressView(value: Double(min(savedCount, team.targetWords)), total: Double(max(team.targetWords, 1)))
                         Text(team.noteZh).font(.caption).foregroundStyle(.secondary)
+                        let tasks = LocalTeamTasksStore.defaultTasks(for: team.id)
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(tasks) { task in
+                                let done = completedTaskIDs.contains(task.id)
+                                Button {
+                                    completedTaskIDs = LocalTeamTasksStore.toggle(taskID: task.id)
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                                            .foregroundStyle(done ? .green : .secondary)
+                                        Text(ru ? task.titleRu : task.titleZh)
+                                            .font(.caption)
+                                            .foregroundStyle(.primary)
+                                            .strikethrough(done, color: .secondary)
+                                        Spacer()
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.top, 4)
                     }
                     .padding(.vertical, 4)
                 }
@@ -245,6 +275,7 @@ struct LocalTeamsDemoView: View {
         .onAppear {
             teams = LocalCommunityEngine.loadLocalTeams()
             savedCount = store.allItems().count
+            completedTaskIDs = LocalTeamTasksStore.loadCompletedIDs()
         }
     }
 }

@@ -251,7 +251,7 @@ public enum PronunciationScorer {
 }
 
 /// 同声传译（逐句听译排练）双语字幕条目
-public struct RehearsalSubtitleEntry: Identifiable, Equatable, Sendable {
+public struct RehearsalSubtitleEntry: Codable, Identifiable, Equatable, Sendable {
     public let id: UUID
     public let sourceText: String
     public let translatedText: String
@@ -278,5 +278,155 @@ public struct RehearsalSubtitleEntry: Identifiable, Equatable, Sendable {
 
     public var chineseText: String {
         sourceLanguage == .chinese ? sourceText : translatedText
+    }
+}
+
+
+public enum SpeakingScenarioStore {
+    public static let storageKey = "pangyi.speaking.lastScenarioID.v1"
+
+    public static func loadLastScenarioID(defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: storageKey)
+    }
+
+    public static func saveLastScenarioID(_ id: String, defaults: UserDefaults = .standard) {
+        defaults.set(id, forKey: storageKey)
+    }
+}
+
+// MARK: - Device-Only Pronunciation Recent Scores & Simultaneous Subtitles History
+
+public struct PronunciationScoreEntry: Codable, Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let phraseID: String
+    public let phraseText: String
+    public let score: Int
+    public let recordedAt: Date
+
+    public init(
+        id: UUID = UUID(),
+        phraseID: String,
+        phraseText: String,
+        score: Int,
+        recordedAt: Date = Date()
+    ) {
+        self.id = id
+        self.phraseID = phraseID
+        self.phraseText = phraseText
+        self.score = score
+        self.recordedAt = recordedAt
+    }
+}
+
+public enum PronunciationRecentScoresStore {
+    public static let storageKey = "pangyi.pronunciation.recent.v1"
+    public static let maxCount = 10
+
+    public static func load(defaults: UserDefaults = .standard) -> [PronunciationScoreEntry] {
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode([PronunciationScoreEntry].self, from: data) else {
+            return []
+        }
+        return Array(decoded.prefix(maxCount))
+    }
+
+    @discardableResult
+    public static func record(
+        phraseID: String,
+        phraseText: String,
+        score: Int,
+        at date: Date = Date(),
+        defaults: UserDefaults = .standard
+    ) -> [PronunciationScoreEntry] {
+        var list = load(defaults: defaults)
+        list.insert(
+            PronunciationScoreEntry(phraseID: phraseID, phraseText: phraseText, score: score, recordedAt: date),
+            at: 0
+        )
+        if list.count > maxCount {
+            list = Array(list.prefix(maxCount))
+        }
+        if let data = try? JSONEncoder().encode(list) {
+            defaults.set(data, forKey: storageKey)
+        }
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+public enum SimultaneousHistoryStore {
+    public static let storageKey = "pangyi.simultaneous.history.v1"
+    public static let maxCount = 15
+
+    public static func load(defaults: UserDefaults = .standard) -> [RehearsalSubtitleEntry] {
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode([RehearsalSubtitleEntry].self, from: data) else {
+            return []
+        }
+        return Array(decoded.prefix(maxCount))
+    }
+
+    @discardableResult
+    public static func record(
+        _ entry: RehearsalSubtitleEntry,
+        defaults: UserDefaults = .standard
+    ) -> [RehearsalSubtitleEntry] {
+        var list = load(defaults: defaults)
+        list.insert(entry, at: 0)
+        if list.count > maxCount {
+            list = Array(list.prefix(maxCount))
+        }
+        if let data = try? JSONEncoder().encode(list) {
+            defaults.set(data, forKey: storageKey)
+        }
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+// MARK: - Device-Only Speaking Scenario Last Score Persistence (Separate from Last Scenario ID)
+
+public enum SpeakingScenarioScoreStore {
+    public static let storageKey = "pangyi.speaking.scenario.lastScore.v1"
+
+    public static func loadAll(defaults: UserDefaults = .standard) -> [String: Int] {
+        guard let raw = defaults.dictionary(forKey: storageKey) else { return [:] }
+        var out: [String: Int] = [:]
+        for (k, v) in raw {
+            if let i = v as? Int {
+                out[k] = i
+            } else if let n = v as? NSNumber {
+                out[k] = n.intValue
+            }
+        }
+        return out
+    }
+
+    public static func lastScore(for scenarioID: String, defaults: UserDefaults = .standard) -> Int? {
+        loadAll(defaults: defaults)[scenarioID]
+    }
+
+    public static func save(score: Int, for scenarioID: String, defaults: UserDefaults = .standard) {
+        var all = loadAll(defaults: defaults)
+        all[scenarioID] = max(0, score)
+        defaults.set(all, forKey: storageKey)
+    }
+}
+
+public extension SimultaneousHistoryStore {
+    @discardableResult
+    public static func delete(id: UUID, defaults: UserDefaults = .standard) -> [RehearsalSubtitleEntry] {
+        var list = load(defaults: defaults)
+        list.removeAll { $0.id == id }
+        if let data = try? JSONEncoder().encode(list) {
+            defaults.set(data, forKey: storageKey)
+        }
+        return list
     }
 }

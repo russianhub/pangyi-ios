@@ -111,3 +111,135 @@ public enum ExamQuestionMatcher {
         )
     }
 }
+
+
+public enum PastPapersFilterStore {
+    public static let yearKey = "pangyi.pastPapers.lastYear.v1"
+    public static let typeKey = "pangyi.pastPapers.lastType.v1"
+
+    public static func loadYear(defaults: UserDefaults = .standard) -> Int? {
+        guard let raw = defaults.object(forKey: yearKey) else { return nil }
+        if let v = raw as? Int { return v }
+        if let n = raw as? NSNumber { return n.intValue }
+        return nil
+    }
+
+    public static func saveYear(_ year: Int?, defaults: UserDefaults = .standard) {
+        if let year {
+            defaults.set(year, forKey: yearKey)
+        } else {
+            defaults.removeObject(forKey: yearKey)
+        }
+    }
+
+    public static func loadExamType(defaults: UserDefaults = .standard) -> String? {
+        guard let raw = defaults.string(forKey: typeKey)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty,
+              raw != "ALL" else {
+            return nil
+        }
+        return raw
+    }
+
+    public static func saveExamType(_ type: String?, defaults: UserDefaults = .standard) {
+        guard let type = type?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !type.isEmpty,
+              type != "ALL" else {
+            defaults.removeObject(forKey: typeKey)
+            return
+        }
+        defaults.set(type, forKey: typeKey)
+    }
+}
+
+// MARK: - Device-Only Mock Exam Draft, Grammar Topics Filter & Scan Question Draft
+
+public enum MockExamDraftStore {
+    public static let storageKey = "pangyi.exams.mock.draftAnswers.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> [String: Int] {
+        guard let raw = defaults.dictionary(forKey: storageKey) else { return [:] }
+        var out: [String: Int] = [:]
+        for (k, v) in raw {
+            if let i = v as? Int {
+                out[k] = i
+            } else if let n = v as? NSNumber {
+                out[k] = n.intValue
+            }
+        }
+        return out
+    }
+
+    public static func save(_ answers: [String: Int], defaults: UserDefaults = .standard) {
+        if answers.isEmpty {
+            defaults.removeObject(forKey: storageKey)
+        } else {
+            defaults.set(answers, forKey: storageKey)
+        }
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+public enum GrammarTopicsFilterStore {
+    public static let storageKey = "pangyi.exams.grammarTopics.lastFilter.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> String? {
+        guard let raw = defaults.string(forKey: storageKey)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty,
+              raw != "ALL" else {
+            return nil
+        }
+        return raw
+    }
+
+    public static func save(_ topic: String?, defaults: UserDefaults = .standard) {
+        guard let topic = topic?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !topic.isEmpty,
+              topic != "ALL" else {
+            defaults.removeObject(forKey: storageKey)
+            return
+        }
+        defaults.set(topic, forKey: storageKey)
+    }
+}
+
+public enum ScanQuestionDraftStore {
+    public static let storageKey = "pangyi.exams.scanQuestion.lastText.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> String {
+        defaults.string(forKey: storageKey) ?? ""
+    }
+
+    public static func save(_ text: String, defaults: UserDefaults = .standard) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            defaults.removeObject(forKey: storageKey)
+        } else {
+            defaults.set(text, forKey: storageKey)
+        }
+    }
+}
+
+// MARK: - Device-Only Mock Exam Remaining Seconds Persistence
+
+public enum MockExamTimerStore {
+    public static let storageKey = "pangyi.exams.mock.remainingSeconds.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> Int? {
+        guard let raw = defaults.object(forKey: storageKey) else { return nil }
+        if let i = raw as? Int { return max(0, i) }
+        if let n = raw as? NSNumber { return max(0, n.intValue) }
+        return nil
+    }
+
+    public static func save(seconds: Int, defaults: UserDefaults = .standard) {
+        defaults.set(max(0, seconds), forKey: storageKey)
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
