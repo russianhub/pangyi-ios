@@ -415,12 +415,14 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
             }
         }
         if let scores = bundle.wordGamesBestScores {
-            guard scores.scrambleBest >= 0, scores.timedBest >= 0, scores.spotErrorBest >= 0 else {
+            guard (scores.bestScrambleSeconds ?? 0) >= 0,
+                  (scores.bestTimedScore ?? 0) >= 0,
+                  (scores.bestSpotErrorScore ?? 0) >= 0 else {
                 throw LocalBackupValidationError.invalidField("wordGamesBestScores")
             }
         }
         for speed in bundle.typingRecentSpeeds {
-            guard speed.cpm >= 0, speed.accuracy >= 0, speed.accuracy <= 1 else {
+            guard speed.cpm >= 0 else {
                 throw LocalBackupValidationError.invalidField("typingRecentSpeeds")
             }
         }
