@@ -574,7 +574,17 @@ struct DictationPracticeView: View {
     @State private var input = ""
     @State private var evaluation: DictationEvaluation?
     @State private var wrongItems: [DictationItem] = []
+    @State private var savedWrongIDs: [String] = DictationMistakesStore.load()
     @StateObject private var speech = BilingualSpeechEngine()
+
+    private var allKnownItems: [DictationItem] {
+        wordItems + session.customDictationItems + sentenceItems
+    }
+
+    private var savedWrongItems: [DictationItem] {
+        let byID = Dictionary(allKnownItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return savedWrongIDs.compactMap { byID[$0] }
+    }
 
     private var displayItems: [DictationItem] {
         if !activeItems.isEmpty { return activeItems }
@@ -608,6 +618,29 @@ struct DictationPracticeView: View {
                 }
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("dictation.yoPolicy")
+
+                if !savedWrongItems.isEmpty {
+                    Button {
+                        activeItems = savedWrongItems
+                        wrongItems = []
+                        index = 0
+                        input = ""
+                        evaluation = nil
+                    } label: {
+                        Label(
+                            ru ? "Только прошлые ошибки (\(savedWrongItems.count))" : "只练上次错的（\(savedWrongItems.count) 题）",
+                            systemImage: "arrow.counterclockwise.circle.fill"
+                        )
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.orange)
+                    .accessibilityIdentifier("dictation.practiceSavedWrong")
+                } else {
+                    Text(ru ? "Ошибок пока нет: начните диктант ниже, и трудные слова сохранятся здесь для повторной тренировки." : "暂无听写错题：完成下方听写后，写错的词句会自动留在这里，下次可直接只练错题。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             if let item = currentItem {
@@ -642,8 +675,13 @@ struct DictationPracticeView: View {
                                 yoPolicy: session.dictationYoPolicy
                             )
                             evaluation = eval
-                            if !eval.isCorrect && !wrongItems.contains(where: { $0.id == item.id }) {
-                                wrongItems.append(item)
+                            if eval.isCorrect {
+                                savedWrongIDs = DictationMistakesStore.remove(itemID: item.id)
+                            } else {
+                                savedWrongIDs = DictationMistakesStore.recordWrong(itemID: item.id)
+                                if !wrongItems.contains(where: { $0.id == item.id }) {
+                                    wrongItems.append(item)
+                                }
                             }
                         }
                         .buttonStyle(.borderedProminent)
@@ -728,6 +766,9 @@ struct DictationPracticeView: View {
         .navigationTitle(ru ? "Диктант" : "单词与整句听写")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.dictation")
+        .onAppear {
+            savedWrongIDs = DictationMistakesStore.load()
+        }
         .task {
             await loadMaterials()
         }
@@ -762,7 +803,7 @@ struct MixedSpeechView: View {
     var store: StudyRepository? = nil
 
     @State private var text = "今天学 2 个词：за́мок（城堡）和 замо́к（门锁）。"
-    @State private var rate: Float = Float(ListeningSpeedStore.loadRate())
+    @State private var rate: Float = Float(MixedSpeechSpeedStore.loadRate())
     @State private var savedNotice = false
     @StateObject private var speech = BilingualSpeechEngine()
 
@@ -850,6 +891,7 @@ struct MixedSpeechView: View {
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.mixedSpeech")
         .onChange(of: text) { _, _ in savedNotice = false }
+        .onChange(of: rate) { _, newRate in MixedSpeechSpeedStore.saveRate(Double(newRate)) }
         .onDisappear { speech.stop() }
     }
 }

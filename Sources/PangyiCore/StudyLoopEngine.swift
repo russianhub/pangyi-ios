@@ -134,3 +134,71 @@ public enum StudyLoopEngine {
         return a == b
     }
 }
+
+// MARK: - Device-Only Spelling Progress Persistence
+
+public struct SpellingProgressSnapshot: Codable, Equatable, Sendable {
+    public var lastBookID: String?
+    public var answeredWordIDsByBookID: [String: [String]]
+
+    public init(lastBookID: String? = nil, answeredWordIDsByBookID: [String: [String]] = [:]) {
+        self.lastBookID = lastBookID
+        self.answeredWordIDsByBookID = answeredWordIDsByBookID
+    }
+}
+
+public enum SpellingProgressStore {
+    public static let storageKey = "pangyi.spelling.progress.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> SpellingProgressSnapshot {
+        guard let data = defaults.data(forKey: storageKey),
+              let snap = try? JSONDecoder().decode(SpellingProgressSnapshot.self, from: data) else {
+            return SpellingProgressSnapshot()
+        }
+        return snap
+    }
+
+    public static func save(_ snapshot: SpellingProgressSnapshot, defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(snapshot) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+
+    public static func saveLastBookID(_ bookID: String, defaults: UserDefaults = .standard) {
+        var snap = load(defaults: defaults)
+        snap.lastBookID = bookID
+        save(snap, defaults: defaults)
+    }
+
+    @discardableResult
+    public static func recordAnswered(bookID: String, wordID: String, defaults: UserDefaults = .standard) -> SpellingProgressSnapshot {
+        var snap = load(defaults: defaults)
+        snap.lastBookID = bookID
+        var list = snap.answeredWordIDsByBookID[bookID] ?? []
+        if !list.contains(wordID) {
+            list.append(wordID)
+        }
+        snap.answeredWordIDsByBookID[bookID] = list
+        save(snap, defaults: defaults)
+        return snap
+    }
+
+    public static func answeredIDs(for bookID: String, defaults: UserDefaults = .standard) -> Set<String> {
+        Set(load(defaults: defaults).answeredWordIDsByBookID[bookID] ?? [])
+    }
+
+    public static func nextUnansweredIndex(in wordIDs: [String], bookID: String, defaults: UserDefaults = .standard) -> Int {
+        guard !wordIDs.isEmpty else { return 0 }
+        let answered = answeredIDs(for: bookID, defaults: defaults)
+        if let idx = wordIDs.firstIndex(where: { !answered.contains($0) }) {
+            return idx
+        }
+        return 0
+    }
+
+    public static func clear(bookID: String, defaults: UserDefaults = .standard) {
+        var snap = load(defaults: defaults)
+        snap.answeredWordIDsByBookID.removeValue(forKey: bookID)
+        save(snap, defaults: defaults)
+    }
+}

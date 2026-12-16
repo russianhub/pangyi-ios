@@ -514,6 +514,9 @@ struct QuickLookupScreen: View {
                 let result = try await session.lookup(word, context: ctx)
                 guard activeRequestID == requestID, !Task.isCancelled else { return }
                 entries = result
+                if let first = result.first {
+                    _ = LookupHistoryStore.record(lemma: first.lemma, chineseMeaning: first.gloss)
+                }
                 favoritedIDs = Set(studyRepository.allItems().map(\.id))
             } catch is CancellationError {
                 return

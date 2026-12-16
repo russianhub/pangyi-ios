@@ -579,6 +579,25 @@ struct MistakesReviewView: View {
     let ru: Bool
     let api: APIClient
     @ObservedObject var session: ExamsSession
+    var grammarSession: GrammarSession? = nil
+
+    private func matchedGrammarLesson(for q: ExamQuestion) -> GrammarLesson? {
+        let queries = [q.topicZh, q.topicRu] + q.keywords
+        for query in queries {
+            let hits = LocalKnowledgeIndexer.search(
+                query: query,
+                grammar: session.grammarLessons,
+                paradigms: [],
+                exams: [],
+                ru: ru
+            )
+            if let hit = hits.first(where: { $0.kind == .grammar }),
+               let lesson = session.grammarLessons.first(where: { $0.id == hit.targetID }) {
+                return lesson
+            }
+        }
+        return nil
+    }
 
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var answers: [String: Int] = [:]
@@ -634,6 +653,24 @@ struct MistakesReviewView: View {
                             answers[q.id] = idx
                             if idx == q.correctIndex {
                                 session.markMistakeMastered(questionID: q.id)
+                            }
+                        }
+                        if let grammarSession, let lesson = matchedGrammarLesson(for: q) {
+                            NavigationLink {
+                                GrammarCourseView(
+                                    api: api,
+                                    ru: ru,
+                                    session: grammarSession,
+                                    searchFirst: false,
+                                    initialLessonID: lesson.id
+                                )
+                            } label: {
+                                Label(
+                                    ru ? "Открыть урок: \(lesson.titleRu)" : "查看对应语法课：\(lesson.titleZh)",
+                                    systemImage: "book.pages"
+                                )
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Color("PangyiAccent"))
                             }
                         }
                     } header: {

@@ -97,4 +97,21 @@ final class StudyRecordsEngineTests: XCTestCase {
             2 * 20 + 9 * 5
         )
     }
+
+    func testMonthGridDaysHighlightsCheckedInDates() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let today = cal.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 10))!
+        let grid = StudyRecordsEngine.monthGridDays(
+            year: 2026,
+            month: 12,
+            checkInDates: ["2026-12-01", "2026-12-16"],
+            today: today,
+            calendar: cal
+        )
+        XCTAssertEqual(grid.days.count, 31)
+        XCTAssertTrue(grid.days.first(where: { $0.dayNumber == 1 })?.isCheckedIn == true)
+        XCTAssertTrue(grid.days.first(where: { $0.dayNumber == 16 })?.isToday == true)
+        XCTAssertTrue(grid.days.first(where: { $0.dayNumber == 2 })?.isCheckedIn == false)
+    }
 }

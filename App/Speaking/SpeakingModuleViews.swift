@@ -12,7 +12,7 @@ final class SpeakingSession: ObservableObject {
     @Published var isLoading = false
     @Published var loadError: ServiceError?
     @Published var completedTurnIDs: [String: Set<String>] = [:]
-    @Published var rehearsalEntries: [RehearsalSubtitleEntry] = []
+    @Published var rehearsalEntries: [RehearsalSubtitleEntry] = SimultaneousHistoryStore.load()
 
     private var loadTask: Task<Void, Never>?
 
@@ -497,6 +497,7 @@ struct PronunciationPracticeView: View {
     @State private var sampleIndex = 0
     @State private var evaluation: PronunciationEvaluation?
     @State private var filterGroup: String = "ALL"
+    @State private var recentScores: [PronunciationScoreEntry] = PronunciationRecentScoresStore.load()
     @State private var bestScores: [String: Int] = {
         guard let raw = UserDefaults.standard.dictionary(forKey: "pangyi.pronunciation.best.v1") else { return [:] }
         var out: [String: Int] = [:]
@@ -711,6 +712,28 @@ struct PronunciationPracticeView: View {
                     .padding(.vertical, 4)
                 }
             }
+
+            Section(ru ? "Последние 10 оценок (локально)" : "最近 10 次跟读分数（仅本机）") {
+                if recentScores.isEmpty {
+                    Text(ru ? "Оценок пока нет: нажмите «Начать локальную запись» выше, прочитайте фразу и остановите запись, чтобы увидеть результат." : "还没有跟读分数：点击上方「开始本机跟读录音」，跟读一句并停止即可保存最近 10 次记录。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(recentScores) { entry in
+                        HStack(alignment: .center, spacing: 10) {
+                            Text(entry.phraseText)
+                                .font(.subheadline)
+                                .foregroundStyle(.primary)
+                                .lineLimit(2)
+                            Spacer()
+                            Text("\(entry.score)")
+                                .font(.headline.monospacedDigit())
+                                .foregroundStyle(entry.score >= 80 ? .green : (entry.score >= 50 ? .orange : .red))
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
         }
         .navigationTitle(ru ? "Оценка произношения" : "跟读评分")
         .navigationBarTitleDisplayMode(.inline)
@@ -722,8 +745,16 @@ struct PronunciationPracticeView: View {
                 bestScores[currentLine.id] = newEval.score
                 UserDefaults.standard.set(bestScores, forKey: "pangyi.pronunciation.best.v1")
             }
+            recentScores = PronunciationRecentScoresStore.record(
+                phraseID: currentLine.id,
+                phraseText: currentLine.ruText,
+                score: newEval.score
+            )
         }
-        .onAppear { session.loadIfNeeded(using: api) }
+        .onAppear {
+            recentScores = PronunciationRecentScoresStore.load()
+            session.loadIfNeeded(using: api)
+        }
         .onDisappear {
             recognizer.stop()
             speech.stop()
@@ -1144,6 +1175,7 @@ struct SimultaneousRehearsalView: View {
                     Spacer()
                     if !session.rehearsalEntries.isEmpty {
                         Button(ru ? "Очистить" : "清空记录") {
+                            SimultaneousHistoryStore.clear()
                             session.rehearsalEntries.removeAll()
                         }
                         .font(.caption)
@@ -1154,6 +1186,9 @@ struct SimultaneousRehearsalView: View {
         .navigationTitle(ru ? "Пофразовая репетиция" : "同声传译（逐句排练）")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.simultaneous")
+        .onAppear {
+            session.rehearsalEntries = SimultaneousHistoryStore.load()
+        }
         .onDisappear {
             activeTask?.cancel()
             recognizer.stop()
@@ -1181,7 +1216,7 @@ struct SimultaneousRehearsalView: View {
                         translatedText: output.translation,
                         sourceLanguage: lang
                     )
-                    session.rehearsalEntries.insert(entry, at: 0)
+                    session.rehearsalEntries = SimultaneousHistoryStore.record(entry)
                     if clearPending {
                         pendingSentence = ""
                     }

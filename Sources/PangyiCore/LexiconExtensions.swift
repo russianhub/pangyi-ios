@@ -113,3 +113,78 @@ public enum AccentAnnotator {
         return String(firstRep).uppercased(with: Locale(identifier: "ru_RU")) + replacement.dropFirst()
     }
 }
+
+// MARK: - Local Word Root Quiz (6 Original MCQs from Existing Root Families)
+
+public struct WordRootQuizQuestion: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let root: String
+    public let rootMeaningZh: String
+    public let rootMeaningRu: String
+    public let options: [String]
+    public let correctIndex: Int
+    public let explanationZh: String
+
+    public init(
+        id: String,
+        root: String,
+        rootMeaningZh: String,
+        rootMeaningRu: String,
+        options: [String],
+        correctIndex: Int,
+        explanationZh: String
+    ) {
+        self.id = id
+        self.root = root
+        self.rootMeaningZh = rootMeaningZh
+        self.rootMeaningRu = rootMeaningRu
+        self.options = options
+        self.correctIndex = correctIndex
+        self.explanationZh = explanationZh
+    }
+}
+
+public enum WordRootQuizBuilder {
+    public static func buildQuestions(from families: [WordRootFamily], limit: Int = 6) -> [WordRootQuizQuestion] {
+        let validFamilies = families.filter { !$0.members.isEmpty }
+        guard validFamilies.count >= 2 else { return [] }
+
+        var questions: [WordRootQuizQuestion] = []
+        let targetCount = max(1, limit)
+
+        for i in 0..<targetCount {
+            let family = validFamilies[i % validFamilies.count]
+            let member = family.members[(i / validFamilies.count) % family.members.count]
+            let correctOption = "\(member.stressed)（\(member.zh)）"
+
+            var distractors: [String] = []
+            for offset in 1..<validFamilies.count where distractors.count < 3 {
+                let other = validFamilies[(i + offset) % validFamilies.count]
+                if other.id == family.id { continue }
+                let m = other.members[i % other.members.count]
+                let opt = "\(m.stressed)（\(m.zh)）"
+                if opt != correctOption && !distractors.contains(opt) {
+                    distractors.append(opt)
+                }
+            }
+            guard distractors.count >= 1 else { continue }
+
+            var options = distractors
+            let insertAt = i % (options.count + 1)
+            options.insert(correctOption, at: insertAt)
+
+            questions.append(
+                WordRootQuizQuestion(
+                    id: "root-quiz-\(i + 1)-\(family.id)-\(member.id)",
+                    root: family.root,
+                    rootMeaningZh: family.meaningZh,
+                    rootMeaningRu: family.meaningRu,
+                    options: options,
+                    correctIndex: insertAt,
+                    explanationZh: "词根 \(family.root)（\(family.meaningZh)）对应同根词 \(member.stressed)（\(member.pos)，\(member.zh)）。"
+                )
+            )
+        }
+        return questions
+    }
+}

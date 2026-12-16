@@ -40,4 +40,21 @@ final class LexiconExtensionsTests: XCTestCase {
         let zamok = ds.homographs.first(where: { $0.baseWord == "замок" })
         XCTAssertEqual(zamok?.senses.count, 2)
     }
+
+    func testWordRootQuizBuilderGeneratesSixQuestionsWithValidAnswerIndex() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/lexicon-extensions.json"))
+        let ds = try LexiconExtensionDataset.decode(from: data)
+
+        let questions = WordRootQuizBuilder.buildQuestions(from: ds.rootFamilies, limit: 6)
+        XCTAssertEqual(questions.count, 6)
+        for q in questions {
+            XCTAssertGreaterThanOrEqual(q.options.count, 2)
+            XCTAssertTrue(q.options.indices.contains(q.correctIndex))
+            XCTAssertFalse(q.root.isEmpty)
+        }
+    }
 }

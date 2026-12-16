@@ -582,3 +582,57 @@ public enum NewsReadStore {
         return set
     }
 }
+
+// MARK: - Device-Only Reading Cloze Progress Persistence
+
+public struct ReadingClozeAnswer: Codable, Equatable, Sendable {
+    public let selectedIndex: Int
+    public let isCorrect: Bool
+
+    public init(selectedIndex: Int, isCorrect: Bool) {
+        self.selectedIndex = selectedIndex
+        self.isCorrect = isCorrect
+    }
+}
+
+public enum ReadingClozeProgressStore {
+    public static let storageKey = "pangyi.reading.cloze.v1"
+
+    public static func loadAll(defaults: UserDefaults = .standard) -> [String: [String: ReadingClozeAnswer]] {
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode([String: [String: ReadingClozeAnswer]].self, from: data) else {
+            return [:]
+        }
+        return decoded
+    }
+
+    public static func load(articleID: String, defaults: UserDefaults = .standard) -> [String: ReadingClozeAnswer] {
+        loadAll(defaults: defaults)[articleID] ?? [:]
+    }
+
+    @discardableResult
+    public static func record(
+        articleID: String,
+        clozeID: String,
+        selectedIndex: Int,
+        isCorrect: Bool,
+        defaults: UserDefaults = .standard
+    ) -> [String: ReadingClozeAnswer] {
+        var all = loadAll(defaults: defaults)
+        var articleMap = all[articleID] ?? [:]
+        articleMap[clozeID] = ReadingClozeAnswer(selectedIndex: selectedIndex, isCorrect: isCorrect)
+        all[articleID] = articleMap
+        if let data = try? JSONEncoder().encode(all) {
+            defaults.set(data, forKey: storageKey)
+        }
+        return articleMap
+    }
+
+    public static func clear(articleID: String, defaults: UserDefaults = .standard) {
+        var all = loadAll(defaults: defaults)
+        all.removeValue(forKey: articleID)
+        if let data = try? JSONEncoder().encode(all) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+}

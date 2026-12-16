@@ -133,7 +133,7 @@ struct LearningStack<Content: View>: View {
                         } else if id == "topics" {
                             GrammarTopicsExamView(ru: locale.usesRussian, api: api, session: exams)
                         } else if id == "mistakes" {
-                            MistakesReviewView(ru: locale.usesRussian, api: api, session: exams)
+                            MistakesReviewView(ru: locale.usesRussian, api: api, session: exams, grammarSession: grammar)
                         } else if id == "scanQuestion" {
                             ScanQuestionView(ru: locale.usesRussian, api: api, session: exams, store: store)
                         } else if id == "camera" {
@@ -177,7 +177,7 @@ struct LearningStack<Content: View>: View {
                         } else if id == "tutor" {
                             GrammarTutorView(ru: locale.usesRussian, api: api, session: assist)
                         } else if id == "dialogue" {
-                            DialoguePartnerView(ru: locale.usesRussian, api: api, session: assist)
+                            DialoguePartnerView(ru: locale.usesRussian, api: api, session: assist, store: store)
                         } else if id == "slavic" {
                             SlavicComparisonView(ru: locale.usesRussian, api: api, session: assist)
                         } else if id == "library" {
@@ -298,13 +298,14 @@ private struct LearningHub: View {
 
 private struct SavedWords: View {
     enum FilterKind: String, CaseIterable, Identifiable {
-        case all, word, sentence
+        case all, word, sentence, dueToday
         var id: String { rawValue }
         func label(ru: Bool) -> String {
             switch self {
             case .all: return ru ? "Все" : "全部"
             case .word: return ru ? "Слова" : "单词"
             case .sentence: return ru ? "Фразы" : "句子"
+            case .dueToday: return ru ? "На сегодня" : "今日到期"
             }
         }
     }
@@ -346,6 +347,7 @@ private struct SavedWords: View {
                 case .all: return true
                 case .word: return item.kind == .word
                 case .sentence: return item.kind == .sentence
+                case .dueToday: return item.isDue()
                 }
             }()
             guard kindOK else { return false }
@@ -381,7 +383,13 @@ private struct SavedWords: View {
 
             if visibleItems.isEmpty {
                 Section {
-                    if query.isEmpty {
+                    if query.isEmpty && filter == .dueToday {
+                        ContentUnavailableView(
+                            ru ? "На сегодня всё повторено" : "今日暂无到期收藏",
+                            systemImage: "checkmark.seal",
+                            description: Text(ru ? "Переключитесь на «Все» или добавьте новые слова из чтения и словаря." : "当前没有今天到期需要复习的条目，可切换「全部」查看或去词典/阅读收藏新词。")
+                        )
+                    } else if query.isEmpty {
                         ContentUnavailableView("review.empty.title", systemImage: "bookmark", description: Text("review.empty.description"))
                     } else {
                         ContentUnavailableView.search(text: query)

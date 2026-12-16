@@ -458,6 +458,11 @@ final class PangyiUITests: XCTestCase {
     }
 
     @MainActor
+    func testRounds69To84HubEntriesOpenInOrder() {
+        verifyEntriesInOrder(["dictation", "pronunciation", "checkIn", "roots"])
+    }
+
+    @MainActor
     func testHomeContinueCardWhenPresentUsesLaunchApp() {
         let app = launchApp()
         let continueBtn = app.buttons["home.continue"].firstMatch

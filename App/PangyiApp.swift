@@ -156,6 +156,7 @@ struct SettingsScreen: View {
     let studyRepository: StudyRepository
     @State private var confirmsClear = false
     @State private var lookupHistoryCount = LookupHistoryStore.load().count
+    @State private var simultaneousHistoryCount = SimultaneousHistoryStore.load().count
 
     var body: some View {
         Form {
@@ -194,6 +195,19 @@ struct SettingsScreen: View {
                 }
                 .disabled(lookupHistoryCount == 0 && TutorHistoryStore.load().isEmpty)
                 .accessibilityIdentifier("settings.clearLookupHistory")
+
+                Button(role: .destructive) {
+                    SimultaneousHistoryStore.clear()
+                    simultaneousHistoryCount = 0
+                } label: {
+                    Text(
+                        language == .russian
+                            ? "Очистить субтитры синхронного перевода (\(simultaneousHistoryCount))"
+                            : "清空同声传译本机记录（当前 \(simultaneousHistoryCount) 条）"
+                    )
+                }
+                .disabled(simultaneousHistoryCount == 0)
+                .accessibilityIdentifier("settings.clearSimultaneousHistory")
             }
             Section("settings.account") {
                 Text("settings.account.pending").foregroundStyle(.secondary)
@@ -206,7 +220,9 @@ struct SettingsScreen: View {
                             studyRepository.clearSessionHistory()
                             LookupHistoryStore.clear()
                             TutorHistoryStore.clear()
+                            SimultaneousHistoryStore.clear()
                             lookupHistoryCount = 0
+                            simultaneousHistoryCount = 0
                         }
                     }
             }
@@ -214,6 +230,7 @@ struct SettingsScreen: View {
         .navigationTitle("tab.profile")
         .onAppear {
             lookupHistoryCount = LookupHistoryStore.load().count
+            simultaneousHistoryCount = SimultaneousHistoryStore.load().count
         }
     }
 }

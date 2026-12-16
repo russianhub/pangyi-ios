@@ -270,7 +270,11 @@ struct ReusableArticleReaderView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             session.markRead(articleID: articleID)
+            clozeAnswers = ReadingClozeProgressStore.load(articleID: articleID).mapValues(\.selectedIndex)
             session.loadArticleIfNeeded(id: articleID, using: api)
+        }
+        .onChange(of: articleID) { _, newID in
+            clozeAnswers = ReadingClozeProgressStore.load(articleID: newID).mapValues(\.selectedIndex)
         }
         .onDisappear {
             speech.stop()
@@ -472,6 +476,12 @@ struct ReusableArticleReaderView: View {
                                         let isPicked = picked == optIdx
                                         Button(opt) {
                                             clozeAnswers[cq.id] = optIdx
+                                            _ = ReadingClozeProgressStore.record(
+                                                articleID: article.id,
+                                                clozeID: cq.id,
+                                                selectedIndex: optIdx,
+                                                isCorrect: optIdx == cq.correctIndex
+                                            )
                                         }
                                         .font(.caption.weight(.medium))
                                         .buttonStyle(.bordered)
@@ -487,6 +497,14 @@ struct ReusableArticleReaderView: View {
                                 }
                             }
                             .padding(.vertical, 4)
+                        }
+                        if clozes.allSatisfy({ clozeAnswers[$0.id] != nil }) {
+                            Label(
+                                ru ? "Все пропуски заполнены! Перейдите к вопросам на понимание ниже или откройте следующую статью." : "本篇填空已全部完成！可以继续做下方阅读理解题，或切换下一篇分级短文。",
+                                systemImage: "checkmark.seal.fill"
+                            )
+                            .font(.caption)
+                            .foregroundStyle(.green)
                         }
                     }
                 }
