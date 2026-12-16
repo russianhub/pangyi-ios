@@ -623,6 +623,8 @@ struct SlavicComparisonView: View {
         return byCat.filter {
             $0.zh.lowercased().contains(q)
                 || $0.ru.lowercased().contains(q)
+                || ($0.uk?.lowercased().contains(q) == true)
+                || ($0.be?.lowercased().contains(q) == true)
                 || $0.pl.lowercased().contains(q)
                 || $0.cs.lowercased().contains(q)
                 || $0.category.lowercased().contains(q)
@@ -675,6 +677,12 @@ struct SlavicComparisonView: View {
                             .buttonStyle(.borderless)
                         }
                         slavicRow("俄语 (RU)", item.ru)
+                        if let uk = item.uk, !uk.isEmpty {
+                            slavicRow("乌克兰语 (UK)", uk)
+                        }
+                        if let be = item.be, !be.isEmpty {
+                            slavicRow("白俄罗斯语 (BE)", be)
+                        }
                         slavicRow("波兰语 (PL)", item.pl)
                         slavicRow("捷克语 (CS)", item.cs)
                         slavicRow("塞尔维亚语 (SR)", item.sr)

@@ -329,4 +329,37 @@ final class GrammarTests: XCTestCase {
         XCTAssertTrue(hits.contains(where: { $0.kind == .exam }))
         XCTAssertTrue(LocalKnowledgeIndexer.search(query: "   ", grammar: course.lessons, paradigms: morph.paradigms, exams: exams.questions).isEmpty)
     }
+
+    func testGrammarProgressPersistsSelectedAnswersCorrectnessAndLastLessonAcrossLaunches() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/grammar.json"))
+        let course = try GrammarCourse.decode(from: data)
+        let lesson = try XCTUnwrap(course.lessons.first)
+        XCTAssertGreaterThanOrEqual(lesson.questions.count, 2)
+
+        let suiteName = "pangyi.grammar.persist.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        var state = GrammarCourseProgressState()
+        let q1 = lesson.questions[0]
+        let q2 = lesson.questions[1]
+        let wrongIdx = (q2.answerIndex + 1) % q2.options.count
+
+        _ = state.submitAnswer(for: lesson, optionIndex: q1.answerIndex)
+        state.advance(for: lesson)
+        _ = state.submitAnswer(for: lesson, optionIndex: wrongIdx)
+        state.save(to: defaults)
+
+        let reloaded = GrammarCourseProgressState.load(from: defaults)
+        XCTAssertEqual(reloaded.lastVisitedLessonID, lesson.id)
+        let prog = reloaded.progress(for: lesson.id)
+        XCTAssertEqual(prog.selectedIndexByQuestionID[q1.id], q1.answerIndex)
+        XCTAssertEqual(prog.latestCorrectnessByQuestionID[q1.id], true)
+        XCTAssertEqual(prog.selectedIndexByQuestionID[q2.id], wrongIdx)
+        XCTAssertEqual(prog.latestCorrectnessByQuestionID[q2.id], false)
+    }
 }

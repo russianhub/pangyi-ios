@@ -451,13 +451,30 @@ public struct GrammarLessonAttempt: Hashable, Sendable {
     }
 }
 
-public struct GrammarLessonProgress: Hashable, Sendable {
+public struct GrammarLessonProgress: Codable, Hashable, Sendable {
     public let lessonID: String
     public private(set) var latestCorrectnessByQuestionID: [String: Bool]
+    public private(set) var selectedIndexByQuestionID: [String: Int]
 
-    public init(lessonID: String, latestCorrectnessByQuestionID: [String: Bool] = [:]) {
+    public init(
+        lessonID: String,
+        latestCorrectnessByQuestionID: [String: Bool] = [:],
+        selectedIndexByQuestionID: [String: Int] = [:]
+    ) {
         self.lessonID = lessonID
         self.latestCorrectnessByQuestionID = latestCorrectnessByQuestionID
+        self.selectedIndexByQuestionID = selectedIndexByQuestionID
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case lessonID, latestCorrectnessByQuestionID, selectedIndexByQuestionID
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.lessonID = try c.decode(String.self, forKey: .lessonID)
+        self.latestCorrectnessByQuestionID = try c.decodeIfPresent([String: Bool].self, forKey: .latestCorrectnessByQuestionID) ?? [:]
+        self.selectedIndexByQuestionID = try c.decodeIfPresent([String: Int].self, forKey: .selectedIndexByQuestionID) ?? [:]
     }
 
     public func answeredCount(in lesson: GrammarLesson) -> Int {
@@ -485,6 +502,11 @@ public struct GrammarLessonProgress: Hashable, Sendable {
 
     public mutating func record(questionID: String, isCorrect: Bool) {
         latestCorrectnessByQuestionID[questionID] = isCorrect
+    }
+
+    public mutating func record(questionID: String, selectedIndex: Int, isCorrect: Bool) {
+        latestCorrectnessByQuestionID[questionID] = isCorrect
+        selectedIndexByQuestionID[questionID] = selectedIndex
     }
 }
 
@@ -527,7 +549,7 @@ public struct GrammarCourseProgressState: Hashable, Sendable {
         }
         attemptsByLessonID[lesson.id] = current
         var lessonProgress = progress(for: lesson.id)
-        lessonProgress.record(questionID: outcome.questionID, isCorrect: outcome.isCorrect)
+        lessonProgress.record(questionID: outcome.questionID, selectedIndex: outcome.selectedIndex, isCorrect: outcome.isCorrect)
         progressByLessonID[lesson.id] = lessonProgress
         return outcome
     }
@@ -592,6 +614,44 @@ public struct GrammarCourseProgressState: Hashable, Sendable {
             return firstIncomplete
         }
         return course.lessons.first
+    }
+
+    public func lastVisitedLesson(in course: GrammarCourse) -> GrammarLesson? {
+        guard let lastID = lastVisitedLessonID else { return nil }
+        return course.lessons.first(where: { $0.id == lastID })
+    }
+
+    public static let storageKey = "pangyi.grammar.progress.v1"
+
+    public func save(to defaults: UserDefaults = .standard) {
+        let snapshot = GrammarProgressSnapshot(
+            progressByLessonID: progressByLessonID,
+            lastVisitedLessonID: lastVisitedLessonID
+        )
+        if let data = try? JSONEncoder().encode(snapshot) {
+            defaults.set(data, forKey: Self.storageKey)
+        }
+    }
+
+    public static func load(from defaults: UserDefaults = .standard) -> GrammarCourseProgressState {
+        var state = GrammarCourseProgressState()
+        guard let data = defaults.data(forKey: Self.storageKey),
+              let snapshot = try? JSONDecoder().decode(GrammarProgressSnapshot.self, from: data) else {
+            return state
+        }
+        state.progressByLessonID = snapshot.progressByLessonID
+        state.lastVisitedLessonID = snapshot.lastVisitedLessonID
+        return state
+    }
+}
+
+public struct GrammarProgressSnapshot: Codable, Equatable, Sendable {
+    public let progressByLessonID: [String: GrammarLessonProgress]
+    public let lastVisitedLessonID: String?
+
+    public init(progressByLessonID: [String: GrammarLessonProgress], lastVisitedLessonID: String?) {
+        self.progressByLessonID = progressByLessonID
+        self.lastVisitedLessonID = lastVisitedLessonID
     }
 }
 

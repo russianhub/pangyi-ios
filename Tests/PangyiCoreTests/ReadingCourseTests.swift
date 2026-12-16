@@ -152,10 +152,10 @@ final class ReadingCourseTests: XCTestCase {
             let cloze = ReadingClozeBuilder.buildQuestions(for: article, count: 3)
             XCTAssertEqual(cloze.count, 3, "Expected 3 cloze questions for \(article.id)")
             for item in cloze {
-                XCTAssertTrue(item.promptMaskedRu.contains("____"))
+                XCTAssertTrue(item.sentenceMaskedRu.contains("___"))
                 XCTAssertGreaterThanOrEqual(item.options.count, 2)
                 XCTAssertTrue(item.options.indices.contains(item.correctIndex))
-                XCTAssertEqual(item.options[item.correctIndex], item.answerWord)
+                XCTAssertEqual(item.options[item.correctIndex], item.answer)
             }
         }
     }

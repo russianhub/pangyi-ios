@@ -120,7 +120,7 @@ struct ResourceLibraryView: View {
             )
         }
         .task { await session.load(api: api, ru: ru) }
-        .onDisappear { speech.stop() }
+        .onDisappear { loopTask?.cancel(); speech.stop() }
     }
 }
 
@@ -207,14 +207,56 @@ struct ResourceFilmWordsView: View {
 
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var selectedWord: SelectedResourceWord?
+    @State private var selectedTheme: String? = nil
     @State private var favVersion = 0
+
+    private var themes: [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for w in session.dataset?.filmWords ?? [] where seen.insert(w.tagZh).inserted {
+            result.append(w.tagZh)
+        }
+        return result
+    }
 
     var body: some View {
         List {
             Section {
-                OriginalSampleBanner(text: ru ? "Оригинальные примеры разговорных слов Pangyi." : "旁译原创示例 · 高频口语与对白词卡，支持点词查询与本机收藏，不含外部影视片段。")
+                OriginalSampleBanner(text: ru ? "Оригинальные примеры разговорных слов Pangyi." : "旁译原创示例 · 高频口语与对白词卡，支持按主题分组查看、点词查询与本机收藏，不含外部影视片段。")
             }
-            if let words = session.dataset?.filmWords {
+            if let allWords = session.dataset?.filmWords {
+                if !themes.isEmpty {
+                    Section(ru ? "Темы (\(themes.count))" : "按主题分组（点选只看该主题）") {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                Button(ru ? "Все (\(allWords.count))" : "全部主题（\(allWords.count)）") {
+                                    selectedTheme = nil
+                                }
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(Capsule().fill(selectedTheme == nil ? Color("PangyiAccent") : Color.secondary.opacity(0.14)))
+                                .foregroundStyle(selectedTheme == nil ? .white : .primary)
+                                .buttonStyle(.plain)
+
+                                ForEach(themes, id: \.self) { theme in
+                                    let count = allWords.filter { $0.tagZh == theme }.count
+                                    let active = selectedTheme == theme
+                                    Button("\(theme) (\(count))") {
+                                        selectedTheme = theme
+                                    }
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(Capsule().fill(active ? Color("PangyiAccent") : Color.secondary.opacity(0.14)))
+                                    .foregroundStyle(active ? .white : .primary)
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                }
+                let words = selectedTheme == nil ? allWords : allWords.filter { $0.tagZh == selectedTheme }
                 ForEach(words) { word in
                     let favItem = word.makeFavoriteStudyItem()
                     let saved = store.contains(id: favItem.id)
@@ -278,13 +320,109 @@ struct ResourcePodcastsView: View {
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var selectedWord: SelectedResourceWord?
     @State private var favVersion = 0
+    @State private var selectedEpisodeIndex = 0
+    @State private var currentLineIndex = 0
+    @State private var loopCurrentLine = false
+    @State private var loopTask: Task<Void, Never>?
+
+    private func startSentencePlay(line: ResourceTranscriptLine) {
+        loopTask?.cancel()
+        let rate = Float(ListeningSpeedStore.loadRate())
+        if loopCurrentLine {
+            loopTask = Task {
+                for _ in 0..<20 {
+                    if Task.isCancelled { break }
+                    _ = speech.speakRussian(line.ru, lineID: line.id, rate: rate, ru: ru)
+                    try? await Task.sleep(nanoseconds: 3_600_000_000)
+                }
+            }
+        } else {
+            _ = speech.speakRussian(line.ru, lineID: line.id, rate: rate, ru: ru)
+        }
+    }
 
     var body: some View {
         List {
             Section {
-                OriginalSampleBanner(text: ru ? "Оригинальные мини-аудиотексты Pangyi. Внешние радиопотоки не используются." : "旁译原创示例 · 本机语音逐句播放，不接入外部广播或播客流。")
+                OriginalSampleBanner(text: ru ? "Оригинальные мини-аудиотексты Pangyi. Внешние радиопотоки не используются." : "旁译原创示例 · 本机语音逐句播放，支持上一句/下一句/单句循环与收藏，不接入外部广播或播客流。")
             }
-            if let episodes = session.dataset?.podcastEpisodes {
+            if let episodes = session.dataset?.podcastEpisodes, !episodes.isEmpty {
+                let safeEpIdx = min(selectedEpisodeIndex, episodes.count - 1)
+                let activeEp = episodes[safeEpIdx]
+                let safeLineIdx = min(currentLineIndex, max(0, activeEp.transcript.count - 1))
+                if activeEp.transcript.indices.contains(safeLineIdx) {
+                    let activeLine = activeEp.transcript[safeLineIdx]
+                    Section(ru ? "Построчный плеер (\(safeLineIdx + 1)/\(activeEp.transcript.count))" : "播客稿逐句精听（第 \(safeLineIdx + 1) / \(activeEp.transcript.count) 句）") {
+                        Picker(ru ? "Выпуск" : "当前期数", selection: $selectedEpisodeIndex) {
+                            ForEach(episodes.indices, id: \.self) { idx in
+                                Text(episodes[idx].titleZh).tag(idx)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .onChange(of: selectedEpisodeIndex) { _, _ in
+                            loopTask?.cancel()
+                            currentLineIndex = 0
+                        }
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(activeLine.ru).font(.headline)
+                            Text(activeLine.zh).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 2)
+
+                        Toggle(ru ? "Повтор текущей фразы" : "单句循环当前句", isOn: $loopCurrentLine)
+                            .font(.subheadline)
+                            .onChange(of: loopCurrentLine) { _, on in
+                                if !on { loopTask?.cancel() }
+                            }
+
+                        HStack(spacing: 10) {
+                            Button {
+                                loopTask?.cancel()
+                                if safeLineIdx > 0 { currentLineIndex = safeLineIdx - 1 }
+                            } label: {
+                                Label(ru ? "Назад" : "上一句", systemImage: "backward.fill").font(.caption)
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(safeLineIdx == 0)
+
+                            Button {
+                                startSentencePlay(line: activeLine)
+                            } label: {
+                                Label(ru ? "Слушать" : "朗读当前句", systemImage: "play.fill").font(.caption)
+                            }
+                            .buttonStyle(.borderedProminent)
+
+                            Button {
+                                loopTask?.cancel()
+                                if safeLineIdx + 1 < activeEp.transcript.count { currentLineIndex = safeLineIdx + 1 }
+                            } label: {
+                                Label(ru ? "Далее" : "下一句", systemImage: "forward.fill").font(.caption)
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(safeLineIdx + 1 >= activeEp.transcript.count)
+                        }
+
+                        let activeFav = StudyItem(
+                            id: "sentence:pod:\(activeLine.id)",
+                            kind: .sentence,
+                            russianText: activeLine.ru,
+                            chineseMeaning: activeLine.zh
+                        )
+                        let activeSaved = store.contains(id: activeFav.id)
+                        Button {
+                            _ = store.toggleFavorite(activeFav)
+                            favVersion += 1
+                        } label: {
+                            Label(
+                                activeSaved ? (ru ? "В избранном" : "已收藏当前句") : (ru ? "Сохранить фразу" : "收藏当前句"),
+                                systemImage: activeSaved ? "star.fill" : "star"
+                            )
+                            .font(.caption)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
                 ForEach(episodes) { ep in
                     Section(ep.titleZh) {
                         HStack {

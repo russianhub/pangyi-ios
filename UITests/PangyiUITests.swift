@@ -434,4 +434,22 @@ final class PangyiUITests: XCTestCase {
     func testRounds21To32FavoritesPhonicsTypingAndAccentMarkOpen() {
         verifyEntriesInOrder(["favorites", "phonics", "typing", "accentMark"])
     }
+
+    @MainActor
+    func testRounds33To50HubEntriesOpenInOrder() {
+        verifyEntriesInOrder(["podcasts", "filmWords", "mock", "plan", "cursive", "names", "slavic"])
+    }
+
+    @MainActor
+    func testHomeContinueCardWhenPresentUsesLaunchApp() {
+        let app = launchApp()
+        let continueBtn = app.buttons["home.continue"].firstMatch
+        if continueBtn.waitForExistence(timeout: 4) && continueBtn.isHittable {
+            continueBtn.tap()
+            let back = app.navigationBars.buttons.firstMatch
+            if back.waitForExistence(timeout: 5) {
+                back.tap()
+            }
+        }
+    }
 }

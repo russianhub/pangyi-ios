@@ -13,8 +13,11 @@ struct ReviewScreen: View {
     @State private var refreshTask: Task<Void, Never>?
     @State private var refreshError: LocalizedStringKey?
     @State private var confirmsRefresh = false
+    @Environment(\.locale) private var locale
     @State private var lastRatedSummary: String?
+    @State private var showingWordBooks = false
     @StateObject private var speech = SpeechPlayer()
+    @StateObject private var wordBookSession = WordBooksSession()
 
     var body: some View {
         List {
@@ -126,11 +129,25 @@ struct ReviewScreen: View {
                 }
             } else {
                 Section {
-                    ContentUnavailableView(
-                        allItems.isEmpty ? "review.empty.title" : "review.done.title",
-                        systemImage: allItems.isEmpty ? "bookmark" : "checkmark.circle",
-                        description: Text(allItems.isEmpty ? "review.empty.description" : "review.done.description")
-                    )
+                    VStack(spacing: 12) {
+                        ContentUnavailableView(
+                            allItems.isEmpty ? "review.empty.title" : "review.done.title",
+                            systemImage: allItems.isEmpty ? "bookmark" : "checkmark.circle",
+                            description: Text(allItems.isEmpty ? "review.empty.description" : "review.done.description")
+                        )
+                        Button {
+                            showingWordBooks = true
+                        } label: {
+                            Label(
+                                locale.language.languageCode?.identifier == "ru" ? "Открыть словари" : "去词书学新词",
+                                systemImage: "books.vertical.fill"
+                            )
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("review.openWordBooks")
+                    }
+                    .padding(.vertical, 6)
                 }
             }
 
@@ -164,6 +181,23 @@ struct ReviewScreen: View {
         }
         .accessibilityIdentifier("review.screen")
         .navigationTitle("tab.review")
+        .sheet(isPresented: $showingWordBooks, onDismiss: reload) {
+            NavigationStack {
+                WordBookCourse(
+                    api: api,
+                    ru: locale.language.languageCode?.identifier == "ru",
+                    store: studyRepository,
+                    session: wordBookSession
+                )
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(locale.language.languageCode?.identifier == "ru" ? "Закрыть" : "关闭") {
+                            showingWordBooks = false
+                        }
+                    }
+                }
+            }
+        }
         .searchable(text: $searchText, prompt: Text("study.search"))
         .onAppear(perform: reload)
         .onDisappear {

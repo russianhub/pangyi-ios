@@ -306,6 +306,7 @@ struct CursivePreviewView: View {
     let ru: Bool
     @State private var sampleText = "Привет, мир! Шиншилла и лилия."
     @State private var fontSize: Double = 32
+    @State private var previewImage: UIImage?
 
     var body: some View {
         List {
@@ -334,6 +335,40 @@ struct CursivePreviewView: View {
                     Text(sampleText)
                         .font(.system(size: fontSize, weight: .regular, design: .serif).italic())
                         .foregroundStyle(Color("PangyiAccent"))
+
+                    Button {
+                        let card = VStack(alignment: .leading, spacing: 8) {
+                            Text(sampleText)
+                                .font(.system(size: fontSize, weight: .regular, design: .serif).italic())
+                                .foregroundStyle(Color("PangyiAccent"))
+                            Text(ru ? "Локальный предпросмотр Pangyi" : "旁译本机手写预览（未上传）")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(16)
+                        .background(Color(.systemBackground))
+                        let renderer = ImageRenderer(content: card)
+                        renderer.scale = 2.0
+                        previewImage = renderer.uiImage
+                    } label: {
+                        Label(ru ? "Сформировать картинку текущей строки" : "生成当前行图片预览（仅本机）", systemImage: "photo.on.rectangle")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(sampleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                    if let previewImage {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(ru ? "Изображение готово (только в приложении, не загружается):" : "已生成本机预览图（仅保存在当前页面，不上传、不申请联网权限）：")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            Image(uiImage: previewImage)
+                                .resizable()
+                                .scaledToFit()
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
+                        }
+                    }
                 }
                 .padding(.vertical, 6)
             }
@@ -433,6 +468,28 @@ struct NameTransliterationView: View {
                     }
                 }
                 .padding(.vertical, 4)
+            }
+
+            Section(ru ? "Двусложные имена и составные фамилии (8 примеров)" : "双字名与复姓原创示例（8 组）") {
+                ForEach(RussianToolsEngine.compoundAndGivenNameExamples) { ex in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("\(ex.chinese) → \(ex.russian)")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Button {
+                                _ = speech.speakRussian(ex.russian, lineID: ex.id, ru: ru)
+                            } label: {
+                                Image(systemName: "speaker.wave.2")
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                        Text(ex.noteZh)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 2)
+                }
             }
         }
         .navigationTitle(ru ? "Транскрипция имён" : "姓名音译")

@@ -5,11 +5,39 @@ public struct SlavicComparisonPhrase: Codable, Equatable, Identifiable, Sendable
     public let category: String
     public let zh: String
     public let ru: String
+    public let uk: String?
+    public let be: String?
     public let pl: String
     public let cs: String
     public let sr: String
     public let bg: String
     public let noteZh: String
+
+    public init(
+        id: String,
+        category: String,
+        zh: String,
+        ru: String,
+        uk: String? = nil,
+        be: String? = nil,
+        pl: String,
+        cs: String,
+        sr: String,
+        bg: String,
+        noteZh: String
+    ) {
+        self.id = id
+        self.category = category
+        self.zh = zh
+        self.ru = ru
+        self.uk = uk
+        self.be = be
+        self.pl = pl
+        self.cs = cs
+        self.sr = sr
+        self.bg = bg
+        self.noteZh = noteZh
+    }
 }
 
 public struct TutorQAItem: Codable, Equatable, Identifiable, Sendable {

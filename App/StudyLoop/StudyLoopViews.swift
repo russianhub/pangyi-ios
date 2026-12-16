@@ -119,9 +119,56 @@ struct StudyPlanView: View {
         let dueCount = store.dueItems().count
         let savedCount = store.allItems().count
         let poolCount = session.pool(store: store).count
+        let wbState = WordBooksMemoryState.load()
+        let newWordsCount: Int = {
+            if session.wordBooks.isEmpty { return poolCount }
+            return session.wordBooks.reduce(0) { acc, book in
+                acc + wbState.progress(for: book.id).unlearnedCount(in: book)
+            }
+        }()
         let ratio = min(1.0, Double(session.plan.totalDoneToday) / Double(max(1, session.plan.dailyNewTarget)))
 
         List {
+            Section(ru ? "Сегодня к повторению и новые слова" : "今日到期与今日新词") {
+                HStack(spacing: 12) {
+                    Button {
+                        openReview()
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(ru ? "К повторению" : "今日到期")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Text("\(dueCount)")
+                                .font(.title.bold().monospacedDigit())
+                                .foregroundStyle(Color("PangyiAccent"))
+                            Text(ru ? "Открыть повторение" : "点击进入复习页")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(Color("PangyiAccent").opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(ru ? "Новые слова" : "今日新词")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Text("\(newWordsCount)")
+                            .font(.title.bold().monospacedDigit())
+                            .foregroundStyle(.teal)
+                        Text(ru ? "Неизученные из словарей" : "词书中尚未学习的词")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(Color.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+                }
+                .padding(.vertical, 4)
+            }
+
             Section(ru ? "Прогресс на сегодня (локально)" : "今日计划进度（仅本机保存）") {
                 VStack(alignment: .leading, spacing: 8) {
                     ProgressView(value: ratio)

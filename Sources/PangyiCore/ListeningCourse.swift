@@ -397,3 +397,31 @@ public struct WordPlaylistQueue: Equatable, Sendable {
         return items[currentIndex]
     }
 }
+
+
+// MARK: - Listening Speech Rate Persistence
+
+public enum ListeningSpeedStore {
+    public static let storageKey = "pangyi.listening.rate.v1"
+    public static let defaultRate: Double = 0.45
+
+    public static func loadRate(defaults: UserDefaults = .standard) -> Double {
+        guard let raw = defaults.object(forKey: storageKey) else { return defaultRate }
+        let value: Double
+        if let d = raw as? Double {
+            value = d
+        } else if let f = raw as? Float {
+            value = Double(f)
+        } else if let n = raw as? NSNumber {
+            value = n.doubleValue
+        } else {
+            return defaultRate
+        }
+        return min(max(value, 0.25), 0.65)
+    }
+
+    public static func saveRate(_ rate: Double, defaults: UserDefaults = .standard) {
+        let clamped = min(max(rate, 0.25), 0.65)
+        defaults.set(clamped, forKey: storageKey)
+    }
+}

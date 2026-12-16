@@ -208,6 +208,9 @@ struct MockExamView: View {
     @State private var answers: [String: Int] = [:]
     @State private var timedMode = false
     @State private var sessionStart = Date()
+    @State private var showingSubmitSheet = false
+    @State private var submittedElapsed = "00:00"
+    @State private var savedMistakesConfirmed = false
 
     private let examTypes = ["专四", "专八", "等级考试"]
 
@@ -276,9 +279,21 @@ struct MockExamView: View {
                         Button(ru ? "Сбросить" : "重新作答") {
                             answers.removeAll()
                             sessionStart = Date()
+                            savedMistakesConfirmed = false
                         }
                         .font(.caption)
                     }
+                    Button {
+                        submittedElapsed = formattedElapsed(now: Date())
+                        savedMistakesConfirmed = false
+                        showingSubmitSheet = true
+                    } label: {
+                        Label(ru ? "Сдать работу и посмотреть итоги" : "交卷并查看错题汇总", systemImage: "checkmark.seal.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(answeredCount == 0)
+                    .accessibilityIdentifier("mock.submitExam")
                 }
             }
 
@@ -315,6 +330,61 @@ struct MockExamView: View {
         .navigationTitle(ru ? "Пробные экзамены" : "模拟考试")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.mock")
+        .sheet(isPresented: $showingSubmitSheet) {
+            let wrongList = filteredQuestions.filter { q in
+                guard let picked = answers[q.id] else { return false }
+                return picked != q.correctIndex
+            }
+            NavigationStack {
+                List {
+                    Section(ru ? "Итоги экзамена" : "交卷成绩单") {
+                        LabeledContent(ru ? "Верно" : "答对题数", value: "\(correctCount) / \(filteredQuestions.count)")
+                        LabeledContent(ru ? "Время" : "本次用时", value: submittedElapsed)
+                        LabeledContent(ru ? "Ошибок" : "错题数量", value: "\(wrongList.count)")
+                    }
+                    if !wrongList.isEmpty {
+                        Section {
+                            Button {
+                                for q in wrongList {
+                                    session.recordAnswer(questionID: q.id, isCorrect: false)
+                                }
+                                savedMistakesConfirmed = true
+                            } label: {
+                                Label(
+                                    savedMistakesConfirmed
+                                        ? (ru ? "Ошибки сохранены в тетрадь" : "已一键记入错题本")
+                                        : (ru ? "Добавить ошибки в тетрадь (\(wrongList.count))" : "一键将 \(wrongList.count) 道错题记入错题本"),
+                                    systemImage: savedMistakesConfirmed ? "checkmark.circle.fill" : "tray.and.arrow.down.fill"
+                                )
+                                .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                        Section(ru ? "Список ошибок" : "错题列表") {
+                            ForEach(wrongList) { q in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(q.promptRu).font(.subheadline.weight(.semibold))
+                                    Text((ru ? "Верный ответ: " : "正确答案：") + q.options[q.correctIndex])
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(.green)
+                                    Text(ru ? q.explanationRu : q.explanationZh)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .padding(.vertical, 2)
+                            }
+                        }
+                    }
+                }
+                .navigationTitle(ru ? "Результаты" : "模拟考试交卷页")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(ru ? "Готово" : "关闭") { showingSubmitSheet = false }
+                    }
+                }
+            }
+        }
         .onAppear { session.loadIfNeeded(using: api) }
         .onDisappear { speech.stop() }
     }

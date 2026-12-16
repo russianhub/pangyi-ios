@@ -3,9 +3,15 @@ import PangyiCore
 
 @MainActor
 final class GrammarSession: ObservableObject {
-    @Published var state = GrammarCourseProgressState()
+    @Published var state: GrammarCourseProgressState {
+        didSet {
+            state.save()
+        }
+    }
 
-    init() {}
+    init() {
+        self.state = GrammarCourseProgressState.load()
+    }
 
     func progress(for lessonID: String) -> GrammarLessonProgress {
         state.progress(for: lessonID)
@@ -93,6 +99,7 @@ struct GrammarHomeView: View {
     @State private var searchQuery = ""
     @State private var isSearchExpanded: Bool
     @State private var selectedLesson: GrammarLesson?
+    @State private var didAutoResume = false
     @FocusState private var isSearchFocused: Bool
 
     private let warmButtonColor = Color(red: 0.80, green: 0.27, blue: 0.13)
@@ -223,6 +230,14 @@ struct GrammarHomeView: View {
                         .foregroundStyle(Color("PangyiAccent"))
                 }
                 .accessibilityLabel(ru ? "Поиск по грамматике" : "搜索语法")
+            }
+        }
+        .onAppear {
+            if !searchFirst && !didAutoResume {
+                didAutoResume = true
+                if let last = session.state.lastVisitedLesson(in: course) {
+                    selectedLesson = last
+                }
             }
         }
         .navigationDestination(item: $selectedLesson) { lesson in
