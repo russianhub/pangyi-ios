@@ -594,3 +594,81 @@ public struct GrammarCourseProgressState: Hashable, Sendable {
         return course.lessons.first
     }
 }
+
+
+public struct KnowledgeSearchHit: Identifiable, Equatable, Sendable {
+    public enum Kind: String, Equatable, Sendable {
+        case grammar
+        case morphology
+        case exam
+    }
+
+    public let id: String
+    public let kind: Kind
+    public let title: String
+    public let subtitle: String
+    public let targetID: String
+
+    public init(id: String, kind: Kind, title: String, subtitle: String, targetID: String) {
+        self.id = id
+        self.kind = kind
+        self.title = title
+        self.subtitle = subtitle
+        self.targetID = targetID
+    }
+}
+
+/// 本地知识点跨库索引器（语法课 + 变格变位表 + 考试解析，不新开网络搜索）
+public enum LocalKnowledgeIndexer {
+    public static func search(
+        query: String,
+        grammar: [GrammarLesson],
+        paradigms: [MorphologyParadigm],
+        exams: [ExamQuestion],
+        ru: Bool = false
+    ) -> [KnowledgeSearchHit] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !q.isEmpty else { return [] }
+        var hits: [KnowledgeSearchHit] = []
+
+        for lesson in grammar {
+            let hay = (lesson.titleZh + " " + lesson.titleRu + " " + lesson.ruleZh + " " + lesson.ruleRu).lowercased()
+            if hay.contains(q) {
+                hits.append(KnowledgeSearchHit(
+                    id: "gram:\(lesson.id)",
+                    kind: .grammar,
+                    title: ru ? lesson.titleRu : lesson.titleZh,
+                    subtitle: ru ? "Урок грамматики" : "语法课 · 点击打开本课",
+                    targetID: lesson.id
+                ))
+            }
+        }
+
+        for p in paradigms {
+            let hay = (p.lemma + " " + p.meaningZh + " " + p.meaningRu + " " + p.stressPatternZh + " " + p.usageNoteZh).lowercased()
+            if hay.contains(q) {
+                hits.append(KnowledgeSearchHit(
+                    id: "morph:\(p.id)",
+                    kind: .morphology,
+                    title: "\(p.stressedLemma) · \(ru ? p.meaningRu : p.meaningZh)",
+                    subtitle: ru ? "Таблица склонения/спряжения" : "变格变位表 · 点击打开词形课",
+                    targetID: p.id
+                ))
+            }
+        }
+
+        for ex in exams {
+            let hay = (ex.topicZh + " " + ex.topicRu + " " + ex.promptRu + " " + ex.explanationZh + " " + ex.keywords.joined(separator: " ")).lowercased()
+            if hay.contains(q) {
+                hits.append(KnowledgeSearchHit(
+                    id: "exam:\(ex.id)",
+                    kind: .exam,
+                    title: "\(ex.examType) · \(ru ? ex.topicRu : ex.topicZh)",
+                    subtitle: ru ? ex.explanationRu : ex.explanationZh,
+                    targetID: ex.id
+                ))
+            }
+        }
+        return hits
+    }
+}

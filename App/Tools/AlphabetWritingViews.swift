@@ -397,17 +397,43 @@ struct NameTransliterationView: View {
 
 struct DialectsMapView: View {
     let ru: Bool
+    @StateObject private var speech = BilingualSpeechEngine()
 
     var body: some View {
         List {
             Section {
                 Label {
-                    Text(ru ? "Текстовое сравнение особенностей русских говоров. Архив региональных записей не встроен — без поддельных аудиодорожек." : "本页仅展示原创编写的俄语主要方言读音规则说明（不提供虚假的地区录音库）。")
+                    Text(ru ? "Учебная иллюстрация (текст + локальный синтез речи устройства), а не полевые записи региональных говоров." : "说明：本页为教学示意（文字对照 + 本机系统朗读），不是实地录音，也不提供虚假的地区录音库。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } icon: {
                     Image(systemName: "map.fill")
                         .foregroundStyle(Color("PangyiAccent"))
+                }
+            }
+
+            Section(ru ? "Сравнение 8 слов по говорам" : "8 个常用词的地区读法对照") {
+                ForEach(RussianToolsEngine.dialectWordComparisons) { item in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text(item.wordRu).font(.headline)
+                            Text(item.meaningZh).font(.subheadline).foregroundStyle(.secondary)
+                            Spacer()
+                            Button {
+                                _ = speech.speakRussian(RussianTextProcessor.stripAcuteAccents(from: item.wordRu), lineID: item.id, rate: 0.44, ru: ru)
+                            } label: {
+                                Label(ru ? "Слушать" : "本机朗读", systemImage: "speaker.wave.2.fill")
+                                    .font(.caption)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        Text("\(ru ? "Литературная норма:" : "标准读法：") \(item.standardReadZh)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text("\(ru ? "Региональная черта:" : "地区特点（\(item.regionTagZh)）：") \(item.regionalReadZh)")
+                            .font(.caption)
+                    }
+                    .padding(.vertical, 4)
                 }
             }
 
@@ -428,6 +454,7 @@ struct DialectsMapView: View {
         .navigationTitle(ru ? "Карта говоров" : "方言地图")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.dialects")
+        .onDisappear { speech.stop() }
     }
 }
 

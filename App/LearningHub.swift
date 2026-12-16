@@ -80,7 +80,7 @@ struct LearningStack<Content: View>: View {
                         if id == "translate" {
                             TranslationScreen(api: api, studyRepository: store)
                         } else if id == "grammar" || id == "knowledge" {
-                            GrammarCourseView(api: api, ru: locale.usesRussian, session: grammar, searchFirst: id == "knowledge")
+                            GrammarCourseView(api: api, ru: locale.usesRussian, session: grammar, searchFirst: id == "knowledge", openFeature: { path.append(.feature($0)) })
                         } else if id == "grammarDemo" {
                             LearningPractice(id: "grammar", ru: locale.usesRussian)
                         } else if id == "forms" || id == "stress" {
@@ -104,11 +104,11 @@ struct LearningStack<Content: View>: View {
                         } else if id == "listenSample" {
                             ListeningCourseView(api: api, ru: locale.usesRussian, store: store, session: listening)
                         } else if id == "playlist" {
-                            WordPlaylistView(ru: locale.usesRussian, store: store)
+                            WordPlaylistView(ru: locale.usesRussian, store: store, api: api)
                         } else if id == "dictation" {
-                            DictationPracticeView(ru: locale.usesRussian, session: listening)
+                            DictationPracticeView(ru: locale.usesRussian, session: listening, api: api)
                         } else if id == "mixedSpeech" {
-                            MixedSpeechView(ru: locale.usesRussian)
+                            MixedSpeechView(ru: locale.usesRussian, store: store)
                         } else if id == "readingSample" {
                             ReadingSampleView(ru: locale.usesRussian, api: api, store: store, session: reading)
                         } else if id == "articles" {
@@ -134,7 +134,7 @@ struct LearningStack<Content: View>: View {
                         } else if id == "mistakes" {
                             MistakesReviewView(ru: locale.usesRussian, api: api, session: exams)
                         } else if id == "scanQuestion" {
-                            ScanQuestionView(ru: locale.usesRussian, api: api, session: exams)
+                            ScanQuestionView(ru: locale.usesRussian, api: api, session: exams, store: store)
                         } else if id == "camera" {
                             CameraTranslateView(ru: locale.usesRussian, api: api, store: store)
                         } else if id == "alternatives" {

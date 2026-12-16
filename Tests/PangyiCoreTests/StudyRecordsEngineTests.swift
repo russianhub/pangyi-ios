@@ -29,4 +29,49 @@ final class StudyRecordsEngineTests: XCTestCase {
         let json = snap.encodedJSON()
         XCTAssertTrue(json.contains("\"dueCount\" : 2") || json.contains("\"dueCount\":2"))
     }
+
+    func testWidgetThemeAndDailySentence() {
+        let suite = UserDefaults(suiteName: "pangyi.test.widget.\(UUID().uuidString)")!
+        XCTAssertEqual(StudyRecordsEngine.loadWidgetTheme(defaults: suite), "ocean")
+        StudyRecordsEngine.saveWidgetTheme("sunset", defaults: suite)
+        XCTAssertEqual(StudyRecordsEngine.loadWidgetTheme(defaults: suite), "sunset")
+
+        let cal = Calendar(identifier: .gregorian)
+        let d1 = cal.date(from: DateComponents(year: 2026, month: 1, day: 1))!
+        let s1 = StudyRecordsEngine.dailySentence(for: d1, calendar: cal)
+        XCTAssertFalse(s1.ru.isEmpty)
+        XCTAssertFalse(s1.zh.isEmpty)
+    }
+
+    func testDailyActivityRecent14DaysAndCheckInGuards() {
+        let suite = UserDefaults(suiteName: "pangyi.test.activity.\(UUID().uuidString)")!
+        let cal = Calendar(identifier: .gregorian)
+        let today = cal.date(from: DateComponents(year: 2026, month: 12, day: 15))!
+        let yesterday = cal.date(byAdding: .day, value: -1, to: today)!
+
+        XCTAssertTrue(StudyRecordsEngine.canRecordCheckIn(for: today, today: today, calendar: cal))
+        XCTAssertFalse(StudyRecordsEngine.canRecordCheckIn(for: yesterday, today: today, calendar: cal))
+
+        let updated = StudyRecordsEngine.recordDailyStudyActivity(count: 3, date: today, defaults: suite, calendar: cal)
+        let bars = StudyRecordsEngine.recent14DayActivity(activity: updated, today: today, calendar: cal)
+        XCTAssertEqual(bars.count, 14)
+        XCTAssertEqual(bars.last?.isToday, true)
+        XCTAssertEqual(bars.last?.count, 3)
+        let todayKey = StudyRecordsEngine.dayKey(for: today, calendar: cal)
+        XCTAssertEqual(StudyRecordsEngine.loadDailyStudyActivity(defaults: suite)[todayKey], 3)
+        let again = StudyRecordsEngine.recordDailyStudyActivity(count: 2, date: today, defaults: suite, calendar: cal)
+        XCTAssertEqual(again[todayKey], 5)
+
+        let shareZh = StudyRecordsEngine.makeCheckInShareText(streak: 5, totalDays: 12, ru: false)
+        XCTAssertTrue(shareZh.contains("5"))
+        XCTAssertFalse(shareZh.contains("http"))
+
+        let summary = StudyStatisticsSummary(totalSaved: 50, wordCount: 40, sentenceCount: 10, dueCount: 2, masteredCount: 12, totalReviews: 60, checkInDays: 15, currentStreak: 14)
+        let rewards = StudyRecordsEngine.computeRewards(summary: summary, checkedInToday: true)
+        XCTAssertGreaterThanOrEqual(rewards.count, 11)
+        XCTAssertTrue(rewards.first(where: { $0.id == "reward-save-50" })?.isCompleted == true)
+        XCTAssertTrue(rewards.first(where: { $0.id == "reward-streak-14" })?.isCompleted == true)
+        XCTAssertTrue(rewards.first(where: { $0.id == "reward-reviews-50" })?.isCompleted == true)
+        XCTAssertTrue(rewards.first(where: { $0.id == "reward-master-10" })?.isCompleted == true)
+    }
 }

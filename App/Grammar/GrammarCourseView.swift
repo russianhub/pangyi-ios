@@ -6,14 +6,26 @@ struct GrammarCourseView: View {
     let ru: Bool
     let session: GrammarSession
     let searchFirst: Bool
+    var openFeature: ((String) -> Void)? = nil
+
     @State private var course: GrammarCourse?
+    @State private var paradigms: [MorphologyParadigm] = []
+    @State private var examQuestions: [ExamQuestion] = []
     @State private var failure: LocalizedStringKey?
     @State private var attempt = 0
 
     var body: some View {
         Group {
             if let course {
-                GrammarHomeView(ru: ru, course: course, session: session, searchFirst: searchFirst)
+                GrammarHomeView(
+                    ru: ru,
+                    course: course,
+                    session: session,
+                    searchFirst: searchFirst,
+                    paradigms: paradigms,
+                    examQuestions: examQuestions,
+                    openFeature: openFeature
+                )
             } else if let failure {
                 ScrollView {
                     VStack(spacing: 18) {
@@ -39,6 +51,14 @@ struct GrammarCourseView: View {
                 let result = try await api.grammar()
                 try Task.checkCancellation()
                 course = result
+                if searchFirst {
+                    if let morph = try? await api.morphology() {
+                        paradigms = morph.paradigms
+                    }
+                    if let ex = try? await api.exams() {
+                        examQuestions = ex.questions
+                    }
+                }
             } catch {
                 guard !Task.isCancelled else { return }
                 switch error as? ServiceError {

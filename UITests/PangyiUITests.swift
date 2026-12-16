@@ -417,4 +417,16 @@ final class PangyiUITests: XCTestCase {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
     }
+
+    @MainActor
+    func testRounds10To20ListeningAndKnowledgeEntriesOpen() {
+        let app = launchApp()
+        let ids = ["dictation", "playlist", "mixedSpeech", "knowledge"]
+        for id in ids {
+            openLearningFeature(app, id: id)
+            let screen = app.descendants(matching: .any)["screen.\(id)"].firstMatch
+            XCTAssertTrue(screen.waitForExistence(timeout: 8), "Expected screen.\(id)")
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
 }

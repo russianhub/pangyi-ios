@@ -53,6 +53,7 @@ final class StudyLoopSession: ObservableObject {
     func recordDrill() {
         resetDailyCounterIfNeeded()
         plan.completedDrillsToday += 1
+        StudyRecordsEngine.recordDailyStudyActivity(count: 1)
         savePlan()
         syncCheckInIfGoalMet()
     }
@@ -60,6 +61,7 @@ final class StudyLoopSession: ObservableObject {
     func recordGame() {
         resetDailyCounterIfNeeded()
         plan.completedGamesToday += 1
+        StudyRecordsEngine.recordDailyStudyActivity(count: 1)
         savePlan()
         syncCheckInIfGoalMet()
     }
@@ -67,6 +69,7 @@ final class StudyLoopSession: ObservableObject {
     func recordSpelling() {
         resetDailyCounterIfNeeded()
         plan.completedSpellingToday += 1
+        StudyRecordsEngine.recordDailyStudyActivity(count: 1)
         savePlan()
         syncCheckInIfGoalMet()
     }
@@ -182,7 +185,22 @@ struct StudyPlanView: View {
     }
 }
 
-// MARK: - 2. drills (词汇精练)
+// MARK: - 2. drills (词汇精练：词义选择 / 听辨 / 填空)
+
+private enum DrillPracticeMode: String, CaseIterable, Identifiable {
+    case meaning
+    case listening
+    case fillBlank
+
+    var id: String { rawValue }
+    func label(ru: Bool) -> String {
+        switch self {
+        case .meaning: return ru ? "Значение" : "词义选择"
+        case .listening: return ru ? "На слух" : "听辨选义"
+        case .fillBlank: return ru ? "Пропуск" : "俄语填空"
+        }
+    }
+}
 
 struct VocabDrillsView: View {
     let ru: Bool
@@ -192,34 +210,100 @@ struct VocabDrillsView: View {
     @ObservedObject var session: StudyLoopSession
 
     @StateObject private var speech = BilingualSpeechEngine()
+    @State private var mode: DrillPracticeMode = .meaning
     @State private var index = 0
     @State private var pickedIndex: Int?
+    @State private var fillInput = ""
+    @State private var fillChecked: Bool?
 
     var body: some View {
         let questions = StudyLoopEngine.buildDrillQuestions(from: session.pool(store: store), limit: 12)
         List {
+            Section {
+                Picker(ru ? "Режим" : "精练模式", selection: $mode) {
+                    ForEach(DrillPracticeMode.allCases) { m in
+                        Text(m.label(ru: ru)).tag(m)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: mode) { _, _ in
+                    pickedIndex = nil
+                    fillInput = ""
+                    fillChecked = nil
+                }
+            }
+
             if questions.isEmpty {
                 DrillEmptySection(ru: ru) {
                     session.reloadWordBooks(using: api)
                 }
             } else {
-                DrillQuestionSection(
-                    ru: ru,
-                    question: questions[min(index, questions.count - 1)],
-                    position: index + 1,
-                    total: questions.count,
-                    pickedIndex: pickedIndex,
-                    onPick: { idx, isRight in
-                        pickedIndex = idx
-                        if isRight { session.recordDrill() }
-                    },
-                    onSpeak: { speech.speakRussian($0, lineID: $1, ru: ru) },
-                    onNext: {
-                        pickedIndex = nil
-                        index = (index + 1) % questions.count
-                    },
-                    openReview: openReview
-                )
+                let q = questions[min(index, questions.count - 1)]
+                if mode == .fillBlank {
+                    Section(ru ? "Пропуск \(index + 1)/\(questions.count) · \(q.target.sourceTag)" : "填空第 \(index + 1)/\(questions.count) 题 · 来源：\(q.target.sourceTag)") {
+                        HStack {
+                            Text(q.target.meaningZh).font(.title3.bold())
+                            Spacer()
+                            Button {
+                                _ = speech.speakRussian(q.target.russian, lineID: q.id, ru: ru)
+                            } label: {
+                                Image(systemName: "speaker.wave.2.fill")
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        let prefix = String(q.target.russian.prefix(1))
+                        Text(ru ? "Подсказка: начинается на «\(prefix)», букв: \(q.target.russian.count)" : "首字母提示：\(prefix)___（共 \(q.target.russian.count) 个字母）")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        TextField(ru ? "Введите русское слово" : "输入完整俄语单词", text: $fillInput)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        HStack {
+                            Button(ru ? "Проверить" : "提交填空") {
+                                let ok = StudyLoopEngine.isSpellingMatch(input: fillInput, target: q.target.russian)
+                                fillChecked = ok
+                                if ok { session.recordDrill() }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(fillInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                            Button(ru ? "Следующее" : "下一题") {
+                                fillInput = ""
+                                fillChecked = nil
+                                index = (index + 1) % questions.count
+                            }
+                            .buttonStyle(.bordered)
+
+                            Spacer()
+                            Button(ru ? "К повторению" : "去今日复习", action: openReview)
+                                .font(.caption)
+                        }
+                        if let ok = fillChecked {
+                            Text(ok ? (ru ? "Верно: \(q.target.stressed)" : "填空正确：\(q.target.stressed)") : (ru ? "Ответ: \(q.target.stressed)" : "参考答案：\(q.target.stressed)"))
+                                .font(.footnote)
+                                .foregroundStyle(ok ? .green : .orange)
+                        }
+                    }
+                } else {
+                    DrillQuestionSection(
+                        ru: ru,
+                        question: q,
+                        position: index + 1,
+                        total: questions.count,
+                        hideRussianUntilAnswered: mode == .listening,
+                        pickedIndex: pickedIndex,
+                        onPick: { idx, isRight in
+                            pickedIndex = idx
+                            if isRight { session.recordDrill() }
+                        },
+                        onSpeak: { speech.speakRussian($0, lineID: $1, ru: ru) },
+                        onNext: {
+                            pickedIndex = nil
+                            index = (index + 1) % questions.count
+                        },
+                        openReview: openReview
+                    )
+                }
             }
         }
         .navigationTitle(ru ? "Тренировка слов" : "词汇精练")
@@ -253,6 +337,7 @@ private struct DrillQuestionSection: View {
     let question: VocabDrillQuestion
     let position: Int
     let total: Int
+    let hideRussianUntilAnswered: Bool
     let pickedIndex: Int?
     let onPick: (Int, Bool) -> Void
     let onSpeak: (String, String) -> Bool
@@ -262,14 +347,20 @@ private struct DrillQuestionSection: View {
     var body: some View {
         Section(sectionTitle) {
             HStack {
-                Text(question.target.stressed).font(.title2.bold())
+                if hideRussianUntilAnswered && pickedIndex == nil {
+                    Text(ru ? "Прослушайте и выберите значение" : "请先点击右侧听发音，再选出对应释义")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text(question.target.stressed).font(.title2.bold())
+                }
                 Spacer()
                 Button {
                     _ = onSpeak(question.target.russian, question.id)
                 } label: {
                     Image(systemName: "speaker.wave.2.fill")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.borderedProminent)
             }
 
             ForEach(Array(question.choices.enumerated()), id: \.offset) { idx, opt in
@@ -336,7 +427,22 @@ private struct DrillChoiceButton: View {
     }
 }
 
-// MARK: - 3. games (单词闯关：词书与收藏拼词闯关)
+// MARK: - 3. games (单词闯关：拼词 / 限时挑战 / 找错辨析)
+
+private enum WordGameMode: String, CaseIterable, Identifiable {
+    case scramble
+    case timed
+    case spotError
+
+    var id: String { rawValue }
+    func label(ru: Bool) -> String {
+        switch self {
+        case .scramble: return ru ? "Сборка" : "拼词"
+        case .timed: return ru ? "На время" : "限时挑战"
+        case .spotError: return ru ? "Найди ошибку" : "找错辨析"
+        }
+    }
+}
 
 struct WordGamesView: View {
     let ru: Bool
@@ -345,71 +451,264 @@ struct WordGamesView: View {
     let openReview: () -> Void
     @ObservedObject var session: StudyLoopSession
 
+    @State private var mode: WordGameMode = .scramble
     @State private var index = 0
     @State private var assembled = ""
     @State private var score = 0
     @State private var feedback: String?
+    @State private var timedActive = false
+    @State private var timedSecondsLeft = 30
+    @State private var timerTask: Task<Void, Never>?
 
     var body: some View {
         let pool = session.pool(store: store)
         List {
-            if pool.isEmpty {
+            Section {
+                Picker(ru ? "Режим игры" : "闯关模式", selection: $mode) {
+                    ForEach(WordGameMode.allCases) { m in
+                        Text(m.label(ru: ru)).tag(m)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: mode) { _, _ in
+                    stopTimer()
+                    feedback = nil
+                    assembled = ""
+                }
+            }
+
+            if pool.count < 4 {
                 Section {
                     Button(ru ? "Загрузить слова из наборов" : "加载词书与收藏开始闯关") {
                         session.reloadWordBooks(using: api)
                     }
                     .buttonStyle(.borderedProminent)
                 }
+            } else if mode == .scramble {
+                ScrambleGameSection(
+                    ru: ru,
+                    target: pool[min(index, pool.count - 1)],
+                    round: index + 1,
+                    assembled: assembled,
+                    score: score,
+                    feedback: feedback,
+                    onAppend: { assembled.append($0) },
+                    onClear: { assembled = "" },
+                    onSubmit: {
+                        let target = pool[min(index, pool.count - 1)]
+                        if StudyLoopEngine.isSpellingMatch(input: assembled, target: target.russian) {
+                            score += 10
+                            session.recordGame()
+                            feedback = ru ? "Отлично! \(target.stressed)" : "闯关成功！\(target.stressed)"
+                            assembled = ""
+                            index = (index + 1) % pool.count
+                        } else {
+                            feedback = ru ? "Попробуйте ещё раз. Подсказка: \(target.stressed)" : "再试一次，提示：\(target.stressed)"
+                        }
+                    },
+                    openReview: openReview
+                )
+            } else if mode == .timed {
+                TimedGameSection(
+                    ru: ru,
+                    target: pool[index % pool.count],
+                    options: timedOptions(from: pool),
+                    secondsLeft: timedSecondsLeft,
+                    score: score,
+                    active: timedActive,
+                    feedback: feedback,
+                    onStart: startTimedChallenge,
+                    onPick: { opt in
+                        let target = pool[index % pool.count]
+                        if opt.id == target.id {
+                            score += 10
+                            session.recordGame()
+                            feedback = ru ? "+10 верно!" : "答对 +10 分！"
+                        } else {
+                            feedback = ru ? "Правильно: \(target.meaningZh)" : "正确答案：\(target.meaningZh)"
+                        }
+                        index = (index + 1) % pool.count
+                    }
+                )
             } else {
-                let target = pool[min(index, pool.count - 1)]
-                let tiles = StudyLoopEngine.scrambledLetters(for: target.russian)
-                Section(ru ? "Раунд \(index + 1) · Очки: \(score)" : "第 \(index + 1) 关 · 当前得分：\(score)") {
-                    Text(target.meaningZh).font(.title3.bold())
-                    Text(assembled.isEmpty ? (ru ? "Нажимайте буквы ниже" : "点击下方乱序字母拼出俄语词") : assembled)
-                        .font(.title2.monospaced())
-                        .foregroundStyle(Color("PangyiAccent"))
-
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 42))], spacing: 8) {
-                        ForEach(Array(tiles.enumerated()), id: \.offset) { _, ch in
-                            Button(ch) {
-                                assembled.append(ch)
-                            }
-                            .buttonStyle(.bordered)
+                SpotErrorGameSection(
+                    ru: ru,
+                    pairs: spotErrorPairs(from: pool),
+                    score: score,
+                    feedback: feedback,
+                    onPick: { pair in
+                        if pair.isWrong {
+                            score += 10
+                            session.recordGame()
+                            feedback = ru ? "Верно! «\(pair.ruWord)» = \(pair.actualZh)" : "找对了！\(pair.ruWord) 的正确释义是「\(pair.actualZh)」"
+                            index = (index + 1) % pool.count
+                        } else {
+                            feedback = ru ? "Эта пара верна. Ищите ошибку в другой строке." : "这一组释义是正确的，请找出配错的那一项。"
                         }
                     }
-
-                    HStack {
-                        Button(ru ? "Проверить" : "提交拼词") {
-                            if StudyLoopEngine.isSpellingMatch(input: assembled, target: target.russian) {
-                                score += 10
-                                session.recordGame()
-                                feedback = ru ? "Отлично! \(target.stressed)" : "闯关成功！\(target.stressed)"
-                                assembled = ""
-                                index = (index + 1) % pool.count
-                            } else {
-                                feedback = ru ? "Попробуйте ещё раз. Подсказка: \(target.stressed)" : "再试一次，提示：\(target.stressed)"
-                            }
-                        }
-                        .buttonStyle(.borderedProminent)
-
-                        Button(ru ? "Стереть" : "清空") { assembled = "" }
-                            .buttonStyle(.bordered)
-
-                        Spacer()
-                        Button(ru ? "К повторению" : "去今日复习") { openReview() }
-                            .font(.caption)
-                    }
-
-                    if let feedback {
-                        Text(feedback).font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
+                )
             }
         }
         .navigationTitle(ru ? "Игры со словами" : "单词闯关")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.games")
         .onAppear { session.loadWordBooksIfNeeded(using: api) }
+        .onDisappear { stopTimer() }
+    }
+
+    private func timedOptions(from pool: [StudyPoolWord]) -> [StudyPoolWord] {
+        let target = pool[index % pool.count]
+        let distractors = [
+            pool[(index + 1) % pool.count],
+            pool[(index + 2) % pool.count],
+            pool[(index + 3) % pool.count]
+        ]
+        return ([target] + distractors).sorted { $0.id < $1.id }
+    }
+
+    private func spotErrorPairs(from pool: [StudyPoolWord]) -> [GameSpotPair] {
+        let a = pool[index % pool.count]
+        let b = pool[(index + 1) % pool.count]
+        let c = pool[(index + 2) % pool.count]
+        let decoy = pool[(index + 3) % pool.count]
+        let wrongSlot = index % 3
+        return [
+            GameSpotPair(id: a.id, ruWord: a.stressed, shownZh: wrongSlot == 0 ? decoy.meaningZh : a.meaningZh, isWrong: wrongSlot == 0, actualZh: a.meaningZh),
+            GameSpotPair(id: b.id, ruWord: b.stressed, shownZh: wrongSlot == 1 ? decoy.meaningZh : b.meaningZh, isWrong: wrongSlot == 1, actualZh: b.meaningZh),
+            GameSpotPair(id: c.id, ruWord: c.stressed, shownZh: wrongSlot == 2 ? decoy.meaningZh : c.meaningZh, isWrong: wrongSlot == 2, actualZh: c.meaningZh)
+        ]
+    }
+
+    private func startTimedChallenge() {
+        stopTimer()
+        timedSecondsLeft = 30
+        timedActive = true
+        feedback = nil
+        timerTask = Task {
+            while !Task.isCancelled && timedSecondsLeft > 0 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard !Task.isCancelled else { break }
+                timedSecondsLeft -= 1
+            }
+            if !Task.isCancelled {
+                timedActive = false
+                feedback = ru ? "Время вышло! Итоговые очки: \(score)" : "时间到！本轮限时总分：\(score)"
+            }
+        }
+    }
+
+    private func stopTimer() {
+        timedActive = false
+        timerTask?.cancel()
+        timerTask = nil
+    }
+}
+
+private struct ScrambleGameSection: View {
+    let ru: Bool
+    let target: StudyPoolWord
+    let round: Int
+    let assembled: String
+    let score: Int
+    let feedback: String?
+    let onAppend: (String) -> Void
+    let onClear: () -> Void
+    let onSubmit: () -> Void
+    let openReview: () -> Void
+
+    var body: some View {
+        let tiles = StudyLoopEngine.scrambledLetters(for: target.russian)
+        Section(ru ? "Раунд \(round) · Очки: \(score)" : "拼词第 \(round) 关 · 当前得分：\(score)") {
+            Text(target.meaningZh).font(.title3.bold())
+            Text(assembled.isEmpty ? (ru ? "Нажимайте буквы ниже" : "点击下方乱序字母拼出俄语词") : assembled)
+                .font(.title2.monospaced())
+                .foregroundStyle(Color("PangyiAccent"))
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 42))], spacing: 8) {
+                ForEach(Array(tiles.enumerated()), id: \.offset) { _, ch in
+                    Button(ch) { onAppend(ch) }
+                        .buttonStyle(.bordered)
+                }
+            }
+            HStack {
+                Button(ru ? "Проверить" : "提交拼词", action: onSubmit)
+                    .buttonStyle(.borderedProminent)
+                Button(ru ? "Стереть" : "清空", action: onClear)
+                    .buttonStyle(.bordered)
+                Spacer()
+                Button(ru ? "К повторению" : "去今日复习", action: openReview)
+                    .font(.caption)
+            }
+            if let feedback {
+                Text(feedback).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+private struct TimedGameSection: View {
+    let ru: Bool
+    let target: StudyPoolWord
+    let options: [StudyPoolWord]
+    let secondsLeft: Int
+    let score: Int
+    let active: Bool
+    let feedback: String?
+    let onStart: () -> Void
+    let onPick: (StudyPoolWord) -> Void
+
+    var body: some View {
+        Section(ru ? "Таймер: \(secondsLeft) с · Очки: \(score)" : "限时 30 秒 · 剩余 \(secondsLeft) 秒 · 得分：\(score)") {
+            if !active {
+                Button(ru ? "Старт (30 сек)" : "开始 30 秒限时挑战", action: onStart)
+                    .buttonStyle(.borderedProminent)
+            } else {
+                Text(target.stressed).font(.title2.bold())
+                ForEach(options) { opt in
+                    Button(opt.meaningZh) { onPick(opt) }
+                        .buttonStyle(.bordered)
+                }
+            }
+            if let feedback {
+                Text(feedback).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+private struct GameSpotPair: Identifiable {
+    let id: String
+    let ruWord: String
+    let shownZh: String
+    let isWrong: Bool
+    let actualZh: String
+}
+
+private struct SpotErrorGameSection: View {
+    let ru: Bool
+    let pairs: [GameSpotPair]
+    let score: Int
+    let feedback: String?
+    let onPick: (GameSpotPair) -> Void
+
+    var body: some View {
+        Section(ru ? "Найдите неверную пару · Очки: \(score)" : "找出配对错误的一项 · 得分：\(score)") {
+            ForEach(pairs) { pair in
+                Button {
+                    onPick(pair)
+                } label: {
+                    HStack {
+                        Text(pair.ruWord).font(.headline).foregroundStyle(.primary)
+                        Spacer()
+                        Text(pair.shownZh).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+                }
+                .buttonStyle(.plain)
+            }
+            if let feedback {
+                Text(feedback).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
     }
 }
 
