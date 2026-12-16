@@ -371,6 +371,19 @@ private struct SavedWords: View {
             return [item.russianText, item.stressedText ?? "", item.chineseMeaning, item.lemma ?? ""]
                 .contains { $0.localizedCaseInsensitiveContains(q) }
         }
+        switch sortOrder {
+        case .defaultOrder:
+            return filtered
+        case .dueFirst:
+            return filtered.sorted { lhs, rhs in
+                let lDue = lhs.isDue()
+                let rDue = rhs.isDue()
+                if lDue != rDue { return lDue && !rDue }
+                return lhs.createdAt > rhs.createdAt
+            }
+        case .newestFirst:
+            return filtered.sorted { $0.createdAt > $1.createdAt }
+        }
     }
 
     var body: some View {
