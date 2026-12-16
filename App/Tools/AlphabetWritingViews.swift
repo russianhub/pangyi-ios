@@ -518,7 +518,7 @@ struct DialectsMapView: View {
                 }
             }
 
-            Section(ru ? "Сравнение 8 слов по говорам" : "8 个常用词的地区读法对照") {
+            Section(ru ? "Сравнение \(RussianToolsEngine.dialectWordComparisons.count) слов по говорам" : "\(RussianToolsEngine.dialectWordComparisons.count) 个常用词的地区读法对照") {
                 ForEach(RussianToolsEngine.dialectWordComparisons) { item in
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
@@ -587,11 +587,33 @@ struct TranscriptionSyllablesView: View {
                 }
             }
 
-            Section(ru ? "Слоги и транскрипция" : "音节切分与近似 IPA 音标") {
-                HStack {
-                    Text(ru ? "Слоги:" : "音节：").foregroundStyle(.secondary)
-                    Text(syllables.isEmpty ? "—" : syllables.joined(separator: " · "))
-                        .font(.headline)
+            Section(ru ? "Слоги и транскрипция (нажмите слог для озвучки)" : "音节切分与近似 IPA 音标（点击单个音节可朗读）") {
+                if syllables.isEmpty {
+                    HStack {
+                        Text(ru ? "Слоги:" : "音节：").foregroundStyle(.secondary)
+                        Text("—").font(.headline)
+                    }
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            Text(ru ? "Слоги:" : "音节：").foregroundStyle(.secondary)
+                            ForEach(Array(syllables.enumerated()), id: \.offset) { idx, syl in
+                                Button {
+                                    _ = speech.speakRussian(syl, lineID: "syl-\(idx)-\(syl)", rate: 0.42, ru: ru)
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Text(syl).font(.headline)
+                                        Image(systemName: "speaker.wave.2").font(.caption2)
+                                    }
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                                    .foregroundStyle(.primary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
                 }
                 HStack {
                     Text("IPA:").foregroundStyle(.secondary)

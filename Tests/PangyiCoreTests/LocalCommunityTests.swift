@@ -43,7 +43,51 @@ final class LocalCommunityTests: XCTestCase {
         """
         let decoded = try LocalBackupBundle.decode(from: Data(incomingJSON.utf8))
         XCTAssertEqual(decoded.schemaVersion, 2)
+        XCTAssertNil(decoded.grammarProgress)
+        XCTAssertNil(decoded.wordBooksProgress)
+        XCTAssertTrue(decoded.lookupHistory.isEmpty)
         let merged = LocalCommunityEngine.mergeCheckInDateSets(local: ["2026-12-15"], incoming: decoded.checkInDates)
         XCTAssertEqual(merged, ["2026-12-12", "2026-12-14", "2026-12-15"])
+    }
+
+    func testSchema3BackupIncludesGrammarWordBooksAndLookupHistoryAndRestoresSafely() throws {
+        let suiteName = "pangyi.backup.v3.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let grammarSnap = GrammarProgressSnapshot(
+            progressByLessonID: ["l1": GrammarLessonProgress(lessonID: "l1", hasReadRule: true, answeredQuestionIDs: ["q1"], correctQuestionIDs: ["q1"])],
+            lastVisitedLessonID: "l1"
+        )
+        let wbSnap = WordBooksProgressSnapshot(
+            shelfBookIDs: ["a1-core"],
+            activeBookID: "a1-core",
+            preferredRoundSize: .ten,
+            progressByBookID: ["a1-core": WordBookProgress(bookID: "a1-core", masteredWordIDs: ["w1"], wrongWordIDs: ["w2"])]
+        )
+        let history = [LookupHistoryEntry(lemma: "книга", chineseMeaning: "书")]
+        let items = [StudyItem(id: "word:kniga", kind: .word, russianText: "книга", chineseMeaning: "书")]
+
+        let bundle = LocalBackupBundle.make(
+            items: items,
+            checkInDates: ["2026-12-15"],
+            teams: [LocalTeamGoal(id: "t1", name: "测试组", targetWords: 30, noteZh: "本地")],
+            grammarProgress: grammarSnap,
+            wordBooksProgress: wbSnap,
+            lookupHistory: history
+        )
+        XCTAssertEqual(bundle.schemaVersion, 3)
+
+        let decoded = try LocalBackupBundle.decode(from: Data(bundle.encodedJSON().utf8))
+        XCTAssertEqual(decoded.grammarProgress?.lastVisitedLessonID, "l1")
+        XCTAssertEqual(decoded.wordBooksProgress?.activeBookID, "a1-core")
+        XCTAssertEqual(decoded.lookupHistory.first?.lemma, "книга")
+
+        let repo = StudyRepository(persistence: InMemoryStudyPersistence())
+        LocalCommunityEngine.restoreBackup(decoded, into: repo, defaults: defaults)
+        XCTAssertTrue(repo.contains(id: "word:kniga"))
+        XCTAssertEqual(GrammarCourseProgressState.load(from: defaults).lastVisitedLessonID, "l1")
+        XCTAssertEqual(WordBooksMemoryState.load(from: defaults).activeBookID, "a1-core")
+        XCTAssertEqual(LookupHistoryStore.load(defaults: defaults).first?.lemma, "книга")
     }
 }

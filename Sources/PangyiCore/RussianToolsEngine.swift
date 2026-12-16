@@ -386,7 +386,13 @@ public enum RussianToolsEngine {
         DialectWordComparison(id: "dw-5", wordRu: "вода\u{0301}", meaningZh: "水", standardReadZh: "标准语读作 [vɐˈda]", regionalReadZh: "北部传统方言保留圆唇 [voˈda]", regionTagZh: "北部 оканье"),
         DialectWordComparison(id: "dw-6", wordRu: "снег", meaningZh: "雪", standardReadZh: "标准语词尾 г 清化为塞音 [k]", regionalReadZh: "南部擦音区词尾易清化为擦音 [x]", regionTagZh: "南部擦音 г"),
         DialectWordComparison(id: "dw-7", wordRu: "село\u{0301}", meaningZh: "村庄", standardReadZh: "标准语首音节 е 弱化为 [ɪ]", regionalReadZh: "南部方言中首音节更接近 [ʲa]", regionTagZh: "南部 яканье"),
-        DialectWordComparison(id: "dw-8", wordRu: "говори\u{0301}ть", meaningZh: "说话", standardReadZh: "标准语前两个 о 弱化，г 为塞音 [ɡ]", regionalReadZh: "北部保留 о 音，南部 г 带擦音色彩", regionTagZh: "南北综合对照")
+        DialectWordComparison(id: "dw-8", wordRu: "говори\u{0301}ть", meaningZh: "说话", standardReadZh: "标准语前两个 о 弱化，г 为塞音 [ɡ]", regionalReadZh: "北部保留 о 音，南部 г 带擦音色彩", regionTagZh: "南北综合对照"),
+        DialectWordComparison(id: "dw-9", wordRu: "снег", meaningZh: "雪", standardReadZh: "标准语词尾清化读作 [сн’эк]，元音清晰收口", regionalReadZh: "北方方言词尾清化偏轻；南方部分地区词尾带柔和摩擦音 [х]", regionTagZh: "北方方言 vs 南方方言"),
+        DialectWordComparison(id: "dw-10", wordRu: "хорошо\u{0301}", meaningZh: "好、不错", standardReadZh: "标准语弱化为 [хърашо\u{0301}]，重音前第一音节读短 [а]", regionalReadZh: "伏尔加北部保留清晰 [о]（оканье）；乌拉尔口语语速偏快且词尾略收短", regionTagZh: "伏尔加北部 vs 乌拉尔"),
+        DialectWordComparison(id: "dw-11", wordRu: "понеде\u{0301}льник", meaningZh: "星期一", standardReadZh: "标准语重音在 -де-，词首 по- 弱化为 [па]", regionalReadZh: "科斯特罗马一带词首 о 读得圆润；莫斯科口语中第一音节弱化明显", regionTagZh: "科斯特罗马 vs 莫斯科"),
+        DialectWordComparison(id: "dw-12", wordRu: "я\u{0301}блоко", meaningZh: "苹果", standardReadZh: "标准语词末 -ко 弱化近 [ка]，重音在首音节", regionalReadZh: "沃洛格达口语词末仍保留轻微 [о] 音色；南部口语词末元音更偏向开放 [а]", regionTagZh: "沃洛格达 vs 南部方言"),
+        DialectWordComparison(id: "dw-13", wordRu: "доро\u{0301}га", meaningZh: "道路", standardReadZh: "标准语读 [даро\u{0301}га]，г 为清晰的爆破浊辅音", regionalReadZh: "北方多读清晰 [доро\u{0301}га]；顿河沿岸口语中 г 常带柔和擦音 [ɣ]", regionTagZh: "北方方言 vs 顿河沿岸"),
+        DialectWordComparison(id: "dw-14", wordRu: "ве\u{0301}чер", meaningZh: "傍晚", standardReadZh: "标准语读 [в’э\u{0301}ч’ир]，非重音 е 偏短 [и]", regionalReadZh: "圣彼得堡语调平稳且词尾 р 清晰；乌拉尔部分口语中重音后元音更短促", regionTagZh: "圣彼得堡 vs 乌拉尔")
     ]
 
     public struct PhonicsPairQuestion: Identifiable, Equatable, Sendable {

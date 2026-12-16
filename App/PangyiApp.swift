@@ -183,15 +183,16 @@ struct SettingsScreen: View {
 
                 Button(role: .destructive) {
                     LookupHistoryStore.clear()
+                    TutorHistoryStore.clear()
                     lookupHistoryCount = 0
                 } label: {
                     Text(
                         language == .russian
-                            ? "Очистить историю поиска (\(lookupHistoryCount))"
-                            : "清空查词历史（当前 \(lookupHistoryCount) 条）"
+                            ? "Очистить историю поиска и вопросов (\(lookupHistoryCount))"
+                            : "清空查词与问答历史（查词 \(lookupHistoryCount) 条）"
                     )
                 }
-                .disabled(lookupHistoryCount == 0)
+                .disabled(lookupHistoryCount == 0 && TutorHistoryStore.load().isEmpty)
                 .accessibilityIdentifier("settings.clearLookupHistory")
             }
             Section("settings.account") {
@@ -204,6 +205,7 @@ struct SettingsScreen: View {
                             studyRepository.clearAllFavorites()
                             studyRepository.clearSessionHistory()
                             LookupHistoryStore.clear()
+                            TutorHistoryStore.clear()
                             lookupHistoryCount = 0
                         }
                     }

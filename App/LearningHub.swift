@@ -119,7 +119,7 @@ struct LearningStack<Content: View>: View {
                         } else if id == "news" {
                             NewsReadingView(ru: locale.usesRussian, api: api, store: store, session: reading)
                         } else if id == "scenario" {
-                            SpeakingScenarioView(ru: locale.usesRussian, api: api, session: speaking)
+                            SpeakingScenarioView(ru: locale.usesRussian, api: api, session: speaking, store: store)
                         } else if id == "pronunciation" {
                             PronunciationPracticeView(ru: locale.usesRussian, api: api, session: speaking)
                         } else if id == "interpret" {

@@ -57,7 +57,7 @@ public struct LocalTeamGoal: Codable, Equatable, Identifiable, Sendable {
 
 
 public struct LocalBackupBundle: Codable, Equatable, Sendable {
-    public static let currentSchemaVersion = 2
+    public static let currentSchemaVersion = 3
 
     public let schemaVersion: Int
     public let version: Int
@@ -66,9 +66,13 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
     public let items: [StudyItem]
     public let checkInDates: [String]
     public let teams: [LocalTeamGoal]
+    public let grammarProgress: GrammarProgressSnapshot?
+    public let wordBooksProgress: WordBooksProgressSnapshot?
+    public let lookupHistory: [LookupHistoryEntry]
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, version, deviceOnly, generatedAtISO, items, checkInDates, teams
+        case grammarProgress, wordBooksProgress, lookupHistory
     }
 
     public init(
@@ -78,7 +82,10 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
         generatedAtISO: String,
         items: [StudyItem],
         checkInDates: [String],
-        teams: [LocalTeamGoal]
+        teams: [LocalTeamGoal],
+        grammarProgress: GrammarProgressSnapshot? = nil,
+        wordBooksProgress: WordBooksProgressSnapshot? = nil,
+        lookupHistory: [LookupHistoryEntry] = []
     ) {
         self.schemaVersion = schemaVersion
         self.version = version
@@ -87,6 +94,9 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
         self.items = items
         self.checkInDates = checkInDates
         self.teams = teams
+        self.grammarProgress = grammarProgress
+        self.wordBooksProgress = wordBooksProgress
+        self.lookupHistory = lookupHistory
     }
 
     public init(from decoder: Decoder) throws {
@@ -98,12 +108,18 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
         self.items = try c.decodeIfPresent([StudyItem].self, forKey: .items) ?? []
         self.checkInDates = try c.decodeIfPresent([String].self, forKey: .checkInDates) ?? []
         self.teams = try c.decodeIfPresent([LocalTeamGoal].self, forKey: .teams) ?? []
+        self.grammarProgress = try c.decodeIfPresent(GrammarProgressSnapshot.self, forKey: .grammarProgress)
+        self.wordBooksProgress = try c.decodeIfPresent(WordBooksProgressSnapshot.self, forKey: .wordBooksProgress)
+        self.lookupHistory = try c.decodeIfPresent([LookupHistoryEntry].self, forKey: .lookupHistory) ?? []
     }
 
     public static func make(
         items: [StudyItem],
         checkInDates: [String],
         teams: [LocalTeamGoal],
+        grammarProgress: GrammarProgressSnapshot? = nil,
+        wordBooksProgress: WordBooksProgressSnapshot? = nil,
+        lookupHistory: [LookupHistoryEntry] = [],
         now: Date = Date()
     ) -> LocalBackupBundle {
         LocalBackupBundle(
@@ -113,7 +129,10 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
             generatedAtISO: ISO8601DateFormatter().string(from: now),
             items: items,
             checkInDates: Array(Set(checkInDates)).sorted(),
-            teams: teams
+            teams: teams,
+            grammarProgress: grammarProgress,
+            wordBooksProgress: wordBooksProgress,
+            lookupHistory: lookupHistory
         )
     }
 
@@ -189,5 +208,71 @@ public enum LocalCommunityEngine {
         let merged = mergeCheckInDateSets(local: existing, incoming: incoming)
         defaults.set(merged, forKey: StudyRecordsEngine.checkInDatesKey)
         return merged
+    }
+
+    public static func restoreBackup(
+        _ bundle: LocalBackupBundle,
+        into store: StudyRepository,
+        defaults: UserDefaults = .standard
+    ) {
+        for item in bundle.items {
+            store.upsertFavorite(item)
+        }
+        _ = mergeCheckInDates(bundle.checkInDates, defaults: defaults)
+
+        if !bundle.teams.isEmpty {
+            var existingTeams = loadLocalTeams(defaults: defaults)
+            for t in bundle.teams where !existingTeams.contains(where: { $0.id == t.id }) {
+                existingTeams.append(t)
+            }
+            saveLocalTeams(existingTeams, defaults: defaults)
+        }
+
+        if let incomingGrammar = bundle.grammarProgress {
+            let current = GrammarCourseProgressState.load(from: defaults)
+            var mergedProgress = current.progressByLessonID
+            for (k, v) in incomingGrammar.progressByLessonID {
+                mergedProgress[k] = v
+            }
+            let mergedSnap = GrammarProgressSnapshot(
+                progressByLessonID: mergedProgress,
+                lastVisitedLessonID: incomingGrammar.lastVisitedLessonID ?? current.lastVisitedLessonID
+            )
+            if let data = try? JSONEncoder().encode(mergedSnap) {
+                defaults.set(data, forKey: GrammarCourseProgressState.storageKey)
+            }
+        }
+
+        if let incomingWB = bundle.wordBooksProgress {
+            let current = WordBooksMemoryState.load(from: defaults)
+            var mergedBooks = current.progressByBookID
+            for (k, v) in incomingWB.progressByBookID {
+                mergedBooks[k] = v
+            }
+            var shelf = current.shelfBookIDs
+            for id in incomingWB.shelfBookIDs where !shelf.contains(id) {
+                shelf.append(id)
+            }
+            let mergedSnap = WordBooksProgressSnapshot(
+                shelfBookIDs: shelf,
+                activeBookID: incomingWB.activeBookID ?? current.activeBookID,
+                preferredRoundSize: incomingWB.preferredRoundSize,
+                progressByBookID: mergedBooks
+            )
+            if let data = try? JSONEncoder().encode(mergedSnap) {
+                defaults.set(data, forKey: WordBooksMemoryState.storageKey)
+            }
+        }
+
+        if !bundle.lookupHistory.isEmpty {
+            for entry in bundle.lookupHistory.reversed() {
+                LookupHistoryStore.record(
+                    lemma: entry.lemma,
+                    chineseMeaning: entry.chineseMeaning,
+                    at: entry.lookedUpAt,
+                    defaults: defaults
+                )
+            }
+        }
     }
 }
