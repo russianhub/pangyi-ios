@@ -314,11 +314,16 @@ private struct SavedWords: View {
     let ru: Bool
     let openReview: () -> Void
 
+    private struct LookupSheetItem: Identifiable {
+        let id = UUID()
+        let token: RussianTextToken
+        let contextSentence: String
+    }
+
     @State private var query = ""
     @State private var filter: FilterKind = .all
     @State private var items: [StudyItem] = []
-    @State private var lookupToken: RussianTextToken?
-    @State private var lookupContext = ""
+    @State private var lookupItem: LookupSheetItem?
     @StateObject private var speech = SpeechPlayer()
 
     private var visibleItems: [StudyItem] {
@@ -364,8 +369,10 @@ private struct SavedWords: View {
                             if item.kind == .word {
                                 let tok = RussianTextProcessor.tokenize(item.russianText).first { $0.kind == .russianWord }
                                 if let tok {
-                                    lookupContext = item.contextSentence ?? item.russianText
-                                    lookupToken = tok
+                                    lookupItem = LookupSheetItem(
+                                        token: tok,
+                                        contextSentence: item.contextSentence ?? item.russianText
+                                    )
                                 } else {
                                     openReview()
                                 }
@@ -402,10 +409,10 @@ private struct SavedWords: View {
         .accessibilityIdentifier("screen.favorites")
         .searchable(text: $query, prompt: Text("study.search"))
         .onAppear { items = store.allItems() }
-        .sheet(item: $lookupToken, onDismiss: { speech.stop() }) { token in
+        .sheet(item: $lookupItem, onDismiss: { speech.stop() }) { item in
             WordLookupSheet(
-                token: token,
-                contextSentence: lookupContext,
+                token: item.token,
+                contextSentence: item.contextSentence,
                 api: api,
                 studyRepository: store,
                 onSpeak: { speech.play($0) }
