@@ -334,7 +334,7 @@ final class PangyiUITests: XCTestCase {
         guard el.exists && el.isHittable else { return false }
         let frame = el.frame
         guard !frame.isEmpty else { return false }
-        return frame.midY > app.frame.height * 0.14 && frame.midY < app.frame.height * 0.89
+        return frame.midY > app.frame.height * 0.22 && frame.midY < app.frame.height * 0.89
     }
 
     @MainActor
@@ -350,7 +350,7 @@ final class PangyiUITests: XCTestCase {
         if !isTappableRow(feature, in: app) {
             for _ in 0..<24 {
                 if isTappableRow(feature, in: app) { break }
-                if feature.exists && feature.frame.midY <= app.frame.height * 0.14 {
+                if feature.exists && feature.frame.midY <= app.frame.height * 0.22 {
                     dragList(app, up: false)
                 } else {
                     dragList(app, up: true)
@@ -377,6 +377,7 @@ final class PangyiUITests: XCTestCase {
             XCTAssertTrue(opened, "Missing screen.\(id)")
             if opened {
                 app.navigationBars.buttons.firstMatch.tap()
+                _ = app.switches["learning.filter"].waitForExistence(timeout: 3)
             }
         }
     }

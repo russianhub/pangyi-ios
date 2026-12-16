@@ -202,6 +202,7 @@ struct WordBooksHomeView: View {
         .background(pageBackground.ignoresSafeArea())
         .navigationTitle(ru ? "Мои словари" : "我的词书")
         .navigationBarTitleDisplayMode(.large)
+        .accessibilityIdentifier("screen.wordbooks")
         .navigationDestination(item: $activeFlashcardBook) { book in
             WordFlashcardView(
                 ru: ru,
