@@ -308,7 +308,7 @@ final class PangyiUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchHubWithFixtures() -> XCUIApplication {
+    private func launchApp() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
         app.launchEnvironment["PANGYI_TEST_SPEAKING"] = "1"
@@ -317,6 +317,12 @@ final class PangyiUITests: XCTestCase {
         app.launchEnvironment["PANGYI_TEST_ASSIST"] = "1"
         app.launchEnvironment["PANGYI_TEST_RESOURCES"] = "1"
         app.launch()
+        return app
+    }
+
+    @MainActor
+    private func launchHubWithFixtures() -> XCUIApplication {
+        let app = launchApp()
         let hub = app.buttons["learning.open"].firstMatch
         XCTAssertTrue(hub.waitForExistence(timeout: 12))
         hub.tap()
@@ -420,7 +426,7 @@ final class PangyiUITests: XCTestCase {
 
     @MainActor
     func testRounds10To20ListeningAndKnowledgeEntriesOpen() {
-        let app = launchApp()
+        let app = launchHubWithFixtures()
         let ids = ["dictation", "playlist", "mixedSpeech", "knowledge"]
         for id in ids {
             openLearningFeature(app, id: id)
@@ -463,11 +469,13 @@ final class PangyiUITests: XCTestCase {
         }
     }
 
-func testRounds85To129HubEntriesOpenInOrder() {
+    @MainActor
+    func testRounds85To129HubEntriesOpenInOrder() {
         verifyEntriesInOrder(["drills", "games", "typing", "rewards", "statistics", "library"])
     }
 
-func testRounds130To174HubEntriesOpenInOrder() {
+    @MainActor
+    func testRounds130To174HubEntriesOpenInOrder() {
         verifyEntriesInOrder(["forms", "grammar", "wordbooks", "statistics"])
     }
 }
