@@ -85,6 +85,9 @@ final class PangyiUITests: XCTestCase {
         add(shot)
         start.tap()
         let option = app.buttons["grammar.option.0"].firstMatch
+        if !option.waitForExistence(timeout: 5), start.exists && start.isHittable {
+            start.tap()
+        }
         XCTAssertTrue(option.waitForExistence(timeout: 8))
         for _ in 0..<3 {
             if option.isHittable { break }
