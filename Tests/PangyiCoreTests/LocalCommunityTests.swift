@@ -56,7 +56,7 @@ final class LocalCommunityTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
         let grammarSnap = GrammarProgressSnapshot(
-            progressByLessonID: ["l1": GrammarLessonProgress(lessonID: "l1", hasReadRule: true, answeredQuestionIDs: ["q1"], correctQuestionIDs: ["q1"])],
+            progressByLessonID: ["l1": GrammarLessonProgress(lessonID: "l1", latestCorrectnessByQuestionID: ["q1": true], selectedIndexByQuestionID: ["q1": 0])],
             lastVisitedLessonID: "l1"
         )
         let wbSnap = WordBooksProgressSnapshot(
