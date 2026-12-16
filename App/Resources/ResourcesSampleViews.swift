@@ -51,13 +51,24 @@ struct ResourceLibraryView: View {
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var selectedWord: SelectedResourceWord?
     @State private var favVersion = 0
+    @State private var selectedLevel = "ALL"
+
+    private let levels = ["ALL", "A1", "A2", "B1", "B2"]
 
     var body: some View {
+        let _ = favVersion
         List {
             Section {
                 OriginalSampleBanner(text: session.dataset?.externalMediaNotice ?? "旁译原创示例 · 点击俄语词可查词，支持本机收藏与本机朗读。")
+                Picker(ru ? "Уровень" : "难度筛选", selection: $selectedLevel) {
+                    ForEach(levels, id: \.self) { level in
+                        Text(level == "ALL" ? (ru ? "Все" : "全部") : level).tag(level)
+                    }
+                }
+                .pickerStyle(.segmented)
             }
-            if let texts = session.dataset?.libraryTexts {
+            if let allTexts = session.dataset?.libraryTexts {
+                let texts = selectedLevel == "ALL" ? allTexts : allTexts.filter { $0.level == selectedLevel }
                 ForEach(texts) { doc in
                     Section("\(doc.level) · \(doc.titleZh)") {
                         Text(doc.titleRu).font(.headline)
@@ -97,7 +108,6 @@ struct ResourceLibraryView: View {
                 Text(error).foregroundStyle(.secondary)
             }
         }
-        .id(favVersion)
         .navigationTitle(ru ? "Библиотека примеров" : "原创文库")
         .accessibilityIdentifier("screen.library")
         .sheet(item: $selectedWord, onDismiss: { speech.stop() }) { item in

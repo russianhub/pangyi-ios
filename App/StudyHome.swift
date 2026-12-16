@@ -25,6 +25,7 @@ struct StudyHome: View {
                 challenge
                 practice
                 notebook
+                advancedPractice
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 16)
@@ -157,6 +158,18 @@ struct StudyHome: View {
                 shortcut(.feature("spelling"), "pencil.and.outline", ru ? "Правописание" : "练拼写", "quick.spelling", color: .blue)
                 shortcut(.feature("grammar"), "text.book.closed.fill", ru ? "Грамматика" : "学语法", "quick.grammar", color: .teal)
                 shortcut(.feature("stress"), "waveform", ru ? "Ударение" : "辨重音", "home.stress", color: .purple)
+            }
+        }.homePanel(dark: colorScheme == .dark)
+    }
+
+    private var advancedPractice: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(ru ? "Практика и план" : "进阶与计划").font(.headline)
+            LazyVGrid(columns: columns, spacing: 15) {
+                shortcut(.feature("scenario"), "bubble.left.and.bubble.right.fill", ru ? "Диалоги" : "情景口语", "home.scenario", color: .mint)
+                shortcut(.feature("mock"), "checklist", ru ? "Экзамен" : "模拟考试", "home.mock", color: .red)
+                shortcut(.feature("plan"), "calendar.badge.clock", ru ? "План дня" : "每日计划", "home.plan", color: .indigo)
+                shortcut(.feature("checkIn"), "flame.fill", ru ? "Отметка" : "学习打卡", "home.checkIn", color: .orange)
             }
         }.homePanel(dark: colorScheme == .dark)
     }

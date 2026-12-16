@@ -50,7 +50,7 @@ jobs:
       - name: Test Worker and morphology with local fixtures
         run: |
           set -euo pipefail
-          node --test backend/tests/worker.test.mjs backend/tests/morphology-course.test.mjs backend/tests/batch_a_reliability.test.mjs backend/tests/listening-course.test.mjs backend/tests/reading-course.test.mjs backend/tests/speaking-course.test.mjs backend/tests/exams-course.test.mjs backend/tests/assist-course.test.mjs backend/tests/lexicon-extensions.test.mjs backend/tests/resources-samples.test.mjs backend/tests/batch_f_tools.test.mjs backend/tests/batch_g_studyloop.test.mjs backend/tests/batch_h_tools.test.mjs backend/tests/batch_l_records.test.mjs backend/tests/batch_m_community.test.mjs backend/tests/batch_n_audit.test.mjs
+          node --test backend/tests/worker.test.mjs backend/tests/morphology-course.test.mjs backend/tests/batch_a_reliability.test.mjs backend/tests/listening-course.test.mjs backend/tests/reading-course.test.mjs backend/tests/speaking-course.test.mjs backend/tests/exams-course.test.mjs backend/tests/assist-course.test.mjs backend/tests/lexicon-extensions.test.mjs backend/tests/resources-samples.test.mjs backend/tests/batch_f_tools.test.mjs backend/tests/batch_g_studyloop.test.mjs backend/tests/batch_h_tools.test.mjs backend/tests/batch_l_records.test.mjs backend/tests/batch_m_community.test.mjs backend/tests/batch_n_audit.test.mjs backend/tests/offline-fallback.test.mjs backend/tests/stress-integrity.test.mjs
           node backend/scripts/eval_morphology.mjs
       - name: Stage local Worker response for the unsigned simulator only
         run: |
