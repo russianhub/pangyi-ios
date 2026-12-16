@@ -290,6 +290,7 @@ struct MockExamView: View {
                     Button {
                         submittedElapsed = formattedElapsed(now: Date())
                         savedMistakesConfirmed = false
+                        MockExamDraftStore.clear()
                         showingSubmitSheet = true
                     } label: {
                         Label(ru ? "Сдать работу и посмотреть итоги" : "交卷并查看错题汇总", systemImage: "checkmark.seal.fill")
@@ -334,6 +335,9 @@ struct MockExamView: View {
         .navigationTitle(ru ? "Пробные экзамены" : "模拟考试")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.mock")
+        .onChange(of: answers) { _, newAnswers in
+            MockExamDraftStore.save(newAnswers)
+        }
         .sheet(isPresented: $showingSubmitSheet) {
             let wrongList = filteredQuestions.filter { q in
                 guard let picked = answers[q.id] else { return false }
@@ -501,7 +505,7 @@ struct GrammarTopicsExamView: View {
     let api: APIClient
     @ObservedObject var session: ExamsSession
 
-    @State private var selectedTopic: String? = nil
+    @State private var selectedTopic: String? = GrammarTopicsFilterStore.load()
     @State private var answers: [String: Int] = [:]
 
     private var topicList: [(id: String, label: String)] {
@@ -554,6 +558,9 @@ struct GrammarTopicsExamView: View {
         .navigationTitle(ru ? "Грамматика по темам" : "语法专项")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.topics")
+        .onChange(of: selectedTopic) { _, newTopic in
+            GrammarTopicsFilterStore.save(newTopic)
+        }
         .onAppear { session.loadIfNeeded(using: api) }
     }
 
@@ -696,7 +703,7 @@ struct ScanQuestionView: View {
     var store: StudyRepository? = nil
 
     @State private var selectedPhoto: PhotosPickerItem?
-    @State private var recognizedText = ""
+    @State private var recognizedText = ScanQuestionDraftStore.load()
     @State private var isRecognizing = false
     @State private var ocrError: String?
     @State private var savedIDs: Set<String> = []
@@ -835,6 +842,9 @@ struct ScanQuestionView: View {
         .navigationTitle(ru ? "Поиск задания по фото" : "拍照搜题")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.scanQuestion")
+        .onChange(of: recognizedText) { _, newVal in
+            ScanQuestionDraftStore.save(newVal)
+        }
         .onAppear { session.loadIfNeeded(using: api) }
     }
 

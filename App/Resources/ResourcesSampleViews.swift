@@ -52,6 +52,8 @@ struct ResourceLibraryView: View {
     @State private var selectedWord: SelectedResourceWord?
     @State private var favVersion = 0
     @State private var selectedLevel = "ALL"
+    @State private var lastSavedBookID: String? = AudiobookProgressStore.load().lastBookID
+    @State private var lastSavedParagraphIndex: Int = AudiobookProgressStore.load().lastParagraphIndex
 
     private let levels = ["ALL", "A1", "A2", "B1", "B2"]
 
@@ -75,6 +77,10 @@ struct ResourceLibraryView: View {
                         ForEach(doc.paragraphs) { para in
                             VStack(alignment: .leading, spacing: 6) {
                                 RussianInteractiveText(text: para.ru) { token in
+                                    let pIdx = doc.paragraphs.firstIndex(where: { $0.id == para.id }) ?? 0
+                                    AudiobookProgressStore.save(bookID: doc.id, paragraphIndex: pIdx)
+                                    lastSavedBookID = doc.id
+                                    lastSavedParagraphIndex = pIdx
                                     selectedWord = SelectedResourceWord(token: token, sentence: para.ru)
                                 }
                                 Text(para.zh).font(.footnote).foregroundStyle(.secondary)
@@ -150,6 +156,8 @@ struct ResourceVideosView: View {
                                     Text(speaker).font(.caption.bold()).foregroundStyle(.teal)
                                 }
                                 RussianInteractiveText(text: line.ru) { token in
+                                    VideoCourseProgressStore.saveLastLessonID(dlg.id)
+                                    lastLessonID = dlg.id
                                     selectedWord = SelectedResourceWord(token: token, sentence: line.ru)
                                 }
                                 Text(line.zh).font(.footnote).foregroundStyle(.secondary)
@@ -209,6 +217,7 @@ struct ResourceFilmWordsView: View {
     @State private var selectedWord: SelectedResourceWord?
     @State private var selectedTheme: String? = nil
     @State private var favVersion = 0
+    @State private var lastClipID: String? = MovieClipProgressStore.loadLastClipID()
 
     private var themes: [String] {
         var seen = Set<String>()
@@ -282,9 +291,35 @@ struct ResourceFilmWordsView: View {
                         }
                         Text(word.tagZh).font(.caption2).foregroundStyle(.teal)
                         RussianInteractiveText(text: word.sampleLineRu) { token in
+                            MovieClipProgressStore.saveLastClipID(word.id)
+                            lastClipID = word.id
                             selectedWord = SelectedResourceWord(token: token, sentence: word.sampleLineRu)
                         }
                         Text(word.sampleLineZh).font(.caption).foregroundStyle(.secondary)
+                        let lineFavID = "film:clip:\(word.id)"
+                        let isLineSaved = store.contains(id: lineFavID)
+                        Button {
+                            MovieClipProgressStore.saveLastClipID(word.id)
+                            lastClipID = word.id
+                            store.upsertFavorite(StudyItem(
+                                id: lineFavID,
+                                kind: .sentence,
+                                russianText: RussianTextProcessor.stripAcuteAccents(from: word.sampleLineRu),
+                                stressedText: word.sampleLineRu,
+                                chineseMeaning: word.sampleLineZh,
+                                contextSentence: word.tagZh,
+                                sourceArticleID: "film:\(word.id)",
+                                sourceArticleTitle: word.tagZh
+                            ))
+                            favVersion += 1
+                        } label: {
+                            Label(
+                                isLineSaved ? (ru ? "Фраза сохранена" : "已收藏原声句（含片段标题）") : (ru ? "В избранное (фраза)" : "收藏原声俄语句（带片段标题）"),
+                                systemImage: isLineSaved ? "bookmark.fill" : "bookmark"
+                            )
+                            .font(.caption)
+                        }
+                        .buttonStyle(.bordered)
                     }
                     .padding(.vertical, 4)
                 }
@@ -323,6 +358,8 @@ struct ResourcePodcastsView: View {
     @State private var selectedEpisodeIndex = 0
     @State private var currentLineIndex = 0
     @State private var loopCurrentLine = false
+    @State private var didRestorePodcast = false
+    @State private var completedEpisodeIDs: Set<String> = Set(PodcastProgressStore.load().completedEpisodeIDs)
     @State private var loopTask: Task<Void, Never>?
 
     private func startSentencePlay(line: ResourceBilingualLine) {
@@ -379,7 +416,10 @@ struct ResourcePodcastsView: View {
                         HStack(spacing: 10) {
                             Button {
                                 loopTask?.cancel()
-                                if safeLineIdx > 0 { currentLineIndex = safeLineIdx - 1 }
+                                if safeLineIdx > 0 {
+                                    currentLineIndex = safeLineIdx - 1
+                                    PodcastProgressStore.savePosition(episodeID: activeEp.id, lineIndex: currentLineIndex)
+                                }
                             } label: {
                                 Label(ru ? "Назад" : "上一句", systemImage: "backward.fill").font(.caption)
                             }
@@ -395,7 +435,14 @@ struct ResourcePodcastsView: View {
 
                             Button {
                                 loopTask?.cancel()
-                                if safeLineIdx + 1 < activeEp.transcript.count { currentLineIndex = safeLineIdx + 1 }
+                                if safeLineIdx + 1 < activeEp.transcript.count {
+                                    currentLineIndex = safeLineIdx + 1
+                                    PodcastProgressStore.savePosition(episodeID: activeEp.id, lineIndex: currentLineIndex)
+                                    if currentLineIndex == activeEp.transcript.count - 1 {
+                                        let snap = PodcastProgressStore.markCompleted(episodeID: activeEp.id)
+                                        completedEpisodeIDs = Set(snap.completedEpisodeIDs)
+                                    }
+                                }
                             } label: {
                                 Label(ru ? "Далее" : "下一句", systemImage: "forward.fill").font(.caption)
                             }
@@ -478,6 +525,17 @@ struct ResourcePodcastsView: View {
         .id(favVersion)
         .navigationTitle(ru ? "Мини-подкасты" : "原创听力小段")
         .accessibilityIdentifier("screen.podcasts")
+        .onAppear {
+            let snap = PodcastProgressStore.load()
+            completedEpisodeIDs = Set(snap.completedEpisodeIDs)
+            if !didRestorePodcast, let eps = session.dataset?.podcastEpisodes, !eps.isEmpty {
+                didRestorePodcast = true
+                if let epID = snap.lastEpisodeID, let idx = eps.firstIndex(where: { $0.id == epID }) {
+                    selectedEpisodeIndex = idx
+                    currentLineIndex = min(snap.lastLineIndex, max(0, eps[idx].transcript.count - 1))
+                }
+            }
+        }
         .sheet(item: $selectedWord, onDismiss: { speech.stop() }) { item in
             WordLookupSheet(
                 token: item.token,

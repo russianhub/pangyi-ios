@@ -462,4 +462,8 @@ final class PangyiUITests: XCTestCase {
             }
         }
     }
+
+func testRounds85To129HubEntriesOpenInOrder() {
+        verifyEntriesInOrder(["drills", "games", "typing", "rewards", "statistics", "library"])
+    }
 }

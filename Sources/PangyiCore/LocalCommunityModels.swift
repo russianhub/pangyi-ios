@@ -39,6 +39,14 @@ public struct LocalRankingMilestone: Equatable, Identifiable, Sendable {
     public let titleZh: String
     public let score: Int
     public let isCurrentUser: Bool
+
+    public init(id: String, rankLabel: String, titleZh: String, score: Int, isCurrentUser: Bool) {
+        self.id = id
+        self.rankLabel = rankLabel
+        self.titleZh = titleZh
+        self.score = score
+        self.isCurrentUser = isCurrentUser
+    }
 }
 
 public struct LocalTeamGoal: Codable, Equatable, Identifiable, Sendable {
@@ -55,9 +63,60 @@ public struct LocalTeamGoal: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+public struct LocalTeamTask: Codable, Equatable, Identifiable, Sendable {
+    public let id: String
+    public let titleZh: String
+    public let titleRu: String
+
+    public init(id: String, titleZh: String, titleRu: String) {
+        self.id = id
+        self.titleZh = titleZh
+        self.titleRu = titleRu
+    }
+}
+
+public enum LocalTeamTasksStore {
+    public static let storageKey = "pangyi.local.team.tasks.done.v1"
+
+    public static func defaultTasks(for teamID: String) -> [LocalTeamTask] {
+        [
+            LocalTeamTask(
+                id: "\(teamID):collect-1",
+                titleZh: "今天收藏 1 个新俄语词或句子",
+                titleRu: "Добавить в избранное 1 новое слово или фразу"
+            ),
+            LocalTeamTask(
+                id: "\(teamID):practice-1",
+                titleZh: "今天完成 1 组拼写或听写练习",
+                titleRu: "Пройти 1 раунд правописания или диктанта"
+            ),
+            LocalTeamTask(
+                id: "\(teamID):read-1",
+                titleZh: "今天朗读 1 段俄语例句或短文",
+                titleRu: "Прослушать и прочитать 1 фрагмент текста"
+            )
+        ]
+    }
+
+    public static func loadCompletedIDs(defaults: UserDefaults = .standard) -> Set<String> {
+        Set(defaults.stringArray(forKey: storageKey) ?? [])
+    }
+
+    @discardableResult
+    public static func toggle(taskID: String, defaults: UserDefaults = .standard) -> Set<String> {
+        var set = loadCompletedIDs(defaults: defaults)
+        if set.contains(taskID) {
+            set.remove(taskID)
+        } else {
+            set.insert(taskID)
+        }
+        defaults.set(Array(set).sorted(), forKey: storageKey)
+        return set
+    }
+}
 
 public struct LocalBackupBundle: Codable, Equatable, Sendable {
-    public static let currentSchemaVersion = 3
+    public static let currentSchemaVersion = 4
 
     public let schemaVersion: Int
     public let version: Int
@@ -69,10 +128,20 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
     public let grammarProgress: GrammarProgressSnapshot?
     public let wordBooksProgress: WordBooksProgressSnapshot?
     public let lookupHistory: [LookupHistoryEntry]
+    // Schema 4 additions (all optional/defaulted for schema 1/2/3 compatibility)
+    public let dictationMistakeIDs: [String]
+    public let readingClozeProgress: [String: [String: ReadingClozeAnswer]]
+    public let spellingProgress: SpellingProgressSnapshot?
+    public let pronunciationRecentScores: [PronunciationScoreEntry]
+    public let simultaneousHistory: [RehearsalSubtitleEntry]
+    public let mixedSpeechRate: Double?
+    public let dialoguePartnerLastScenarioID: String?
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, version, deviceOnly, generatedAtISO, items, checkInDates, teams
         case grammarProgress, wordBooksProgress, lookupHistory
+        case dictationMistakeIDs, readingClozeProgress, spellingProgress
+        case pronunciationRecentScores, simultaneousHistory, mixedSpeechRate, dialoguePartnerLastScenarioID
     }
 
     public init(
@@ -85,7 +154,14 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
         teams: [LocalTeamGoal],
         grammarProgress: GrammarProgressSnapshot? = nil,
         wordBooksProgress: WordBooksProgressSnapshot? = nil,
-        lookupHistory: [LookupHistoryEntry] = []
+        lookupHistory: [LookupHistoryEntry] = [],
+        dictationMistakeIDs: [String] = [],
+        readingClozeProgress: [String: [String: ReadingClozeAnswer]] = [:],
+        spellingProgress: SpellingProgressSnapshot? = nil,
+        pronunciationRecentScores: [PronunciationScoreEntry] = [],
+        simultaneousHistory: [RehearsalSubtitleEntry] = [],
+        mixedSpeechRate: Double? = nil,
+        dialoguePartnerLastScenarioID: String? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.version = version
@@ -97,6 +173,13 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
         self.grammarProgress = grammarProgress
         self.wordBooksProgress = wordBooksProgress
         self.lookupHistory = lookupHistory
+        self.dictationMistakeIDs = dictationMistakeIDs
+        self.readingClozeProgress = readingClozeProgress
+        self.spellingProgress = spellingProgress
+        self.pronunciationRecentScores = pronunciationRecentScores
+        self.simultaneousHistory = simultaneousHistory
+        self.mixedSpeechRate = mixedSpeechRate
+        self.dialoguePartnerLastScenarioID = dialoguePartnerLastScenarioID
     }
 
     public init(from decoder: Decoder) throws {
@@ -111,6 +194,13 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
         self.grammarProgress = try c.decodeIfPresent(GrammarProgressSnapshot.self, forKey: .grammarProgress)
         self.wordBooksProgress = try c.decodeIfPresent(WordBooksProgressSnapshot.self, forKey: .wordBooksProgress)
         self.lookupHistory = try c.decodeIfPresent([LookupHistoryEntry].self, forKey: .lookupHistory) ?? []
+        self.dictationMistakeIDs = try c.decodeIfPresent([String].self, forKey: .dictationMistakeIDs) ?? []
+        self.readingClozeProgress = try c.decodeIfPresent([String: [String: ReadingClozeAnswer]].self, forKey: .readingClozeProgress) ?? [:]
+        self.spellingProgress = try c.decodeIfPresent(SpellingProgressSnapshot.self, forKey: .spellingProgress)
+        self.pronunciationRecentScores = try c.decodeIfPresent([PronunciationScoreEntry].self, forKey: .pronunciationRecentScores) ?? []
+        self.simultaneousHistory = try c.decodeIfPresent([RehearsalSubtitleEntry].self, forKey: .simultaneousHistory) ?? []
+        self.mixedSpeechRate = try c.decodeIfPresent(Double.self, forKey: .mixedSpeechRate)
+        self.dialoguePartnerLastScenarioID = try c.decodeIfPresent(String.self, forKey: .dialoguePartnerLastScenarioID)
     }
 
     public static func make(
@@ -120,6 +210,13 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
         grammarProgress: GrammarProgressSnapshot? = nil,
         wordBooksProgress: WordBooksProgressSnapshot? = nil,
         lookupHistory: [LookupHistoryEntry] = [],
+        dictationMistakeIDs: [String] = [],
+        readingClozeProgress: [String: [String: ReadingClozeAnswer]] = [:],
+        spellingProgress: SpellingProgressSnapshot? = nil,
+        pronunciationRecentScores: [PronunciationScoreEntry] = [],
+        simultaneousHistory: [RehearsalSubtitleEntry] = [],
+        mixedSpeechRate: Double? = nil,
+        dialoguePartnerLastScenarioID: String? = nil,
         now: Date = Date()
     ) -> LocalBackupBundle {
         LocalBackupBundle(
@@ -132,7 +229,52 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
             teams: teams,
             grammarProgress: grammarProgress,
             wordBooksProgress: wordBooksProgress,
-            lookupHistory: lookupHistory
+            lookupHistory: lookupHistory,
+            dictationMistakeIDs: dictationMistakeIDs,
+            readingClozeProgress: readingClozeProgress,
+            spellingProgress: spellingProgress,
+            pronunciationRecentScores: pronunciationRecentScores,
+            simultaneousHistory: simultaneousHistory,
+            mixedSpeechRate: mixedSpeechRate,
+            dialoguePartnerLastScenarioID: dialoguePartnerLastScenarioID
+        )
+    }
+
+    public static func exportCurrent(
+        items: [StudyItem],
+        defaults: UserDefaults = .standard,
+        now: Date = Date()
+    ) -> LocalBackupBundle {
+        let grammar = GrammarCourseProgressState.load(from: defaults)
+        let grammarSnap = GrammarProgressSnapshot(
+            progressByLessonID: grammar.progressByLessonID,
+            lastVisitedLessonID: grammar.lastVisitedLessonID
+        )
+        let wb = WordBooksMemoryState.load(from: defaults)
+        let wbSnap = WordBooksProgressSnapshot(
+            shelfBookIDs: wb.shelfBookIDs,
+            activeBookID: wb.activeBookID,
+            preferredRoundSize: wb.preferredRoundSize,
+            progressByBookID: wb.progressByBookID
+        )
+        let mixedRate: Double? = defaults.object(forKey: MixedSpeechSpeedStore.storageKey) != nil
+            ? MixedSpeechSpeedStore.loadRate(defaults: defaults)
+            : nil
+        return LocalBackupBundle.make(
+            items: items,
+            checkInDates: StudyRecordsEngine.loadCheckInDates(defaults: defaults),
+            teams: LocalCommunityEngine.loadLocalTeams(defaults: defaults),
+            grammarProgress: grammarSnap,
+            wordBooksProgress: wbSnap,
+            lookupHistory: LookupHistoryStore.load(defaults: defaults),
+            dictationMistakeIDs: DictationMistakesStore.load(defaults: defaults),
+            readingClozeProgress: ReadingClozeProgressStore.loadAll(defaults: defaults),
+            spellingProgress: SpellingProgressStore.load(defaults: defaults),
+            pronunciationRecentScores: PronunciationRecentScoresStore.load(defaults: defaults),
+            simultaneousHistory: SimultaneousHistoryStore.load(defaults: defaults),
+            mixedSpeechRate: mixedRate,
+            dialoguePartnerLastScenarioID: DialoguePartnerScenarioStore.loadLastScenarioID(defaults: defaults),
+            now: now
         )
     }
 
@@ -273,6 +415,78 @@ public enum LocalCommunityEngine {
                     defaults: defaults
                 )
             }
+        }
+
+        // Schema 4 merge-by-ID imports (never overwrite whole local tables)
+        if !bundle.dictationMistakeIDs.isEmpty {
+            for mistakeID in bundle.dictationMistakeIDs {
+                _ = DictationMistakesStore.recordWrong(itemID: mistakeID, defaults: defaults)
+            }
+        }
+
+        if !bundle.readingClozeProgress.isEmpty {
+            var mergedCloze = ReadingClozeProgressStore.loadAll(defaults: defaults)
+            for (articleID, incomingMap) in bundle.readingClozeProgress {
+                var articleMap = mergedCloze[articleID] ?? [:]
+                for (clozeID, ans) in incomingMap {
+                    articleMap[clozeID] = ans
+                }
+                mergedCloze[articleID] = articleMap
+            }
+            if let data = try? JSONEncoder().encode(mergedCloze) {
+                defaults.set(data, forKey: ReadingClozeProgressStore.storageKey)
+            }
+        }
+
+        if let incomingSpelling = bundle.spellingProgress {
+            var current = SpellingProgressStore.load(defaults: defaults)
+            if current.lastBookID == nil, let incomingLast = incomingSpelling.lastBookID {
+                current.lastBookID = incomingLast
+            }
+            for (bookID, ids) in incomingSpelling.answeredWordIDsByBookID {
+                var existing = current.answeredWordIDsByBookID[bookID] ?? []
+                for wid in ids where !existing.contains(wid) {
+                    existing.append(wid)
+                }
+                current.answeredWordIDsByBookID[bookID] = existing
+            }
+            SpellingProgressStore.save(current, defaults: defaults)
+        }
+
+        if !bundle.pronunciationRecentScores.isEmpty {
+            var byID: [UUID: PronunciationScoreEntry] = [:]
+            for e in PronunciationRecentScoresStore.load(defaults: defaults) {
+                byID[e.id] = e
+            }
+            for e in bundle.pronunciationRecentScores where byID[e.id] == nil {
+                byID[e.id] = e
+            }
+            let merged = Array(byID.values.sorted { $0.recordedAt > $1.recordedAt }.prefix(PronunciationRecentScoresStore.maxCount))
+            if let data = try? JSONEncoder().encode(merged) {
+                defaults.set(data, forKey: PronunciationRecentScoresStore.storageKey)
+            }
+        }
+
+        if !bundle.simultaneousHistory.isEmpty {
+            var byID: [UUID: RehearsalSubtitleEntry] = [:]
+            for e in SimultaneousHistoryStore.load(defaults: defaults) {
+                byID[e.id] = e
+            }
+            for e in bundle.simultaneousHistory where byID[e.id] == nil {
+                byID[e.id] = e
+            }
+            let merged = Array(byID.values.sorted { $0.confirmedAt > $1.confirmedAt }.prefix(SimultaneousHistoryStore.maxCount))
+            if let data = try? JSONEncoder().encode(merged) {
+                defaults.set(data, forKey: SimultaneousHistoryStore.storageKey)
+            }
+        }
+
+        if let rate = bundle.mixedSpeechRate {
+            MixedSpeechSpeedStore.saveRate(rate, defaults: defaults)
+        }
+
+        if let scenarioID = bundle.dialoguePartnerLastScenarioID, !scenarioID.isEmpty {
+            DialoguePartnerScenarioStore.saveLastScenarioID(scenarioID, defaults: defaults)
         }
     }
 }

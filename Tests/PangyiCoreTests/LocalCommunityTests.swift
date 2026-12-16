@@ -76,7 +76,7 @@ final class LocalCommunityTests: XCTestCase {
             wordBooksProgress: wbSnap,
             lookupHistory: history
         )
-        XCTAssertEqual(bundle.schemaVersion, 3)
+        XCTAssertEqual(bundle.schemaVersion, 4)
 
         let decoded = try LocalBackupBundle.decode(from: Data(bundle.encodedJSON().utf8))
         XCTAssertEqual(decoded.grammarProgress?.lastVisitedLessonID, "l1")
@@ -89,5 +89,62 @@ final class LocalCommunityTests: XCTestCase {
         XCTAssertEqual(GrammarCourseProgressState.load(from: defaults).lastVisitedLessonID, "l1")
         XCTAssertEqual(WordBooksMemoryState.load(from: defaults).activeBookID, "a1-core")
         XCTAssertEqual(LookupHistoryStore.load(defaults: defaults).first?.lemma, "книга")
+    }
+
+func testBackupSchema4RoundTripMergeAndBackwardCompatibility() throws {
+        let suiteName = "pangyi.test.backup.schema4.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        // Pre-existing local data that must NOT be wiped on import
+        _ = DictationMistakesStore.recordWrong(itemID: "local-d1", defaults: defaults)
+        _ = ReadingClozeProgressStore.record(articleID: "art-local", clozeID: "c1", selectedIndex: 1, isCorrect: true, defaults: defaults)
+        _ = SpellingProgressStore.recordAnswered(bookID: "book-local", wordID: "wl1", defaults: defaults)
+
+        let incoming = LocalBackupBundle.make(
+            items: [StudyItem(id: "word:dom", kind: .word, russianText: "дом", chineseMeaning: "家")],
+            checkInDates: ["2026-12-16"],
+            teams: [LocalTeamGoal(id: "t-new", name: "新组", targetWords: 30, noteZh: "本机")],
+            dictationMistakeIDs: ["remote-d2"],
+            readingClozeProgress: ["art-2": ["c2": ReadingClozeAnswer(selectedIndex: 0, isCorrect: true)]],
+            spellingProgress: SpellingProgressSnapshot(lastBookID: "book-a1", answeredWordIDsByBookID: ["book-a1": ["w1"]]),
+            pronunciationRecentScores: [PronunciationScoreEntry(phraseID: "p1", phraseText: "Приве́т", score: 88)],
+            simultaneousHistory: [RehearsalSubtitleEntry(sourceText: "Приве́т", translatedText: "你好", sourceLanguage: .russian)],
+            mixedSpeechRate: 0.48,
+            dialoguePartnerLastScenarioID: "cafe-1"
+        )
+        XCTAssertEqual(incoming.schemaVersion, 4)
+
+        let json = incoming.encodedJSON()
+        let decoded = try LocalBackupBundle.decode(from: Data(json.utf8))
+        XCTAssertEqual(decoded.schemaVersion, 4)
+        XCTAssertEqual(decoded.dictationMistakeIDs, ["remote-d2"])
+        XCTAssertEqual(decoded.mixedSpeechRate, 0.48)
+        XCTAssertEqual(decoded.dialoguePartnerLastScenarioID, "cafe-1")
+
+        let repo = StudyRepository(persistence: InMemoryStudyPersistence())
+        LocalCommunityEngine.restoreBackup(decoded, into: repo, defaults: defaults)
+        XCTAssertEqual(Set(DictationMistakesStore.load(defaults: defaults)), Set(["local-d1", "remote-d2"]))
+        XCTAssertNotNil(ReadingClozeProgressStore.load(articleID: "art-local", defaults: defaults)["c1"])
+        XCTAssertNotNil(ReadingClozeProgressStore.load(articleID: "art-2", defaults: defaults)["c2"])
+        XCTAssertEqual(SpellingProgressStore.answeredIDs(for: "book-local", defaults: defaults), Set(["wl1"]))
+        XCTAssertEqual(SpellingProgressStore.answeredIDs(for: "book-a1", defaults: defaults), Set(["w1"]))
+        XCTAssertEqual(PronunciationRecentScoresStore.load(defaults: defaults).first?.score, 88)
+        XCTAssertEqual(SimultaneousHistoryStore.load(defaults: defaults).first?.russianText, "Приве́т")
+        XCTAssertEqual(MixedSpeechSpeedStore.loadRate(defaults: defaults), 0.48, accuracy: 0.001)
+        XCTAssertEqual(DialoguePartnerScenarioStore.loadLastScenarioID(defaults: defaults), "cafe-1")
+
+        // Schema 1 & 3 backward compatibility (missing schema 4 fields default to empty/nil)
+        let v1JSON = #"{"version":1,"deviceOnly":true,"generatedAtISO":"2026-01-01T00:00:00Z","items":[],"checkInDates":["2026-01-01"],"teams":[]}"#
+        let v1Decoded = try LocalBackupBundle.decode(from: Data(v1JSON.utf8))
+        XCTAssertEqual(v1Decoded.schemaVersion, 1)
+        XCTAssertTrue(v1Decoded.dictationMistakeIDs.isEmpty)
+        XCTAssertNil(v1Decoded.mixedSpeechRate)
+
+        let v3JSON = #"{"schemaVersion":3,"version":1,"deviceOnly":true,"generatedAtISO":"2026-05-01T00:00:00Z","items":[],"checkInDates":[],"teams":[],"lookupHistory":[]}"#
+        let v3Decoded = try LocalBackupBundle.decode(from: Data(v3JSON.utf8))
+        XCTAssertEqual(v3Decoded.schemaVersion, 3)
+        XCTAssertTrue(v3Decoded.readingClozeProgress.isEmpty)
+        XCTAssertNil(v3Decoded.dialoguePartnerLastScenarioID)
     }
 }

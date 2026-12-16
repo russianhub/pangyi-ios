@@ -117,6 +117,8 @@ struct MorphologyHomeView: View {
     @StateObject private var speechPlayer = SpeechPlayer()
     @State private var speechErrorMessage: String? = nil
     @State private var lastSpokenForm: String? = nil
+    @State private var showingCaseQuiz = false
+    @State private var showingVerbMotionQuiz = false
     @Environment(\.colorScheme) private var colorScheme
 
     init(
@@ -148,6 +150,27 @@ struct MorphologyHomeView: View {
         ScrollView {
             VStack(spacing: 16) {
                 headerBanner
+                HStack(spacing: 10) {
+                    Button {
+                        showingCaseQuiz = true
+                    } label: {
+                        Label(ru ? "Тест по падежам (8)" : "格变化小测（8 题）", systemImage: "list.bullet.clipboard")
+                            .font(.caption.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("morphology.caseQuiz")
+
+                    Button {
+                        showingVerbMotionQuiz = true
+                    } label: {
+                        Label(ru ? "Глаголы движения (6)" : "动词体小测（6 题）", systemImage: "arrow.left.arrow.right")
+                            .font(.caption.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("morphology.verbMotionQuiz")
+                }
                 modeSwitcher
 
                 if let error = speechErrorMessage {
@@ -172,6 +195,12 @@ struct MorphologyHomeView: View {
         .background(backgroundCanvas.ignoresSafeArea())
         .navigationTitle(ru ? "Ударение и формы" : "重音与词形")
         .accessibilityIdentifier("screen.forms")
+        .sheet(isPresented: $showingCaseQuiz) {
+            CaseDeclensionQuizSheet(ru: ru, paradigms: course.paradigms)
+        }
+        .sheet(isPresented: $showingVerbMotionQuiz) {
+            VerbMotionQuizSheet(ru: ru, paradigms: course.paradigms)
+        }
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             if session.selectedParadigmID == nil, let first = course.paradigms.first {
@@ -781,5 +810,203 @@ private struct MorphologyParadigmDetailCard: View {
             .padding(.vertical, 2)
         }
         .buttonStyle(.plain)
+    }
+}
+
+
+private struct CaseDeclensionQuizSheet: View {
+    let ru: Bool
+    let paradigms: [MorphologyParadigm]
+    @Environment(\.dismiss) private var dismiss
+    @State private var questions: [CaseDeclensionQuizQuestion] = []
+    @State private var index = 0
+    @State private var picked: Int? = nil
+    @State private var score = 0
+    @State private var finished = false
+    @State private var wrongOnly = false
+    @State private var savedWrongIDs: [String] = CaseDeclensionWrongStore.load()
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if !savedWrongIDs.isEmpty && !finished {
+                    Section {
+                        Toggle(ru ? "Только прошлые ошибки (\(savedWrongIDs.count))" : "只练错题（\(savedWrongIDs.count) 题）", isOn: $wrongOnly)
+                            .onChange(of: wrongOnly) { _, _ in reloadQuestions() }
+                    }
+                }
+                if finished {
+                    Section {
+                        Text(ru ? "Итог: \(score)/\(questions.count)" : "格变化小测完成：答对 \(score) / \(questions.count) 题")
+                            .font(.headline)
+                        Button(ru ? "Начать заново" : "重新开始") { reloadQuestions() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                } else if questions.indices.contains(index) {
+                    let q = questions[index]
+                    Section(ru ? "Вопрос \(index + 1)/\(questions.count)" : "第 \(index + 1)/\(questions.count) 题") {
+                        Text(ru ? "Слово «\(q.stressedLemma)» — \(q.caseLabelRu):" : "名词「\(q.stressedLemma)」（\(q.meaningZh)）的\(q.caseLabelZh)单数词形是？")
+                            .font(.headline)
+                        ForEach(Array(q.options.enumerated()), id: \.offset) { optIdx, opt in
+                            let answered = picked != nil
+                            let isRight = optIdx == q.correctIndex
+                            let isPicked = picked == optIdx
+                            Button {
+                                guard picked == nil else { return }
+                                picked = optIdx
+                                if isRight {
+                                    score += 1
+                                    savedWrongIDs = CaseDeclensionWrongStore.remove(questionID: q.id)
+                                } else {
+                                    savedWrongIDs = CaseDeclensionWrongStore.recordWrong(questionID: q.id)
+                                }
+                            } label: {
+                                HStack {
+                                    Image(systemName: !answered ? "circle" : (isRight ? "checkmark.circle.fill" : (isPicked ? "xmark.circle.fill" : "circle")))
+                                        .foregroundStyle(!answered ? .secondary : (isRight ? .green : (isPicked ? .red : .secondary)))
+                                    Text(opt).foregroundStyle(.primary)
+                                    Spacer()
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        if picked != nil {
+                            Text(q.explanationZh).font(.footnote).foregroundStyle(.secondary)
+                            Button(index + 1 < questions.count ? (ru ? "Дальше" : "下一题") : (ru ? "Завершить" : "查看结果")) {
+                                if index + 1 < questions.count {
+                                    index += 1
+                                    picked = nil
+                                } else {
+                                    finished = true
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
+                }
+            }
+            .navigationTitle(ru ? "Тест по падежам" : "格变化小测")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(ru ? "Закрыть" : "关闭") { dismiss() }
+                }
+            }
+            .onAppear { reloadQuestions() }
+        }
+    }
+
+    private func reloadQuestions() {
+        let all = CaseDeclensionQuizBuilder.buildQuestions(from: paradigms, limit: 8)
+        savedWrongIDs = CaseDeclensionWrongStore.load()
+        if wrongOnly && !savedWrongIDs.isEmpty {
+            let set = Set(savedWrongIDs)
+            let sub = all.filter { set.contains($0.id) }
+            questions = sub.isEmpty ? all : sub
+        } else {
+            questions = all
+        }
+        index = 0
+        picked = nil
+        score = 0
+        finished = false
+    }
+}
+
+private struct VerbMotionQuizSheet: View {
+    let ru: Bool
+    let paradigms: [MorphologyParadigm]
+    @Environment(\.dismiss) private var dismiss
+    @State private var questions: [VerbMotionQuizQuestion] = []
+    @State private var index = 0
+    @State private var picked: Int? = nil
+    @State private var score = 0
+    @State private var finished = false
+    @State private var wrongOnly = false
+    @State private var savedWrongIDs: [String] = VerbMotionWrongStore.load()
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if !savedWrongIDs.isEmpty && !finished {
+                    Section {
+                        Toggle(ru ? "Только прошлые ошибки (\(savedWrongIDs.count))" : "只练错题（\(savedWrongIDs.count) 题）", isOn: $wrongOnly)
+                            .onChange(of: wrongOnly) { _, _ in reloadQuestions() }
+                    }
+                }
+                if finished {
+                    Section {
+                        Text(ru ? "Итог: \(score)/\(questions.count)" : "动词体小测完成：答对 \(score) / \(questions.count) 题")
+                            .font(.headline)
+                        Button(ru ? "Начать заново" : "重新开始") { reloadQuestions() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                } else if questions.indices.contains(index) {
+                    let q = questions[index]
+                    Section(ru ? "Вопрос \(index + 1)/\(questions.count)" : "第 \(index + 1)/\(questions.count) 题") {
+                        Text(ru ? q.promptRu : q.promptZh).font(.headline)
+                        ForEach(Array(q.options.enumerated()), id: \.offset) { optIdx, opt in
+                            let answered = picked != nil
+                            let isRight = optIdx == q.correctIndex
+                            let isPicked = picked == optIdx
+                            Button {
+                                guard picked == nil else { return }
+                                picked = optIdx
+                                if isRight {
+                                    score += 1
+                                    savedWrongIDs = VerbMotionWrongStore.remove(questionID: q.id)
+                                } else {
+                                    savedWrongIDs = VerbMotionWrongStore.recordWrong(questionID: q.id)
+                                }
+                            } label: {
+                                HStack {
+                                    Image(systemName: !answered ? "circle" : (isRight ? "checkmark.circle.fill" : (isPicked ? "xmark.circle.fill" : "circle")))
+                                        .foregroundStyle(!answered ? .secondary : (isRight ? .green : (isPicked ? .red : .secondary)))
+                                    Text(opt).foregroundStyle(.primary)
+                                    Spacer()
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        if picked != nil {
+                            Text(q.explanationZh).font(.footnote).foregroundStyle(.secondary)
+                            Button(index + 1 < questions.count ? (ru ? "Дальше" : "下一题") : (ru ? "Завершить" : "查看结果")) {
+                                if index + 1 < questions.count {
+                                    index += 1
+                                    picked = nil
+                                } else {
+                                    finished = true
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
+                }
+            }
+            .navigationTitle(ru ? "Глаголы движения" : "动词体小测")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(ru ? "Закрыть" : "关闭") { dismiss() }
+                }
+            }
+            .onAppear { reloadQuestions() }
+        }
+    }
+
+    private func reloadQuestions() {
+        let all = VerbMotionQuizBuilder.buildQuestions(from: paradigms, limit: 6)
+        savedWrongIDs = VerbMotionWrongStore.load()
+        if wrongOnly && !savedWrongIDs.isEmpty {
+            let set = Set(savedWrongIDs)
+            let sub = all.filter { set.contains($0.id) }
+            questions = sub.isEmpty ? all : sub
+        } else {
+            questions = all
+        }
+        index = 0
+        picked = nil
+        score = 0
+        finished = false
     }
 }

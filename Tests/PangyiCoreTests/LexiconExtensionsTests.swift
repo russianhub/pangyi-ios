@@ -57,4 +57,29 @@ final class LexiconExtensionsTests: XCTestCase {
             XCTAssertFalse(q.root.isEmpty)
         }
     }
+
+func testContextDisambiguationStoreAndZamokSeparateFavoriteIDs() throws {
+        let suiteName = "pangyi.test.context.disambig.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/lexicon-extensions.json"))
+        let ds = try LexiconExtensionDataset.decode(from: data)
+
+        guard let zamok = ds.homographs.first(where: { $0.baseWord.lowercased() == "замок" }) else {
+            XCTFail("Expected замок homograph group")
+            return
+        }
+        XCTAssertGreaterThanOrEqual(zamok.senses.count, 2)
+        let fav1 = zamok.senses[0].makeFavoriteStudyItem(baseWord: zamok.baseWord)
+        let fav2 = zamok.senses[1].makeFavoriteStudyItem(baseWord: zamok.baseWord)
+        XCTAssertNotEqual(fav1.id, fav2.id)
+
+        ContextDisambiguationStore.save(groupID: zamok.id, senseID: zamok.senses[1].id, defaults: defaults)
+        XCTAssertEqual(ContextDisambiguationStore.selectedSenseID(for: zamok.id, defaults: defaults), zamok.senses[1].id)
+    }
 }

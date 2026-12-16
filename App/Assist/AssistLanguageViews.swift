@@ -44,6 +44,13 @@ struct AITranslateAssistView: View {
     @State private var inputText = "Я каждый день изучаю русский язык в библиотеке."
     @State private var savedVariantIDs: Set<String> = []
     @State private var direction: Language = .russian
+    @State private var selectedScenarioID: String = AITranslateScenarioStore.loadLastScenarioID() ?? "daily"
+    private let scenarios: [(id: String, zh: String, ru: String)] = [
+        ("daily", "日常交流", "Повседневное"),
+        ("campus", "留学课堂", "Учёба"),
+        ("business", "商务邮件", "Деловое"),
+        ("travel", "旅游出行", "Путешествия")
+    ]
     @State private var confirmedText = ""
     @State private var translatedResult = ""
     @State private var isTranslating = false
@@ -61,6 +68,16 @@ struct AITranslateAssistView: View {
                         ? "Новые облачные модели не вызываются. Используется существующий лимит перевода после подтверждения."
                         : "当前不调用新的云端模型。翻译复用现有接口（每日 300 次额度），需确认文本后再发送，失败不自动重发。"
                 )
+
+                Picker(ru ? "Сценарий" : "使用场景", selection: $selectedScenarioID) {
+                    ForEach(scenarios, id: \.id) { sc in
+                        Text(ru ? sc.ru : sc.zh).tag(sc.id)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: selectedScenarioID) { _, newID in
+                    AITranslateScenarioStore.saveLastScenarioID(newID)
+                }
 
                 Picker(ru ? "Направление" : "翻译方向", selection: $direction) {
                     Text(ru ? "Рус → Кит" : "俄 → 中").tag(Language.russian)
@@ -227,7 +244,7 @@ struct SyntaxAnalysisView: View {
     let ru: Bool
     let api: APIClient
 
-    @State private var inputText = "Студент пишет письмо другу в библиотеке."
+    @State private var inputText = SyntaxAnalyzerDraftStore.load() ?? "Студент пишет письмо другу в библиотеке."
     @State private var translation = ""
     @State private var isTranslating = false
     @State private var errorText: String?
@@ -276,6 +293,9 @@ struct SyntaxAnalysisView: View {
         }
         .navigationTitle(ru ? "Разбор предложения" : "句子解析")
         .accessibilityIdentifier("screen.syntax")
+        .onChange(of: inputText) { _, newVal in
+            SyntaxAnalyzerDraftStore.save(newVal)
+        }
     }
 
     private func confirmAndTranslate() async {
@@ -298,6 +318,8 @@ struct WritingCorrectionView: View {
     let api: APIClient
 
     @State private var draft = "сегодня я пишу письмо в шкoле и жыву в общежитии"
+    @State private var acceptedSuggestionIDs: Set<String> = []
+    @State private var isApplyingAcceptedFix = false
     @State private var translation = ""
     @State private var isTranslating = false
     @State private var errorText: String?
@@ -355,11 +377,19 @@ struct WritingCorrectionView: View {
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(.green)
                             }
+                            let isAccepted = acceptedSuggestionIDs.contains(suggestion.id)
                             Button {
+                                isApplyingAcceptedFix = true
                                 draft = suggestion.appliedText
+                                acceptedSuggestionIDs.insert(suggestion.id)
+                                WritingAcceptedSuggestionsStore.save(text: draft, acceptedIDs: acceptedSuggestionIDs)
+                                isApplyingAcceptedFix = false
                             } label: {
-                                Label(ru ? "Принять эту правку" : "接受此项修改", systemImage: "checkmark.circle")
-                                    .font(.caption)
+                                Label(
+                                    isAccepted ? (ru ? "Принято" : "已接受此项") : (ru ? "Принять эту правку" : "接受此项修改"),
+                                    systemImage: isAccepted ? "checkmark.circle.fill" : "checkmark.circle"
+                                )
+                                .font(.caption)
                             }
                             .buttonStyle(.borderedProminent)
                         }
@@ -385,6 +415,17 @@ struct WritingCorrectionView: View {
         }
         .navigationTitle(ru ? "Проверка письма" : "写作纠错")
         .accessibilityIdentifier("screen.writing")
+        .onAppear {
+            acceptedSuggestionIDs = WritingAcceptedSuggestionsStore.load(forText: draft)
+        }
+        .onChange(of: draft) { _, newDraft in
+            if !isApplyingAcceptedFix {
+                acceptedSuggestionIDs.removeAll()
+                WritingAcceptedSuggestionsStore.clear()
+            } else {
+                WritingAcceptedSuggestionsStore.save(text: newDraft, acceptedIDs: acceptedSuggestionIDs)
+            }
+        }
     }
 
     private func translateDraft() async {

@@ -389,3 +389,32 @@ public enum SimultaneousHistoryStore {
         defaults.removeObject(forKey: storageKey)
     }
 }
+
+// MARK: - Device-Only Speaking Scenario Last Score Persistence (Separate from Last Scenario ID)
+
+public enum SpeakingScenarioScoreStore {
+    public static let storageKey = "pangyi.speaking.scenario.lastScore.v1"
+
+    public static func loadAll(defaults: UserDefaults = .standard) -> [String: Int] {
+        guard let raw = defaults.dictionary(forKey: storageKey) else { return [:] }
+        var out: [String: Int] = [:]
+        for (k, v) in raw {
+            if let i = v as? Int {
+                out[k] = i
+            } else if let n = v as? NSNumber {
+                out[k] = n.intValue
+            }
+        }
+        return out
+    }
+
+    public static func lastScore(for scenarioID: String, defaults: UserDefaults = .standard) -> Int? {
+        loadAll(defaults: defaults)[scenarioID]
+    }
+
+    public static func save(score: Int, for scenarioID: String, defaults: UserDefaults = .standard) {
+        var all = loadAll(defaults: defaults)
+        all[scenarioID] = max(0, score)
+        defaults.set(all, forKey: storageKey)
+    }
+}

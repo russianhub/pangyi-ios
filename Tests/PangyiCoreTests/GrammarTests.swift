@@ -362,4 +362,27 @@ final class GrammarTests: XCTestCase {
         XCTAssertEqual(prog.selectedIndexByQuestionID[q2.id], wrongIdx)
         XCTAssertEqual(prog.latestCorrectnessByQuestionID[q2.id], false)
     }
+
+func testPrepositionCaseQuizBuilderReturnsEightValidQuestions() throws {
+        let suiteName = "pangyi.test.grammar.prepquiz.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/grammar.json"))
+        let course = try GrammarCourse.decode(from: data)
+        XCTAssertEqual(course.lessons.count, 17)
+
+        let questions = PrepositionCaseQuizBuilder.buildQuestions(from: course.lessons, limit: 8)
+        XCTAssertEqual(questions.count, 8)
+        for q in questions {
+            XCTAssertGreaterThanOrEqual(q.options.count, 2)
+            XCTAssertTrue(q.options.indices.contains(q.correctIndex))
+        }
+        _ = PrepositionCaseWrongStore.recordWrong(questionID: questions[0].id, defaults: defaults)
+        XCTAssertEqual(PrepositionCaseWrongStore.load(defaults: defaults), [questions[0].id])
+    }
 }

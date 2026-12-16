@@ -19,7 +19,7 @@ final class ReadingSession: ObservableObject {
 
     @Published var lastReadArticleID: String?
     @Published var completedQuestionIDs: [String: Set<String>] = [:]
-    @Published var sessionNotes: [ReadingNote] = []
+    @Published var sessionNotes: [ReadingNote] = ReadingNotesStore.loadReadingNotes()
 
     private var listTask: Task<Void, Never>?
     private var articleTasks: [String: Task<Void, Never>] = [:]
@@ -153,6 +153,7 @@ final class ReadingSession: ObservableObject {
             isFavoriteExcerpt: isFavoriteExcerpt
         )
         sessionNotes.insert(note, at: 0)
+        ReadingNotesStore.saveReadingNotes(sessionNotes)
         if isFavoriteExcerpt {
             store.upsertFavorite(note.makeFavoriteStudyItem())
         }
@@ -170,6 +171,7 @@ final class ReadingSession: ObservableObject {
         } else {
             store.removeItems(ids: ["reading:excerpt:\(updated.id)"])
         }
+        ReadingNotesStore.saveReadingNotes(sessionNotes)
     }
 
     func deleteNote(id: String, store: StudyRepository) {
@@ -177,6 +179,16 @@ final class ReadingSession: ObservableObject {
             store.removeItems(ids: ["reading:excerpt:\(existing.id)"])
         }
         sessionNotes.removeAll { $0.id == id }
+        ReadingNotesStore.saveReadingNotes(sessionNotes)
+    }
+
+    func clearAllNotes(store: StudyRepository) {
+        let favIDs = sessionNotes.filter(\.isFavoriteExcerpt).map { "reading:excerpt:\($0.id)" }
+        if !favIDs.isEmpty {
+            store.removeItems(ids: favIDs)
+        }
+        sessionNotes.removeAll()
+        ReadingNotesStore.clearReadingNotes()
     }
 }
 
@@ -957,7 +969,7 @@ struct ReadingNotesView: View {
         List {
             Section {
                 Label {
-                    Text(ru ? "Постоянно сохраняются только выдержки, отмеченные как избранные. Остальные заметки хранятся только в текущей сессии." : "存储说明：只有您明确收藏的摘录会持久化保存；其他阅读笔记仅在当前会话保存。")
+                    Text(ru ? "Обычные заметки и избранные выдержки сохраняются локально на этом устройстве (без загрузки в сеть). Избранные выдержки также добавляются в повторение с указанием статьи." : "存储说明：普通阅读笔记与收藏摘录均保存在本机（不上传云端）；收藏摘录会同步进入收藏夹并附带文章标题与 ID。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } icon: {
@@ -966,6 +978,13 @@ struct ReadingNotesView: View {
                 }
 
                 Toggle(ru ? "Только избранные выдержки" : "仅看持久收藏摘录", isOn: $favoritesOnly)
+                if !session.sessionNotes.isEmpty {
+                    Button(role: .destructive) {
+                        session.clearAllNotes(store: store)
+                    } label: {
+                        Label(ru ? "Очистить все заметки" : "清空全部阅读笔记", systemImage: "trash")
+                    }
+                }
             }
 
             if visibleNotes.isEmpty {

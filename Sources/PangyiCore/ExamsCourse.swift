@@ -132,11 +132,93 @@ public enum PastPapersFilterStore {
         }
     }
 
-    public static func loadExamType(defaults: UserDefaults = .standard) -> String {
-        defaults.string(forKey: typeKey) ?? "ALL"
+    public static func loadExamType(defaults: UserDefaults = .standard) -> String? {
+        guard let raw = defaults.string(forKey: typeKey)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty,
+              raw != "ALL" else {
+            return nil
+        }
+        return raw
     }
 
-    public static func saveExamType(_ type: String, defaults: UserDefaults = .standard) {
+    public static func saveExamType(_ type: String?, defaults: UserDefaults = .standard) {
+        guard let type = type?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !type.isEmpty,
+              type != "ALL" else {
+            defaults.removeObject(forKey: typeKey)
+            return
+        }
         defaults.set(type, forKey: typeKey)
+    }
+}
+
+// MARK: - Device-Only Mock Exam Draft, Grammar Topics Filter & Scan Question Draft
+
+public enum MockExamDraftStore {
+    public static let storageKey = "pangyi.exams.mock.draftAnswers.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> [String: Int] {
+        guard let raw = defaults.dictionary(forKey: storageKey) else { return [:] }
+        var out: [String: Int] = [:]
+        for (k, v) in raw {
+            if let i = v as? Int {
+                out[k] = i
+            } else if let n = v as? NSNumber {
+                out[k] = n.intValue
+            }
+        }
+        return out
+    }
+
+    public static func save(_ answers: [String: Int], defaults: UserDefaults = .standard) {
+        if answers.isEmpty {
+            defaults.removeObject(forKey: storageKey)
+        } else {
+            defaults.set(answers, forKey: storageKey)
+        }
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+public enum GrammarTopicsFilterStore {
+    public static let storageKey = "pangyi.exams.grammarTopics.lastFilter.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> String? {
+        guard let raw = defaults.string(forKey: storageKey)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty,
+              raw != "ALL" else {
+            return nil
+        }
+        return raw
+    }
+
+    public static func save(_ topic: String?, defaults: UserDefaults = .standard) {
+        guard let topic = topic?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !topic.isEmpty,
+              topic != "ALL" else {
+            defaults.removeObject(forKey: storageKey)
+            return
+        }
+        defaults.set(topic, forKey: storageKey)
+    }
+}
+
+public enum ScanQuestionDraftStore {
+    public static let storageKey = "pangyi.exams.scanQuestion.lastText.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> String {
+        defaults.string(forKey: storageKey) ?? ""
+    }
+
+    public static func save(_ text: String, defaults: UserDefaults = .standard) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            defaults.removeObject(forKey: storageKey)
+        } else {
+            defaults.set(text, forKey: storageKey)
+        }
     }
 }

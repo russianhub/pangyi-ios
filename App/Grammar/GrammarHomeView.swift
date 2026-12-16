@@ -101,6 +101,7 @@ struct GrammarHomeView: View {
     @State private var isSearchExpanded: Bool
     @State private var selectedLesson: GrammarLesson?
     @State private var didAutoResume = false
+    @State private var showingPrepQuiz = false
     @FocusState private var isSearchFocused: Bool
 
     private let warmButtonColor = Color(red: 0.80, green: 0.27, blue: 0.13)
@@ -198,6 +199,17 @@ struct GrammarHomeView: View {
 
                 if searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     continueLearningBanner
+                    if !searchFirst {
+                        Button {
+                            showingPrepQuiz = true
+                        } label: {
+                            Label(ru ? "Мини-тест: предлоги и падежи (8)" : "前置词与格小测（8 题 · 错题可重练）", systemImage: "checklist")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("grammar.prepositionQuiz")
+                    }
                 }
 
                 if groupedSections.isEmpty && !searchFirst {
@@ -216,6 +228,9 @@ struct GrammarHomeView: View {
         .navigationTitle(searchFirst ? (ru ? "Поиск знаний" : "搜知识点") : (ru ? "Грамматика" : "俄语语法"))
         .navigationBarTitleDisplayMode(.large)
         .accessibilityIdentifier(searchFirst ? "screen.knowledge" : "screen.grammar")
+        .sheet(isPresented: $showingPrepQuiz) {
+            PrepositionCaseQuizSheet(ru: ru, lessons: course.lessons)
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -577,5 +592,107 @@ struct GrammarHomeView: View {
         .padding(.horizontal, 20)
         .background(Color(.secondarySystemGroupedBackground))
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+
+private struct PrepositionCaseQuizSheet: View {
+    let ru: Bool
+    let lessons: [GrammarLesson]
+    @Environment(\.dismiss) private var dismiss
+    @State private var questions: [PrepositionCaseQuizQuestion] = []
+    @State private var index = 0
+    @State private var picked: Int? = nil
+    @State private var score = 0
+    @State private var finished = false
+    @State private var wrongOnly = false
+    @State private var savedWrongIDs: [String] = PrepositionCaseWrongStore.load()
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if !savedWrongIDs.isEmpty && !finished {
+                    Section {
+                        Toggle(ru ? "Только прошлые ошибки (\(savedWrongIDs.count))" : "只练错题（\(savedWrongIDs.count) 题）", isOn: $wrongOnly)
+                            .onChange(of: wrongOnly) { _, _ in reloadQuestions() }
+                    }
+                }
+                if finished {
+                    Section {
+                        Text(ru ? "Итог: \(score)/\(questions.count)" : "前置词与格小测完成：答对 \(score) / \(questions.count) 题")
+                            .font(.headline)
+                        Button(ru ? "Начать заново" : "重新开始") { reloadQuestions() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                } else if questions.indices.contains(index) {
+                    let q = questions[index]
+                    Section(ru ? "Вопрос \(index + 1)/\(questions.count)" : "第 \(index + 1)/\(questions.count) 题") {
+                        Text(ru ? "Какой падеж требует предлог «\(q.preposition)»?" : "前置词「\(q.preposition)」要求搭配哪个格？")
+                            .font(.headline)
+                        Text(q.contextExampleRu).font(.subheadline).foregroundStyle(.secondary)
+                        Text(q.contextExampleZh).font(.caption).foregroundStyle(.secondary)
+                        ForEach(Array(q.options.enumerated()), id: \.offset) { optIdx, opt in
+                            let answered = picked != nil
+                            let isRight = optIdx == q.correctIndex
+                            let isPicked = picked == optIdx
+                            Button {
+                                guard picked == nil else { return }
+                                picked = optIdx
+                                if isRight {
+                                    score += 1
+                                    savedWrongIDs = PrepositionCaseWrongStore.remove(questionID: q.id)
+                                } else {
+                                    savedWrongIDs = PrepositionCaseWrongStore.recordWrong(questionID: q.id)
+                                }
+                            } label: {
+                                HStack {
+                                    Image(systemName: !answered ? "circle" : (isRight ? "checkmark.circle.fill" : (isPicked ? "xmark.circle.fill" : "circle")))
+                                        .foregroundStyle(!answered ? .secondary : (isRight ? .green : (isPicked ? .red : .secondary)))
+                                    Text(opt).foregroundStyle(.primary)
+                                    Spacer()
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        if picked != nil {
+                            Text(q.explanationZh).font(.footnote).foregroundStyle(.secondary)
+                            Button(index + 1 < questions.count ? (ru ? "Дальше" : "下一题") : (ru ? "Завершить" : "查看结果")) {
+                                if index + 1 < questions.count {
+                                    index += 1
+                                    picked = nil
+                                } else {
+                                    finished = true
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
+                }
+            }
+            .navigationTitle(ru ? "Предлоги и падежи" : "前置词与格小测")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(ru ? "Закрыть" : "关闭") { dismiss() }
+                }
+            }
+            .onAppear { reloadQuestions() }
+        }
+    }
+
+    private func reloadQuestions() {
+        let all = PrepositionCaseQuizBuilder.buildQuestions(from: lessons, limit: 8)
+        savedWrongIDs = PrepositionCaseWrongStore.load()
+        if wrongOnly && !savedWrongIDs.isEmpty {
+            let set = Set(savedWrongIDs)
+            let sub = all.filter { set.contains($0.id) }
+            questions = sub.isEmpty ? all : sub
+        } else {
+            questions = all
+        }
+        index = 0
+        picked = nil
+        score = 0
+        finished = false
     }
 }

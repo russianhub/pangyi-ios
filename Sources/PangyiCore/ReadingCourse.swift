@@ -636,3 +636,97 @@ public enum ReadingClozeProgressStore {
         }
     }
 }
+
+// MARK: - Device-Only Reading Notes Persistence
+
+public struct ReadingNoteEntry: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let articleID: String
+    public let articleTitle: String
+    public let body: String
+    public let createdAt: Date
+
+    public init(
+        id: String = UUID().uuidString,
+        articleID: String,
+        articleTitle: String,
+        body: String,
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.articleID = articleID
+        self.articleTitle = articleTitle
+        self.body = body
+        self.createdAt = createdAt
+    }
+}
+
+public enum ReadingNotesStore {
+    public static let storageKey = "pangyi.reading.notes.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> [ReadingNoteEntry] {
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode([ReadingNoteEntry].self, from: data) else {
+            return []
+        }
+        return decoded
+    }
+
+    @discardableResult
+    public static func add(
+        articleID: String,
+        articleTitle: String,
+        body: String,
+        defaults: UserDefaults = .standard
+    ) -> [ReadingNoteEntry] {
+        let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return load(defaults: defaults) }
+        var list = load(defaults: defaults)
+        list.insert(
+            ReadingNoteEntry(articleID: articleID, articleTitle: articleTitle, body: trimmed),
+            at: 0
+        )
+        save(list, defaults: defaults)
+        return list
+    }
+
+    @discardableResult
+    public static func delete(id: String, defaults: UserDefaults = .standard) -> [ReadingNoteEntry] {
+        var list = load(defaults: defaults)
+        list.removeAll { $0.id == id }
+        save(list, defaults: defaults)
+        return list
+    }
+
+    public static func clearAll(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+
+    private static func save(_ list: [ReadingNoteEntry], defaults: UserDefaults) {
+        if let data = try? JSONEncoder().encode(list) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+}
+
+public extension ReadingNotesStore {
+    static let sessionNotesStorageKey = "pangyi.reading.sessionNotes.v1"
+
+    static func loadReadingNotes(defaults: UserDefaults = .standard) -> [ReadingNote] {
+        guard let data = defaults.data(forKey: sessionNotesStorageKey),
+              let decoded = try? JSONDecoder().decode([ReadingNote].self, from: data) else {
+            return []
+        }
+        return decoded
+    }
+
+    static func saveReadingNotes(_ notes: [ReadingNote], defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(notes) {
+            defaults.set(data, forKey: sessionNotesStorageKey)
+        }
+    }
+
+    static func clearReadingNotes(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: sessionNotesStorageKey)
+    }
+}

@@ -374,4 +374,42 @@ final class MorphologyCourseTests: XCTestCase {
         let afterFix = MorphologyProgressStore.load(defaults: defaults)
         XCTAssertEqual(afterFix.wrongStressItemIDs, Set(["zamok-lock"]))
     }
+
+func testCaseDeclensionQuiz8QuestionsAndVerbMotionQuiz6Questions() throws {
+        let suiteName = "pangyi.test.morph.quizzes.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/morphology-course.json"))
+        let course = try MorphologyCourse.decode(from: data)
+
+        // Preserve zamok-castle, zamok-lock, idti, and idti-directed
+        let ids = Set(course.paradigms.map(\.id))
+        XCTAssertTrue(ids.contains("zamok-castle"))
+        XCTAssertTrue(ids.contains("zamok-lock"))
+        XCTAssertTrue(ids.contains("idti"))
+        XCTAssertTrue(ids.contains("idti-directed"))
+
+        let caseQuestions = CaseDeclensionQuizBuilder.buildQuestions(from: course.paradigms, limit: 8)
+        XCTAssertEqual(caseQuestions.count, 8)
+        for q in caseQuestions {
+            XCTAssertGreaterThanOrEqual(q.options.count, 2)
+            XCTAssertTrue(q.options.indices.contains(q.correctIndex))
+        }
+        _ = CaseDeclensionWrongStore.recordWrong(questionID: caseQuestions[0].id, defaults: defaults)
+        XCTAssertEqual(CaseDeclensionWrongStore.load(defaults: defaults), [caseQuestions[0].id])
+
+        let verbQuestions = VerbMotionQuizBuilder.buildQuestions(from: course.paradigms, limit: 6)
+        XCTAssertEqual(verbQuestions.count, 6)
+        for q in verbQuestions {
+            XCTAssertEqual(q.options.count, 2)
+            XCTAssertTrue(q.options.indices.contains(q.correctIndex))
+        }
+        _ = VerbMotionWrongStore.recordWrong(questionID: verbQuestions[0].id, defaults: defaults)
+        XCTAssertEqual(VerbMotionWrongStore.load(defaults: defaults), [verbQuestions[0].id])
+    }
 }

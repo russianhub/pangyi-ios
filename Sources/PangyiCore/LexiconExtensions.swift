@@ -188,3 +188,39 @@ public enum WordRootQuizBuilder {
         return questions
     }
 }
+
+// MARK: - Device-Only Context Disambiguation Selected Sense Persistence
+
+public enum ContextDisambiguationStore {
+    public static let storageKey = "pangyi.lexicon.context.selectedSenseByGroup.v1"
+
+    public static func loadAll(defaults: UserDefaults = .standard) -> [String: String] {
+        defaults.dictionary(forKey: storageKey) as? [String: String] ?? [:]
+    }
+
+    public static func selectedSenseID(for groupID: String, defaults: UserDefaults = .standard) -> String? {
+        loadAll(defaults: defaults)[groupID]
+    }
+
+    public static func save(groupID: String, senseID: String, defaults: UserDefaults = .standard) {
+        var all = loadAll(defaults: defaults)
+        all[groupID] = senseID
+        defaults.set(all, forKey: storageKey)
+    }
+}
+
+// MARK: - Device-Only Accent Annotator Draft (<= 500 chars)
+
+public enum AccentAnnotatorDraftStore {
+    public static let storageKey = "pangyi.lexicon.accent.lastParagraph.v1"
+    public static let maxLength = 500
+
+    public static func load(defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: storageKey)
+    }
+
+    public static func save(_ text: String, defaults: UserDefaults = .standard) {
+        let limited = String(text.prefix(maxLength))
+        defaults.set(limited, forKey: storageKey)
+    }
+}

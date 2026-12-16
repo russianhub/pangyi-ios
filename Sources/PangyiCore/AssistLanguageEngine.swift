@@ -534,3 +534,75 @@ public enum DialoguePartnerScenarioStore {
         defaults.set(id, forKey: storageKey)
     }
 }
+
+// MARK: - Device-Only Assist Module Draft & Selection Stores
+
+public enum SyntaxAnalyzerDraftStore {
+    public static let storageKey = "pangyi.assist.syntax.lastSentence.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: storageKey)
+    }
+
+    public static func save(_ sentence: String, defaults: UserDefaults = .standard) {
+        defaults.set(sentence, forKey: storageKey)
+    }
+}
+
+public struct WritingAcceptedSnapshot: Codable, Equatable, Sendable {
+    public var text: String
+    public var acceptedIDs: [String]
+
+    public init(text: String = "", acceptedIDs: [String] = []) {
+        self.text = text
+        self.acceptedIDs = acceptedIDs
+    }
+}
+
+public enum WritingAcceptedSuggestionsStore {
+    public static let storageKey = "pangyi.assist.writing.accepted.v1"
+
+    public static func load(forText text: String, defaults: UserDefaults = .standard) -> Set<String> {
+        guard let data = defaults.data(forKey: storageKey),
+              let snap = try? JSONDecoder().decode(WritingAcceptedSnapshot.self, from: data),
+              snap.text == text else {
+            return []
+        }
+        return Set(snap.acceptedIDs)
+    }
+
+    public static func save(text: String, acceptedIDs: Set<String>, defaults: UserDefaults = .standard) {
+        let snap = WritingAcceptedSnapshot(text: text, acceptedIDs: Array(acceptedIDs).sorted())
+        if let data = try? JSONEncoder().encode(snap) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+public enum AITranslateScenarioStore {
+    public static let storageKey = "pangyi.assist.aiTranslate.lastScenario.v1"
+
+    public static func loadLastScenarioID(defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: storageKey)
+    }
+
+    public static func saveLastScenarioID(_ id: String, defaults: UserDefaults = .standard) {
+        defaults.set(id, forKey: storageKey)
+    }
+}
+
+public enum BilingualCompareDraftStore {
+    public static let storageKey = "pangyi.assist.compare.lastSource.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: storageKey)
+    }
+
+    public static func save(_ text: String, defaults: UserDefaults = .standard) {
+        defaults.set(text, forKey: storageKey)
+    }
+}
