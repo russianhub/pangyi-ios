@@ -1381,6 +1381,882 @@
           ]
         }
       ]
+    },
+    {
+      "id": "idti",
+      "lemma": "идти",
+      "stressedLemma": "идти́",
+      "meaningZh": "走（定向单次）",
+      "meaningRu": "двигаться пешком в одном направлении",
+      "kind": "verb",
+      "animacyZh": null,
+      "animacyRu": null,
+      "aspectZh": "未完成体（НСВ）· 定向运动动词",
+      "aspectRu": "Несовершенный вид (НСВ) · глагол однонаправленного движения",
+      "compoundFutureNoteZh": "表示正在朝某一具体方向步行；复合将来时较少单独使用，常与前缀构成完成体 пойти́。",
+      "compoundFutureNoteRu": "Обозначает движение пешком в одном направлении; для будущего действия обычно используется совершенный вид «пойти́».",
+      "stressPatternZh": "现在时全词尾重音（иду́、идёшь）；过去时词干变化为 шёл / шла / шло / шли。",
+      "stressPatternRu": "В настоящем времени ударение на окончании; прошедшее время образуется от другой основы (шёл, шла́).",
+      "usageNoteZh": "定向运动动词，用于描述此刻正在前往某地或单向路程，如 Я иду́ в библиоте́ку。",
+      "usageNoteRu": "Употребляется для обозначения конкретного движения в одном направлении.",
+      "groups": [
+        {
+          "id": "idti-present",
+          "titleZh": "现在时变位（定向）",
+          "titleRu": "Настоящее время",
+          "rows": [
+            {
+              "id": "idti-p1",
+              "labelZh": "я（我）",
+              "labelRu": "я",
+              "caseNumber": null,
+              "primaryForm": "иду́",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-p2",
+              "labelZh": "ты（你）",
+              "labelRu": "ты",
+              "caseNumber": null,
+              "primaryForm": "идёшь",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-p3",
+              "labelZh": "он/она́（他/她）",
+              "labelRu": "он/она́",
+              "caseNumber": null,
+              "primaryForm": "идёт",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-p4",
+              "labelZh": "мы（我们）",
+              "labelRu": "мы",
+              "caseNumber": null,
+              "primaryForm": "идём",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-p5",
+              "labelZh": "вы（你们/您）",
+              "labelRu": "вы",
+              "caseNumber": null,
+              "primaryForm": "идёте",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-p6",
+              "labelZh": "они́（他们）",
+              "labelRu": "они́",
+              "caseNumber": null,
+              "primaryForm": "иду́т",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "idti-past",
+          "titleZh": "过去时（按性数）",
+          "titleRu": "Прошедшее время",
+          "rows": [
+            {
+              "id": "idti-past-m",
+              "labelZh": "阳性单数",
+              "labelRu": "м.р.",
+              "caseNumber": null,
+              "primaryForm": "шёл",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-past-f",
+              "labelZh": "阴性单数",
+              "labelRu": "ж.р.",
+              "caseNumber": null,
+              "primaryForm": "шла",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-past-n",
+              "labelZh": "中性单数",
+              "labelRu": "ср.р.",
+              "caseNumber": null,
+              "primaryForm": "шло",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-past-pl",
+              "labelZh": "复数",
+              "labelRu": "мн.ч.",
+              "caseNumber": null,
+              "primaryForm": "шли",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "idti-imp",
+          "titleZh": "命令式",
+          "titleRu": "Повелительное наклонение",
+          "rows": [
+            {
+              "id": "idti-imp-sg",
+              "labelZh": "单数（ты）",
+              "labelRu": "ед.ч. (ты)",
+              "caseNumber": null,
+              "primaryForm": "иди́",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "idti-imp-pl",
+              "labelZh": "复数/尊称（вы）",
+              "labelRu": "мн.ч. (вы)",
+              "caseNumber": null,
+              "primaryForm": "иди́те",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "khodit",
+      "lemma": "ходить",
+      "stressedLemma": "ходи́ть",
+      "meaningZh": "走（不定向/往返/经常）",
+      "meaningRu": "двигаться пешком регулярно или в разных направлениях",
+      "kind": "verb",
+      "animacyZh": null,
+      "animacyRu": null,
+      "aspectZh": "未完成体（НСВ）· 不定向运动动词 · 第二变位法",
+      "aspectRu": "Несовершенный вид (НСВ) · глагол разнонаправленного движения · II спряжение",
+      "compoundFutureNoteZh": "复合将来时：бу́ду ходи́ть、бу́дешь ходи́ть，常表示今后定期步行前往。",
+      "compoundFutureNoteRu": "Составное будущее: бу́ду ходи́ть, бу́дут ходи́ть.",
+      "stressPatternZh": "移动重音：第一人称单数重音在词尾（хожу́，且 д→ж 交替），其余人称重音左移至词干（хо́дишь）。",
+      "stressPatternRu": "Подвижное ударение и чередование д/ж в 1-м лице: хожу́, но хо́дишь, хо́дят.",
+      "usageNoteZh": "表示习惯性步行往返、散步或去过某地，如 Ка́ждый день я хожу́ в парк。",
+      "usageNoteRu": "Обозначает регулярное или разнонаправленное движение пешком.",
+      "groups": [
+        {
+          "id": "khodit-present",
+          "titleZh": "现在时变位（不定向）",
+          "titleRu": "Настоящее время",
+          "rows": [
+            {
+              "id": "khodit-p1",
+              "labelZh": "я（我）",
+              "labelRu": "я",
+              "caseNumber": null,
+              "primaryForm": "хожу́",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "khodit-p2",
+              "labelZh": "ты（你）",
+              "labelRu": "ты",
+              "caseNumber": null,
+              "primaryForm": "хо́дишь",
+              "secondaryForm": null,
+              "stressShifted": true
+            },
+            {
+              "id": "khodit-p3",
+              "labelZh": "он/она́（他/她）",
+              "labelRu": "он/она́",
+              "caseNumber": null,
+              "primaryForm": "хо́дит",
+              "secondaryForm": null,
+              "stressShifted": true
+            },
+            {
+              "id": "khodit-p4",
+              "labelZh": "мы（我们）",
+              "labelRu": "мы",
+              "caseNumber": null,
+              "primaryForm": "хо́дим",
+              "secondaryForm": null,
+              "stressShifted": true
+            },
+            {
+              "id": "khodit-p5",
+              "labelZh": "вы（你们/您）",
+              "labelRu": "вы",
+              "caseNumber": null,
+              "primaryForm": "хо́дите",
+              "secondaryForm": null,
+              "stressShifted": true
+            },
+            {
+              "id": "khodit-p6",
+              "labelZh": "они́（他们）",
+              "labelRu": "они́",
+              "caseNumber": null,
+              "primaryForm": "хо́дят",
+              "secondaryForm": null,
+              "stressShifted": true
+            }
+          ]
+        },
+        {
+          "id": "khodit-past",
+          "titleZh": "过去时（按性数）",
+          "titleRu": "Прошедшее время",
+          "rows": [
+            {
+              "id": "khodit-past-m",
+              "labelZh": "阳性单数",
+              "labelRu": "м.р.",
+              "caseNumber": null,
+              "primaryForm": "ходи́л",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "khodit-past-f",
+              "labelZh": "阴性单数",
+              "labelRu": "ж.р.",
+              "caseNumber": null,
+              "primaryForm": "ходи́ла",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "khodit-past-n",
+              "labelZh": "中性单数",
+              "labelRu": "ср.р.",
+              "caseNumber": null,
+              "primaryForm": "ходи́ло",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "khodit-past-pl",
+              "labelZh": "复数",
+              "labelRu": "мн.ч.",
+              "caseNumber": null,
+              "primaryForm": "ходи́ли",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "khodit-imp",
+          "titleZh": "命令式",
+          "titleRu": "Повелительное наклонение",
+          "rows": [
+            {
+              "id": "khodit-imp-sg",
+              "labelZh": "单数（ты）",
+              "labelRu": "ед.ч. (ты)",
+              "caseNumber": null,
+              "primaryForm": "ходи́",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "khodit-imp-pl",
+              "labelZh": "复数/尊称（вы）",
+              "labelRu": "мн.ч. (вы)",
+              "caseNumber": null,
+              "primaryForm": "ходи́те",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yekhat",
+      "lemma": "ехать",
+      "stressedLemma": "е́хать",
+      "meaningZh": "乘车去（定向单次）",
+      "meaningRu": "двигаться на транспорте в одном направлении",
+      "kind": "verb",
+      "animacyZh": null,
+      "animacyRu": null,
+      "aspectZh": "未完成体（НСВ）· 定向乘车动词 · 第一变位法",
+      "aspectRu": "Несовершенный вид (НСВ) · глагол однонаправленного движения · I спряжение",
+      "compoundFutureNoteZh": "表示单次定向乘车出发时，常用完成体 пое́хать（пое́ду）。",
+      "compoundFutureNoteRu": "Для однократной поездки в будущем обычно используется «пое́хать».",
+      "stressPatternZh": "固定词干重音：现在时词干出现 д（е́ду、е́дешь），命令式借用 поезжа́й(те)。",
+      "stressPatternRu": "Ударение на первом слоге в настоящем и прошедшем времени; императив — поезжа́й(те).",
+      "usageNoteZh": "用于乘车、乘船或骑行朝一个明确目的地前进，如 Мы е́дем на по́езде。",
+      "usageNoteRu": "Обозначает движение на транспорте в одном конкретном направлении.",
+      "groups": [
+        {
+          "id": "yekhat-present",
+          "titleZh": "现在时变位（定向乘车）",
+          "titleRu": "Настоящее время",
+          "rows": [
+            {
+              "id": "yekhat-p1",
+              "labelZh": "я（我）",
+              "labelRu": "я",
+              "caseNumber": null,
+              "primaryForm": "е́ду",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "yekhat-p2",
+              "labelZh": "ты（你）",
+              "labelRu": "ты",
+              "caseNumber": null,
+              "primaryForm": "е́дешь",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "yekhat-p3",
+              "labelZh": "он/она́（他/她）",
+              "labelRu": "он/она́",
+              "caseNumber": null,
+              "primaryForm": "е́дет",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "yekhat-p4",
+              "labelZh": "мы（我们）",
+              "labelRu": "мы",
+              "caseNumber": null,
+              "primaryForm": "е́дем",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "yekhat-p5",
+              "labelZh": "вы（你们/您）",
+              "labelRu": "вы",
+              "caseNumber": null,
+              "primaryForm": "е́дете",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "yekhat-p6",
+              "labelZh": "они́（他们）",
+              "labelRu": "они́",
+              "caseNumber": null,
+              "primaryForm": "е́дут",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "yekhat-past",
+          "titleZh": "过去时（按性数）",
+          "titleRu": "Прошедшее время",
+          "rows": [
+            {
+              "id": "yekhat-past-m",
+              "labelZh": "阳性单数",
+              "labelRu": "м.р.",
+              "caseNumber": null,
+              "primaryForm": "е́хал",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "yekhat-past-f",
+              "labelZh": "阴性单数",
+              "labelRu": "ж.р.",
+              "caseNumber": null,
+              "primaryForm": "е́хала",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "yekhat-past-n",
+              "labelZh": "中性单数",
+              "labelRu": "ср.р.",
+              "caseNumber": null,
+              "primaryForm": "е́хало",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "yekhat-past-pl",
+              "labelZh": "复数",
+              "labelRu": "мн.ч.",
+              "caseNumber": null,
+              "primaryForm": "е́хали",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "yekhat-imp",
+          "titleZh": "命令式",
+          "titleRu": "Повелительное наклонение",
+          "rows": [
+            {
+              "id": "yekhat-imp-sg",
+              "labelZh": "单数（ты）",
+              "labelRu": "ед.ч. (ты)",
+              "caseNumber": null,
+              "primaryForm": "поезжа́й",
+              "secondaryForm": null,
+              "stressShifted": true
+            },
+            {
+              "id": "yekhat-imp-pl",
+              "labelZh": "复数/尊称（вы）",
+              "labelRu": "мн.ч. (вы)",
+              "caseNumber": null,
+              "primaryForm": "поезжа́йте",
+              "secondaryForm": null,
+              "stressShifted": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yezdit",
+      "lemma": "ездить",
+      "stressedLemma": "е́здить",
+      "meaningZh": "乘车（不定向/往返/经常）",
+      "meaningRu": "двигаться на транспорте регулярно или в разных направлениях",
+      "kind": "verb",
+      "animacyZh": null,
+      "animacyRu": null,
+      "aspectZh": "未完成体（НСВ）· 不定向乘车动词 · 第二变位法",
+      "aspectRu": "Несовершенный вид (НСВ) · глагол разнонаправленного движения · II спряжение",
+      "compoundFutureNoteZh": "复合将来时：бу́ду е́здить、бу́дешь е́здить。",
+      "compoundFutureNoteRu": "Составное будущее: бу́ду е́здить, бу́дут е́здить.",
+      "stressPatternZh": "固定词干首音节重音；第一人称单数发生 зд→зж 交替（е́зжу）。",
+      "stressPatternRu": "Неподвижное ударение на «е́»; в 1-м лице ед.ч. чередование зд/зж (е́зжу).",
+      "usageNoteZh": "表示经常乘车通勤或曾乘车去过某处并往返，如 Я ча́сто е́зжу на метро́。",
+      "usageNoteRu": "Употребляется для регулярных поездок и поездок туда и обратно.",
+      "groups": [
+        {
+          "id": "yezdit-present",
+          "titleZh": "现在时变位（不定向乘车）",
+          "titleRu": "Настоящее время",
+          "rows": [
+            {
+              "id": "yezdit-p1",
+              "labelZh": "я（我）",
+              "labelRu": "я",
+              "caseNumber": null,
+              "primaryForm": "е́зжу",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "yezdit-p2",
+              "labelZh": "ты（你）",
+              "labelRu": "ты",
+              "caseNumber": null,
+              "primaryForm": "е́здишь",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "yezdit-p3",
+              "labelZh": "он/она́（他/她）",
+              "labelRu": "он/она́",
+              "caseNumber": null,
+              "primaryForm": "е́здит",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "yezdit-p4",
+              "labelZh": "мы（我们）",
+              "labelRu": "мы",
+              "caseNumber": null,
+              "primaryForm": "е́здим",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "yezdit-p5",
+              "labelZh": "вы（你们/您）",
+              "labelRu": "вы",
+              "caseNumber": null,
+              "primaryForm": "е́здите",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "yezdit-p6",
+              "labelZh": "они́（他们）",
+              "labelRu": "они́",
+              "caseNumber": null,
+              "primaryForm": "е́здят",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "yezdit-past",
+          "titleZh": "过去时（按性数）",
+          "titleRu": "Прошедшее время",
+          "rows": [
+            {
+              "id": "yezdit-past-m",
+              "labelZh": "阳性单数",
+              "labelRu": "м.р.",
+              "caseNumber": null,
+              "primaryForm": "е́здил",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "yezdit-past-f",
+              "labelZh": "阴性单数",
+              "labelRu": "ж.р.",
+              "caseNumber": null,
+              "primaryForm": "е́здила",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "yezdit-past-n",
+              "labelZh": "中性单数",
+              "labelRu": "ср.р.",
+              "caseNumber": null,
+              "primaryForm": "е́здило",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "yezdit-past-pl",
+              "labelZh": "复数",
+              "labelRu": "мн.ч.",
+              "caseNumber": null,
+              "primaryForm": "е́здили",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "yezdit-imp",
+          "titleZh": "命令式",
+          "titleRu": "Повелительное наклонение",
+          "rows": [
+            {
+              "id": "yezdit-imp-sg",
+              "labelZh": "单数（ты）",
+              "labelRu": "ед.ч. (ты)",
+              "caseNumber": null,
+              "primaryForm": "е́зди",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "yezdit-imp-pl",
+              "labelZh": "复数/尊称（вы）",
+              "labelRu": "мн.ч. (вы)",
+              "caseNumber": null,
+              "primaryForm": "е́здите",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "novyy",
+      "lemma": "новый",
+      "stressedLemma": "но́вый",
+      "meaningZh": "新的（硬变化形容词）",
+      "meaningRu": "недавно появившийся или сделанный",
+      "kind": "adjective",
+      "animacyZh": "形容词 · 硬变化",
+      "animacyRu": "прилагательное · твёрдое склонение",
+      "aspectZh": null,
+      "aspectRu": null,
+      "compoundFutureNoteZh": null,
+      "compoundFutureNoteRu": null,
+      "stressPatternZh": "固定词干重音：阳性、阴性、中性及复数各格重音均在 но́-。",
+      "stressPatternRu": "Неподвижное ударение на основе «но́-» во всех формах.",
+      "usageNoteZh": "标准硬变化形容词范例，需随所修饰名词的性、数、格保持一致。",
+      "usageNoteRu": "Типичный образец твёрдого склонения прилагательных.",
+      "groups": [
+        {
+          "id": "novyy-nom",
+          "titleZh": "第一格（性数主格）",
+          "titleRu": "Именительный падеж",
+          "rows": [
+            {
+              "id": "novyy-m",
+              "labelZh": "阳性单数",
+              "labelRu": "м.р.",
+              "caseNumber": 1,
+              "primaryForm": "но́вый",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "novyy-f",
+              "labelZh": "阴性单数",
+              "labelRu": "ж.р.",
+              "caseNumber": 1,
+              "primaryForm": "но́вая",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "novyy-n",
+              "labelZh": "中性单数",
+              "labelRu": "ср.р.",
+              "caseNumber": 1,
+              "primaryForm": "но́вое",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "novyy-pl",
+              "labelZh": "复数",
+              "labelRu": "мн.ч.",
+              "caseNumber": 1,
+              "primaryForm": "но́вые",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "novyy-oblique-m",
+          "titleZh": "阳性/中性常用间接格",
+          "titleRu": "Косвенные падежи (м.р./ср.р.)",
+          "rows": [
+            {
+              "id": "novyy-gen",
+              "labelZh": "第二格（属格）",
+              "labelRu": "Родительный",
+              "caseNumber": 2,
+              "primaryForm": "но́вого",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "novyy-dat",
+              "labelZh": "第三格（与格）",
+              "labelRu": "Дательный",
+              "caseNumber": 3,
+              "primaryForm": "но́вому",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "novyy-ins",
+              "labelZh": "第五格（工具格）",
+              "labelRu": "Творительный",
+              "caseNumber": 5,
+              "primaryForm": "но́вым",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "novyy-pre",
+              "labelZh": "第六格（前置格）",
+              "labelRu": "Предложный",
+              "caseNumber": 6,
+              "primaryForm": "но́вом",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "novyy-oblique-f",
+          "titleZh": "阴性与比较级形式",
+          "titleRu": "Женский род и сравнительная степень",
+          "rows": [
+            {
+              "id": "novyy-f-acc",
+              "labelZh": "阴性第四格（宾格）",
+              "labelRu": "Винительный (ж.р.)",
+              "caseNumber": 4,
+              "primaryForm": "но́вую",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "novyy-f-gen",
+              "labelZh": "阴性二/三/五/六格",
+              "labelRu": "Р./Д./Т./П. (ж.р.)",
+              "caseNumber": 2,
+              "primaryForm": "но́вой",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "novyy-comp",
+              "labelZh": "比较级（更新）",
+              "labelRu": "Сравнительная степень",
+              "caseNumber": null,
+              "primaryForm": "нове́е",
+              "secondaryForm": null,
+              "stressShifted": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bolshoy",
+      "lemma": "большой",
+      "stressedLemma": "большо́й",
+      "meaningZh": "大的（词尾重音形容词）",
+      "meaningRu": "значительный по величине",
+      "kind": "adjective",
+      "animacyZh": "形容词 · 词尾重音（混合变化）",
+      "animacyRu": "прилагательное · смешанное склонение",
+      "aspectZh": null,
+      "aspectRu": null,
+      "compoundFutureNoteZh": null,
+      "compoundFutureNoteRu": null,
+      "stressPatternZh": "固定词尾重音：重音始终落在词尾（большо́й、больша́я、большо́го），比较级 бо́льше 属特殊变化。",
+      "stressPatternRu": "Ударение падает на окончание во всех падежных формах; сравнительная степень — бо́льше.",
+      "usageNoteZh": "词干以 ш 结尾，受拼写规则影响复数及工具格写 -и-（больши́е、больши́м）。",
+      "usageNoteRu": "После «ш» пишется «и» (больши́е, больши́м).",
+      "groups": [
+        {
+          "id": "bolshoy-nom",
+          "titleZh": "第一格（性数主格）",
+          "titleRu": "Именительный падеж",
+          "rows": [
+            {
+              "id": "bolshoy-m",
+              "labelZh": "阳性单数",
+              "labelRu": "м.р.",
+              "caseNumber": 1,
+              "primaryForm": "большо́й",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "bolshoy-f",
+              "labelZh": "阴性单数",
+              "labelRu": "ж.р.",
+              "caseNumber": 1,
+              "primaryForm": "больша́я",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "bolshoy-n",
+              "labelZh": "中性单数",
+              "labelRu": "ср.р.",
+              "caseNumber": 1,
+              "primaryForm": "большо́е",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "bolshoy-pl",
+              "labelZh": "复数",
+              "labelRu": "мн.ч.",
+              "caseNumber": 1,
+              "primaryForm": "больши́е",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "bolshoy-oblique-m",
+          "titleZh": "阳性/中性常用间接格",
+          "titleRu": "Косвенные падежи (м.р./ср.р.)",
+          "rows": [
+            {
+              "id": "bolshoy-gen",
+              "labelZh": "第二格（属格）",
+              "labelRu": "Родительный",
+              "caseNumber": 2,
+              "primaryForm": "большо́го",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "bolshoy-dat",
+              "labelZh": "第三格（与格）",
+              "labelRu": "Дательный",
+              "caseNumber": 3,
+              "primaryForm": "большо́му",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "bolshoy-ins",
+              "labelZh": "第五格（工具格）",
+              "labelRu": "Творительный",
+              "caseNumber": 5,
+              "primaryForm": "больши́м",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "bolshoy-pre",
+              "labelZh": "第六格（前置格）",
+              "labelRu": "Предложный",
+              "caseNumber": 6,
+              "primaryForm": "большо́м",
+              "secondaryForm": null,
+              "stressShifted": false
+            }
+          ]
+        },
+        {
+          "id": "bolshoy-oblique-f",
+          "titleZh": "阴性与比较级形式",
+          "titleRu": "Женский род и сравнительная степень",
+          "rows": [
+            {
+              "id": "bolshoy-f-acc",
+              "labelZh": "阴性第四格（宾格）",
+              "labelRu": "Винительный (ж.р.)",
+              "caseNumber": 4,
+              "primaryForm": "большу́ю",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "bolshoy-f-gen",
+              "labelZh": "阴性二/三/五/六格",
+              "labelRu": "Р./Д./Т./П. (ж.р.)",
+              "caseNumber": 2,
+              "primaryForm": "большо́й",
+              "secondaryForm": null,
+              "stressShifted": false
+            },
+            {
+              "id": "bolshoy-comp",
+              "labelZh": "比较级（更大）",
+              "labelRu": "Сравнительная степень",
+              "caseNumber": null,
+              "primaryForm": "бо́льше",
+              "secondaryForm": null,
+              "stressShifted": true
+            }
+          ]
+        }
+      ]
     }
   ],
   "questions": [

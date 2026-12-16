@@ -55,7 +55,7 @@ final class MorphologyCourseTests: XCTestCase {
         let course = try loadRealCourse()
         XCTAssertEqual(course.version, 1)
         XCTAssertEqual(course.language, "ru")
-        XCTAssertEqual(course.paradigms.count, 12)
+        XCTAssertEqual(course.paradigms.count, 18)
         XCTAssertEqual(course.paradigms.first?.id, "kniga")
         XCTAssertEqual(course.questions.count, 30)
 
@@ -139,8 +139,10 @@ final class MorphologyCourseTests: XCTestCase {
         let course = try loadRealCourse()
         let nouns = course.paradigms.filter { $0.kind == .noun }
         let verbs = course.paradigms.filter { $0.kind == .verb }
+        let adjectives = course.paradigms.filter { $0.kind == .adjective }
         XCTAssertEqual(nouns.count, 6)
-        XCTAssertEqual(verbs.count, 6)
+        XCTAssertEqual(verbs.count, 10)
+        XCTAssertEqual(adjectives.count, 2)
 
         for noun in nouns {
             XCTAssertNotNil(noun.animacyZh)

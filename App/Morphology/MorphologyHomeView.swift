@@ -142,6 +142,7 @@ struct MorphologyHomeView: View {
         }
         .background(backgroundCanvas.ignoresSafeArea())
         .navigationTitle(ru ? "Ударение и формы" : "重音与词形")
+        .accessibilityIdentifier("screen.forms")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             if session.selectedParadigmID == nil, let first = course.paradigms.first {
@@ -446,7 +447,7 @@ struct MorphologyHomeView: View {
                                     .foregroundStyle(isSelected ? .white : .primary)
                                     .lineLimit(1)
                                 Spacer(minLength: 2)
-                                Text(paradigm.kind == .noun ? (ru ? "сущ." : "名") : (ru ? "гл." : "动"))
+                                Text(paradigm.kind == .noun ? (ru ? "сущ." : "名") : (paradigm.kind == .verb ? (ru ? "гл." : "动") : (ru ? "прил." : "形")))
                                     .font(.caption2.weight(.bold))
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)

@@ -452,7 +452,16 @@ struct PronunciationPracticeView: View {
     @StateObject private var recognizer = OnDeviceSpeechRecognizer()
     @State private var sampleIndex = 0
     @State private var evaluation: PronunciationEvaluation?
-    @State private var bestScores: [String: Int] = (UserDefaults.standard.dictionary(forKey: "pangyi.pronunciation.best.v1") as? [String: Int]) ?? [:]
+    @State private var filterGroup: String = "ALL"
+    @State private var bestScores: [String: Int] = {
+        guard let raw = UserDefaults.standard.dictionary(forKey: "pangyi.pronunciation.best.v1") else { return [:] }
+        var out: [String: Int] = [:]
+        for (k, v) in raw {
+            if let num = v as? NSNumber { out[k] = num.intValue }
+            else if let i = v as? Int { out[k] = i }
+        }
+        return out
+    }()
 
     private struct PracticeLine: Identifiable {
         let id: String
@@ -508,8 +517,25 @@ struct PronunciationPracticeView: View {
         ]
     }
 
+    private var filteredLines: [PracticeLine] {
+        switch filterGroup {
+        case "ш":
+            let m = practiceLines.filter { $0.ruText.lowercased().contains("ш") }
+            return m.isEmpty ? practiceLines : m
+        case "р":
+            let m = practiceLines.filter { $0.ruText.lowercased().contains("р") }
+            return m.isEmpty ? practiceLines : m
+        case "stress":
+            let m = practiceLines.filter { $0.stressedRu.contains("\u{0301}") }
+            return m.isEmpty ? practiceLines : m
+        default:
+            return practiceLines
+        }
+    }
+
     private var currentLine: PracticeLine {
-        practiceLines[min(sampleIndex, max(0, practiceLines.count - 1))]
+        let list = filteredLines
+        return list[min(sampleIndex, max(0, list.count - 1))]
     }
 
     var body: some View {
@@ -525,7 +551,21 @@ struct PronunciationPracticeView: View {
                 }
             }
 
-            Section(ru ? "Целевая фраза (\(sampleIndex + 1)/\(practiceLines.count))" : "目标跟读句（\(sampleIndex + 1)/\(practiceLines.count)）") {
+            Section {
+                Picker(ru ? "Группа звуков" : "专项筛选", selection: $filterGroup) {
+                    Text(ru ? "Все" : "全部").tag("ALL")
+                    Text("ш").tag("ш")
+                    Text("р").tag("р")
+                    Text(ru ? "Ударение" : "重音").tag("stress")
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: filterGroup) { _, _ in
+                    sampleIndex = 0
+                    evaluation = nil
+                }
+            }
+
+            Section(ru ? "Целевая фраза (\(sampleIndex + 1)/\(filteredLines.count))" : "目标跟读句（\(sampleIndex + 1)/\(filteredLines.count)）") {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(currentLine.stressedRu)
                         .font(.title3.weight(.semibold))
@@ -551,7 +591,7 @@ struct PronunciationPracticeView: View {
                         Button {
                             recognizer.stop()
                             evaluation = nil
-                            sampleIndex = (sampleIndex + 1) % practiceLines.count
+                            sampleIndex = (sampleIndex + 1) % max(1, filteredLines.count)
                         } label: {
                             Label(ru ? "Другая фраза" : "换一句", systemImage: "arrow.triangle.2.circlepath")
                                 .font(.caption)

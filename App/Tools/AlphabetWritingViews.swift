@@ -10,6 +10,8 @@ struct PhonicsPracticeView: View {
     @State private var strokes: [[CGPoint]] = []
     @State private var currentStroke: [CGPoint] = []
     @State private var traceIndex = 0
+    @State private var pairQuizIndex = 0
+    @State private var pairQuizPickedLeft: Bool? = nil
 
     private let traceLetters = ["А а", "Б б", "В в", "Г г", "Д д", "Ё ё", "Ж ж", "З з", "Й й", "Л л", "П п", "Ф ф", "Ц ц", "Ш ш", "Щ щ", "Я я"]
     private let syllables = ["ма", "мя", "ба", "па", "да", "та", "жа", "ша", "за", "са", "но", "нё"]
@@ -77,6 +79,50 @@ struct PhonicsPracticeView: View {
                 }
             }
 
+            Section(ru ? "Аудирование: выберите слог (локальная озвучка)" : "听音二选一（仅本机朗读）") {
+                let pq = RussianToolsEngine.phonicsListeningPairs[pairQuizIndex % RussianToolsEngine.phonicsListeningPairs.count]
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(ru ? "Пара \(pairQuizIndex + 1)/\(RussianToolsEngine.phonicsListeningPairs.count)" : "第 \(pairQuizIndex + 1)/\(RussianToolsEngine.phonicsListeningPairs.count) 组")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button {
+                            _ = speech.speakRussian(pq.target, lineID: pq.id, rate: 0.42, ru: ru)
+                        } label: {
+                            Label(ru ? "Слушать" : "听发音", systemImage: "speaker.wave.2.fill")
+                                .font(.caption)
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+
+                    HStack(spacing: 12) {
+                        Button(pq.left) { pairQuizPickedLeft = true }
+                            .frame(maxWidth: .infinity)
+                            .buttonStyle(.bordered)
+                            .tint(pairQuizPickedLeft == nil ? .primary : (pq.correctIsLeft ? .green : (pairQuizPickedLeft == true ? .red : .secondary)))
+                        Button(pq.right) { pairQuizPickedLeft = false }
+                            .frame(maxWidth: .infinity)
+                            .buttonStyle(.bordered)
+                            .tint(pairQuizPickedLeft == nil ? .primary : (!pq.correctIsLeft ? .green : (pairQuizPickedLeft == false ? .red : .secondary)))
+                    }
+
+                    if let pickedLeft = pairQuizPickedLeft {
+                        let ok = pickedLeft == pq.correctIsLeft
+                        Text((ok ? (ru ? "Верно! " : "辨音正确！") : (ru ? "Ответ: \(pq.target). " : "正确答案：\(pq.target)。")) + pq.noteZh)
+                            .font(.caption)
+                            .foregroundStyle(ok ? .green : .orange)
+                        Button(ru ? "Следующая пара" : "下一组辨音") {
+                            pairQuizPickedLeft = nil
+                            pairQuizIndex = (pairQuizIndex + 1) % RussianToolsEngine.phonicsListeningPairs.count
+                        }
+                        .font(.caption)
+                        .buttonStyle(.bordered)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+
             Section(ru ? "Звонкие и глухие согласные" : "清浊辅音成对辨音") {
                 ForEach(RussianToolsEngine.voicedVoicelessPairs, id: \.voiced) { pair in
                     HStack {
@@ -116,6 +162,7 @@ struct RussianTypingView: View {
     @State private var completedCount = 0
     @State private var totalCharsCompleted = 0
     @State private var startedAt: Date? = nil
+    @State private var bestCPM: Int = RussianToolsEngine.loadBestTypingCPM()
 
     private let levels = ["A1", "A2", "短句"]
 
@@ -131,14 +178,7 @@ struct RussianTypingView: View {
                 ("обязательно", "一定，务必")
             ]
         case "短句":
-            return [
-                ("доброе утро", "早上好"),
-                ("как дела", "近来如何"),
-                ("большое спасибо", "非常感谢"),
-                ("до свидания", "再见"),
-                ("приятно познакомиться", "很高兴认识你"),
-                ("сколько это стоит", "这个多少钱")
-            ]
+            return RussianToolsEngine.typingShortSentences
         default:
             return [
                 ("привет", "你好"),
@@ -159,8 +199,10 @@ struct RussianTypingView: View {
 
     private var charsPerMinute: Int {
         guard let startedAt, totalCharsCompleted > 0 else { return 0 }
-        let minutes = max(Date().timeIntervalSince(startedAt) / 60.0, 0.1)
-        return Int((Double(totalCharsCompleted) / minutes).rounded())
+        return RussianToolsEngine.computeCharactersPerMinute(
+            charCount: totalCharsCompleted,
+            elapsedSeconds: Date().timeIntervalSince(startedAt)
+        )
     }
 
     var body: some View {
@@ -182,7 +224,7 @@ struct RussianTypingView: View {
                 }
             }
 
-            Section(ru ? "Задание \(safeIndex + 1)/\(prompts.count) · Готово: \(completedCount) · \(charsPerMinute) зн/мин" : "第 \(safeIndex + 1)/\(prompts.count) 题 · 已完成 \(completedCount) · 速度 \(charsPerMinute) 字/分") {
+            Section(ru ? "Задание \(safeIndex + 1)/\(prompts.count) · \(charsPerMinute) зн/мин (рекорд: \(bestCPM))" : "第 \(safeIndex + 1)/\(prompts.count) 题 · \(charsPerMinute) 字/分 · 本机最佳 \(bestCPM) 字/分") {
                 HStack {
                     Text(target.ru).font(.title.bold())
                     Spacer()
@@ -216,6 +258,13 @@ struct RussianTypingView: View {
                         if eval.isComplete {
                             completedCount += 1
                             totalCharsCompleted += target.ru.count
+                            if let startedAt {
+                                let cpm = RussianToolsEngine.computeCharactersPerMinute(
+                                    charCount: totalCharsCompleted,
+                                    elapsedSeconds: Date().timeIntervalSince(startedAt)
+                                )
+                                bestCPM = RussianToolsEngine.updateBestTypingCPM(cpm)
+                            }
                         }
                         typed = ""
                         index = (safeIndex + 1) % prompts.count

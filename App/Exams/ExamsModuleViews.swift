@@ -477,6 +477,7 @@ struct MistakesReviewView: View {
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var answers: [String: Int] = [:]
     @State private var selectedExamType = "ALL"
+    @State private var todayOnly = false
 
     private let filterTypes = ["ALL", "专四", "专八", "等级考试"]
 
@@ -485,8 +486,11 @@ struct MistakesReviewView: View {
     }
 
     var body: some View {
+        let todayKey = StudyRecordsEngine.dayKey(for: Date())
+        let todayIDs = Set(session.mistakes.filter { StudyRecordsEngine.dayKey(for: $0.lastWrongAt) == todayKey }.map(\.questionID))
         let allItems = session.mistakeQuestions()
-        let items = selectedExamType == "ALL" ? allItems : allItems.filter { $0.examType == selectedExamType }
+        let byType = selectedExamType == "ALL" ? allItems : allItems.filter { $0.examType == selectedExamType }
+        let items = todayOnly ? byType.filter { todayIDs.contains($0.id) } : byType
         List {
             Section {
                 Text(ru ? "Сюда попадают только задания, в которых вы ошиблись на этом устройстве." : "本页仅收录您在本机模拟考试、历年试题或语法专项中答错的题目，答对后自动移出错题本。")
@@ -499,6 +503,8 @@ struct MistakesReviewView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    Toggle(ru ? "Только ошибки за сегодня" : "只看今天答错（按本机日期）", isOn: $todayOnly)
+                        .font(.subheadline)
                 }
             }
 

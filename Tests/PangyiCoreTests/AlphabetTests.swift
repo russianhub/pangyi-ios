@@ -343,4 +343,16 @@ final class AlphabetTests: XCTestCase {
         let decodedRaw = try RussianAlphabet.decode(from: rawArrayData)
         XCTAssertEqual(decodedRaw.map(\.order), Array(1...33))
     }
+
+    func testAlphabetListeningQuizBuilderGeneratesQuestionsFrom33Letters() throws {
+        let letters = try loadLetters()
+        XCTAssertEqual(letters.count, 33)
+        let questions = AlphabetListeningQuizBuilder.buildQuestions(from: letters, limit: 10)
+        XCTAssertEqual(questions.count, 10)
+        for q in questions {
+            XCTAssertEqual(q.options.count, 4)
+            XCTAssertTrue(q.options.indices.contains(q.correctIndex))
+            XCTAssertEqual(q.options[q.correctIndex].id, q.target.id)
+        }
+    }
 }

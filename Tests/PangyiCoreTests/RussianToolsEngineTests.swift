@@ -40,4 +40,24 @@ final class RussianToolsEngineTests: XCTestCase {
             XCTAssertFalse(item.regionalReadZh.isEmpty)
         }
     }
+
+    func testPhonicsListeningPairsAndTypingShortSentencesBestCPM() {
+        let pairs = RussianToolsEngine.phonicsListeningPairs
+        XCTAssertGreaterThanOrEqual(pairs.count, 4)
+        let joined = pairs.map { "\($0.optionA)/\($0.optionB)" }.joined(separator: ",")
+        for required in ["ба/па", "жа/ша", "за/са", "ма/мя"] {
+            XCTAssertTrue(joined.contains(required), "Missing required phonics contrast \(required)")
+        }
+        XCTAssertGreaterThanOrEqual(RussianToolsEngine.typingShortSentences.count, 4)
+        XCTAssertEqual(RussianToolsEngine.computeCharactersPerMinute(characterCount: 30, elapsedSeconds: 30), 60)
+
+        let suiteName = "pangyi.typing.test.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        XCTAssertEqual(RussianToolsEngine.loadBestTypingCPM(defaults: defaults), 0)
+        XCTAssertEqual(RussianToolsEngine.updateBestTypingCPM(84, defaults: defaults), 84)
+        XCTAssertEqual(RussianToolsEngine.updateBestTypingCPM(72, defaults: defaults), 84)
+        defaults.set(NSNumber(value: 96), forKey: RussianToolsEngine.bestTypingCPMKey)
+        XCTAssertEqual(RussianToolsEngine.loadBestTypingCPM(defaults: defaults), 96)
+    }
 }

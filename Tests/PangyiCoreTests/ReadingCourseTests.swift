@@ -138,4 +138,25 @@ final class ReadingCourseTests: XCTestCase {
         let validPayload = ReadingNewsPayload(version: 1, language: "ru", items: [validSample])
         XCTAssertTrue(ReadingValidator.isValid(news: validPayload))
     }
+
+    func testReadingClozeBuilderProducesThreeClozeQuestionsPerArticle() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/reading-articles.json"))
+        let course = try ReadingCourse.decode(from: data)
+        XCTAssertEqual(course.articles.count, 9)
+        for article in course.articles {
+            XCTAssertEqual(article.questions.count, 3)
+            let cloze = ReadingClozeBuilder.buildQuestions(for: article, count: 3)
+            XCTAssertEqual(cloze.count, 3, "Expected 3 cloze questions for \(article.id)")
+            for item in cloze {
+                XCTAssertTrue(item.promptMaskedRu.contains("____"))
+                XCTAssertGreaterThanOrEqual(item.options.count, 2)
+                XCTAssertTrue(item.options.indices.contains(item.correctIndex))
+                XCTAssertEqual(item.options[item.correctIndex], item.answerWord)
+            }
+        }
+    }
 }

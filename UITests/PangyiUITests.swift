@@ -429,4 +429,9 @@ final class PangyiUITests: XCTestCase {
             app.navigationBars.buttons.firstMatch.tap()
         }
     }
+
+    @MainActor
+    func testRounds21To32FavoritesPhonicsTypingAndAccentMarkOpen() {
+        verifyEntriesInOrder(["favorites", "phonics", "typing", "accentMark"])
+    }
 }

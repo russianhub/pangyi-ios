@@ -14,10 +14,12 @@ struct CameraTranslateView: View {
     let ru: Bool
     let api: APIClient
     var store: StudyRepository? = nil
+    var listening: ListeningSession? = nil
 
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var savedResult = false
+    @State private var addedDictationSentences: Set<String> = []
     @State private var extractedText = ""
     @State private var sourceLanguage: Language = .russian
     @State private var translatedText: String?
@@ -106,6 +108,43 @@ struct CameraTranslateView: View {
                 }
             }
 
+            let ocrSentences = DocumentTextChunker.splitSentences(extractedText)
+            if !ocrSentences.isEmpty, let listening {
+                Section(ru ? "Отправить в диктант (\(ocrSentences.count))" : "切分句子 · 加入听写列表（\(ocrSentences.count) 句）") {
+                    ForEach(Array(ocrSentences.enumerated()), id: \.offset) { idx, sentence in
+                        let added = addedDictationSentences.contains(sentence)
+                        HStack(alignment: .top, spacing: 8) {
+                            Text("\(idx + 1). \(sentence)")
+                                .font(.subheadline)
+                            Spacer()
+                            Button {
+                                let itemID = "cam-dic-\(abs(sentence.hashValue))"
+                                if !listening.customDictationItems.contains(where: { $0.id == itemID }) {
+                                    listening.customDictationItems.insert(
+                                        DictationItem(
+                                            id: itemID,
+                                            mode: .sentence,
+                                            russianTarget: sentence,
+                                            hintZh: translatedText ?? "来自拍照识字",
+                                            hintRu: "Фраза с фото"
+                                        ),
+                                        at: 0
+                                    )
+                                }
+                                addedDictationSentences.insert(sentence)
+                            } label: {
+                                Label(
+                                    added ? (ru ? "Добавлено" : "已加入听写") : (ru ? "В диктант" : "加入听写列表"),
+                                    systemImage: added ? "checkmark.circle.fill" : "plus.circle"
+                                )
+                                .font(.caption)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                }
+            }
+
             if let translatedText {
                 Section(ru ? "Перевод" : "翻译结果") {
                     Text(translatedText).textSelection(.enabled)
@@ -170,7 +209,8 @@ struct CameraTranslateView: View {
                 return (req.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
             }.value
             if let text, !text.isEmpty {
-                extractedText = String(text.prefix(280))
+                let cleaned = DocumentTextChunker.cleanupOCRText(text)
+                extractedText = String(cleaned.prefix(280))
             } else {
                 errorText = ru ? "Текст не найден, введите вручную." : "未识别到文字，请手动输入。"
             }
@@ -207,8 +247,10 @@ struct CameraTranslateView: View {
 struct TranslationAlternativesView: View {
     let ru: Bool
     let api: APIClient
+    var store: StudyRepository? = nil
 
     @State private var sourceLanguage: Language = .russian
+    @State private var savedIDs: Set<String> = []
     @State private var inputText = "Принесите, пожалуйста, тёплый чай."
     @State private var literalText = "请给我来一杯热茶。"
     @State private var isTranslating = false
@@ -285,6 +327,52 @@ struct TranslationAlternativesView: View {
                 }
                 .padding(.vertical, 4)
             }
+
+            let toneVariants = LocalTranslationAlternativesEngine.buildLocalVariants(
+                sourceText: inputText,
+                literalTranslation: literalText
+            )
+            if !toneVariants.isEmpty {
+                Section(ru ? "Стили и оттенки (локальные таблицы)" : "本地语气对照（正式 / 口语 / 课堂 · 不调用云端模型）") {
+                    ForEach(toneVariants) { variant in
+                        let vRu = sourceLanguage == .russian ? inputText : variant.text
+                        let vZh = sourceLanguage == .russian ? variant.text : inputText
+                        let favID = "sentence:alt:\(variant.id):\(abs(vRu.hashValue))"
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(variant.labelZh)
+                                    .font(.caption.bold())
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                                    .foregroundStyle(Color("PangyiAccent"))
+                                Spacer()
+                                if let store {
+                                    Button {
+                                        store.upsertFavorite(StudyItem(
+                                            id: favID,
+                                            kind: .sentence,
+                                            russianText: vRu,
+                                            chineseMeaning: vZh
+                                        ))
+                                        savedIDs.insert(favID)
+                                    } label: {
+                                        Label(
+                                            savedIDs.contains(favID) ? (ru ? "Сохранено" : "已收藏") : (ru ? "В избранное" : "收藏为句子"),
+                                            systemImage: savedIDs.contains(favID) ? "star.fill" : "star"
+                                        )
+                                        .font(.caption2)
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
+                            }
+                            Text(variant.text).font(.body)
+                            Text(variant.noteZh).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+            }
         }
         .navigationTitle(ru ? "Варианты перевода" : "译文对照")
         .navigationBarTitleDisplayMode(.inline)
@@ -323,10 +411,12 @@ struct DocumentTranslateView: View {
     let ru: Bool
     let api: APIClient
     var store: StudyRepository? = nil
+    var listening: ListeningSession? = nil
 
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var showingImporter = false
     @State private var savedChunk = false
+    @State private var addedChunkDictation = false
     @State private var fileName = ""
     @State private var chunks: [String] = []
     @State private var selectedChunkIndex = 0
@@ -377,7 +467,7 @@ struct DocumentTranslateView: View {
                     Text(currentChunk).font(.body)
                     HStack {
                         Button {
-                            if selectedChunkIndex > 0 { selectedChunkIndex -= 1; translatedText = nil }
+                            if selectedChunkIndex > 0 { selectedChunkIndex -= 1; translatedText = nil; addedChunkDictation = false; savedChunk = false }
                         } label: { Image(systemName: "chevron.left") }
                         .disabled(selectedChunkIndex == 0)
 
@@ -395,9 +485,37 @@ struct DocumentTranslateView: View {
                         Spacer()
 
                         Button {
-                            if selectedChunkIndex + 1 < chunks.count { selectedChunkIndex += 1; translatedText = nil }
+                            if selectedChunkIndex + 1 < chunks.count { selectedChunkIndex += 1; translatedText = nil; addedChunkDictation = false; savedChunk = false }
                         } label: { Image(systemName: "chevron.right") }
                         .disabled(selectedChunkIndex + 1 >= chunks.count)
+                    }
+
+                    if let listening, !currentChunk.isEmpty {
+                        Button {
+                            let russianSentence = sourceLanguage == .russian ? currentChunk : (translatedText ?? currentChunk)
+                            let hintZhText = sourceLanguage == .russian ? (translatedText ?? "来自文档 \(fileName)") : currentChunk
+                            let itemID = "doc-dic-\(abs(russianSentence.hashValue))"
+                            if !listening.customDictationItems.contains(where: { $0.id == itemID }) {
+                                listening.customDictationItems.insert(
+                                    DictationItem(
+                                        id: itemID,
+                                        mode: .sentence,
+                                        russianTarget: russianSentence,
+                                        hintZh: hintZhText,
+                                        hintRu: "Из документа \(fileName)"
+                                    ),
+                                    at: 0
+                                )
+                            }
+                            addedChunkDictation = true
+                        } label: {
+                            Label(
+                                addedChunkDictation ? (ru ? "Добавлено в диктант" : "已加入听写列表") : (ru ? "Добавить в диктант" : "将本段加入听写列表"),
+                                systemImage: addedChunkDictation ? "checkmark.circle.fill" : "plus.circle"
+                            )
+                            .font(.caption)
+                        }
+                        .buttonStyle(.bordered)
                     }
                 }
             }

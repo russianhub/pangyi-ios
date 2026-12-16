@@ -13,10 +13,19 @@ struct ReviewScreen: View {
     @State private var refreshTask: Task<Void, Never>?
     @State private var refreshError: LocalizedStringKey?
     @State private var confirmsRefresh = false
+    @State private var lastRatedSummary: String?
     @StateObject private var speech = SpeechPlayer()
 
     var body: some View {
         List {
+            if let lastRatedSummary {
+                Section {
+                    Label(lastRatedSummary, systemImage: "calendar.badge.checkmark")
+                        .font(.footnote)
+                        .foregroundStyle(.green)
+                }
+            }
+
             if let currentCard = dueItems.first {
                 Section {
                     VStack(alignment: .leading, spacing: 12) {
@@ -187,7 +196,12 @@ struct ReviewScreen: View {
     private func rateCurrent(remembered: Bool) {
         guard let current = dueItems.first else { return }
         speech.stop()
-        studyRepository.recordReview(id: current.id, remembered: remembered)
+        let now = Date()
+        let nextState = current.reviewState.rated(remembered: remembered, at: now)
+        let dueDay = StudyRecordsEngine.dayKey(for: nextState.dueAt)
+        lastRatedSummary = "「\(current.stressedText ?? current.russianText)」已记录（\(remembered ? "记住" : "忘记")），下次到期：\(dueDay)"
+        studyRepository.recordReview(id: current.id, remembered: remembered, at: now)
+        StudyRecordsEngine.recordDailyStudyActivity(count: 1, date: now)
         reload()
     }
 

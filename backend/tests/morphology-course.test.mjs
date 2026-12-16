@@ -31,7 +31,7 @@ test("POST /v1/morphology returns static morphology course without invoking AI o
   assert.equal(body.version, 1);
   assert.equal(body.language, "ru");
   assert.equal(Array.isArray(body.paradigms), true);
-  assert.equal(body.paradigms.length, 12);
+  assert.equal(body.paradigms.length, 18);
   assert.equal(body.paradigms[0].id, "kniga");
 
   assert.equal(Array.isArray(body.questions), true);

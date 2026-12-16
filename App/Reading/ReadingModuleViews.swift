@@ -226,6 +226,7 @@ struct ReusableArticleReaderView: View {
     @State private var noteInput = ""
     @State private var noteSaveAsFavorite = false
     @State private var selectedAnswers: [String: Int] = [:]
+    @State private var clozeAnswers: [String: Int] = [:]
     @State private var speechFailed = false
     @State private var favoritedSentenceIDs: Set<String> = []
 
@@ -448,6 +449,42 @@ struct ReusableArticleReaderView: View {
                                 .buttonStyle(.borderless)
                                 .accessibilityLabel(ru ? "Озвучить \(kw.word)" : "朗读 \(kw.word)")
                             }
+                        }
+                    }
+                }
+
+                let clozeQuestions = ReadingClozeBuilder.buildQuestions(for: article, count: 3)
+                if !clozeQuestions.isEmpty {
+                    Section(ru ? "Заполните пропуски (\(clozeQuestions.count))" : "文章选词填空（\(clozeQuestions.count) 题）") {
+                        ForEach(Array(clozeQuestions.enumerated()), id: \.element.id) { cIdx, cq in
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("\(cIdx + 1). \(cq.sentenceMaskedRu)")
+                                    .font(.subheadline.weight(.semibold))
+                                Text(cq.sentenceZh)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                HStack(spacing: 8) {
+                                    ForEach(Array(cq.options.enumerated()), id: \.offset) { optIdx, opt in
+                                        let picked = clozeAnswers[cq.id]
+                                        let isCorrect = optIdx == cq.correctIndex
+                                        let isPicked = picked == optIdx
+                                        Button(opt) {
+                                            clozeAnswers[cq.id] = optIdx
+                                        }
+                                        .font(.caption.weight(.medium))
+                                        .buttonStyle(.bordered)
+                                        .tint(picked == nil ? .secondary : (isCorrect ? .green : (isPicked ? .red : .secondary)))
+                                    }
+                                }
+                                if let picked = clozeAnswers[cq.id] {
+                                    Text(picked == cq.correctIndex
+                                         ? (ru ? "Верно: \(cq.answer)" : "填空正确：\(cq.answer)")
+                                         : (ru ? "Правильный ответ: \(cq.answer)" : "参考答案：\(cq.answer)"))
+                                        .font(.caption)
+                                        .foregroundStyle(picked == cq.correctIndex ? .green : .orange)
+                                }
+                            }
+                            .padding(.vertical, 4)
                         }
                     }
                 }
