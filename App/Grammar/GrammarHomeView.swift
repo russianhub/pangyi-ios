@@ -646,27 +646,21 @@ private struct PrepositionCaseQuizSheet: View {
                         Text(q.contextExampleRu).font(.subheadline).foregroundStyle(.secondary)
                         Text(q.contextExampleZh).font(.caption).foregroundStyle(.secondary)
                         ForEach(Array(q.options.enumerated()), id: \.offset) { optIdx, opt in
-                            let answered = picked != nil
-                            let isRight = optIdx == q.correctIndex
-                            let isPicked = picked == optIdx
-                            Button {
+                            AdjectiveGenderOptionRow(
+                                text: opt,
+                                answered: picked != nil,
+                                isRight: optIdx == q.correctIndex,
+                                isPicked: picked == optIdx
+                            ) {
                                 guard picked == nil else { return }
                                 picked = optIdx
-                                if isRight {
+                                if optIdx == q.correctIndex {
                                     score += 1
                                     savedWrongIDs = PrepositionCaseWrongStore.remove(questionID: q.id)
                                 } else {
                                     savedWrongIDs = PrepositionCaseWrongStore.recordWrong(questionID: q.id)
                                 }
-                            } label: {
-                                HStack {
-                                    Image(systemName: !answered ? "circle" : (isRight ? "checkmark.circle.fill" : (isPicked ? "xmark.circle.fill" : "circle")))
-                                        .foregroundStyle(!answered ? .secondary : (isRight ? .green : (isPicked ? .red : .secondary)))
-                                    Text(opt).foregroundStyle(.primary)
-                                    Spacer()
-                                }
                             }
-                            .buttonStyle(.plain)
                         }
                         if picked != nil {
                             Text(q.explanationZh).font(.footnote).foregroundStyle(.secondary)
@@ -720,7 +714,9 @@ private struct AdjectiveGenderOptionRow: View {
     let onTap: () -> Void
 
     var body: some View {
-        Button(action: onTap) {
+        Button {
+            onTap()
+        } label: {
             HStack {
                 Image(systemName: !answered ? "circle" : (isRight ? "checkmark.circle.fill" : (isPicked ? "xmark.circle.fill" : "circle")))
                     .foregroundStyle(!answered ? .secondary : (isRight ? .green : (isPicked ? .red : .secondary)))

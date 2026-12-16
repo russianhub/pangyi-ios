@@ -370,8 +370,7 @@ struct WordBooksHomeView: View {
                 if !wrongWords.isEmpty {
                     Button {
                         session.selectActiveBook(book.id)
-                        session.startQuiz(for: book, focus: wrongWords, count: wrongWords.count)
-                        activeQuizBook = book
+                        beginQuiz(book, focus: wrongWords)
                     } label: {
                         Label(
                             ru ? "Повторить только ошибки (\(wrongWords.count))" : "词书测验 · 只练错词（\(wrongWords.count) 词）",
