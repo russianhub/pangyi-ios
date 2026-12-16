@@ -18,3 +18,10 @@
 macOS 上的 `swift test` 还会启动临时 HTTPS 服务，通过真实 Swift 客户端和 SQLite 测试中俄双向翻译及第三次请求的 429 映射。模型返回固定测试文本，不能用于评价译文质量。模拟器 UI 测试使用无后端模式。
 
 运行记录须区分语法检查、Linux 核心编译、Xcode 模拟器编译、UI 测试和真机。完成后记录提交 SHA、runner、Xcode 版本和结果链接。
+
+## 最新集成验证记录（`gemini/integration-174`）
+
+- **2026-12-16（提交 `4ac3433` / `30cb9ac`）**：
+  - Node.js `v22.14.0` 后端测试：`36/36` 通过；`backend/scripts/eval_morphology.mjs`：`15/15` 通过（`LEMMA_TOP1=15/15`、`STRESS_TOP1=15/15`、`ANALYSIS_TOP1=15/15`）。
+  - `macos-15` / Xcode 26.2（run `49789274557`、`49802858781`）：无签名模拟器构建通过；`swift test` **164/164** 全量通过；`PangyiUITests` **20/21** 通过，仅 `testRounds130To174HubEntriesOpenInOrder` 因 `GrammarHomeView` 在 UI 测试模式下读取残留 `lastVisitedLesson` 自动跳转失败。
+- **2026-12-16（提交 `7ad07bf`）**：已修复 `GrammarHomeView` UI 测试自动跳转问题并将 `OfflineCourseFallbackProtocol` 限定于 `#if DEBUG`；因 GitHub 公共 `macos-15` runner 队列满载超 15 分钟，`49812365970` 与 `49816351238` 被平台自动取消，已重派 run `49821110550`。

@@ -13,3 +13,4 @@
   - 合入 `gemini/core-polish-and-docs@656280d`（`swift test` 12/12）；构建并验证 Cloudflare Worker 俄语词典与上下文消歧后端 `gemini/ru-dictionary-worker@eb0e4ac`（`node --test` 4/4 通过，覆盖 `к врачу` 及 `стали / пила / замок / окна` 歧义，保持 `TRANSLATE_ENABLED=false` 零费用熔断）并合入 `main`。
   - 实现并验证阶段五生词与原句收藏、每日间隔复习卡片及会话内存历史 `gemini/favorites-and-review@3b0644b`（`macos-15` 无签名构建通过，`swift test` 15/15 通过，`PangyiUITests` 1/1 通过），并合入 `main`。
   - 建立语料与消歧自动化评测工具 `backend/scripts/eval_morphology.mjs` 与 `backend/scripts/eval_translation_rules.mjs`。
+- **[2026-12-16] Handoff #012（`gemini/integration-174`）**：完成 `G01-G09` 代码修复与审计（`APIClient.makeSecureSession`、`stableIDHash`、`LocalBackupBundle.decodeValidated`、`#if DEBUG` 在线边界隔离、62 入口与 15 条 Worker 路由核查），`swift test` 164/164 与后端 36/36 + 15/15 全过，UI 测试 20/21 通过（剩余 1 项修复已提交至 `7ad07bf`，等待 `macos-15` runner 队列复跑；Draft PR #10 待授权合并）。

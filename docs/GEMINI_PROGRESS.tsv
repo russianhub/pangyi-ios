@@ -1,14 +1,14 @@
 ID	优先级	主题	初始状态或当前状态	SHA与PR	实测环境与结果	证据路径	阻塞与恢复条件	下一步
-G01	P0	先确认唯一集成线	已实现但尚未测试	gemini/integration-174 (基于 main da18af8 / PR #9)	已核实 origin/main=da18af8、before-round-130=f2decde、开放 PR #1-#8 及 run 49770037804	docs/GEMINI_PROGRESS.tsv	待授权推送 gemini/integration-174	G02
-G02	P0	解除编译阻断	已实现但尚未测试	gemini/integration-174	已修复 PangyiApp.swift:160-161 及 RussianToolsEngine.swift:628-633 编译阻断（本地无 Xcode，待 CI/macOS 验证）	App/PangyiApp.swift; Sources/PangyiCore/RussianToolsEngine.swift	本地无 Xcode/Swift，需授权触发 ios.yml 或 macOS 编译验证	G03
-G03	P0	建立真实验证通道	待验证					
-G04	P0	网络安全和超时	已实现但尚未测试	gemini/integration-174	已将 PangyiApp URLSession 统一为 APIClient.makeSecureSession(ephemeral/禁缓存/禁Cookie/禁重定向/12s-30s超时)；补充 ServiceTests（待 CI 验证）	Sources/PangyiCore/API.swift; App/PangyiApp.swift; Tests/PangyiCoreTests/ServiceTests.swift	待 Xcode/CI 测试及真实网络分段诊断	+network
-G05	P0	清除、权限与稳定标识	已实现但尚未测试	gemini/integration-174	已新增 RussianTextProcessor.stableIDHash(FNV-1a 64位)，替换 Assist/Listening/Media 中全部 9 处 String.hashValue；补充 RussianTextProcessorTests（待 CI 验证）	Sources/PangyiCore/RussianTextProcessor.swift; App/Assist/AssistLanguageViews.swift; App/Listening/ListeningModuleViews.swift; App/Media/MediaDocumentViews.swift; Tests/PangyiCoreTests/RussianTextProcessorTests.swift	待 Xcode/CI 测试及重装/清除重启回归	G06
-G06	P0	安全备份与恢复	已实现但尚未测试	gemini/integration-174	已补充 decodeValidated(大小/条目上限/未来版本/重复ID/日期/分值校验)与导入前预览确认弹窗及测试（待 CI 验证）	Sources/PangyiCore/LocalCommunityModels.swift; App/Community/LocalCommunityViews.swift; Tests/PangyiCoreTests/LocalCommunityTests.swift	待 Xcode/CI 运行及磁盘满异常模拟	G07
-G07	P0	在线版边界	待验证					
-G08	P0	隐私与费用	待验证					
-G09	P0	内容与数据真实性	待验证					
-G10	P0	集成验收	待验证					
+G01	P0	先确认唯一集成线	已验证	gemini/integration-174 (7ad07bf, Draft PR #10)	已核实 main=da18af8、before-round-130=f2decde、PR #1-#8 未动，唯一集成线为 gemini/integration-174	docs/GEMINI_PROGRESS.tsv; PR #10	等待负责人授权合并 PR #10	G02
+G02	P0	解除编译阻断	已验证	gemini/integration-174 (4ac3433/30cb9ac)	macos-15 Xcode 26.2 无签名编译通过；swift test 164/164 全过；Node 22+ 后端测试 36/36 与 eval_morphology 15/15 全过	App/PangyiApp.swift; Sources/PangyiCore/RussianToolsEngine.swift; run 49802858781	无编译阻断	G03
+G03	P0	建立真实验证通道	当前受阻	gemini/integration-174 (30cb9ac -> 7ad07bf)	run 49802858781: swift test 164/164 通过，PangyiUITests 20/21 通过；testRounds130To174HubEntriesOpenInOrder 因 lastVisitedLesson 自动跳转失败，已在 7ad07bf 修复	App/Grammar/GrammarHomeView.swift; App/WordBooks/WordBooksHomeView.swift; UITests/PangyiUITests.swift; run 49802858781	macos-15 公共 runner 队列满载超 15 分钟被 GitHub 自动取消 (49812365970/49816351238)，已重派 49821110550	等待 macos-15 runner 复跑 7ad07bf 全量 UI 测试
+G04	P0	网络安全和超时	已实现但尚未测试	gemini/integration-174 (f6177ca/4ac3433)	APIClient.makeSecureSession(ephemeral/禁缓存/禁Cookie/禁重定向/12s-30s超时) 与 ServiceTests 已在 swift test 164/164 通过	Sources/PangyiCore/API.swift; App/PangyiApp.swift; Tests/PangyiCoreTests/ServiceTests.swift	真机 Wi-Fi/蜂窝网分段耗时与实时 429 压测受限于无真机环境	+network
+G05	P0	清除、权限与稳定标识	已实现但尚未测试	gemini/integration-174 (f6177ca/4ac3433)	RussianTextProcessor.stableIDHash(FNV-1a 64位) 替换全部 9 处 String.hashValue，RussianTextProcessorTests 已在 swift test 164/164 通过	Sources/PangyiCore/RussianTextProcessor.swift; App/Assist/AssistLanguageViews.swift; App/Listening/ListeningModuleViews.swift; App/Media/MediaDocumentViews.swift	真机重装与数据清除后持久化回归待真机验证	G06
+G06	P0	安全备份与恢复	已实现但尚未测试	gemini/integration-174 (c677419/e545d72)	LocalBackupBundle.decodeValidated 与预览确认弹窗及 LocalCommunityTests 已在 swift test 164/164 通过	Sources/PangyiCore/LocalCommunityModels.swift; App/Community/LocalCommunityViews.swift; Tests/PangyiCoreTests/LocalCommunityTests.swift	磁盘满异常写入模拟待补测	G07
+G07	P0	在线版边界	已实现但尚未测试	gemini/integration-174 (7ad07bf)	已将 OfflineCourseFallbackProtocol 限定为 #if DEBUG，Release 构建不再回退本地课程；11 份 OfflineData JSON 因 offline-fallback.test.mjs 强依赖仍保留于 pbxproj	App/PangyiApp.swift; App/OfflineData/; backend/tests/offline-fallback.test.mjs; docs/BLOCKERS.md	需负责人确认是否移除 pbxproj OfflineData 并同步修改 offline-fallback.test.mjs	G08
+G08	P0	隐私与费用	已实现但尚未测试	gemini/integration-174 (7ad07bf)	已审计 worker.mjs 全部 15 条路由(8192B/120/500/300 标量、5000/300 日限额、D1 仅计次不存原文、TRANSLATE_ENABLED=false)及客户端 UserDefaults/AVSpeechSynthesizer/写剪贴板调用	backend/src/worker.mjs; docs/API_CONTRACT.md; docs/COST_CONTROL.md; docs/BLOCKERS.md	工程缺少 PrivacyInfo.xcprivacy（需声明 NSPrivacyAccessedAPICategoryUserDefaults CA92.1）	G09
+G09	P0	内容与数据真实性	已实现但尚未测试	gemini/integration-174 (7ad07bf)	已对照 LearningCatalog.swift 与 LearningHub.swift 核实全部 62 个入口路由与真实联网/本机规则/系统语音/本地示例边界	App/LearningCatalog.swift; App/LearningHub.swift; docs/testing.md	真机语音、拍照 OCR 与在线翻译/词典端到端验收待实机环境	G10
+G10	P0	集成验收	待验证	gemini/integration-174 (Draft PR #10)	Draft PR #10 已建立并持续更新，未越权合入 main	https://github.com/russianhub/pangyi-ios/pull/10; docs/BLOCKERS.md	等待 7ad07bf 全量 UI 测试绿灯及负责人明确合并授权	复跑 ios.yml 并等待合并指令
 +integrate	P0	全工程集成	待验证					
 +network	P0	网络诊断	待验证					
 +budget	P0	费用上限	待验证					
