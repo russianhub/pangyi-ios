@@ -281,7 +281,9 @@ struct ReusableArticleReaderView: View {
                 contextSentence: ctx.sentence,
                 api: api,
                 studyRepository: store,
-                onSpeak: { speech.play($0) }
+                onSpeak: { speech.play($0) },
+                sourceArticleID: articleID,
+                sourceArticleTitle: article?.title(ru: ru) ?? (ru ? "Чтение" : "阅读正文")
             )
         }
         .sheet(item: $noteAnchor) { anchor in

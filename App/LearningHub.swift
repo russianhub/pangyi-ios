@@ -322,9 +322,21 @@ private struct SavedWords: View {
 
     @State private var query = ""
     @State private var filter: FilterKind = .all
+    @State private var selectedArticleID = "ALL"
     @State private var items: [StudyItem] = []
     @State private var lookupItem: LookupSheetItem?
     @StateObject private var speech = SpeechPlayer()
+
+    private var sourceArticles: [(id: String, title: String)] {
+        var seen = Set<String>()
+        var result: [(id: String, title: String)] = []
+        for item in items {
+            if let aid = item.sourceArticleID, !aid.isEmpty, seen.insert(aid).inserted {
+                result.append((id: aid, title: item.sourceArticleTitle ?? aid))
+            }
+        }
+        return result
+    }
 
     private var visibleItems: [StudyItem] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -337,6 +349,9 @@ private struct SavedWords: View {
                 }
             }()
             guard kindOK else { return false }
+            if selectedArticleID != "ALL", item.sourceArticleID != selectedArticleID {
+                return false
+            }
             guard !q.isEmpty else { return true }
             return [item.russianText, item.stressedText ?? "", item.chineseMeaning, item.lemma ?? ""]
                 .contains { $0.localizedCaseInsensitiveContains(q) }
@@ -352,6 +367,16 @@ private struct SavedWords: View {
                     }
                 }
                 .pickerStyle(.segmented)
+
+                if !sourceArticles.isEmpty {
+                    Picker(ru ? "Статья" : "来源文章", selection: $selectedArticleID) {
+                        Text(ru ? "Все источники" : "全部来源").tag("ALL")
+                        ForEach(sourceArticles, id: \.id) { art in
+                            Text(art.title).tag(art.id)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                }
             }
 
             if visibleItems.isEmpty {
@@ -381,14 +406,29 @@ private struct SavedWords: View {
                             }
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                HStack {
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
                                     Text(item.stressedText ?? item.russianText).font(.headline).foregroundStyle(.primary)
                                     Spacer()
+                                    if item.kind == .sentence {
+                                        Button {
+                                            _ = speech.play(item.russianText)
+                                        } label: {
+                                            Image(systemName: "speaker.wave.2.fill")
+                                                .foregroundStyle(Color("PangyiAccent"))
+                                        }
+                                        .buttonStyle(.borderless)
+                                        .accessibilityLabel(ru ? "Прослушать фразу" : "朗读收藏句子")
+                                    }
                                     Text(item.kind == .word ? (ru ? "слово" : "单词") : (ru ? "фраза" : "句子"))
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
                                 }
                                 Text(item.chineseMeaning).foregroundStyle(.secondary)
+                                if let title = item.sourceArticleTitle, !title.isEmpty {
+                                    Label(ru ? "Из статьи: \(title)" : "来源文章：\(title)", systemImage: "doc.text")
+                                        .font(.caption2)
+                                        .foregroundStyle(.teal)
+                                }
                                 if let context = item.contextSentence, !context.isEmpty {
                                     Text(context).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                                 }

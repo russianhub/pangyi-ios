@@ -382,6 +382,8 @@ struct DictionaryScreen: View {
     @State private var confirmsTransmission = false
     @State private var favoritedIDs: Set<String> = []
     @State private var lookupSession: DictionaryLookupSession?
+    @State private var lookupHistory: [LookupHistoryEntry] = []
+    @State private var historyLookupItem: SelectedWordSheetItem?
     @StateObject private var speech = SpeechPlayer()
 
     private var ru: Bool { locale.language.languageCode?.identifier == "ru" }
@@ -517,12 +519,51 @@ struct DictionaryScreen: View {
                     }
                 }
             }
+            if !lookupHistory.isEmpty {
+                Section(ru ? "История поиска (до 40, локально)" : "查词历史（本机最多 40 条）") {
+                    ForEach(lookupHistory) { item in
+                        Button {
+                            if let tok = RussianTextProcessor.tokenize(item.lemma).first(where: { $0.kind == .russianWord }) {
+                                historyLookupItem = SelectedWordSheetItem(token: tok, contextSentence: tok.surface)
+                            } else {
+                                query = item.lemma
+                            }
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.lemma).font(.headline).foregroundStyle(.primary)
+                                    Text(item.chineseMeaning).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer()
+                                Text(item.lookedUpAt, style: .date)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
         }
         .navigationTitle("tab.dictionary")
+        .sheet(item: $historyLookupItem, onDismiss: {
+            speech.stop()
+            lookupHistory = LookupHistoryStore.load()
+            syncFavorites()
+        }) { item in
+            WordLookupSheet(
+                token: item.token,
+                contextSentence: item.contextSentence,
+                api: api,
+                studyRepository: studyRepository,
+                onSpeak: { speech.play($0) }
+            )
+        }
         .onAppear {
             if lookupSession == nil {
                 lookupSession = DictionaryLookupSession(api: api)
             }
+            lookupHistory = LookupHistoryStore.load()
             syncFavorites()
         }
         .onDisappear {
@@ -563,6 +604,9 @@ struct DictionaryScreen: View {
                 let response = try await session.lookup(input)
                 guard activeRequestID == requestID, !Task.isCancelled else { return }
                 entries = response
+                if let first = response.first {
+                    lookupHistory = LookupHistoryStore.record(lemma: first.lemma, chineseMeaning: first.gloss)
+                }
                 syncFavorites()
             } catch is CancellationError {
                 return

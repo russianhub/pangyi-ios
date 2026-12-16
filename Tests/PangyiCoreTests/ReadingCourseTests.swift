@@ -1,6 +1,10 @@
 import XCTest
 @testable import PangyiCore
 
+private struct ReadingArticlesFile: Decodable {
+    let articles: [ReadingArticle]
+}
+
 final class ReadingCourseTests: XCTestCase {
     private func sampleArticle(version: Int = 1) -> ReadingArticle {
         ReadingArticle(
@@ -145,9 +149,9 @@ final class ReadingCourseTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
         let data = try Data(contentsOf: root.appendingPathComponent("backend/data/reading-articles.json"))
-        let course = try ReadingCourse.decode(from: data)
-        XCTAssertEqual(course.articles.count, 9)
-        for article in course.articles {
+        let file = try JSONDecoder().decode(ReadingArticlesFile.self, from: data)
+        XCTAssertEqual(file.articles.count, 9)
+        for article in file.articles {
             XCTAssertEqual(article.questions.count, 3)
             let cloze = ReadingClozeBuilder.buildQuestions(for: article, count: 3)
             XCTAssertEqual(cloze.count, 3, "Expected 3 cloze questions for \(article.id)")

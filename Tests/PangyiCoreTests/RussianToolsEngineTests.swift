@@ -60,4 +60,15 @@ final class RussianToolsEngineTests: XCTestCase {
         defaults.set(NSNumber(value: 96), forKey: RussianToolsEngine.bestTypingCPMKey)
         XCTAssertEqual(RussianToolsEngine.loadBestTypingCPM(defaults: defaults), 96)
     }
+
+    func testCompoundAndGivenNameExamplesHasEightOriginalEntries() {
+        let examples = RussianToolsEngine.compoundAndGivenNameExamples
+        XCTAssertEqual(examples.count, 8)
+        XCTAssertEqual(Set(examples.map(\.id)).count, 8)
+        for ex in examples {
+            XCTAssertFalse(ex.chinese.isEmpty)
+            XCTAssertFalse(ex.russian.isEmpty)
+            XCTAssertFalse(ex.noteZh.isEmpty)
+        }
+    }
 }

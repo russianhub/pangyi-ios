@@ -69,4 +69,27 @@ final class StudyStoreTests: XCTestCase {
         store.clearSessionHistory()
         XCTAssertTrue(store.recentSessionHistory().isEmpty)
     }
+
+    func testLookupHistoryCapsAtFortyNewestFirstAndClears() {
+        let suiteName = "pangyi.lookup.history.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        for i in 1...45 {
+            LookupHistoryStore.record(lemma: "слово\(i)", chineseMeaning: "词\(i)", defaults: defaults)
+        }
+        let loaded = LookupHistoryStore.load(defaults: defaults)
+        XCTAssertEqual(loaded.count, 40)
+        XCTAssertEqual(loaded.first?.lemma, "слово45")
+
+        LookupHistoryStore.clear(defaults: defaults)
+        XCTAssertTrue(LookupHistoryStore.load(defaults: defaults).isEmpty)
+    }
+
+    func testStudyItemPreservesSourceArticleMetadata() {
+        let lexeme = Lexeme(id: "lx-1", lemma: "чай", stress: "чай", gloss: "茶", forms: nil, examples: nil, source: nil)
+        let item = StudyItem.fromLexeme(lexeme, sourceArticleID: "a1-morning-tea", sourceArticleTitle: "清晨喝茶")
+        XCTAssertEqual(item.sourceArticleID, "a1-morning-tea")
+        XCTAssertEqual(item.sourceArticleTitle, "清晨喝茶")
+    }
 }

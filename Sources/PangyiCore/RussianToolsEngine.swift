@@ -449,3 +449,32 @@ public enum RussianToolsEngine {
     }
 
 }
+
+
+public struct NameTransliterationExample: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let chinese: String
+    public let russian: String
+    public let noteZh: String
+
+    public init(id: String, chinese: String, russian: String, noteZh: String) {
+        self.id = id
+        self.chinese = chinese
+        self.russian = russian
+        self.noteZh = noteZh
+    }
+}
+
+public extension RussianToolsEngine {
+    /// 8 个原创双字名与复姓俄语帕拉季音译示例
+    static let compoundAndGivenNameExamples: [NameTransliterationExample] = [
+        NameTransliterationExample(id: "name-ouyang", chinese: "欧阳", russian: "Оуян", noteZh: "复姓连写：ou 译作 оу，yang 译作 ян，重音常落在第二音节。"),
+        NameTransliterationExample(id: "name-sima", chinese: "司马", russian: "Сыма", noteZh: "复姓连写：si 对应 сы，注意与西（си）区分。"),
+        NameTransliterationExample(id: "name-shangguan", chinese: "上官", russian: "Шангуань", noteZh: "复姓连写：shang 译作 шан，guan 末尾 -n 用软音符号 ь 标记。"),
+        NameTransliterationExample(id: "name-zhuge", chinese: "诸葛", russian: "Чжугэ", noteZh: "复姓连写：zhu 译作 чжу，ge 译作 гэ，避免写成 ге。"),
+        NameTransliterationExample(id: "name-mingyuan", chinese: "明远", russian: "Минъюань", noteZh: "双字名连写：前字尾音 -n 接后字元音 ю 时加硬音符号 ъ 隔音。"),
+        NameTransliterationExample(id: "name-zhixing", chinese: "知行", russian: "Чжисин", noteZh: "双字名连写：zhi 按传统音译作 чжи，xing 译作 син。"),
+        NameTransliterationExample(id: "name-anning", chinese: "安宁", russian: "Аньнин", noteZh: "双字名连写：an 末尾加 ь 构成 ань，后接 ning 译作 нин。"),
+        NameTransliterationExample(id: "name-qinghe", chinese: "青禾", russian: "Цинхэ", noteZh: "双字名连写：qing 译作 цин，he 译作 хэ，读音干脆不卷舌。")
+    ]
+}
