@@ -677,7 +677,6 @@ struct DialectsMapView: View {
                             }
                             .buttonStyle(.bordered)
                         }
-                            .font(.caption)
                     }
                     .padding(.vertical, 4)
                 }

@@ -50,6 +50,7 @@ struct ResourceLibraryView: View {
 
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var selectedWord: SelectedResourceWord?
+    @State private var lastLessonID: String? = VideoCourseProgressStore.loadLastLessonID()
     @State private var favVersion = 0
     @State private var selectedLevel = "ALL"
     @State private var searchQuery = LibrarySearchDraftStore.load()
@@ -137,7 +138,7 @@ struct ResourceLibraryView: View {
             )
         }
         .task { await session.load(api: api, ru: ru) }
-        .onDisappear { loopTask?.cancel(); speech.stop() }
+        .onDisappear { speech.stop() }
     }
 }
 
