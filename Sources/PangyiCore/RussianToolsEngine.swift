@@ -625,12 +625,14 @@ public enum SoftSignQuizBuilder {
         var seen: Set<String> = []
 
         for letter in letters {
-            let ex = letter.exampleWord
-            let lower = ex.lowercased()
-            if lower.contains("ь") && !lower.contains("ъ") && seen.insert(lower).inserted {
-                pool.append((ex, letter.exampleMeaningZh, true, "「\(ex)」中的软音符号 ь 使前面辅音软化（例词来自字母表）。"))
-            } else if lower.contains("ъ") && !lower.contains("ь") && seen.insert(lower).inserted {
-                pool.append((ex, letter.exampleMeaningZh, false, "「\(ex)」中的硬音符号 ъ 起到隔音作用，前辅音保持硬音（例词来自字母表）。"))
+            for example in letter.examples {
+                let ex = example.stressedWord.isEmpty ? example.word : example.stressedWord
+                let lower = ex.lowercased()
+                if lower.contains("ь") && !lower.contains("ъ") && seen.insert(lower).inserted {
+                    pool.append((ex, example.meaningZh, true, "「\(ex)」中的软音符号 ь 使前面辅音软化（例词来自字母表）。"))
+                } else if lower.contains("ъ") && !lower.contains("ь") && seen.insert(lower).inserted {
+                    pool.append((ex, example.meaningZh, false, "「\(ex)」中的硬音符号 ъ 起到隔音作用，前辅音保持硬音（例词来自字母表）。"))
+                }
             }
         }
 
