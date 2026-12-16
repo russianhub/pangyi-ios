@@ -44,46 +44,69 @@ struct WordRootsView: View {
     @ObservedObject var session: LexiconExtensionsSession
 
     @StateObject private var speech = BilingualSpeechEngine()
+    @State private var favVersion = 0
+    @State private var searchText = ""
+
+    private var filteredFamilies: [WordRootFamily] {
+        guard let families = session.dataset?.rootFamilies else { return [] }
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !query.isEmpty else { return families }
+        return families.filter { family in
+            family.root.lowercased().contains(query)
+                || family.meaningZh.lowercased().contains(query)
+                || family.meaningRu.lowercased().contains(query)
+                || family.members.contains {
+                    $0.word.lowercased().contains(query)
+                        || $0.zh.lowercased().contains(query)
+                }
+        }
+    }
 
     var body: some View {
+        let _ = favVersion
         List {
-            if let families = session.dataset?.rootFamilies {
-                ForEach(families) { family in
-                    Section("\(family.root) · \(ru ? family.meaningRu : family.meaningZh)") {
-                        ForEach(family.members) { m in
-                            let favID = "word:root:\(m.id)"
-                            let isFav = store.contains(id: favID)
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(m.stressed).font(.headline)
-                                    Text("\(m.pos) · \(m.zh)").font(.subheadline).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Button {
-                                    _ = speech.speakRussian(m.word, lineID: m.id, ru: ru)
-                                } label: {
-                                    Image(systemName: "speaker.wave.2")
-                                }
-                                .buttonStyle(.borderless)
-                                Button {
-                                    if isFav {
-                                        store.removeItems(ids: [favID])
-                                    } else {
-                                        store.upsertFavorite(StudyItem(
-                                            id: favID,
-                                            kind: .word,
-                                            russianText: m.word,
-                                            stressedText: m.stressed,
-                                            lemma: m.word,
-                                            chineseMeaning: m.zh,
-                                            contextSentence: family.root
-                                        ))
+            if session.dataset != nil {
+                if filteredFamilies.isEmpty {
+                    ContentUnavailableView.search(text: searchText)
+                } else {
+                    ForEach(filteredFamilies) { family in
+                        Section("\(family.root) · \(ru ? family.meaningRu : family.meaningZh)") {
+                            ForEach(family.members) { m in
+                                let favID = "word:root:\(m.id)"
+                                let isFav = store.contains(id: favID)
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(m.stressed).font(.headline)
+                                        Text("\(m.pos) · \(m.zh)").font(.subheadline).foregroundStyle(.secondary)
                                     }
-                                } label: {
-                                    Image(systemName: isFav ? "star.fill" : "star")
-                                        .foregroundStyle(isFav ? .orange : .secondary)
+                                    Spacer()
+                                    Button {
+                                        _ = speech.speakRussian(m.word, lineID: m.id, ru: ru)
+                                    } label: {
+                                        Image(systemName: "speaker.wave.2")
+                                    }
+                                    .buttonStyle(.borderless)
+                                    Button {
+                                        if isFav {
+                                            store.removeItems(ids: [favID])
+                                        } else {
+                                            store.upsertFavorite(StudyItem(
+                                                id: favID,
+                                                kind: .word,
+                                                russianText: m.word,
+                                                stressedText: m.stressed,
+                                                lemma: m.word,
+                                                chineseMeaning: m.zh,
+                                                contextSentence: family.root
+                                            ))
+                                        }
+                                        favVersion += 1
+                                    } label: {
+                                        Image(systemName: isFav ? "star.fill" : "star")
+                                            .foregroundStyle(isFav ? .orange : .secondary)
+                                    }
+                                    .buttonStyle(.borderless)
                                 }
-                                .buttonStyle(.borderless)
                             }
                         }
                     }
@@ -97,6 +120,7 @@ struct WordRootsView: View {
                 .buttonStyle(.borderedProminent)
             }
         }
+        .searchable(text: $searchText, prompt: ru ? "Поиск корня или слова" : "搜词根、俄语词或释义")
         .navigationTitle(ru ? "Однокоренные слова" : "同根词")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.roots")

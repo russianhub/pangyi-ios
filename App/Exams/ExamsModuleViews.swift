@@ -96,7 +96,22 @@ private struct ExamQuestionCard: View {
     let question: ExamQuestion
     let ru: Bool
     let selectedIndex: Int?
+    let onSpeak: ((String) -> Void)?
     let onSelect: (Int) -> Void
+
+    init(
+        question: ExamQuestion,
+        ru: Bool,
+        selectedIndex: Int?,
+        onSpeak: ((String) -> Void)? = nil,
+        onSelect: @escaping (Int) -> Void
+    ) {
+        self.question = question
+        self.ru = ru
+        self.selectedIndex = selectedIndex
+        self.onSpeak = onSpeak
+        self.onSelect = onSelect
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -116,7 +131,20 @@ private struct ExamQuestionCard: View {
                     .foregroundStyle(.secondary)
             }
 
-            Text(question.promptRu).font(.headline)
+            HStack(alignment: .top, spacing: 8) {
+                Text(question.promptRu).font(.headline)
+                Spacer(minLength: 4)
+                if let onSpeak {
+                    Button {
+                        onSpeak(question.promptRu.replacingOccurrences(of: "___", with: " "))
+                    } label: {
+                        Image(systemName: "speaker.wave.2")
+                            .font(.subheadline)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(ru ? "Озвучить задание" : "朗读题干")
+                }
+            }
             Text(question.promptZh).font(.subheadline).foregroundStyle(.secondary)
 
             ForEach(Array(question.options.enumerated()), id: \.offset) { idx, option in
@@ -175,8 +203,11 @@ struct MockExamView: View {
     let api: APIClient
     @ObservedObject var session: ExamsSession
 
+    @StateObject private var speech = BilingualSpeechEngine()
     @State private var selectedExamType = "专四"
     @State private var answers: [String: Int] = [:]
+    @State private var timedMode = false
+    @State private var sessionStart = Date()
 
     private let examTypes = ["专四", "专八", "等级考试"]
 
@@ -188,10 +219,20 @@ struct MockExamView: View {
         filteredQuestions.filter { answers[$0.id] == $0.correctIndex }.count
     }
 
+    private var answeredCount: Int {
+        filteredQuestions.filter { answers[$0.id] != nil }.count
+    }
+
+    private func formattedElapsed(now: Date) -> String {
+        let total = max(0, Int(now.timeIntervalSince(sessionStart)))
+        return String(format: "%02d:%02d", total / 60, total % 60)
+    }
+
     var body: some View {
+        let totalCount = session.course?.questions.count ?? 36
         List {
             Section {
-                Text(ru ? "Авторский пример Pangyi: 24 оригинальных задания по форматам ТР-4, ТР-8 и ТРКИ." : "旁译原创示例：覆盖专四、专八、等级考试题型名称的 24 道原创模拟题，答错自动进入本机错题回练。")
+                Text(ru ? "Авторский пример Pangyi: \(totalCount) оригинальных заданий по форматам ТР-4, ТР-8 и ТРКИ." : "旁译原创示例：覆盖专四、专八、等级考试题型名称的 \(totalCount) 道原创模拟题，答错自动进入本机错题回练。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
 
@@ -201,15 +242,42 @@ struct MockExamView: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                .onChange(of: selectedExamType) { _, _ in answers.removeAll() }
+                .onChange(of: selectedExamType) { _, _ in
+                    answers.removeAll()
+                    sessionStart = Date()
+                }
+
+                Toggle(ru ? "Таймер экзамена" : "开启模拟计时", isOn: $timedMode)
+                    .font(.subheadline)
+                    .onChange(of: timedMode) { _, active in
+                        if active { sessionStart = Date() }
+                    }
+
+                if timedMode {
+                    TimelineView(.periodic(from: sessionStart, by: 1)) { context in
+                        HStack {
+                            Label(ru ? "Время: \(formattedElapsed(now: context.date))" : "已用时：\(formattedElapsed(now: context.date))", systemImage: "timer")
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(.orange)
+                            Spacer()
+                            Text(ru ? "Отвечено: \(answeredCount)/\(filteredQuestions.count)" : "已答 \(answeredCount)/\(filteredQuestions.count)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
 
                 if !filteredQuestions.isEmpty {
+                    let rate = answeredCount > 0 ? Int((Double(correctCount) / Double(answeredCount)) * 100) : 0
                     HStack {
-                        Text(ru ? "Результат: \(correctCount)/\(filteredQuestions.count)" : "当前得分：\(correctCount) / \(filteredQuestions.count)")
+                        Text(ru ? "Результат: \(correctCount)/\(filteredQuestions.count) (\(rate)%)" : "当前得分：\(correctCount) / \(filteredQuestions.count)（正确率 \(rate)%）")
                             .font(.subheadline.weight(.semibold))
                         Spacer()
-                        Button(ru ? "Сбросить" : "重新作答") { answers.removeAll() }
-                            .font(.caption)
+                        Button(ru ? "Сбросить" : "重新作答") {
+                            answers.removeAll()
+                            sessionStart = Date()
+                        }
+                        .font(.caption)
                     }
                 }
             }
@@ -231,7 +299,12 @@ struct MockExamView: View {
             } else {
                 ForEach(filteredQuestions) { q in
                     Section {
-                        ExamQuestionCard(question: q, ru: ru, selectedIndex: answers[q.id]) { idx in
+                        ExamQuestionCard(
+                            question: q,
+                            ru: ru,
+                            selectedIndex: answers[q.id],
+                            onSpeak: { _ = speech.speakRussian($0, lineID: q.id, ru: ru) }
+                        ) { idx in
                             answers[q.id] = idx
                             session.recordAnswer(questionID: q.id, isCorrect: idx == q.correctIndex)
                         }
@@ -243,6 +316,7 @@ struct MockExamView: View {
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.mock")
         .onAppear { session.loadIfNeeded(using: api) }
+        .onDisappear { speech.stop() }
     }
 }
 
@@ -390,15 +464,32 @@ struct MistakesReviewView: View {
     let api: APIClient
     @ObservedObject var session: ExamsSession
 
+    @StateObject private var speech = BilingualSpeechEngine()
     @State private var answers: [String: Int] = [:]
+    @State private var selectedExamType = "ALL"
+
+    private let filterTypes = ["ALL", "专四", "专八", "等级考试"]
+
+    private func wrongCount(for questionID: String) -> Int {
+        session.mistakes.first(where: { $0.questionID == questionID })?.wrongCount ?? 1
+    }
 
     var body: some View {
-        let items = session.mistakeQuestions()
+        let allItems = session.mistakeQuestions()
+        let items = selectedExamType == "ALL" ? allItems : allItems.filter { $0.examType == selectedExamType }
         List {
             Section {
-                Text(ru ? "Сюда попадают только задания, в которых вы ошиблись на этом устройстве." : "本页仅收录您在本机模拟考试、历年试题或语法专项中答错的题目，答对后可移出错题本。")
+                Text(ru ? "Сюда попадают только задания, в которых вы ошиблись на этом устройстве." : "本页仅收录您在本机模拟考试、历年试题或语法专项中答错的题目，答对后自动移出错题本。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                if !allItems.isEmpty {
+                    Picker(ru ? "Фильтр" : "题型筛选", selection: $selectedExamType) {
+                        ForEach(filterTypes, id: \.self) { t in
+                            Text(t == "ALL" ? (ru ? "Все" : "全部") : t).tag(t)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
             }
 
             if items.isEmpty {
@@ -412,12 +503,19 @@ struct MistakesReviewView: View {
             } else {
                 ForEach(items) { q in
                     Section {
-                        ExamQuestionCard(question: q, ru: ru, selectedIndex: answers[q.id]) { idx in
+                        ExamQuestionCard(
+                            question: q,
+                            ru: ru,
+                            selectedIndex: answers[q.id],
+                            onSpeak: { _ = speech.speakRussian($0, lineID: q.id, ru: ru) }
+                        ) { idx in
                             answers[q.id] = idx
                             if idx == q.correctIndex {
                                 session.markMistakeMastered(questionID: q.id)
                             }
                         }
+                    } header: {
+                        Text(ru ? "Ошибок: \(wrongCount(for: q.id))" : "累计答错 \(wrongCount(for: q.id)) 次")
                     }
                 }
             }
@@ -426,6 +524,7 @@ struct MistakesReviewView: View {
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.mistakes")
         .onAppear { session.loadIfNeeded(using: api) }
+        .onDisappear { speech.stop() }
     }
 }
 
