@@ -322,13 +322,11 @@ final class PangyiUITests: XCTestCase {
     }
 
     @MainActor
-    private func isSafelyVisible(_ el: XCUIElement, in app: XCUIApplication) -> Bool {
+    private func isTappableRow(_ el: XCUIElement, in app: XCUIApplication) -> Bool {
         guard el.exists && el.isHittable else { return false }
         let frame = el.frame
         guard !frame.isEmpty else { return false }
-        let safeTop = app.frame.height * 0.16
-        let safeBottom = app.frame.height * 0.80
-        return frame.midY > safeTop && frame.midY < safeBottom
+        return frame.midY > app.frame.height * 0.14 && frame.midY < app.frame.height * 0.89
     }
 
     @MainActor
@@ -337,20 +335,16 @@ final class PangyiUITests: XCTestCase {
         if !feature.exists && app.buttons["learning.open"].firstMatch.isHittable {
             app.buttons["learning.open"].firstMatch.tap()
         }
-        if !isSafelyVisible(feature, in: app) {
-            for _ in 0..<14 {
-                if isSafelyVisible(feature, in: app) { break }
-                if feature.exists && feature.frame.midY <= app.frame.height * 0.16 {
-                    app.swipeDown()
-                } else {
-                    app.swipeUp()
-                }
+        if !isTappableRow(feature, in: app) {
+            for _ in 0..<8 {
+                if isTappableRow(feature, in: app) { break }
+                app.swipeUp(velocity: .fast)
             }
         }
-        if !isSafelyVisible(feature, in: app) {
-            for _ in 0..<16 {
-                if isSafelyVisible(feature, in: app) { break }
-                app.swipeDown()
+        if !isTappableRow(feature, in: app) {
+            for _ in 0..<8 {
+                if isTappableRow(feature, in: app) { break }
+                app.swipeDown(velocity: .fast)
             }
         }
         XCTAssertTrue(feature.exists, "Missing feature.\(id)")
