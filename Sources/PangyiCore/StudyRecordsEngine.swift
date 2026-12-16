@@ -381,3 +381,57 @@ public extension StudyRecordsEngine {
         return checkInDays * 20 + totalSessions * 5
     }
 }
+
+// MARK: - Monthly Check-In Calendar Grid Helper
+
+public struct CheckInCalendarDay: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let dayNumber: Int
+    public let isCheckedIn: Bool
+    public let isToday: Bool
+
+    public init(id: String, dayNumber: Int, isCheckedIn: Bool, isToday: Bool) {
+        self.id = id
+        self.dayNumber = dayNumber
+        self.isCheckedIn = isCheckedIn
+        self.isToday = isToday
+    }
+}
+
+public extension StudyRecordsEngine {
+    static func monthGridDays(
+        year: Int,
+        month: Int,
+        checkInDates: [String],
+        today: Date = Date(),
+        calendar: Calendar = Calendar(identifier: .gregorian)
+    ) -> (leadingEmptySlots: Int, days: [CheckInCalendarDay]) {
+        var comps = DateComponents()
+        comps.year = year
+        comps.month = month
+        comps.day = 1
+        guard let firstOfMonth = calendar.date(from: comps),
+              let range = calendar.range(of: .day, in: .month, for: firstOfMonth) else {
+            return (0, [])
+        }
+        // 1 = Sunday .. 7 = Saturday -> Monday-first 0..6
+        let weekday = calendar.component(.weekday, from: firstOfMonth)
+        let leading = (weekday + 5) % 7
+        let checkedSet = Set(checkInDates)
+        let todayKey = dayKey(for: today, calendar: calendar)
+
+        let days: [CheckInCalendarDay] = range.compactMap { day in
+            var dc = comps
+            dc.day = day
+            guard let d = calendar.date(from: dc) else { return nil }
+            let key = dayKey(for: d, calendar: calendar)
+            return CheckInCalendarDay(
+                id: key,
+                dayNumber: day,
+                isCheckedIn: checkedSet.contains(key),
+                isToday: key == todayKey
+            )
+        }
+        return (leading, days)
+    }
+}

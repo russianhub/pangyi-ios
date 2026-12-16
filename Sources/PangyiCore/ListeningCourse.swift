@@ -425,3 +425,60 @@ public enum ListeningSpeedStore {
         defaults.set(clamped, forKey: storageKey)
     }
 }
+
+// MARK: - Device-Only Dictation Mistakes & Mixed Speech Speed Persistence
+
+public enum DictationMistakesStore {
+    public static let storageKey = "pangyi.dictation.mistakes.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> [String] {
+        defaults.stringArray(forKey: storageKey) ?? []
+    }
+
+    @discardableResult
+    public static func recordWrong(itemID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        if !list.contains(itemID) {
+            list.append(itemID)
+            defaults.set(list, forKey: storageKey)
+        }
+        return list
+    }
+
+    @discardableResult
+    public static func remove(itemID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        list.removeAll { $0 == itemID }
+        defaults.set(list, forKey: storageKey)
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+public enum MixedSpeechSpeedStore {
+    public static let storageKey = "pangyi.mixedSpeech.rate.v1"
+    public static let defaultRate: Double = 0.45
+
+    public static func loadRate(defaults: UserDefaults = .standard) -> Double {
+        guard let raw = defaults.object(forKey: storageKey) else { return defaultRate }
+        let val: Double
+        if let d = raw as? Double {
+            val = d
+        } else if let f = raw as? Float {
+            val = Double(f)
+        } else if let n = raw as? NSNumber {
+            val = n.doubleValue
+        } else {
+            return defaultRate
+        }
+        return min(max(val, 0.30), 0.60)
+    }
+
+    public static func saveRate(_ rate: Double, defaults: UserDefaults = .standard) {
+        let clamped = min(max(rate, 0.30), 0.60)
+        defaults.set(clamped, forKey: storageKey)
+    }
+}

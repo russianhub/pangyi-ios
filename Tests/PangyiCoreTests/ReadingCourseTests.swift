@@ -163,4 +163,31 @@ final class ReadingCourseTests: XCTestCase {
             }
         }
     }
+
+    func testReadingClozeProgressStoreIsolatesArticlesAndPersistsCorrectness() {
+        let suiteName = "pangyi.reading.cloze.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        _ = ReadingClozeProgressStore.record(
+            articleID: "a1-morning",
+            clozeID: "c1",
+            selectedIndex: 2,
+            isCorrect: true,
+            defaults: defaults
+        )
+        _ = ReadingClozeProgressStore.record(
+            articleID: "a2-train",
+            clozeID: "c1",
+            selectedIndex: 0,
+            isCorrect: false,
+            defaults: defaults
+        )
+
+        let m = ReadingClozeProgressStore.load(articleID: "a1-morning", defaults: defaults)
+        let t = ReadingClozeProgressStore.load(articleID: "a2-train", defaults: defaults)
+        XCTAssertEqual(m["c1"], ReadingClozeAnswer(selectedIndex: 2, isCorrect: true))
+        XCTAssertEqual(t["c1"], ReadingClozeAnswer(selectedIndex: 0, isCorrect: false))
+        XCTAssertTrue(ReadingClozeProgressStore.load(articleID: "b1-other", defaults: defaults).isEmpty)
+    }
 }

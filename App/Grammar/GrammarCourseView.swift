@@ -6,6 +6,7 @@ struct GrammarCourseView: View {
     let ru: Bool
     let session: GrammarSession
     let searchFirst: Bool
+    var initialLessonID: String? = nil
     var openFeature: ((String) -> Void)? = nil
 
     @State private var course: GrammarCourse?
@@ -24,6 +25,7 @@ struct GrammarCourseView: View {
                     searchFirst: searchFirst,
                     paradigms: paradigms,
                     examQuestions: examQuestions,
+                    initialLessonID: initialLessonID,
                     openFeature: openFeature
                 )
             } else if let failure {

@@ -520,3 +520,17 @@ public enum TutorHistoryStore {
         defaults.removeObject(forKey: storageKey)
     }
 }
+
+// MARK: - Device-Only Dialogue Partner Last Scenario Persistence
+
+public enum DialoguePartnerScenarioStore {
+    public static let storageKey = "pangyi.dialogue.partner.lastScenario.v1"
+
+    public static func loadLastScenarioID(defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: storageKey)
+    }
+
+    public static func saveLastScenarioID(_ id: String, defaults: UserDefaults = .standard) {
+        defaults.set(id, forKey: storageKey)
+    }
+}

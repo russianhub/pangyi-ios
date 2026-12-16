@@ -769,13 +769,67 @@ struct SpellingTrainerView: View {
     @ObservedObject var session: StudyLoopSession
 
     @StateObject private var speech = BilingualSpeechEngine()
+    @State private var selectedBookID: String = SpellingProgressStore.load().lastBookID ?? ""
     @State private var index = 0
     @State private var input = ""
     @State private var checkedResult: Bool?
+    @State private var didSyncBook = false
+
+    private var activeBookID: String {
+        if session.books.contains(where: { $0.id == selectedBookID }) {
+            return selectedBookID
+        }
+        return session.books.first?.id ?? "default-pool"
+    }
+
+    private var activeWords: [StudyPoolWord] {
+        if let book = session.books.first(where: { $0.id == activeBookID }) {
+            return book.words.map { w in
+                StudyPoolWord(
+                    id: w.id,
+                    russian: w.lemma,
+                    stressed: w.stressed,
+                    meaningZh: w.meaningZh,
+                    sourceTag: ru ? book.titleRu : book.titleZh
+                )
+            }
+        }
+        return session.pool(store: store)
+    }
+
+    private func syncResumePosition(for bookID: String) {
+        let words: [StudyPoolWord]
+        if let book = session.books.first(where: { $0.id == bookID }) {
+            words = book.words.map {
+                StudyPoolWord(id: $0.id, russian: $0.lemma, stressed: $0.stressed, meaningZh: $0.meaningZh, sourceTag: book.titleZh)
+            }
+        } else {
+            words = session.pool(store: store)
+        }
+        index = SpellingProgressStore.nextUnansweredIndex(in: words.map(\.id), bookID: bookID)
+        input = ""
+        checkedResult = nil
+    }
 
     var body: some View {
-        let pool = session.pool(store: store)
+        let pool = activeWords
         List {
+            if !session.books.isEmpty {
+                Section {
+                    Picker(ru ? "Набор слов" : "选择词书", selection: $selectedBookID) {
+                        ForEach(session.books) { book in
+                            Text(ru ? book.titleRu : book.titleZh).tag(book.id)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .onChange(of: selectedBookID) { _, newID in
+                        guard !newID.isEmpty else { return }
+                        SpellingProgressStore.saveLastBookID(newID)
+                        syncResumePosition(for: newID)
+                    }
+                }
+            }
+
             if pool.isEmpty {
                 Section {
                     Button(ru ? "Загрузить слова для правописания" : "加载词书与收藏词表") {
@@ -784,8 +838,10 @@ struct SpellingTrainerView: View {
                     .buttonStyle(.borderedProminent)
                 }
             } else {
-                let word = pool[min(index, pool.count - 1)]
-                Section(ru ? "Слово \(index + 1)/\(pool.count)" : "第 \(index + 1)/\(pool.count) 词 · \(word.sourceTag)") {
+                let safeIdx = min(index, pool.count - 1)
+                let word = pool[safeIdx]
+                let answeredCount = SpellingProgressStore.answeredIDs(for: activeBookID).count
+                Section(ru ? "Слово \(safeIdx + 1)/\(pool.count) · Отвечено \(answeredCount)" : "第 \(safeIdx + 1)/\(pool.count) 词 · 已答 \(answeredCount) · \(word.sourceTag)") {
                     HStack {
                         Text(word.meaningZh).font(.title3.bold())
                         Spacer()
@@ -806,6 +862,7 @@ struct SpellingTrainerView: View {
                         Button(ru ? "Проверить" : "核对拼写") {
                             let ok = StudyLoopEngine.isSpellingMatch(input: input, target: word.russian)
                             checkedResult = ok
+                            _ = SpellingProgressStore.recordAnswered(bookID: activeBookID, wordID: word.id)
                             if ok { session.recordSpelling() }
                         }
                         .buttonStyle(.borderedProminent)
@@ -814,7 +871,7 @@ struct SpellingTrainerView: View {
                         Button(ru ? "Далее" : "下一词") {
                             input = ""
                             checkedResult = nil
-                            index = (index + 1) % pool.count
+                            index = (safeIdx + 1) % pool.count
                         }
                         .buttonStyle(.bordered)
 
@@ -834,7 +891,25 @@ struct SpellingTrainerView: View {
         .navigationTitle(ru ? "Правописание" : "拼写练习")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.spelling")
-        .onAppear { session.loadWordBooksIfNeeded(using: api) }
+        .onAppear {
+            session.loadWordBooksIfNeeded(using: api)
+            if !session.books.isEmpty && !didSyncBook {
+                didSyncBook = true
+                if !session.books.contains(where: { $0.id == selectedBookID }), let first = session.books.first {
+                    selectedBookID = first.id
+                }
+                syncResumePosition(for: activeBookID)
+            }
+        }
+        .onChange(of: session.books.count) { _, newCount in
+            if newCount > 0 && !didSyncBook {
+                didSyncBook = true
+                if !session.books.contains(where: { $0.id == selectedBookID }), let first = session.books.first {
+                    selectedBookID = first.id
+                }
+                syncResumePosition(for: activeBookID)
+            }
+        }
         .onDisappear { speech.stop() }
     }
 }

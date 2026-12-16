@@ -122,8 +122,23 @@ struct CheckInView: View {
     let store: StudyRepository
 
     @State private var dates: [String] = []
+    @State private var displayedYear: Int = Calendar(identifier: .gregorian).component(.year, from: Date())
+    @State private var displayedMonth: Int = Calendar(identifier: .gregorian).component(.month, from: Date())
 
     private var todayKey: String { StudyRecordsEngine.dayKey(for: Date()) }
+
+    private func shiftMonth(by delta: Int) {
+        var comps = DateComponents()
+        comps.year = displayedYear
+        comps.month = displayedMonth
+        comps.day = 1
+        let cal = Calendar(identifier: .gregorian)
+        if let base = cal.date(from: comps),
+           let shifted = cal.date(byAdding: .month, value: delta, to: base) {
+            displayedYear = cal.component(.year, from: shifted)
+            displayedMonth = cal.component(.month, from: shifted)
+        }
+    }
     private var checkedInToday: Bool { dates.contains(todayKey) }
     private var streak: Int { StudyRecordsEngine.currentStreak(dates: dates) }
 
@@ -171,26 +186,71 @@ struct CheckInView: View {
                 .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(ru ? "Последние 14 дней" : "近 14 天打卡日历")
-                        .font(.headline)
-                    let recentDays = Self.recentDayCells(dates: dates)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 8) {
-                        ForEach(recentDays, id: \.key) { cell in
-                            VStack(spacing: 3) {
-                                Text(cell.dayLabel)
-                                    .font(.caption.monospacedDigit().weight(cell.isToday ? .bold : .regular))
-                                    .frame(width: 32, height: 32)
-                                    .background(
-                                        Circle()
-                                            .fill(cell.checked ? Color.green.opacity(0.85) : Color.secondary.opacity(0.12))
-                                    )
-                                    .overlay(
-                                        Circle()
-                                            .stroke(cell.isToday ? Color("PangyiAccent") : Color.clear, lineWidth: 2)
-                                    )
-                                    .foregroundStyle(cell.checked ? .white : .primary)
-                            }
+                    HStack {
+                        Button {
+                            shiftMonth(by: -1)
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.subheadline.weight(.semibold))
+                                .padding(6)
                         }
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel(ru ? "Предыдущий месяц" : "上一个月")
+
+                        Spacer()
+
+                        Text(String(format: "%04d-%02d", displayedYear, displayedMonth))
+                            .font(.headline.monospacedDigit())
+                            .foregroundStyle(.primary)
+
+                        Spacer()
+
+                        Button {
+                            shiftMonth(by: 1)
+                        } label: {
+                            Image(systemName: "chevron.right")
+                                .font(.subheadline.weight(.semibold))
+                                .padding(6)
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel(ru ? "Следующий месяц" : "下一个月")
+                    }
+
+                    let weekdays = ru ? ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"] : ["一", "二", "三", "四", "五", "六", "日"]
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 8) {
+                        ForEach(weekdays, id: \.self) { wd in
+                            Text(wd)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        let grid = StudyRecordsEngine.monthGridDays(
+                            year: displayedYear,
+                            month: displayedMonth,
+                            checkInDates: dates
+                        )
+                        ForEach(0..<grid.leadingEmptySlots, id: \.self) { _ in
+                            Color.clear.frame(height: 32)
+                        }
+                        ForEach(grid.days) { cell in
+                            Text("\(cell.dayNumber)")
+                                .font(.caption.monospacedDigit().weight(cell.isToday ? .bold : .regular))
+                                .frame(width: 32, height: 32)
+                                .background(
+                                    Circle()
+                                        .fill(cell.isCheckedIn ? Color.green : Color.secondary.opacity(0.16))
+                                )
+                                .overlay(
+                                    Circle()
+                                        .stroke(cell.isToday ? Color("PangyiAccent") : Color.clear, lineWidth: 2)
+                                )
+                                .foregroundStyle(cell.isCheckedIn ? .white : .primary)
+                        }
+                    }
+
+                    if dates.isEmpty {
+                        Text(ru ? "Отметок в календаре пока нет: нажмите «Отметиться сегодня» выше, чтобы зажечь первый день." : "打卡月历还没有任何记录：点击上方「立即完成今日打卡」，点亮你的第一天。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .padding()
