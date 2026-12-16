@@ -308,12 +308,14 @@ final class PangyiUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchApp(extraEnv: [String: String] = [:]) -> XCUIApplication {
+    private func launchHubWithFixtures() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
-        for (k, v) in extraEnv {
-            app.launchEnvironment[k] = v
-        }
+        app.launchEnvironment["PANGYI_TEST_SPEAKING"] = "1"
+        app.launchEnvironment["PANGYI_TEST_EXAMS"] = "1"
+        app.launchEnvironment["PANGYI_TEST_LEXICON"] = "1"
+        app.launchEnvironment["PANGYI_TEST_ASSIST"] = "1"
+        app.launchEnvironment["PANGYI_TEST_RESOURCES"] = "1"
         app.launch()
         let hub = app.buttons["learning.open"].firstMatch
         XCTAssertTrue(hub.waitForExistence(timeout: 12))
@@ -330,21 +332,29 @@ final class PangyiUITests: XCTestCase {
     }
 
     @MainActor
+    private func dragList(_ app: XCUIApplication, up: Bool) {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.72 : 0.30))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.30 : 0.72))
+        start.press(forDuration: 0.01, thenDragTo: end)
+    }
+
+    @MainActor
     private func openLearningFeature(_ app: XCUIApplication, id: String) {
         let feature = app.buttons["feature.\(id)"].firstMatch
-        if !feature.exists && app.buttons["learning.open"].firstMatch.isHittable {
-            app.buttons["learning.open"].firstMatch.tap()
-        }
         if !isTappableRow(feature, in: app) {
-            for _ in 0..<8 {
+            for _ in 0..<24 {
                 if isTappableRow(feature, in: app) { break }
-                app.swipeUp(velocity: .fast)
+                if feature.exists && feature.frame.midY <= app.frame.height * 0.14 {
+                    dragList(app, up: false)
+                } else {
+                    dragList(app, up: true)
+                }
             }
         }
         if !isTappableRow(feature, in: app) {
-            for _ in 0..<8 {
+            for _ in 0..<12 {
                 if isTappableRow(feature, in: app) { break }
-                app.swipeDown(velocity: .fast)
+                dragList(app, up: false)
             }
         }
         XCTAssertTrue(feature.exists, "Missing feature.\(id)")
@@ -352,8 +362,8 @@ final class PangyiUITests: XCTestCase {
     }
 
     @MainActor
-    private func verifyEntriesOpen(_ ids: [String], extraEnv: [String: String] = [:]) {
-        let app = launchApp(extraEnv: extraEnv)
+    private func verifyEntriesInOrder(_ ids: [String]) {
+        let app = launchHubWithFixtures()
         for id in ids {
             openLearningFeature(app, id: id)
             let screen = app.descendants(matching: .any)["screen.\(id)"].firstMatch
@@ -366,52 +376,23 @@ final class PangyiUITests: XCTestCase {
     }
 
     @MainActor
-    func testSpeakingFourEntriesOpen() {
-        verifyEntriesOpen(["interpret", "simultaneous", "pronunciation", "scenario"], extraEnv: ["PANGYI_TEST_SPEAKING": "1"])
+    func testBatchDToMEntriesOpenTopHalf() {
+        verifyEntriesInOrder([
+            "alternatives", "camera", "document", "media", "interpret",
+            "syntax", "writing", "simultaneous", "aiTranslate", "slavic",
+            "roots", "context", "accentMark", "transcription",
+            "spelling", "plan", "drills", "games", "phonics", "tutor", "filmWords"
+        ])
     }
 
     @MainActor
-    func testExamFiveEntriesOpen() {
-        verifyEntriesOpen(["mock", "pastPapers", "topics", "mistakes", "scanQuestion"], extraEnv: ["PANGYI_TEST_EXAMS": "1"])
-    }
-
-    @MainActor
-    func testMediaAndDocumentFourEntriesOpen() {
-        verifyEntriesOpen(["alternatives", "camera", "document", "media"])
-    }
-
-    @MainActor
-    func testStudyLoopFourEntriesOpen() {
-        verifyEntriesOpen(["spelling", "plan", "drills", "games"])
-    }
-
-    @MainActor
-    func testAlphabetToolsSixEntriesOpen() {
-        verifyEntriesOpen(["transcription", "phonics", "typing", "cursive", "names", "dialects"])
-    }
-
-    @MainActor
-    func testLexiconExtensionEntriesOpen() {
-        verifyEntriesOpen(["roots", "context", "accentMark"], extraEnv: ["PANGYI_TEST_LEXICON": "1"])
-    }
-
-    @MainActor
-    func testAssistEntriesOpen() {
-        verifyEntriesOpen(["syntax", "writing", "aiTranslate", "slavic", "tutor", "dialogue"], extraEnv: ["PANGYI_TEST_ASSIST": "1"])
-    }
-
-    @MainActor
-    func testResourcesEntriesOpen() {
-        verifyEntriesOpen(["filmWords", "podcasts", "library", "videos"], extraEnv: ["PANGYI_TEST_RESOURCES": "1"])
-    }
-
-    @MainActor
-    func testRecordsEntriesOpen() {
-        verifyEntriesOpen(["widgets", "statistics", "checkIn", "rewards"])
-    }
-
-    @MainActor
-    func testCommunityEntriesOpen() {
-        verifyEntriesOpen(["sync", "ranking", "teams"])
+    func testBatchDToMEntriesOpenBottomHalf() {
+        verifyEntriesInOrder([
+            "podcasts", "pronunciation", "dialogue", "scenario",
+            "library", "videos",
+            "mock", "pastPapers", "topics", "mistakes", "scanQuestion",
+            "typing", "cursive", "names", "dialects", "widgets", "statistics", "sync",
+            "ranking", "checkIn", "rewards", "teams"
+        ])
     }
 }
