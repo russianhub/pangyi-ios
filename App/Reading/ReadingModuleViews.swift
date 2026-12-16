@@ -1128,6 +1128,8 @@ struct NewsReadingView: View {
     @State private var selectedTopic: String? = nil
     @State private var dateFilter: NewsDateFilter = .all
     @State private var activeItem: ReadingNewsItem?
+    @State private var readIDs: Set<String> = NewsReadStore.load()
+    @State private var unreadOnly = false
 
     private var topics: [(id: String, label: String)] {
         var seen = Set<String>()
@@ -1144,6 +1146,7 @@ struct NewsReadingView: View {
             .max() ?? Date()
 
         return session.newsItems.filter { item in
+            if unreadOnly && readIDs.contains(item.id) { return false }
             if let selectedTopic, item.topic != selectedTopic { return false }
             guard dateFilter != .all, let itemDate = Self.isoDateFormatter.date(from: item.publishedDate) else {
                 return true
@@ -1184,6 +1187,9 @@ struct NewsReadingView: View {
                 }
                 .pickerStyle(.segmented)
 
+                Toggle(ru ? "Только непрочитанные" : "只看未读", isOn: $unreadOnly)
+                    .font(.subheadline)
+
                 if !topics.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -1219,6 +1225,7 @@ struct NewsReadingView: View {
                 Section(ru ? "Материалы (\(filteredItems.count))" : "时事短文（\(filteredItems.count) 篇）") {
                     ForEach(filteredItems) { item in
                         Button {
+                            readIDs = NewsReadStore.markRead(item.id)
                             activeItem = item
                         } label: {
                             newsRow(item)
@@ -1233,6 +1240,7 @@ struct NewsReadingView: View {
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.news")
         .onAppear {
+            readIDs = NewsReadStore.load()
             session.loadNewsIfNeeded(using: api)
         }
         .sheet(item: $activeItem) { item in
@@ -1270,6 +1278,14 @@ struct NewsReadingView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
+                if readIDs.contains(item.id) {
+                    Text(ru ? "Прочитано" : "已读")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.green.opacity(0.14), in: Capsule())
+                        .foregroundStyle(.green)
+                }
                 Text(item.publishedDate)
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)

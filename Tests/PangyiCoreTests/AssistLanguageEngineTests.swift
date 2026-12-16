@@ -80,4 +80,21 @@ final class AssistLanguageEngineTests: XCTestCase {
         }
         XCTAssertGreaterThanOrEqual(eastSlavic.count, 6)
     }
+
+    func testTutorHistoryStoreKeepsMaxTwentyNewestFirstAndClears() {
+        let suiteName = "pangyi.tutor.history.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        for i in 1...25 {
+            _ = TutorHistoryStore.record(query: "问题 \(i)", defaults: defaults)
+        }
+        let loaded = TutorHistoryStore.load(defaults: defaults)
+        XCTAssertEqual(loaded.count, 20)
+        XCTAssertEqual(loaded.first?.query, "问题 25")
+        XCTAssertEqual(loaded.last?.query, "问题 6")
+
+        TutorHistoryStore.clear(defaults: defaults)
+        XCTAssertTrue(TutorHistoryStore.load(defaults: defaults).isEmpty)
+    }
 }

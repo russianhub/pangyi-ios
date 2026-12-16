@@ -280,3 +280,16 @@ public struct RehearsalSubtitleEntry: Identifiable, Equatable, Sendable {
         sourceLanguage == .chinese ? sourceText : translatedText
     }
 }
+
+
+public enum SpeakingScenarioStore {
+    public static let storageKey = "pangyi.speaking.lastScenarioID.v1"
+
+    public static func loadLastScenarioID(defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: storageKey)
+    }
+
+    public static func saveLastScenarioID(_ id: String, defaults: UserDefaults = .standard) {
+        defaults.set(id, forKey: storageKey)
+    }
+}

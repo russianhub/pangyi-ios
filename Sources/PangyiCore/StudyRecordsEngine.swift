@@ -369,3 +369,15 @@ public enum StudyRecordsEngine {
     }
 
 }
+
+
+public extension StudyRecordsEngine {
+    static let localPointsFormulaZh = "本机积分 = 累计打卡天数 × 20 + 累计每日学习次数 × 5（仅保存在本机，无商城、无服务器）"
+    static let localPointsFormulaRu = "Локальные очки = дни отметок × 20 + сумма ежедневных занятий × 5 (только на устройстве, без магазина и сервера)"
+
+    static func computeLocalPoints(checkInDates: [String], dailyActivity: [String: Int]) -> Int {
+        let checkInDays = Set(checkInDates).count
+        let totalSessions = dailyActivity.values.reduce(0, +)
+        return checkInDays * 20 + totalSessions * 5
+    }
+}

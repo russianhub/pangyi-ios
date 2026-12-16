@@ -46,6 +46,7 @@ struct AlphabetHomeView: View {
     @State private var selectedLetter: RussianLetter?
     @State private var isShowingQuiz = false
     @State private var isShowingListeningDrill = false
+    @State private var savedWrongIDs: [String] = AlphabetListeningMistakesStore.load()
 
     private let gridColumns = [
         GridItem(.adaptive(minimum: 94, maximum: 132), spacing: 12)
@@ -76,10 +77,53 @@ struct AlphabetHomeView: View {
         )
     }
 
+    private var savedWrongLetters: [RussianLetter] {
+        let byID = Dictionary(uniqueKeysWithValues: sortedLetters.map { ($0.id, $0) })
+        return savedWrongIDs.compactMap { byID[$0] }
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 18) {
                 heroBanner
+
+                if !savedWrongLetters.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Label(ru ? "Ошибки прошлых раундов" : "上次听错（点击再听）", systemImage: "ear.trianglebadge.exclamationmark")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.orange)
+                            Spacer()
+                            Button(ru ? "Очистить" : "清空") {
+                                AlphabetListeningMistakesStore.clear()
+                                savedWrongIDs = []
+                            }
+                            .font(.caption)
+                        }
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(savedWrongLetters) { letter in
+                                    Button {
+                                        _ = speechPlayer.play(letter.audioText)
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Text(letter.displayPair).font(.subheadline.bold())
+                                            Image(systemName: "speaker.wave.2.fill").font(.caption2)
+                                        }
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 6)
+                                        .background(Color.orange.opacity(0.14), in: Capsule())
+                                        .foregroundStyle(.primary)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                    .padding(12)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+
                 filterBar
 
                 if filteredLetters.isEmpty {
@@ -115,12 +159,17 @@ struct AlphabetHomeView: View {
                 isShowingQuiz = false
             }
         }
-        .sheet(isPresented: $isShowingListeningDrill) {
+        .sheet(isPresented: $isShowingListeningDrill, onDismiss: {
+            savedWrongIDs = AlphabetListeningMistakesStore.load()
+        }) {
             AlphabetListeningDrillSheet(
                 ru: ru,
                 letters: sortedLetters,
                 speechPlayer: speechPlayer
             )
+        }
+        .onAppear {
+            savedWrongIDs = AlphabetListeningMistakesStore.load()
         }
         .onDisappear {
             speechPlayer.stop()
@@ -540,8 +589,11 @@ private struct AlphabetListeningDrillSheet: View {
                                 selectedIndex = optIdx
                                 if isCorrect {
                                     score += 1
-                                } else if !wrongLetters.contains(where: { $0.id == q.target.id }) {
-                                    wrongLetters.append(q.target)
+                                } else {
+                                    AlphabetListeningMistakesStore.recordWrong(letterID: q.target.id)
+                                    if !wrongLetters.contains(where: { $0.id == q.target.id }) {
+                                        wrongLetters.append(q.target)
+                                    }
                                 }
                             } label: {
                                 VStack(spacing: 4) {

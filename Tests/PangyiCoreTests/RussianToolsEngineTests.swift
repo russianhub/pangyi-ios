@@ -30,10 +30,10 @@ final class RussianToolsEngineTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(RussianToolsEngine.phoneticReductionExamples.count, 5)
     }
 
-    func testDialectWordComparisonsHasEightDistinctWords() {
+    func testDialectWordComparisonsHasFourteenDistinctWords() {
         let list = RussianToolsEngine.dialectWordComparisons
-        XCTAssertEqual(list.count, 8)
-        XCTAssertEqual(Set(list.map(\.id)).count, 8)
+        XCTAssertEqual(list.count, 14)
+        XCTAssertEqual(Set(list.map(\.id)).count, 14)
         for item in list {
             XCTAssertFalse(item.wordRu.isEmpty)
             XCTAssertFalse(item.standardReadZh.isEmpty)

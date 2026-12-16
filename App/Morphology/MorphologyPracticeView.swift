@@ -69,6 +69,32 @@ struct MorphologyPracticeView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("morphology.start")
+
+            if !session.wrongQuestionIDs.isEmpty || !session.wrongStressItemIDs.isEmpty {
+                let wrongCount = course.questions.filter { q in
+                    session.wrongQuestionIDs.contains(q.id) || (q.kind == .stress && session.wrongStressItemIDs.contains(q.sourceCaseID ?? q.id))
+                }.count
+                if wrongCount > 0 {
+                    Button {
+                        session.startWrongOnlyRound(course: course)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "arrow.counterclockwise")
+                            Text(ru ? "Только ошибки (\(wrongCount))" : "只练错词（\(wrongCount) 题）")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .foregroundStyle(Color("PangyiAccent"))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(
+                            Capsule()
+                                .strokeBorder(Color("PangyiAccent"), lineWidth: 1.2)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("morphology.wrongOnly")
+                }
+            }
         }
         .padding(18)
         .background(

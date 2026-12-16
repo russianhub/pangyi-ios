@@ -467,3 +467,56 @@ public enum LocalTranslationAlternativesEngine {
         ]
     }
 }
+
+
+public struct TutorQuestionHistoryEntry: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let query: String
+    public let askedAt: Date
+
+    public init(id: String? = nil, query: String, askedAt: Date = Date()) {
+        let clean = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.id = id ?? clean.lowercased()
+        self.query = clean
+        self.askedAt = askedAt
+    }
+}
+
+public enum TutorHistoryStore {
+    public static let storageKey = "pangyi.tutor.history.v1"
+    public static let maxEntries = 20
+
+    public static func load(defaults: UserDefaults = .standard) -> [TutorQuestionHistoryEntry] {
+        guard let data = defaults.data(forKey: storageKey) else { return [] }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return (try? decoder.decode([TutorQuestionHistoryEntry].self, from: data)) ?? []
+    }
+
+    @discardableResult
+    public static func record(
+        query: String,
+        at date: Date = Date(),
+        defaults: UserDefaults = .standard
+    ) -> [TutorQuestionHistoryEntry] {
+        let clean = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return load(defaults: defaults) }
+        var list = load(defaults: defaults)
+        let entry = TutorQuestionHistoryEntry(query: clean, askedAt: date)
+        list.removeAll { $0.id == entry.id }
+        list.insert(entry, at: 0)
+        if list.count > maxEntries {
+            list = Array(list.prefix(maxEntries))
+        }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        if let data = try? encoder.encode(list) {
+            defaults.set(data, forKey: storageKey)
+        }
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}

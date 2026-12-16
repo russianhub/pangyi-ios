@@ -21,12 +21,23 @@ final class MorphologySession: ObservableObject {
     @Published var answeredQuestionIDs: Set<String> = []
     @Published var correctQuestionIDs: Set<String> = []
     @Published var wrongQuestionIDs: Set<String> = []
+    @Published var wrongStressItemIDs: Set<String> = []
 
-    init() {}
+    init() {
+        let snap = MorphologyProgressStore.load()
+        self.selectedParadigmID = snap.lastParadigmID
+        if let lastID = snap.lastParadigmID {
+            self.viewedParadigmIDs.insert(lastID)
+        }
+        self.answeredQuestionIDs = snap.answeredQuestionIDs
+        self.wrongQuestionIDs = snap.wrongQuestionIDs
+        self.wrongStressItemIDs = snap.wrongStressItemIDs
+    }
 
     func selectParadigm(_ id: String) {
         selectedParadigmID = id
         viewedParadigmIDs.insert(id)
+        MorphologyProgressStore.saveLastParadigmID(id)
     }
 
     func startNewRound(course: MorphologyCourse, filter: MorphologyQuestionFilter? = nil) {
@@ -35,17 +46,35 @@ final class MorphologySession: ObservableObject {
         activeRound = MorphologyPracticeRound.makeRound(from: course, filter: targetFilter, limit: 10)
     }
 
+    func startWrongOnlyRound(course: MorphologyCourse) {
+        let ids = course.questions.filter { q in
+            wrongQuestionIDs.contains(q.id) || (q.kind == .stress && wrongStressItemIDs.contains(q.sourceCaseID ?? q.id))
+        }.map(\.id)
+        guard !ids.isEmpty else { return }
+        activeRound = MorphologyPracticeRound(
+            filter: selectedPracticeFilter,
+            questionIDs: ids,
+            isWrongOnlyRetry: true
+        )
+    }
+
     func submitAnswer(_ optionIndex: Int, in course: MorphologyCourse) {
         guard var round = activeRound else { return }
         guard round.submitAnswer(optionIndex, in: course) else { return }
         if let questionID = round.currentQuestionID,
            let record = round.answersByQuestionID[questionID] {
-            answeredQuestionIDs.insert(questionID)
+            let question = course.question(withID: questionID)
+            let snap = MorphologyProgressStore.recordAnswer(
+                questionID: questionID,
+                isCorrect: record.isCorrect,
+                isStress: question?.kind == .stress,
+                stressTargetID: question?.sourceCaseID ?? questionID
+            )
+            answeredQuestionIDs = snap.answeredQuestionIDs
+            wrongQuestionIDs = snap.wrongQuestionIDs
+            wrongStressItemIDs = snap.wrongStressItemIDs
             if record.isCorrect {
                 correctQuestionIDs.insert(questionID)
-                wrongQuestionIDs.remove(questionID)
-            } else {
-                wrongQuestionIDs.insert(questionID)
             }
         }
         activeRound = round

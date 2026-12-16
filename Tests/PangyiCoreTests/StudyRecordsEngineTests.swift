@@ -89,5 +89,12 @@ final class StudyRecordsEngineTests: XCTestCase {
         let today = cal.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 10))!
         let activity = [StudyRecordsEngine.dayKey(for: today, calendar: cal): 6]
         XCTAssertEqual(StudyRecordsEngine.currentWeekTotal(activity: activity, today: today, calendar: cal), 6)
+        XCTAssertEqual(
+            StudyRecordsEngine.computeLocalPoints(
+                checkInDates: ["2026-12-14", "2026-12-15", "2026-12-15"],
+                dailyActivity: ["2026-12-14": 3, "2026-12-15": 6]
+            ),
+            2 * 20 + 9 * 5
+        )
     }
 }

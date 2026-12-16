@@ -111,3 +111,37 @@ public enum ExamQuestionMatcher {
         )
     }
 }
+
+
+public enum PastPapersFilterStore {
+    public static let yearKey = "pangyi.pastPapers.lastYear.v1"
+    public static let typeKey = "pangyi.pastPapers.lastType.v1"
+
+    public static func loadYear(defaults: UserDefaults = .standard) -> Int? {
+        guard let raw = defaults.object(forKey: yearKey) else { return nil }
+        if let v = raw as? Int { return v }
+        if let n = raw as? NSNumber { return n.intValue }
+        return nil
+    }
+
+    public static func saveYear(_ year: Int?, defaults: UserDefaults = .standard) {
+        if let year {
+            defaults.set(year, forKey: yearKey)
+        } else {
+            defaults.removeObject(forKey: yearKey)
+        }
+    }
+
+    public static func loadExamType(defaults: UserDefaults = .standard) -> String? {
+        guard let raw = defaults.string(forKey: typeKey), !raw.isEmpty, raw != "ALL" else { return nil }
+        return raw
+    }
+
+    public static func saveExamType(_ type: String?, defaults: UserDefaults = .standard) {
+        if let type, !type.isEmpty, type != "ALL" {
+            defaults.set(type, forKey: typeKey)
+        } else {
+            defaults.removeObject(forKey: typeKey)
+        }
+    }
+}
