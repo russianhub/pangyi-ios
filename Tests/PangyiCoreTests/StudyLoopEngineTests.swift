@@ -18,4 +18,23 @@ final class StudyLoopEngineTests: XCTestCase {
         XCTAssertFalse(StudyLoopEngine.isSpellingMatch(input: "елка", target: "ёлка", lenientYo: false))
         XCTAssertTrue(StudyLoopEngine.isSpellingMatch(input: "книга", target: "кни\u{0301}га"))
     }
+
+    func testSpellingProgressStoreRemembersLastBookAndIsolatesAnsweredWords() {
+        let suiteName = "pangyi.spelling.prog.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        _ = SpellingProgressStore.recordAnswered(bookID: "book-a1", wordID: "w1", defaults: defaults)
+        _ = SpellingProgressStore.recordAnswered(bookID: "book-a1", wordID: "w2", defaults: defaults)
+        XCTAssertEqual(SpellingProgressStore.load(defaults: defaults).lastBookID, "book-a1")
+        XCTAssertEqual(
+            SpellingProgressStore.nextUnansweredIndex(in: ["w1", "w2", "w3"], bookID: "book-a1", defaults: defaults),
+            2
+        )
+        // Switching to another book does not collide
+        XCTAssertEqual(
+            SpellingProgressStore.nextUnansweredIndex(in: ["w1", "w2", "w3"], bookID: "book-a2", defaults: defaults),
+            0
+        )
+    }
 }

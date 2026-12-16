@@ -93,6 +93,7 @@ struct GrammarHomeView: View {
     let searchFirst: Bool
     let paradigms: [MorphologyParadigm]
     let examQuestions: [ExamQuestion]
+    let initialLessonID: String?
     let openFeature: ((String) -> Void)?
 
     @Environment(\.colorScheme) private var colorScheme
@@ -111,6 +112,7 @@ struct GrammarHomeView: View {
         searchFirst: Bool = false,
         paradigms: [MorphologyParadigm] = [],
         examQuestions: [ExamQuestion] = [],
+        initialLessonID: String? = nil,
         openFeature: ((String) -> Void)? = nil
     ) {
         self.ru = ru
@@ -119,6 +121,7 @@ struct GrammarHomeView: View {
         self.searchFirst = searchFirst
         self.paradigms = paradigms
         self.examQuestions = examQuestions
+        self.initialLessonID = initialLessonID
         self.openFeature = openFeature
         self._isSearchExpanded = State(initialValue: searchFirst)
     }
@@ -233,9 +236,12 @@ struct GrammarHomeView: View {
             }
         }
         .onAppear {
-            if !searchFirst && !didAutoResume {
+            if !didAutoResume {
                 didAutoResume = true
-                if let last = session.state.lastVisitedLesson(in: course) {
+                if let targetID = initialLessonID,
+                   let target = course.lessons.first(where: { $0.id == targetID }) {
+                    selectedLesson = target
+                } else if !searchFirst, let last = session.state.lastVisitedLesson(in: course) {
                     selectedLesson = last
                 }
             }

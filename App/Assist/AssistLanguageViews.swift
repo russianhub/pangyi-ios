@@ -491,11 +491,14 @@ struct DialoguePartnerView: View {
     let ru: Bool
     let api: APIClient
     @ObservedObject var session: AssistSession
+    var store: StudyRepository? = nil
 
     @State private var selectedIndex = 0
     @State private var turnIndex = 0
     @State private var userReply = ""
     @State private var showFollowUp = false
+    @State private var didRestoreScenario = false
+    @State private var savedPartnerIDs: Set<String> = []
     @StateObject private var speech = BilingualSpeechEngine()
 
     var body: some View {
@@ -520,10 +523,13 @@ struct DialoguePartnerView: View {
                             }
                         }
                         .pickerStyle(.menu)
-                        .onChange(of: selectedIndex) { _, _ in
+                        .onChange(of: selectedIndex) { _, newIdx in
                             turnIndex = 0
                             userReply = ""
                             showFollowUp = false
+                            if prompts.indices.contains(newIdx) {
+                                DialoguePartnerScenarioStore.saveLastScenarioID(prompts[newIdx].id)
+                            }
                         }
 
                         Spacer()
@@ -544,6 +550,25 @@ struct DialoguePartnerView: View {
                                 _ = speech.speakRussian(turn.partnerRu, lineID: "\(current.id)-t\(safeTurnIdx)", rate: 0.45, ru: ru)
                             } label: {
                                 Label(ru ? "Слушать" : "朗读", systemImage: "speaker.wave.2.fill").font(.caption)
+                            }
+                            if let store {
+                                let favID = "dialogue:partner:\(current.id):t\(safeTurnIdx)"
+                                let isSaved = savedPartnerIDs.contains(favID) || store.contains(id: favID)
+                                Button {
+                                    store.upsertFavorite(StudyItem(
+                                        id: favID,
+                                        kind: .sentence,
+                                        russianText: RussianTextProcessor.stripAcuteAccents(from: turn.partnerRu),
+                                        stressedText: turn.partnerRu,
+                                        chineseMeaning: turn.partnerZh,
+                                        contextSentence: current.topicZh
+                                    ))
+                                    savedPartnerIDs.insert(favID)
+                                } label: {
+                                    Label(isSaved ? (ru ? "Сохранено" : "已收藏") : (ru ? "В избранное" : "收藏对方俄语"), systemImage: isSaved ? "star.fill" : "star")
+                                        .font(.caption)
+                                }
+                                .buttonStyle(.bordered)
                             }
                         }
                         Text(turn.partnerRu).font(.headline)
@@ -615,7 +640,16 @@ struct DialoguePartnerView: View {
         }
         .navigationTitle(ru ? "Речевой партнёр" : "语伴对话")
         .accessibilityIdentifier("screen.dialogue")
-        .task { await session.load(api: api, ru: ru) }
+        .task {
+            await session.load(api: api, ru: ru)
+            if !didRestoreScenario,
+               let prompts = session.dataset?.dialoguePrompts,
+               let savedID = DialoguePartnerScenarioStore.loadLastScenarioID(),
+               let idx = prompts.firstIndex(where: { $0.id == savedID }) {
+                didRestoreScenario = true
+                selectedIndex = idx
+            }
+        }
         .onDisappear { speech.stop() }
     }
 }

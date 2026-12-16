@@ -85,4 +85,31 @@ final class ListeningCourseTests: XCTestCase {
         defaults.set(NSNumber(value: 0.55), forKey: ListeningSpeedStore.storageKey)
         XCTAssertEqual(ListeningSpeedStore.loadRate(defaults: defaults), 0.55, accuracy: 0.001)
     }
+
+    func testDictationMistakesStorePersistsAndRemovesOnCorrect() {
+        let suiteName = "pangyi.dictation.mistakes.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertTrue(DictationMistakesStore.load(defaults: defaults).isEmpty)
+        _ = DictationMistakesStore.recordWrong(itemID: "wb-1", defaults: defaults)
+        _ = DictationMistakesStore.recordWrong(itemID: "ls-2", defaults: defaults)
+        _ = DictationMistakesStore.recordWrong(itemID: "wb-1", defaults: defaults)
+        XCTAssertEqual(DictationMistakesStore.load(defaults: defaults), ["wb-1", "ls-2"])
+
+        _ = DictationMistakesStore.remove(itemID: "wb-1", defaults: defaults)
+        XCTAssertEqual(DictationMistakesStore.load(defaults: defaults), ["ls-2"])
+    }
+
+    func testMixedSpeechSpeedStoreUsesDistinctKeyFromListeningSpeedStore() {
+        XCTAssertNotEqual(MixedSpeechSpeedStore.storageKey, ListeningSpeedStore.storageKey)
+        let suiteName = "pangyi.mixed.speed.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        ListeningSpeedStore.saveRate(0.35, defaults: defaults)
+        MixedSpeechSpeedStore.saveRate(0.52, defaults: defaults)
+        XCTAssertEqual(ListeningSpeedStore.loadRate(defaults: defaults), 0.35, accuracy: 0.001)
+        XCTAssertEqual(MixedSpeechSpeedStore.loadRate(defaults: defaults), 0.52, accuracy: 0.001)
+    }
 }
