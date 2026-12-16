@@ -164,73 +164,9 @@ private struct WordRootsQuizSheet: View {
         NavigationStack {
             List {
                 if finished {
-                    Section {
-                        Text(ru ? "Итог: \(score) / \(questions.count)" : "本轮小测完成：答对 \(score) / \(questions.count) 题")
-                            .font(.headline)
-                        if !wrongQuestions.isEmpty {
-                            Button(ru ? "Повторить ошибки (\(wrongQuestions.count))" : "重练答错的题（\(wrongQuestions.count) 题）") {
-                                questions = wrongQuestions
-                                wrongQuestions = []
-                                index = 0
-                                pickedIndex = nil
-                                score = 0
-                                finished = false
-                            }
-                            .buttonStyle(.borderedProminent)
-                        } else {
-                            Label(ru ? "Отлично! Все ответы верны." : "全部答对！", systemImage: "checkmark.seal.fill")
-                                .foregroundStyle(.green)
-                        }
-                        Button(ru ? "Начать заново" : "重新开始 6 题") {
-                            resetAll()
-                        }
-                        .buttonStyle(.bordered)
-                    }
+                    quizResult
                 } else if questions.indices.contains(index) {
-                    let q = questions[index]
-                    Section(ru ? "Вопрос \(index + 1)/\(questions.count)" : "第 \(index + 1) / \(questions.count) 题") {
-                        Text(ru ? "Выберите однокоренное слово к корню «\(q.root)» (\(q.rootMeaningRu)):" : "请选择与词根「\(q.root)」（\(q.rootMeaningZh)）对应的同根词：")
-                            .font(.headline)
-
-                        ForEach(Array(q.options.enumerated()), id: \.offset) { optIdx, opt in
-                            let answered = pickedIndex != nil
-                            let isPicked = pickedIndex == optIdx
-                            let isRight = optIdx == q.correctIndex
-                            Button {
-                                guard pickedIndex == nil else { return }
-                                pickedIndex = optIdx
-                                if isRight {
-                                    score += 1
-                                } else if !wrongQuestions.contains(where: { $0.id == q.id }) {
-                                    wrongQuestions.append(q)
-                                }
-                            } label: {
-                                HStack {
-                                    Image(systemName: !answered ? "circle" : (isRight ? "checkmark.circle.fill" : (isPicked ? "xmark.circle.fill" : "circle")))
-                                        .foregroundStyle(!answered ? .secondary : (isRight ? .green : (isPicked ? .red : .secondary)))
-                                    Text(opt).foregroundStyle(.primary)
-                                    Spacer()
-                                }
-                                .padding(.vertical, 4)
-                            }
-                            .buttonStyle(.plain)
-                        }
-
-                        if let picked = pickedIndex {
-                            Text(q.explanationZh)
-                                .font(.footnote)
-                                .foregroundStyle(picked == q.correctIndex ? .green : .orange)
-                            Button(index + 1 < questions.count ? (ru ? "Дальше" : "下一题") : (ru ? "Завершить" : "查看结果")) {
-                                if index + 1 < questions.count {
-                                    index += 1
-                                    pickedIndex = nil
-                                } else {
-                                    finished = true
-                                }
-                            }
-                            .buttonStyle(.borderedProminent)
-                        }
-                    }
+                    quizQuestion(questions[index])
                 }
             }
             .navigationTitle(ru ? "Тест по однокоренным" : "同根词小测")
@@ -244,6 +180,79 @@ private struct WordRootsQuizSheet: View {
                 if questions.isEmpty { resetAll() }
             }
         }
+    }
+
+    private var quizResult: some View {
+        Section {
+            Text(ru ? "Итог: \(score) / \(questions.count)" : "本轮小测完成：答对 \(score) / \(questions.count) 题")
+                .font(.headline)
+            if !wrongQuestions.isEmpty {
+                Button(ru ? "Повторить ошибки (\(wrongQuestions.count))" : "重练答错的题（\(wrongQuestions.count) 题）") {
+                    questions = wrongQuestions
+                    wrongQuestions = []
+                    index = 0
+                    pickedIndex = nil
+                    score = 0
+                    finished = false
+                }
+                .buttonStyle(.borderedProminent)
+            } else {
+                Label(ru ? "Отлично! Все ответы верны." : "全部答对！", systemImage: "checkmark.seal.fill")
+                    .foregroundStyle(.green)
+            }
+            Button(ru ? "Начать заново" : "重新开始 6 题") {
+                resetAll()
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
+    private func quizQuestion(_ q: WordRootQuizQuestion) -> some View {
+        Section(ru ? "Вопрос \(index + 1)/\(questions.count)" : "第 \(index + 1) / \(questions.count) 题") {
+            Text(ru ? "Выберите однокоренное слово к корню «\(q.root)» (\(q.rootMeaningRu)):" : "请选择与词根「\(q.root)」（\(q.rootMeaningZh)）对应的同根词：")
+                .font(.headline)
+            ForEach(Array(q.options.enumerated()), id: \.offset) { optIdx, opt in
+                rootOptionRow(q, optIdx: optIdx, opt: opt)
+            }
+            if let picked = pickedIndex {
+                Text(q.explanationZh)
+                    .font(.footnote)
+                    .foregroundStyle(picked == q.correctIndex ? .green : .orange)
+                Button(index + 1 < questions.count ? (ru ? "Дальше" : "下一题") : (ru ? "Завершить" : "查看结果")) {
+                    if index + 1 < questions.count {
+                        index += 1
+                        pickedIndex = nil
+                    } else {
+                        finished = true
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    private func rootOptionRow(_ q: WordRootQuizQuestion, optIdx: Int, opt: String) -> some View {
+        let answered = pickedIndex != nil
+        let isPicked = pickedIndex == optIdx
+        let isRight = optIdx == q.correctIndex
+        return Button {
+            guard pickedIndex == nil else { return }
+            pickedIndex = optIdx
+            if isRight {
+                score += 1
+            } else if !wrongQuestions.contains(where: { $0.id == q.id }) {
+                wrongQuestions.append(q)
+            }
+        } label: {
+            HStack {
+                Image(systemName: !answered ? "circle" : (isRight ? "checkmark.circle.fill" : (isPicked ? "xmark.circle.fill" : "circle")))
+                    .foregroundStyle(!answered ? .secondary : (isRight ? .green : (isPicked ? .red : .secondary)))
+                Text(opt).foregroundStyle(.primary)
+                Spacer()
+            }
+            .padding(.vertical, 4)
+        }
+        .buttonStyle(.plain)
     }
 
     private func resetAll() {

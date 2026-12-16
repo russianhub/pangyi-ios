@@ -459,55 +459,7 @@ struct ReusableArticleReaderView: View {
                     }
                 }
 
-                let clozeQuestions = ReadingClozeBuilder.buildQuestions(for: article, count: 3)
-                if !clozeQuestions.isEmpty {
-                    Section(ru ? "Заполните пропуски (\(clozeQuestions.count))" : "文章选词填空（\(clozeQuestions.count) 题）") {
-                        ForEach(Array(clozeQuestions.enumerated()), id: \.element.id) { cIdx, cq in
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("\(cIdx + 1). \(cq.sentenceMaskedRu)")
-                                    .font(.subheadline.weight(.semibold))
-                                Text(cq.sentenceZh)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                HStack(spacing: 8) {
-                                    ForEach(Array(cq.options.enumerated()), id: \.offset) { optIdx, opt in
-                                        let picked = clozeAnswers[cq.id]
-                                        let isCorrect = optIdx == cq.correctIndex
-                                        let isPicked = picked == optIdx
-                                        Button(opt) {
-                                            clozeAnswers[cq.id] = optIdx
-                                            _ = ReadingClozeProgressStore.record(
-                                                articleID: article.id,
-                                                clozeID: cq.id,
-                                                selectedIndex: optIdx,
-                                                isCorrect: optIdx == cq.correctIndex
-                                            )
-                                        }
-                                        .font(.caption.weight(.medium))
-                                        .buttonStyle(.bordered)
-                                        .tint(picked == nil ? .secondary : (isCorrect ? .green : (isPicked ? .red : .secondary)))
-                                    }
-                                }
-                                if let picked = clozeAnswers[cq.id] {
-                                    Text(picked == cq.correctIndex
-                                         ? (ru ? "Верно: \(cq.answer)" : "填空正确：\(cq.answer)")
-                                         : (ru ? "Правильный ответ: \(cq.answer)" : "参考答案：\(cq.answer)"))
-                                        .font(.caption)
-                                        .foregroundStyle(picked == cq.correctIndex ? .green : .orange)
-                                }
-                            }
-                            .padding(.vertical, 4)
-                        }
-                        if clozes.allSatisfy({ clozeAnswers[$0.id] != nil }) {
-                            Label(
-                                ru ? "Все пропуски заполнены! Перейдите к вопросам на понимание ниже или откройте следующую статью." : "本篇填空已全部完成！可以继续做下方阅读理解题，或切换下一篇分级短文。",
-                                systemImage: "checkmark.seal.fill"
-                            )
-                            .font(.caption)
-                            .foregroundStyle(.green)
-                        }
-                    }
-                }
+                ReadingClozeSection(article: article, ru: ru, answers: $clozeAnswers)
 
                 if !article.questions.isEmpty {
                     Section(ru ? "Вопросы на понимание (\(article.questions.count))" : "阅读理解测验（\(article.questions.count) 题）") {
@@ -1421,6 +1373,74 @@ private struct NewsArticleDetailSheet: View {
                 )
             }
             .onDisappear { speech.stop() }
+        }
+    }
+}
+
+private struct ReadingClozeSection: View {
+    let article: ReadingArticle
+    let ru: Bool
+    @Binding var answers: [String: Int]
+
+    private var questions: [ReadingClozeQuestion] {
+        ReadingClozeBuilder.buildQuestions(for: article, count: 3)
+    }
+
+    var body: some View {
+        let items = questions
+        if !items.isEmpty {
+            Section(ru ? "Заполните пропуски (\(items.count))" : "文章选词填空（\(items.count) 题）") {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, question in
+                    clozeRow(index: index, question: question)
+                }
+                if items.allSatisfy({ answers[$0.id] != nil }) {
+                    Label(
+                        ru ? "Все пропуски заполнены! Перейдите к вопросам на понимание ниже или откройте следующую статью." : "本篇填空已全部完成！可以继续做下方阅读理解题，或切换下一篇分级短文。",
+                        systemImage: "checkmark.seal.fill"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.green)
+                }
+            }
+        }
+    }
+
+    private func clozeRow(index: Int, question: ReadingClozeQuestion) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(index + 1). \(question.sentenceMaskedRu)")
+                .font(.subheadline.weight(.semibold))
+            Text(question.sentenceZh)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            clozeOptions(question)
+            if let picked = answers[question.id] {
+                Text(picked == question.correctIndex
+                     ? (ru ? "Верно: \(question.answer)" : "填空正确：\(question.answer)")
+                     : (ru ? "Правильный ответ: \(question.answer)" : "参考答案：\(question.answer)"))
+                    .font(.caption)
+                    .foregroundStyle(picked == question.correctIndex ? .green : .orange)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func clozeOptions(_ question: ReadingClozeQuestion) -> some View {
+        let picked = answers[question.id]
+        return HStack(spacing: 8) {
+            ForEach(Array(question.options.enumerated()), id: \.offset) { optIdx, opt in
+                Button(opt) {
+                    answers[question.id] = optIdx
+                    _ = ReadingClozeProgressStore.record(
+                        articleID: article.id,
+                        clozeID: question.id,
+                        selectedIndex: optIdx,
+                        isCorrect: optIdx == question.correctIndex
+                    )
+                }
+                .font(.caption.weight(.medium))
+                .buttonStyle(.bordered)
+                .tint(picked == nil ? .secondary : (optIdx == question.correctIndex ? .green : (picked == optIdx ? .red : .secondary)))
+            }
         }
     }
 }
