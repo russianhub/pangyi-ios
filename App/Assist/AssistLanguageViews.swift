@@ -117,7 +117,7 @@ struct AITranslateAssistView: View {
                                 .font(.headline)
                             Spacer()
                             if let store {
-                                let favID = "sentence:ai:base:\(abs(baseRu.hashValue))"
+                                let favID = "sentence:ai:base:\(RussianTextProcessor.stableIDHash(for: baseRu))"
                                 Button {
                                     store.upsertFavorite(StudyItem(
                                         id: favID,
@@ -159,7 +159,7 @@ struct AITranslateAssistView: View {
                             ForEach(variants) { variant in
                                 let vRu = direction == .russian ? baseRu : variant.text
                                 let vZh = direction == .russian ? variant.text : baseZh
-                                let vFavID = "sentence:ai:\(variant.id):\(abs(vRu.hashValue))"
+                                let vFavID = "sentence:ai:\(variant.id):\(RussianTextProcessor.stableIDHash(for: vRu))"
                                 VStack(alignment: .leading, spacing: 4) {
                                     HStack {
                                         Text(variant.labelZh)

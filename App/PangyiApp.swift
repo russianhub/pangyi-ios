@@ -43,9 +43,10 @@ struct PangyiApp: App {
             }
             return url
         }) ?? PangyiApp.defaultAPIBaseURL
-        let config = URLSessionConfiguration.default
-        config.protocolClasses = [OfflineCourseFallbackProtocol.self] + (config.protocolClasses ?? [])
-        return APIClient(baseURL: resolved, session: URLSession(configuration: config))
+        return APIClient(
+            baseURL: resolved,
+            session: APIClient.makeSecureSession(protocolClasses: [OfflineCourseFallbackProtocol.self])
+        )
     }()
     private let studyRepository: StudyRepository = {
         #if DEBUG

@@ -175,4 +175,13 @@ private final class FixtureProtocol: URLProtocol {
         client.urlProtocol(self, didLoad: Data(text.utf8))
         client.urlProtocolDidFinishLoading(self)
     }
+
+    func testMakeSecureSessionConfigurationDisablesCacheCookiesAndCredentials() {
+        let config = APIClient.makeSecureSessionConfiguration()
+        XCTAssertNil(config.urlCache)
+        XCTAssertNil(config.httpCookieStorage)
+        XCTAssertNil(config.urlCredentialStorage)
+        XCTAssertEqual(config.timeoutIntervalForRequest, 12)
+        XCTAssertEqual(config.timeoutIntervalForResource, 30)
+    }
 }

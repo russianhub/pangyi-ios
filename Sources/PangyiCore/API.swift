@@ -12,18 +12,30 @@ public struct APIClient: Sendable {
     private let baseURL: URL?
     private let session: URLSession
 
+    public static func makeSecureSessionConfiguration(protocolClasses: [AnyClass]? = nil) -> URLSessionConfiguration {
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
+        config.httpCookieStorage = nil
+        config.urlCredentialStorage = nil
+        config.timeoutIntervalForRequest = 12
+        config.timeoutIntervalForResource = 30
+        if let protocolClasses {
+            config.protocolClasses = protocolClasses + (config.protocolClasses ?? [])
+        }
+        return config
+    }
+
+    public static func makeSecureSession(protocolClasses: [AnyClass]? = nil) -> URLSession {
+        let config = makeSecureSessionConfiguration(protocolClasses: protocolClasses)
+        return URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
+    }
+
     public init(baseURL: URL?, session: URLSession? = nil) {
         self.baseURL = baseURL
         if let session {
             self.session = session
         } else {
-            let config = URLSessionConfiguration.ephemeral
-            config.urlCache = nil
-            config.httpCookieStorage = nil
-            config.urlCredentialStorage = nil
-            config.timeoutIntervalForRequest = 12
-            config.timeoutIntervalForResource = 30
-            self.session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
+            self.session = Self.makeSecureSession()
         }
     }
 

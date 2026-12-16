@@ -2,8 +2,8 @@ ID	优先级	主题	初始状态或当前状态	SHA与PR	实测环境与结果	�
 G01	P0	先确认唯一集成线	已实现但尚未测试	gemini/integration-174 (基于 main da18af8 / PR #9)	已核实 origin/main=da18af8、before-round-130=f2decde、开放 PR #1-#8 及 run 49770037804	docs/GEMINI_PROGRESS.tsv	待授权推送 gemini/integration-174	G02
 G02	P0	解除编译阻断	已实现但尚未测试	gemini/integration-174	已修复 PangyiApp.swift:160-161 及 RussianToolsEngine.swift:628-633 编译阻断（本地无 Xcode，待 CI/macOS 验证）	App/PangyiApp.swift; Sources/PangyiCore/RussianToolsEngine.swift	本地无 Xcode/Swift，需授权触发 ios.yml 或 macOS 编译验证	G03
 G03	P0	建立真实验证通道	待验证					
-G04	P0	网络安全和超时	待验证					
-G05	P0	清除、权限与稳定标识	待验证					
+G04	P0	网络安全和超时	已实现但尚未测试	gemini/integration-174	已将 PangyiApp URLSession 统一为 APIClient.makeSecureSession(ephemeral/禁缓存/禁Cookie/禁重定向/12s-30s超时)；补充 ServiceTests（待 CI 验证）	Sources/PangyiCore/API.swift; App/PangyiApp.swift; Tests/PangyiCoreTests/ServiceTests.swift	待 Xcode/CI 测试及真实网络分段诊断	+network
+G05	P0	清除、权限与稳定标识	已实现但尚未测试	gemini/integration-174	已新增 RussianTextProcessor.stableIDHash(FNV-1a 64位)，替换 Assist/Listening/Media 中全部 9 处 String.hashValue；补充 RussianTextProcessorTests（待 CI 验证）	Sources/PangyiCore/RussianTextProcessor.swift; App/Assist/AssistLanguageViews.swift; App/Listening/ListeningModuleViews.swift; App/Media/MediaDocumentViews.swift; Tests/PangyiCoreTests/RussianTextProcessorTests.swift	待 Xcode/CI 测试及重装/清除重启回归	G06
 G06	P0	安全备份与恢复	待验证					
 G07	P0	在线版边界	待验证					
 G08	P0	隐私与费用	待验证					
