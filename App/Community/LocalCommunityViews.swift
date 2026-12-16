@@ -25,6 +25,7 @@ struct LocalSyncDemoView: View {
     @State private var summary = LocalBackupSummary(deviceOnly: true, savedItemsCount: 0, checkInDaysCount: 0, generatedAtISO: "")
     @State private var backupJSON = "{}"
     @State private var showingImporter = false
+    @State private var pendingImportPreview: LocalBackupImportPreview?
     @State private var statusMessage: String?
 
     var body: some View {
@@ -96,6 +97,31 @@ struct LocalSyncDemoView: View {
         .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.json], allowsMultipleSelection: false) { result in
             handleImport(result)
         }
+        .confirmationDialog(
+            ru ? "Подтвердить импорт резервной копии" : "确认导入并合并备份",
+            isPresented: Binding(
+                get: { pendingImportPreview != nil },
+                set: { if !$0 { pendingImportPreview = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            if let preview = pendingImportPreview {
+                Button(ru ? "Объединить сейчас" : "确认合并到本机") {
+                    confirmImport(preview)
+                }
+            }
+            Button(ru ? "Отмена" : "取消", role: .cancel) {
+                pendingImportPreview = nil
+            }
+        } message: {
+            if let preview = pendingImportPreview {
+                Text(
+                    ru
+                        ? "Схема v\(preview.schemaVersion): новых записей — \(preview.newItemsCount)，уже есть — \(preview.existingItemsCount)，новых дней — \(preview.newCheckInDaysCount)，новых заметок — \(preview.newNotesCount)。"
+                        : "备份版本 v\(preview.schemaVersion)：新增收藏 \(preview.newItemsCount) 条，已存在 \(preview.existingItemsCount) 条，新增打卡 \(preview.newCheckInDaysCount) 天，新增笔记 \(preview.newNotesCount) 条。仅增量合并，不覆盖未冲突的本机记录。"
+                )
+            }
+        }
         .onAppear(perform: refresh)
     }
 
@@ -111,18 +137,31 @@ struct LocalSyncDemoView: View {
         let accessed = url.startAccessingSecurityScopedResource()
         defer { if accessed { url.stopAccessingSecurityScopedResource() } }
         do {
+            let values = try? url.resourceValues(forKeys: [.fileSizeKey])
+            if let fileSize = values?.fileSize, fileSize > LocalBackupBundle.maxBackupBytes {
+                throw LocalBackupValidationError.fileTooLarge(fileSize)
+            }
             let data = try Data(contentsOf: url)
-            let bundle = try LocalBackupBundle.decode(from: data)
-            let beforeCount = store.allItems().count
-            LocalCommunityEngine.restoreBackup(bundle, into: store)
-            let addedItems = max(0, store.allItems().count - beforeCount)
-            refresh()
-            statusMessage = ru
-                ? "Импорт завершён (схема v\(bundle.schemaVersion)): добавлено записей — \(addedItems). Прогресс и история объединены."
-                : "已离线合并备份（v\(bundle.schemaVersion)）：新增收藏 \(addedItems) 条，打卡、语法/词书进度与查词历史已去重合并。"
+            let bundle = try LocalBackupBundle.decodeValidated(from: data)
+            pendingImportPreview = LocalCommunityEngine.previewBackup(bundle, against: store)
+        } catch LocalBackupValidationError.fileTooLarge {
+            statusMessage = ru ? "Файл слишком большой (лимит 2 МБ)." : "备份文件过大（超过 2 MB 上限），未修改本机数据。"
+        } catch LocalBackupValidationError.unsupportedSchemaVersion(let ver) {
+            statusMessage = ru ? "Неподдерживаемая версия схемы v\(ver)." : "不支持的未来备份版本 v\(ver)，未修改本机数据。"
         } catch {
-            statusMessage = ru ? "Не удалось прочитать файл резервной копии." : "备份文件格式无效，未修改本机数据。"
+            statusMessage = ru ? "Не удалось прочитать файл резервной копии." : "备份文件校验失败或格式无效，未修改本机数据。"
         }
+    }
+
+    private func confirmImport(_ preview: LocalBackupImportPreview) {
+        let beforeCount = store.allItems().count
+        LocalCommunityEngine.restoreBackup(preview.bundle, into: store)
+        let addedItems = max(0, store.allItems().count - beforeCount)
+        pendingImportPreview = nil
+        refresh()
+        statusMessage = ru
+            ? "Импорт завершён (схема v\(preview.schemaVersion)): добавлено записей — \(addedItems). Прогресс и история объединены."
+            : "已离线合并备份（v\(preview.schemaVersion)）：新增收藏 \(addedItems) 条，打卡、语法/词书进度与查词历史已去重合并。"
     }
 }
 

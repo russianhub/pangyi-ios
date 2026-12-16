@@ -196,4 +196,40 @@ func testBackupSchema5RoundTripMergeAndSchema1To4Compat() throws {
         XCTAssertTrue(v4Decoded.typingRecentSpeeds.isEmpty)
         XCTAssertTrue(v4Decoded.caseDeclensionWrongIDs.isEmpty)
     }
+
+    func testBackupValidationRejectsFutureSchemaOversizeAndDuplicateIDsAndComputesPreview() throws {
+        let suiteName = "pangyi.test.backup.g06.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let futureJSON = Data(#"{"schemaVersion":99,"version":1,"deviceOnly":true,"generatedAtISO":"2026-12-16T00:00:00Z","items":[],"checkInDates":[],"teams":[]}"#.utf8)
+        XCTAssertThrowsError(try LocalBackupBundle.decodeValidated(from: futureJSON)) { err in
+            XCTAssertEqual(err as? LocalBackupValidationError, .unsupportedSchemaVersion(99))
+        }
+
+        let dupJSON = Data(#"{"schemaVersion":5,"version":1,"deviceOnly":true,"generatedAtISO":"2026-12-16T00:00:00Z","items":[{"id":"w1","kind":"word","russianText":"дом","chineseMeaning":"家","createdAt":"2026-12-16T00:00:00Z","reviewState":{"intervalDays":1,"streak":0,"dueAt":"2026-12-16T00:00:00Z"}},{"id":"w1","kind":"word","russianText":"мир","chineseMeaning":"世界","createdAt":"2026-12-16T00:00:00Z","reviewState":{"intervalDays":1,"streak":0,"dueAt":"2026-12-16T00:00:00Z"}}],"checkInDates":[],"teams":[]}"#.utf8)
+        XCTAssertThrowsError(try LocalBackupBundle.decodeValidated(from: dupJSON)) { err in
+            XCTAssertEqual(err as? LocalBackupValidationError, .duplicateItemID("w1"))
+        }
+
+        let badDateJSON = Data(#"{"schemaVersion":5,"version":1,"deviceOnly":true,"generatedAtISO":"2026-12-16T00:00:00Z","items":[],"checkInDates":["2026/12/16"],"teams":[]}"#.utf8)
+        XCTAssertThrowsError(try LocalBackupBundle.decodeValidated(from: badDateJSON)) { err in
+            XCTAssertEqual(err as? LocalBackupValidationError, .invalidDate("2026/12/16"))
+        }
+
+        let repo = StudyRepository(persistence: InMemoryStudyPersistence())
+        repo.upsertFavorite(StudyItem(id: "existing-1", kind: .word, russianText: "книга", chineseMeaning: "书"))
+        let bundle = LocalBackupBundle.make(
+            items: [
+                StudyItem(id: "existing-1", kind: .word, russianText: "книга", chineseMeaning: "书"),
+                StudyItem(id: "new-2", kind: .word, russianText: "вода", chineseMeaning: "水")
+            ],
+            checkInDates: ["2026-12-16"],
+            teams: []
+        )
+        let preview = LocalCommunityEngine.previewBackup(bundle, against: repo, defaults: defaults)
+        XCTAssertEqual(preview.newItemsCount, 1)
+        XCTAssertEqual(preview.existingItemsCount, 1)
+        XCTAssertEqual(preview.newCheckInDaysCount, 1)
+    }
 }

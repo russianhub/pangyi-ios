@@ -4,7 +4,7 @@ G02	P0	解除编译阻断	已实现但尚未测试	gemini/integration-174	已修
 G03	P0	建立真实验证通道	待验证					
 G04	P0	网络安全和超时	已实现但尚未测试	gemini/integration-174	已将 PangyiApp URLSession 统一为 APIClient.makeSecureSession(ephemeral/禁缓存/禁Cookie/禁重定向/12s-30s超时)；补充 ServiceTests（待 CI 验证）	Sources/PangyiCore/API.swift; App/PangyiApp.swift; Tests/PangyiCoreTests/ServiceTests.swift	待 Xcode/CI 测试及真实网络分段诊断	+network
 G05	P0	清除、权限与稳定标识	已实现但尚未测试	gemini/integration-174	已新增 RussianTextProcessor.stableIDHash(FNV-1a 64位)，替换 Assist/Listening/Media 中全部 9 处 String.hashValue；补充 RussianTextProcessorTests（待 CI 验证）	Sources/PangyiCore/RussianTextProcessor.swift; App/Assist/AssistLanguageViews.swift; App/Listening/ListeningModuleViews.swift; App/Media/MediaDocumentViews.swift; Tests/PangyiCoreTests/RussianTextProcessorTests.swift	待 Xcode/CI 测试及重装/清除重启回归	G06
-G06	P0	安全备份与恢复	待验证					
+G06	P0	安全备份与恢复	已实现但尚未测试	gemini/integration-174	已补充 decodeValidated(大小/条目上限/未来版本/重复ID/日期/分值校验)与导入前预览确认弹窗及测试（待 CI 验证）	Sources/PangyiCore/LocalCommunityModels.swift; App/Community/LocalCommunityViews.swift; Tests/PangyiCoreTests/LocalCommunityTests.swift	待 Xcode/CI 运行及磁盘满异常模拟	G07
 G07	P0	在线版边界	待验证					
 G08	P0	隐私与费用	待验证					
 G09	P0	内容与数据真实性	待验证					
