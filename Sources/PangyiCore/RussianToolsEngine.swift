@@ -484,3 +484,107 @@ public extension RussianToolsEngine {
         NameTransliterationExample(id: "name-qinghe", chinese: "青禾", russian: "Цинхэ", noteZh: "双字名连写：qing 译作 цин，he 译作 хэ，读音干脆不卷舌。")
     ]
 }
+
+// MARK: - Device-Only Typing Recent 10 CPM Persistence
+
+public struct TypingSpeedRecord: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let cpm: Int
+    public let recordedAt: Date
+
+    public init(id: String = UUID().uuidString, cpm: Int, recordedAt: Date = Date()) {
+        self.id = id
+        self.cpm = cpm
+        self.recordedAt = recordedAt
+    }
+}
+
+public enum TypingRecentSpeedsStore {
+    public static let storageKey = "pangyi.tools.typing.recent10.v1"
+    public static let maxCount = 10
+
+    public static func load(defaults: UserDefaults = .standard) -> [TypingSpeedRecord] {
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode([TypingSpeedRecord].self, from: data) else {
+            return []
+        }
+        return decoded
+    }
+
+    @discardableResult
+    public static func record(cpm: Int, at date: Date = Date(), defaults: UserDefaults = .standard) -> [TypingSpeedRecord] {
+        let clamped = max(0, cpm)
+        var list = load(defaults: defaults)
+        list.insert(TypingSpeedRecord(cpm: clamped, recordedAt: date), at: 0)
+        if list.count > maxCount {
+            list = Array(list.prefix(maxCount))
+        }
+        if let data = try? JSONEncoder().encode(list) {
+            defaults.set(data, forKey: storageKey)
+        }
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+// MARK: - Device-Only Handwriting Draft (<= 200 chars)
+
+public enum HandwritingDraftStore {
+    public static let storageKey = "pangyi.tools.handwriting.lastText.v1"
+    public static let maxLength = 200
+
+    public static func load(defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: storageKey)
+    }
+
+    public static func save(_ text: String, defaults: UserDefaults = .standard) {
+        let limited = String(text.prefix(maxLength))
+        defaults.set(limited, forKey: storageKey)
+    }
+}
+
+// MARK: - Device-Only Name Transliteration Recent 8 History
+
+public enum NameTransliterationHistoryStore {
+    public static let storageKey = "pangyi.tools.nameTranslit.recent8.v1"
+    public static let maxCount = 8
+
+    public static func load(defaults: UserDefaults = .standard) -> [String] {
+        defaults.stringArray(forKey: storageKey) ?? []
+    }
+
+    @discardableResult
+    public static func record(_ name: String, defaults: UserDefaults = .standard) -> [String] {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return load(defaults: defaults) }
+        var list = load(defaults: defaults)
+        list.removeAll { $0 == trimmed }
+        list.insert(trimmed, at: 0)
+        if list.count > maxCount {
+            list = Array(list.prefix(maxCount))
+        }
+        defaults.set(list, forKey: storageKey)
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+// MARK: - Device-Only Writing & Phonics Last Letter Persistence
+
+public enum WritingPhonicsProgressStore {
+    public static let storageKey = "pangyi.tools.writing.lastLetterID.v1"
+
+    public static func loadLastLetterID(defaults: UserDefaults = .standard) -> String? {
+        defaults.string(forKey: storageKey)
+    }
+
+    public static func saveLastLetterID(_ id: String, defaults: UserDefaults = .standard) {
+        defaults.set(id, forKey: storageKey)
+    }
+}

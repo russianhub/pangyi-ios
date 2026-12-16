@@ -102,29 +102,8 @@ struct LocalSyncDemoView: View {
     private func refresh() {
         let items = store.allItems()
         let dates = StudyRecordsEngine.loadCheckInDates()
-        let teams = LocalCommunityEngine.loadLocalTeams()
-        let grammarState = GrammarCourseProgressState.load()
-        let grammarSnap = GrammarProgressSnapshot(
-            progressByLessonID: grammarState.progressByLessonID,
-            lastVisitedLessonID: grammarState.lastVisitedLessonID
-        )
-        let wbState = WordBooksMemoryState.load()
-        let wbSnap = WordBooksProgressSnapshot(
-            shelfBookIDs: wbState.shelfBookIDs,
-            activeBookID: wbState.activeBookID,
-            preferredRoundSize: wbState.preferredRoundSize,
-            progressByBookID: wbState.progressByBookID
-        )
-        let history = LookupHistoryStore.load()
         summary = LocalBackupSummary.make(items: items, checkInDates: dates)
-        backupJSON = LocalBackupBundle.make(
-            items: items,
-            checkInDates: dates,
-            teams: teams,
-            grammarProgress: grammarSnap,
-            wordBooksProgress: wbSnap,
-            lookupHistory: history
-        ).encodedJSON()
+        backupJSON = LocalBackupBundle.exportCurrent(items: items).encodedJSON()
     }
 
     private func handleImport(_ result: Result<[URL], Error>) {
@@ -212,6 +191,7 @@ struct LocalTeamsDemoView: View {
     @State private var newTeamName = ""
     @State private var newTarget = 50
     @State private var savedCount = 0
+    @State private var completedTaskIDs: Set<String> = LocalTeamTasksStore.loadCompletedIDs()
 
     var body: some View {
         List {
@@ -252,6 +232,27 @@ struct LocalTeamsDemoView: View {
                         }
                         ProgressView(value: Double(min(savedCount, team.targetWords)), total: Double(max(team.targetWords, 1)))
                         Text(team.noteZh).font(.caption).foregroundStyle(.secondary)
+                        let tasks = LocalTeamTasksStore.defaultTasks(for: team.id)
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(tasks) { task in
+                                let done = completedTaskIDs.contains(task.id)
+                                Button {
+                                    completedTaskIDs = LocalTeamTasksStore.toggle(taskID: task.id)
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                                            .foregroundStyle(done ? .green : .secondary)
+                                        Text(ru ? task.titleRu : task.titleZh)
+                                            .font(.caption)
+                                            .foregroundStyle(.primary)
+                                            .strikethrough(done, color: .secondary)
+                                        Spacer()
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.top, 4)
                     }
                     .padding(.vertical, 4)
                 }
@@ -266,6 +267,7 @@ struct LocalTeamsDemoView: View {
         .onAppear {
             teams = LocalCommunityEngine.loadLocalTeams()
             savedCount = store.allItems().count
+            completedTaskIDs = LocalTeamTasksStore.loadCompletedIDs()
         }
     }
 }

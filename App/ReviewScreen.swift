@@ -130,6 +130,9 @@ struct ReviewScreen: View {
             } else {
                 Section {
                     VStack(spacing: 12) {
+                        Text(locale.language.languageCode?.identifier == "ru" ? "На сегодня к повторению: 0" : "今日到期卡片：0 张")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
                         ContentUnavailableView(
                             allItems.isEmpty ? "review.empty.title" : "review.done.title",
                             systemImage: allItems.isEmpty ? "bookmark" : "checkmark.circle",
@@ -236,6 +239,7 @@ struct ReviewScreen: View {
         lastRatedSummary = "「\(current.stressedText ?? current.russianText)」已记录（\(remembered ? "记住" : "忘记")），下次到期：\(dueDay)"
         studyRepository.recordReview(id: current.id, remembered: remembered, at: now)
         StudyRecordsEngine.recordDailyStudyActivity(count: 1, date: now)
+        StudyRecordsEngine.markReviewedToday(today: now)
         reload()
     }
 

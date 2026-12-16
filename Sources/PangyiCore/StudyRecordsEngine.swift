@@ -435,3 +435,100 @@ public extension StudyRecordsEngine {
         return (leading, days)
     }
 }
+
+// MARK: - Derived Today Tasks (No Fake Checkboxes) & 14-Day Activity Helper
+
+public struct TodayDerivedTask: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let titleZh: String
+    public let titleRu: String
+    public let isCompleted: Bool
+
+    public init(id: String, titleZh: String, titleRu: String, isCompleted: Bool) {
+        self.id = id
+        self.titleZh = titleZh
+        self.titleRu = titleRu
+        self.isCompleted = isCompleted
+    }
+}
+
+public struct DailyActivityPoint: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let dayLabel: String
+    public let count: Int
+
+    public init(id: String, dayLabel: String, count: Int) {
+        self.id = id
+        self.dayLabel = dayLabel
+        self.count = count
+    }
+}
+
+public extension StudyRecordsEngine {
+    static let lastReviewDayKey = "pangyi.records.lastReviewDay.v1"
+    static let lastSpellingDayKey = "pangyi.records.lastSpellingDay.v1"
+
+    static func markReviewedToday(today: Date = Date(), defaults: UserDefaults = .standard) {
+        defaults.set(dayKey(for: today), forKey: lastReviewDayKey)
+    }
+
+    static func hasReviewedToday(today: Date = Date(), defaults: UserDefaults = .standard) -> Bool {
+        defaults.string(forKey: lastReviewDayKey) == dayKey(for: today)
+    }
+
+    static func markSpellingAnsweredToday(today: Date = Date(), defaults: UserDefaults = .standard) {
+        defaults.set(dayKey(for: today), forKey: lastSpellingDayKey)
+    }
+
+    static func hasAnsweredSpellingToday(today: Date = Date(), defaults: UserDefaults = .standard) -> Bool {
+        defaults.string(forKey: lastSpellingDayKey) == dayKey(for: today)
+    }
+
+    static func deriveTodayTasks(
+        checkInDates: [String],
+        reviewedToday: Bool,
+        spellingAnsweredToday: Bool,
+        today: Date = Date()
+    ) -> [TodayDerivedTask] {
+        let todayKey = dayKey(for: today)
+        let checkedIn = checkInDates.contains(todayKey)
+        return [
+            TodayDerivedTask(
+                id: "task-checkin",
+                titleZh: "完成今日打卡",
+                titleRu: "Отметиться сегодня",
+                isCompleted: checkedIn
+            ),
+            TodayDerivedTask(
+                id: "task-review",
+                titleZh: "复习至少 1 张到期卡片",
+                titleRu: "Повторить хотя бы 1 карточку на сегодня",
+                isCompleted: reviewedToday
+            ),
+            TodayDerivedTask(
+                id: "task-spelling",
+                titleZh: "在拼写练习中答过至少 1 个词",
+                titleRu: "Ответить хотя бы на 1 слово в правописании",
+                isCompleted: spellingAnsweredToday
+            )
+        ]
+    }
+
+    static func recent14DaysActivity(
+        activity: [String: Int],
+        today: Date = Date(),
+        calendar: Calendar = Calendar(identifier: .gregorian)
+    ) -> [DailyActivityPoint] {
+        (0..<14).reversed().compactMap { offset in
+            guard let date = calendar.date(byAdding: .day, value: -offset, to: today) else { return nil }
+            let key = dayKey(for: date, calendar: calendar)
+            let dayNum = calendar.component(.day, from: date)
+            let monthNum = calendar.component(.month, from: date)
+            return DailyActivityPoint(
+                id: key,
+                dayLabel: "\(monthNum)/\(dayNum)",
+                count: max(0, activity[key] ?? 0)
+            )
+        }
+    }
+}

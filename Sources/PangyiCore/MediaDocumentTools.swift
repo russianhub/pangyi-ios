@@ -150,3 +150,141 @@ public enum MediaDurationPolicy {
         durationSeconds.isFinite && durationSeconds > 0 && durationSeconds <= maxSeconds
     }
 }
+
+// MARK: - Device-Only Captured Text Persistence (Text Only, Zero Media/Image/Document Bytes)
+
+public enum PhotoOCRTextStore {
+    public static let storageKey = "pangyi.media.photoOCR.lastText.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> String {
+        defaults.string(forKey: storageKey) ?? ""
+    }
+
+    public static func save(_ text: String, defaults: UserDefaults = .standard) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            defaults.removeObject(forKey: storageKey)
+        } else {
+            defaults.set(text, forKey: storageKey)
+        }
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+public enum DocumentDraftTextStore {
+    public static let storageKey = "pangyi.media.document.lastConfirmedText.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> String {
+        defaults.string(forKey: storageKey) ?? ""
+    }
+
+    public static func save(_ text: String, defaults: UserDefaults = .standard) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            defaults.removeObject(forKey: storageKey)
+        } else {
+            defaults.set(text, forKey: storageKey)
+        }
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+public enum MediaTranscriptionTextStore {
+    public static let storageKey = "pangyi.media.transcription.lastConfirmedText.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> String {
+        defaults.string(forKey: storageKey) ?? ""
+    }
+
+    public static func save(_ text: String, defaults: UserDefaults = .standard) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            defaults.removeObject(forKey: storageKey)
+        } else {
+            defaults.set(text, forKey: storageKey)
+        }
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+public enum MediaLocalTextCleaner {
+    public static func hasAnyCapturedText(defaults: UserDefaults = .standard) -> Bool {
+        !PhotoOCRTextStore.load(defaults: defaults).isEmpty
+            || !DocumentDraftTextStore.load(defaults: defaults).isEmpty
+            || !MediaTranscriptionTextStore.load(defaults: defaults).isEmpty
+    }
+
+    public static func clearAllCapturedTexts(defaults: UserDefaults = .standard) {
+        PhotoOCRTextStore.clear(defaults: defaults)
+        DocumentDraftTextStore.clear(defaults: defaults)
+        MediaTranscriptionTextStore.clear(defaults: defaults)
+    }
+}
+
+// MARK: - Device-Only Voice Conversation Recent 10 Bilingual History
+
+public struct VoiceConversationEntry: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let russianText: String
+    public let chineseText: String
+    public let createdAt: Date
+
+    public init(
+        id: String = UUID().uuidString,
+        russianText: String,
+        chineseText: String,
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.russianText = russianText
+        self.chineseText = chineseText
+        self.createdAt = createdAt
+    }
+}
+
+public enum VoiceConversationHistoryStore {
+    public static let storageKey = "pangyi.media.voiceConversation.recent10.v1"
+    public static let maxCount = 10
+
+    public static func load(defaults: UserDefaults = .standard) -> [VoiceConversationEntry] {
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode([VoiceConversationEntry].self, from: data) else {
+            return []
+        }
+        return decoded
+    }
+
+    @discardableResult
+    public static func record(
+        russianText: String,
+        chineseText: String,
+        at date: Date = Date(),
+        defaults: UserDefaults = .standard
+    ) -> [VoiceConversationEntry] {
+        let ruTrimmed = russianText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let zhTrimmed = chineseText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !ruTrimmed.isEmpty || !zhTrimmed.isEmpty else { return load(defaults: defaults) }
+        var list = load(defaults: defaults)
+        list.insert(VoiceConversationEntry(russianText: ruTrimmed, chineseText: zhTrimmed, createdAt: date), at: 0)
+        if list.count > maxCount {
+            list = Array(list.prefix(maxCount))
+        }
+        if let data = try? JSONEncoder().encode(list) {
+            defaults.set(data, forKey: storageKey)
+        }
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}

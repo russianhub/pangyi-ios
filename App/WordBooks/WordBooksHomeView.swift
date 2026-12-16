@@ -336,6 +336,31 @@ struct WordBooksHomeView: View {
                     }
                 }
 
+                if let lastID = bookProgress.lastWordID,
+                   let lastWord = book.words.first(where: { $0.id == lastID }) {
+                    Button {
+                        session.selectActiveBook(book.id)
+                        _ = session.ensureFlashcardRound(for: book)
+                        activeFlashcardBook = book
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "arrow.uturn.forward.circle.fill")
+                            Text(ru ? "Продолжить карточку: \(lastWord.lemma)" : "继续这一张：\(lastWord.lemma)")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text(lastWord.meaningZh)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .background(warmButtonColor.opacity(colorScheme == .dark ? 0.22 : 0.10), in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("wordbooks.continueLastCard")
+                }
+
                 Label(
                     ru ? "Прогресс сохраняется только в этой сессии" : "学习进度与错词仅在本次会话内保留",
                     systemImage: "clock.arrow.circlepath"

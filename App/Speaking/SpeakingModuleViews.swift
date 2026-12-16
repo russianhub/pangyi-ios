@@ -198,6 +198,7 @@ struct SpeakingScenarioView: View {
     var store: StudyRepository? = nil
 
     @State private var lastScenarioID: String? = SpeakingScenarioStore.loadLastScenarioID()
+    @State private var scenarioScores: [String: Int] = SpeakingScenarioScoreStore.loadAll()
 
     var body: some View {
         List {
@@ -253,6 +254,7 @@ struct SpeakingScenarioView: View {
                 Section(ru ? "Сценарии (\(scenarios.count))" : "情景列表（\(scenarios.count) 个）") {
                     ForEach(scenarios) { scenario in
                         let done = session.completedTurnIDs[scenario.id]?.count ?? 0
+                        let lastScore = scenarioScores[scenario.id]
                         NavigationLink {
                             ScenarioDialoguePracticeView(scenario: scenario, ru: ru, session: session, store: store)
                         } label: {
@@ -269,7 +271,7 @@ struct SpeakingScenarioView: View {
                                         .foregroundStyle(.secondary)
                                     Spacer()
                                     if done > 0 {
-                                        Text("\(done)/\(scenario.turns.count)")
+                                        Text(lastScore != nil ? "\(done)/\(scenario.turns.count) · \(lastScore!)分" : "\(done)/\(scenario.turns.count)")
                                             .font(.caption.monospacedDigit())
                                             .foregroundStyle(.green)
                                     }
@@ -291,6 +293,7 @@ struct SpeakingScenarioView: View {
         .accessibilityIdentifier("screen.scenario")
         .onAppear {
             lastScenarioID = SpeakingScenarioStore.loadLastScenarioID()
+            scenarioScores = SpeakingScenarioScoreStore.loadAll()
             session.loadIfNeeded(using: api)
         }
     }
@@ -391,6 +394,9 @@ private struct ScenarioDialoguePracticeView: View {
                         if option.isCorrect {
                             session.markTurnCompleted(scenarioID: scenario.id, turnID: currentTurn.id)
                         }
+                        let doneCount = session.completedTurnIDs[scenario.id]?.count ?? 0
+                        let pct = Int((Double(doneCount) / Double(max(1, scenario.turns.count)) * 100.0).rounded())
+                        SpeakingScenarioScoreStore.save(score: pct, for: scenario.id)
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(alignment: .top, spacing: 10) {
@@ -777,7 +783,7 @@ struct VoiceInterpretView: View {
     @State private var isTranslating = false
     @State private var diagnostic: TranslationDiagnostic?
     @State private var activeTask: Task<Void, Never>?
-    @State private var history: [InterpretHistoryEntry] = []
+    @State private var history: [VoiceConversationEntry] = VoiceConversationHistoryStore.load()
 
     private struct InterpretHistoryEntry: Identifiable {
         let id = UUID()
@@ -915,18 +921,17 @@ struct VoiceInterpretView: View {
                 Section {
                     ForEach(history) { item in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(item.sourceText).font(.subheadline)
-                            Text(item.translatedText).font(.footnote).foregroundStyle(.secondary)
+                            Text(item.russianText).font(.subheadline)
+                            Text(item.chineseText).font(.footnote).foregroundStyle(.secondary)
                             HStack(spacing: 12) {
                                 Button {
-                                    UIPasteboard.general.string = item.translatedText
+                                    UIPasteboard.general.string = item.chineseText
                                 } label: {
                                     Label(ru ? "Копировать" : "复制", systemImage: "doc.on.doc").font(.caption2)
                                 }
                                 .buttonStyle(.borderless)
-                                let ruText = item.sourceLanguage == .russian ? item.sourceText : item.translatedText
                                 Button {
-                                    _ = speech.speakRussian(ruText, lineID: item.id.uuidString, ru: ru)
+                                    _ = speech.speakRussian(item.russianText, lineID: item.id, ru: ru)
                                 } label: {
                                     Label(ru ? "Озвучить" : "朗读俄语", systemImage: "speaker.wave.2").font(.caption2)
                                 }
@@ -939,7 +944,7 @@ struct VoiceInterpretView: View {
                     HStack {
                         Text(ru ? "История сеанса (\(history.count))" : "本次对译记录（\(history.count) 条）")
                         Spacer()
-                        Button(ru ? "Очистить" : "清空") { history.removeAll() }
+                        Button(ru ? "Очистить" : "清空") { VoiceConversationHistoryStore.clear(); history.removeAll() }
                             .font(.caption)
                     }
                 }
@@ -948,6 +953,9 @@ struct VoiceInterpretView: View {
         .navigationTitle(ru ? "Голосовой перевод" : "语音对译")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.interpret")
+        .onAppear {
+            history = VoiceConversationHistoryStore.load()
+        }
         .onDisappear {
             activeTask?.cancel()
             recognizer.stop()
@@ -973,7 +981,9 @@ struct VoiceInterpretView: View {
                 switch result {
                 case .success(let output):
                     translatedText = output.translation
-                    history.insert(InterpretHistoryEntry(sourceText: clean, translatedText: output.translation, sourceLanguage: sourceLanguage), at: 0)
+                    let ruLine = sourceLanguage == .russian ? clean : output.translation
+                    let zhLine = sourceLanguage == .russian ? output.translation : clean
+                    history = VoiceConversationHistoryStore.record(russianText: ruLine, chineseText: zhLine)
                 case .failure(let diag):
                     diagnostic = diag
                 }

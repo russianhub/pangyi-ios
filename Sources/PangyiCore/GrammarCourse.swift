@@ -732,3 +732,104 @@ public enum LocalKnowledgeIndexer {
         return hits
     }
 }
+
+// MARK: - Preposition + Case Quiz (8 MCQs derived from existing GrammarCourse lessons)
+
+public struct PrepositionCaseQuizQuestion: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let lessonID: String
+    public let preposition: String
+    public let contextExampleRu: String
+    public let contextExampleZh: String
+    public let options: [String]
+    public let correctIndex: Int
+    public let explanationZh: String
+
+    public init(
+        id: String,
+        lessonID: String,
+        preposition: String,
+        contextExampleRu: String,
+        contextExampleZh: String,
+        options: [String],
+        correctIndex: Int,
+        explanationZh: String
+    ) {
+        self.id = id
+        self.lessonID = lessonID
+        self.preposition = preposition
+        self.contextExampleRu = contextExampleRu
+        self.contextExampleZh = contextExampleZh
+        self.options = options
+        self.correctIndex = correctIndex
+        self.explanationZh = explanationZh
+    }
+}
+
+public enum PrepositionCaseQuizBuilder {
+    public static func buildQuestions(from lessons: [GrammarLesson], limit: Int = 8) -> [PrepositionCaseQuizQuestion] {
+        let byID = Dictionary(lessons.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let allCases = ["第二格（属格）", "第三格（与格）", "第四格（宾格）", "第五格（工具格）", "第六格（前置格）"]
+        let specs: [(id: String, lessonID: String, prep: String, correctCase: String, fallbackRu: String, fallbackZh: String, note: String)] = [
+            ("prep-1-bez", "case-2-genitive", "без（没有）", "第二格（属格）", "Я пью чай без са́хара.", "我喝不加糖的茶。", "前置词 без 固定要求第二格（属格）。"),
+            ("prep-2-iz", "case-prepositions", "из（从……内部出来）", "第二格（属格）", "Студе́нт вы́шел из кла́сса.", "学生走出教室。", "表示从内部离开的前置词 из 要求第二格（属格）。"),
+            ("prep-3-k", "case-3-dative", "к（朝向某人/靠近）", "第三格（与格）", "Мы идём к дру́гу.", "我们去朋友那里。", "前置词 к 固定要求第三格（与格）。"),
+            ("prep-4-po", "case-3-dative", "по（沿着/按学科）", "第三格（与格）", "Мы гуля́ем по па́рку.", "我们在公园里散步。", "表示沿着某处或按科目时，前置词 по 要求第三格（与格）。"),
+            ("prep-5-cherez", "case-4-accusative", "че́рез（穿过/过多久）", "第四格（宾格）", "Мы встре́тимся че́рез час.", "我们一小时后见面。", "前置词 че́рез 固定要求第四格（宾格）。"),
+            ("prep-6-s", "case-5-instrumental", "с（和……一起）", "第五格（工具格）", "Я пью ко́фе с молоко́м.", "我喝加奶咖啡。", "表示伴随关系的 с 要求第五格（工具格）。"),
+            ("prep-7-pered", "case-5-instrumental", "пе́ред（在……之前）", "第五格（工具格）", "Пе́ред уро́ком мы повторя́ем слова́.", "上课前我们复习单词。", "前置词 пе́ред 固定要求第五格（工具格）。"),
+            ("prep-8-o", "case-6-prepositional", "о / об（关于）", "第六格（前置格）", "Мы говори́м о но́вом фи́льме.", "我们在谈论新电影。", "表示「关于」的前置词 о / об 固定要求第六格（前置格）。")
+        ]
+
+        return specs.prefix(limit).enumerated().map { idx, spec in
+            let lesson = byID[spec.lessonID]
+            let matchedExample = lesson?.examples.first
+            let exRu = matchedExample?.ru ?? spec.fallbackRu
+            let exZh = matchedExample?.zh ?? spec.fallbackZh
+            var distractors = allCases.filter { $0 != spec.correctCase }
+            distractors = Array(distractors.prefix(3))
+            let insertAt = idx % (distractors.count + 1)
+            distractors.insert(spec.correctCase, at: insertAt)
+            return PrepositionCaseQuizQuestion(
+                id: spec.id,
+                lessonID: lesson?.id ?? spec.lessonID,
+                preposition: spec.prep,
+                contextExampleRu: exRu,
+                contextExampleZh: exZh,
+                options: distractors,
+                correctIndex: insertAt,
+                explanationZh: spec.note
+            )
+        }
+    }
+}
+
+public enum PrepositionCaseWrongStore {
+    public static let storageKey = "pangyi.grammar.prepQuiz.wrongIDs.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> [String] {
+        defaults.stringArray(forKey: storageKey) ?? []
+    }
+
+    @discardableResult
+    public static func recordWrong(questionID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        if !list.contains(questionID) {
+            list.append(questionID)
+            defaults.set(list, forKey: storageKey)
+        }
+        return list
+    }
+
+    @discardableResult
+    public static func remove(questionID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        list.removeAll { $0 == questionID }
+        defaults.set(list, forKey: storageKey)
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}

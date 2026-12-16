@@ -275,6 +275,7 @@ struct ContextDisambiguationView: View {
 
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var favVersion = 0
+    @State private var selectedSenses: [String: String] = ContextDisambiguationStore.loadAll()
 
     var body: some View {
         List {
@@ -290,8 +291,18 @@ struct ContextDisambiguationView: View {
                         ForEach(group.senses) { sense in
                             let item = sense.makeFavoriteStudyItem(baseWord: group.baseWord)
                             let isFav = store.contains(id: item.id)
+                            let isPicked = selectedSenses[group.id] == sense.id
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
+                                    Button {
+                                        selectedSenses[group.id] = sense.id
+                                            ContextDisambiguationStore.save(groupID: group.id, senseID: sense.id)
+                                        ContextDisambiguationStore.save(groupID: group.id, senseID: sense.id)
+                                    } label: {
+                                        Image(systemName: isPicked ? "checkmark.circle.fill" : "circle")
+                                            .foregroundStyle(isPicked ? Color("PangyiAccent") : .secondary)
+                                    }
+                                    .buttonStyle(.borderless)
                                     Text(sense.stressed).font(.title3.bold())
                                     Text(ru ? sense.meaningRu : sense.meaningZh)
                                         .font(.subheadline)
@@ -332,7 +343,10 @@ struct ContextDisambiguationView: View {
         .navigationTitle(ru ? "Значение в контексте" : "语境辨义")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.context")
-        .onAppear { session.loadIfNeeded(using: api) }
+        .onAppear {
+            selectedSenses = ContextDisambiguationStore.loadAll()
+            session.loadIfNeeded(using: api)
+        }
         .onDisappear { speech.stop() }
     }
 }
@@ -344,8 +358,8 @@ struct AccentMarkView: View {
     let api: APIClient
     @ObservedObject var session: LexiconExtensionsSession
 
-    @State private var inputText = "На столе стоит горячий чай. Старинный замок, а дверной замок сломан. Сколько стоит словарь?"
-    @State private var selectedSenses: [String: String] = [:]
+    @State private var inputText = AccentAnnotatorDraftStore.load() ?? "На столе стоит горячий чай. Старинный замок, а дверной замок сломан. Сколько стоит словарь?"
+    @State private var selectedSenses: [String: String] = ContextDisambiguationStore.loadAll()
 
     var body: some View {
         let result = session.dataset.map { AccentAnnotator.annotate(text: inputText, dataset: $0, selectedSenses: selectedSenses) }
@@ -396,6 +410,15 @@ struct AccentMarkView: View {
         .navigationTitle(ru ? "Расстановка ударений" : "重音标注")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.accentMark")
-        .onAppear { session.loadIfNeeded(using: api) }
+        .onAppear {
+            selectedSenses = ContextDisambiguationStore.loadAll()
+            session.loadIfNeeded(using: api)
+        }
+        .onChange(of: inputText) { _, newValue in
+            if newValue.count > AccentAnnotatorDraftStore.maxLength {
+                inputText = String(newValue.prefix(AccentAnnotatorDraftStore.maxLength))
+            }
+            AccentAnnotatorDraftStore.save(inputText)
+        }
     }
 }
