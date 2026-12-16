@@ -383,7 +383,7 @@ struct DictionaryScreen: View {
     @State private var favoritedIDs: Set<String> = []
     @State private var lookupSession: DictionaryLookupSession?
     @State private var lookupHistory: [LookupHistoryEntry] = []
-    @State private var historyLookupToken: RussianTextToken?
+    @State private var historyLookupItem: SelectedWordSheetItem?
     @StateObject private var speech = SpeechPlayer()
 
     private var ru: Bool { locale.language.languageCode?.identifier == "ru" }
@@ -524,7 +524,7 @@ struct DictionaryScreen: View {
                     ForEach(lookupHistory) { item in
                         Button {
                             if let tok = RussianTextProcessor.tokenize(item.lemma).first(where: { $0.kind == .russianWord }) {
-                                historyLookupToken = tok
+                                historyLookupItem = SelectedWordSheetItem(token: tok, contextSentence: tok.surface)
                             } else {
                                 query = item.lemma
                             }
@@ -546,14 +546,14 @@ struct DictionaryScreen: View {
             }
         }
         .navigationTitle("tab.dictionary")
-        .sheet(item: $historyLookupToken, onDismiss: {
+        .sheet(item: $historyLookupItem, onDismiss: {
             speech.stop()
             lookupHistory = LookupHistoryStore.load()
             syncFavorites()
-        }) { tok in
+        }) { item in
             WordLookupSheet(
-                token: tok,
-                contextSentence: tok.surface,
+                token: item.token,
+                contextSentence: item.contextSentence,
                 api: api,
                 studyRepository: studyRepository,
                 onSpeak: { speech.play($0) }
