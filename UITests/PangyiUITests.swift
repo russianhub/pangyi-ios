@@ -377,7 +377,7 @@ final class PangyiUITests: XCTestCase {
             XCTAssertTrue(opened, "Missing screen.\(id)")
             if opened {
                 app.navigationBars.buttons.firstMatch.tap()
-                _ = app.switches["learning.filter"].waitForExistence(timeout: 3)
+                _ = app.navigationBars["全部功能"].waitForExistence(timeout: 2)
             }
         }
     }

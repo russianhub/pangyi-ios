@@ -270,7 +270,9 @@ struct GrammarHomeView: View {
                 if let targetID = initialLessonID,
                    let target = course.lessons.first(where: { $0.id == targetID }) {
                     selectedLesson = target
-                } else if !searchFirst, let last = session.state.lastVisitedLesson(in: course) {
+                } else if !searchFirst,
+                          ProcessInfo.processInfo.environment["PANGYI_UI_TEST_MODE"] != "1",
+                          let last = session.state.lastVisitedLesson(in: course) {
                     selectedLesson = last
                 }
             }
