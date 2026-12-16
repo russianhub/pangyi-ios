@@ -3,6 +3,7 @@ import Foundation
 public enum MorphologyWordKind: String, Codable, CaseIterable, Sendable, Equatable {
     case noun
     case verb
+    case adjective
 }
 
 public enum MorphologyQuestionKind: String, Codable, CaseIterable, Sendable, Equatable {
@@ -356,6 +357,10 @@ public struct MorphologyCourse: Codable, Sendable, Equatable {
                       paradigm.groups[1].rows.count == 4,
                       paradigm.groups[2].rows.count == 2 else {
                     throw MorphologyCourseError.incompleteParadigm(id: paradigm.id, reason: "Verb group row counts must be 6 / 4 / 2")
+                }
+            case .adjective:
+                guard paradigm.groups.count >= 3 else {
+                    throw MorphologyCourseError.incompleteParadigm(id: paradigm.id, reason: "Adjective must have at least 3 form groups")
                 }
             }
 

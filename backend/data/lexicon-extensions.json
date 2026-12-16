@@ -433,6 +433,150 @@
           "zh": "好奇的；有趣的"
         }
       ]
+    },
+    {
+      "id": "root-svet",
+      "root": "-свет-",
+      "meaningZh": "光；明亮",
+      "meaningRu": "свет, освещение",
+      "members": [
+        {
+          "id": "svet-1",
+          "word": "свет",
+          "stressed": "свет",
+          "pos": "名词",
+          "zh": "光；灯光"
+        },
+        {
+          "id": "svet-2",
+          "word": "светлый",
+          "stressed": "све́тлый",
+          "pos": "形容词",
+          "zh": "明亮的；浅色的"
+        },
+        {
+          "id": "svet-3",
+          "word": "светить",
+          "stressed": "свети́ть",
+          "pos": "动词",
+          "zh": "发光；照耀"
+        },
+        {
+          "id": "svet-4",
+          "word": "рассвет",
+          "stressed": "рассве́т",
+          "pos": "名词",
+          "zh": "黎明；拂晓"
+        }
+      ]
+    },
+    {
+      "id": "root-rabot",
+      "root": "-работ-",
+      "meaningZh": "工作；劳动",
+      "meaningRu": "труд, работа",
+      "members": [
+        {
+          "id": "rabot-1",
+          "word": "работа",
+          "stressed": "рабо́та",
+          "pos": "名词",
+          "zh": "工作"
+        },
+        {
+          "id": "rabot-2",
+          "word": "работать",
+          "stressed": "рабо́тать",
+          "pos": "动词",
+          "zh": "工作；运转"
+        },
+        {
+          "id": "rabot-3",
+          "word": "работник",
+          "stressed": "рабо́тник",
+          "pos": "名词",
+          "zh": "工作人员"
+        },
+        {
+          "id": "rabot-4",
+          "word": "рабочий",
+          "stressed": "рабо́чий",
+          "pos": "形容词/名词",
+          "zh": "工作的；工人"
+        }
+      ]
+    },
+    {
+      "id": "root-drug",
+      "root": "-друг- / -друж-",
+      "meaningZh": "朋友；友谊",
+      "meaningRu": "друг, дружба",
+      "members": [
+        {
+          "id": "drug-1",
+          "word": "друг",
+          "stressed": "друг",
+          "pos": "名词",
+          "zh": "朋友"
+        },
+        {
+          "id": "drug-2",
+          "word": "дружба",
+          "stressed": "дру́жба",
+          "pos": "名词",
+          "zh": "友谊"
+        },
+        {
+          "id": "drug-3",
+          "word": "дружить",
+          "stressed": "дружи́ть",
+          "pos": "动词",
+          "zh": "交朋友；友好相处"
+        },
+        {
+          "id": "drug-4",
+          "word": "дружеский",
+          "stressed": "дру́жеский",
+          "pos": "形容词",
+          "zh": "友好的"
+        }
+      ]
+    },
+    {
+      "id": "root-gorod",
+      "root": "-город-",
+      "meaningZh": "城市",
+      "meaningRu": "город",
+      "members": [
+        {
+          "id": "gorod-1",
+          "word": "город",
+          "stressed": "го́род",
+          "pos": "名词",
+          "zh": "城市"
+        },
+        {
+          "id": "gorod-2",
+          "word": "городской",
+          "stressed": "городско́й",
+          "pos": "形容词",
+          "zh": "城市的"
+        },
+        {
+          "id": "gorod-3",
+          "word": "пригород",
+          "stressed": "при́город",
+          "pos": "名词",
+          "zh": "近郊"
+        },
+        {
+          "id": "gorod-4",
+          "word": "загородный",
+          "stressed": "за́городный",
+          "pos": "形容词",
+          "zh": "郊外的"
+        }
+      ]
     }
   ],
   "homographs": [
@@ -653,6 +797,94 @@
           "meaningRu": "люди, умеющие метко стрелять",
           "exampleRu": "О́пытные стрелки́ гото́вятся к соревнова́ниям.",
           "exampleZh": "经验丰富的射手们正在备战比赛。"
+        }
+      ]
+    },
+    {
+      "id": "homo-khlopok",
+      "baseWord": "хлопок",
+      "senses": [
+        {
+          "id": "khlopok-cotton",
+          "stressed": "хло́пок",
+          "meaningZh": "棉花；棉布",
+          "meaningRu": "волокно и ткань из хлопчатника",
+          "exampleRu": "Ле́том удо́бно носи́ть руба́шку из натура́льного хло́пка.",
+          "exampleZh": "夏天穿纯棉衬衫很舒服。"
+        },
+        {
+          "id": "khlopok-clap",
+          "stressed": "хлопо́к",
+          "meaningZh": "拍手声；啪的一声",
+          "meaningRu": "резкий звук удара ладонями",
+          "exampleRu": "По́сле сигна́ла разда́лся гро́мкий хлопо́к в зале.",
+          "exampleZh": "信号响起后，大厅里传来一声响亮的拍手声。"
+        }
+      ]
+    },
+    {
+      "id": "homo-gvozdiki",
+      "baseWord": "гвоздики",
+      "senses": [
+        {
+          "id": "gvozdiki-nails",
+          "stressed": "гво́здики",
+          "meaningZh": "小钉子（复数）",
+          "meaningRu": "маленькие металлические гвозди",
+          "exampleRu": "В коро́бке лежа́т ме́лкие гво́здики для ра́мки.",
+          "exampleZh": "盒子里放着装相框用的小钉子。"
+        },
+        {
+          "id": "gvozdiki-carnations",
+          "stressed": "гвозди́ки",
+          "meaningZh": "康乃馨（复数）",
+          "meaningRu": "цветы гвоздики",
+          "exampleRu": "На столе́ в ва́зе стоя́т све́жие кра́сные гвозди́ки.",
+          "exampleZh": "桌上的花瓶里插着新鲜的红康乃馨。"
+        }
+      ]
+    },
+    {
+      "id": "homo-propast",
+      "baseWord": "пропасть",
+      "senses": [
+        {
+          "id": "propast-abyss",
+          "stressed": "про́пасть",
+          "meaningZh": "深渊；悬崖绝壁",
+          "meaningRu": "глубокий обрыв",
+          "exampleRu": "Тропа́ проходи́ла ря́дом с глубо́кой го́рной про́пастью.",
+          "exampleZh": "小路紧贴着一道幽深的山谷绝壁延伸。"
+        },
+        {
+          "id": "propast-vanish",
+          "stressed": "пропа́сть",
+          "meaningZh": "消失；不见",
+          "meaningRu": "исчезнуть, потеряться",
+          "exampleRu": "Ключи́ не могли́ про́сто так пропа́сть со стола́.",
+          "exampleZh": "钥匙不可能凭空从桌上消失。"
+        }
+      ]
+    },
+    {
+      "id": "homo-poly",
+      "baseWord": "полы",
+      "senses": [
+        {
+          "id": "poly-hems",
+          "stressed": "по́лы",
+          "meaningZh": "衣襟（复数）",
+          "meaningRu": "нижние края одежды",
+          "exampleRu": "Ве́тер приподня́л дли́нные по́лы пальто́.",
+          "exampleZh": "风吹起了长外套的衣襟。"
+        },
+        {
+          "id": "poly-floors",
+          "stressed": "полы́",
+          "meaningZh": "地板（复数）",
+          "meaningRu": "покрытие в комнате",
+          "exampleRu": "В но́вом за́ле сде́лали све́тлые деревя́нные полы́.",
+          "exampleZh": "新大厅里铺了浅色木地板。"
         }
       ]
     }

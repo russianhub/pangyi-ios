@@ -388,4 +388,64 @@ public enum RussianToolsEngine {
         DialectWordComparison(id: "dw-7", wordRu: "село\u{0301}", meaningZh: "村庄", standardReadZh: "标准语首音节 е 弱化为 [ɪ]", regionalReadZh: "南部方言中首音节更接近 [ʲa]", regionTagZh: "南部 яканье"),
         DialectWordComparison(id: "dw-8", wordRu: "говори\u{0301}ть", meaningZh: "说话", standardReadZh: "标准语前两个 о 弱化，г 为塞音 [ɡ]", regionalReadZh: "北部保留 о 音，南部 г 带擦音色彩", regionTagZh: "南北综合对照")
     ]
+
+    public struct PhonicsPairQuestion: Identifiable, Equatable, Sendable {
+        public let id: String
+        public let left: String
+        public let right: String
+        public let correctIsLeft: Bool
+        public let noteZh: String
+
+        public var target: String { correctIsLeft ? left : right }
+
+        public init(id: String, left: String, right: String, correctIsLeft: Bool, noteZh: String) {
+            self.id = id
+            self.left = left
+            self.right = right
+            self.correctIsLeft = correctIsLeft
+            self.noteZh = noteZh
+        }
+    }
+
+    public static let phonicsListeningPairs: [PhonicsPairQuestion] = [
+        PhonicsPairQuestion(id: "ph-bapa", left: "ба", right: "па", correctIsLeft: true, noteZh: "清浊对比：б 声带振动，п 清送气感更弱。"),
+        PhonicsPairQuestion(id: "ph-paba", left: "ба", right: "па", correctIsLeft: false, noteZh: "清浊对比：注意 п 开头不振动声带。"),
+        PhonicsPairQuestion(id: "ph-zhasha", left: "жа", right: "ша", correctIsLeft: true, noteZh: "清浊卷舌对比：ж 浊音，ш 清音。"),
+        PhonicsPairQuestion(id: "ph-shazha", left: "жа", right: "ша", correctIsLeft: false, noteZh: "清浊卷舌对比：ш 气流明显且不振声带。"),
+        PhonicsPairQuestion(id: "ph-zasa", left: "за", right: "са", correctIsLeft: true, noteZh: "清浊齿音对比：з 浊音，с 清音。"),
+        PhonicsPairQuestion(id: "ph-saza", left: "за", right: "са", correctIsLeft: false, noteZh: "清浊齿音对比：с 为纯清擦音。"),
+        PhonicsPairQuestion(id: "ph-mamya", left: "ма", right: "мя", correctIsLeft: true, noteZh: "硬软辅音对比：ма 硬音，мя 舌面前部抬高软化。"),
+        PhonicsPairQuestion(id: "ph-myama", left: "ма", right: "мя", correctIsLeft: false, noteZh: "硬软辅音对比：мя 带明显腭化过渡音。")
+    ]
+
+    public static let typingShortSentences: [(ru: String, zh: String)] = [
+        ("Сегодня тёплое утро.", "今天早晨很暖和。"),
+        ("Я читаю новую книгу.", "我在读一本新书。"),
+        ("Мы идём в библиотеку.", "我们正去图书馆。"),
+        ("В комнате тихо и светло.", "房间里安静又明亮。"),
+        ("Спасибо за быстрый ответ.", "感谢你的快速回复。")
+    ]
+
+    public static let bestTypingCPMKey = "pangyi.tools.typing.bestCPM.v1"
+
+    public static func computeCharactersPerMinute(charCount: Int, elapsedSeconds: Double) -> Int {
+        guard charCount > 0, elapsedSeconds > 0.2 else { return 0 }
+        return Int((Double(charCount) / elapsedSeconds * 60.0).rounded())
+    }
+
+    public static func loadBestTypingCPM(defaults: UserDefaults = .standard) -> Int {
+        if let num = defaults.object(forKey: bestTypingCPMKey) as? NSNumber {
+            return max(0, num.intValue)
+        }
+        return 0
+    }
+
+    @discardableResult
+    public static func updateBestTypingCPM(_ cpm: Int, defaults: UserDefaults = .standard) -> Int {
+        let current = loadBestTypingCPM(defaults: defaults)
+        let best = max(current, cpm)
+        defaults.set(best, forKey: bestTypingCPMKey)
+        return best
+    }
+
 }

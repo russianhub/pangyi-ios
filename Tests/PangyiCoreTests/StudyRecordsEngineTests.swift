@@ -74,4 +74,20 @@ final class StudyRecordsEngineTests: XCTestCase {
         XCTAssertTrue(rewards.first(where: { $0.id == "reward-reviews-50" })?.isCompleted == true)
         XCTAssertTrue(rewards.first(where: { $0.id == "reward-master-10" })?.isCompleted == true)
     }
+
+    func testLastOpenedFeatureAndCurrentWeekTotal() {
+        let suiteName = "pangyi.records.r21.\(UUID().uuidString)"
+        let suite = UserDefaults(suiteName: suiteName)!
+        defer { suite.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertNil(StudyRecordsEngine.loadLastOpenedFeature(defaults: suite))
+        StudyRecordsEngine.saveLastOpenedFeature("phonics", defaults: suite)
+        XCTAssertEqual(StudyRecordsEngine.loadLastOpenedFeature(defaults: suite), "phonics")
+
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let today = cal.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 10))!
+        let activity = [StudyRecordsEngine.dayKey(for: today, calendar: cal): 6]
+        XCTAssertEqual(StudyRecordsEngine.currentWeekTotal(activity: activity, today: today, calendar: cal), 6)
+    }
 }

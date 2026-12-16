@@ -9,6 +9,7 @@ final class ListeningSession: ObservableObject {
     @Published var speechRate: Float = AVSpeechUtteranceDefaultSpeechRate
     @Published var dictationYoPolicy: DictationYoPolicy = .strict
     @Published var wrongDictationItems: [DictationItem] = []
+    @Published var customDictationItems: [DictationItem] = []
 
     init() {}
 }
@@ -134,6 +135,12 @@ struct ListeningCourseView: View {
     @State private var repeatCurrent = false
     @State private var selectedWord: SelectedListeningWord?
     @StateObject private var speech = BilingualSpeechEngine()
+    @StateObject private var recognizer = OnDeviceSpeechRecognizer()
+    @State private var loopingLineID: String?
+    @State private var loopTask: Task<Void, Never>?
+    @State private var shadowLineID: String?
+    @State private var shadowScores: [String: Int] = [:]
+    @State private var savedLineIDs: Set<String> = []
 
     private struct SelectedListeningWord: Identifiable {
         let id = UUID()
@@ -165,6 +172,7 @@ struct ListeningCourseView: View {
         }
         .navigationTitle(ru ? "По предложениям" : "逐句精听")
         .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("screen.listenSample")
         .sheet(item: $selectedWord, onDismiss: { speech.stop() }) { item in
             WordLookupSheet(
                 token: item.token,
@@ -174,7 +182,7 @@ struct ListeningCourseView: View {
                 onSpeak: { speech.speakRussian($0, ru: ru) }
             )
         }
-        .onDisappear { speech.stop() }
+        .onDisappear { loopTask?.cancel(); loopTask = nil; loopingLineID = nil; recognizer.stop(); speech.stop() }
         .task(id: attempt) {
             guard course == nil, failure == nil else { return }
             do {
@@ -270,21 +278,84 @@ struct ListeningCourseView: View {
                                     .foregroundStyle(.secondary)
                             }
 
-                            HStack(spacing: 12) {
+                            if shadowLineID == line.id, !recognizer.transcript.isEmpty {
+                                Text((ru ? "Распознано: " : "本机跟读识别：") + recognizer.transcript)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            if let score = shadowScores[line.id] {
+                                Text(ru ? "Совпадение: \(score)/100" : "跟读对照评分：\(score) / 100")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(score >= 70 ? .green : .orange)
+                            }
+                            if shadowLineID == line.id, let err = recognizer.statusError {
+                                Text(err).font(.caption).foregroundStyle(.orange)
+                            }
+
+                            HStack(spacing: 10) {
+                                let isLoopingThis = loopingLineID == line.id
                                 Button {
-                                    if isPlayingLine {
+                                    if isPlayingLine || isLoopingThis {
+                                        loopTask?.cancel()
+                                        loopTask = nil
+                                        loopingLineID = nil
                                         speech.stop()
+                                    } else if repeatCurrent {
+                                        loopTask?.cancel()
+                                        loopingLineID = line.id
+                                        let rate: Float = slowSpeed ? 0.36 : 0.50
+                                        loopTask = Task {
+                                            while !Task.isCancelled && loopingLineID == line.id {
+                                                _ = speech.speakRussian(line.ruText, lineID: line.id, rate: rate, ru: ru)
+                                                try? await Task.sleep(nanoseconds: 3_500_000_000)
+                                            }
+                                        }
                                     } else {
                                         let rate: Float = slowSpeed ? 0.36 : 0.50
                                         _ = speech.speakRussian(line.ruText, lineID: line.id, rate: rate, ru: ru)
                                     }
                                 } label: {
                                     Label(
-                                        isPlayingLine ? (ru ? "Стоп" : "停止") : (ru ? "Слушать" : "朗读"),
-                                        systemImage: isPlayingLine ? "stop.fill" : "play.fill"
+                                        (isPlayingLine || isLoopingThis) ? (ru ? "Стоп" : "停止") : (repeatCurrent ? (ru ? "Цикл" : "循环") : (ru ? "Слушать" : "朗读")),
+                                        systemImage: (isPlayingLine || isLoopingThis) ? "stop.fill" : (repeatCurrent ? "repeat" : "play.fill")
                                     )
                                 }
                                 .accessibilityIdentifier("listening.play.\(line.id)")
+
+                                Button {
+                                    if recognizer.isRecording && shadowLineID == line.id {
+                                        recognizer.stop()
+                                        let eval = PronunciationScorer.evaluate(recognized: recognizer.transcript, target: line.ruText)
+                                        shadowScores[line.id] = eval.score
+                                    } else {
+                                        speech.stop()
+                                        shadowLineID = line.id
+                                        recognizer.start(localeIdentifier: "ru-RU", ru: ru)
+                                    }
+                                } label: {
+                                    Label(
+                                        (recognizer.isRecording && shadowLineID == line.id) ? (ru ? "Оценить" : "停并对照") : (ru ? "Повтор" : "跟读"),
+                                        systemImage: (recognizer.isRecording && shadowLineID == line.id) ? "stop.circle.fill" : "mic"
+                                    )
+                                }
+
+                                let favID = "listen:\(line.id)"
+                                let isSaved = savedLineIDs.contains(line.id) || store.contains(id: favID)
+                                Button {
+                                    let item = StudyItem(
+                                        id: favID,
+                                        kind: .sentence,
+                                        russianText: RussianTextProcessor.stripAcuteAccents(from: line.ruText),
+                                        stressedText: line.stressedRu,
+                                        lemma: nil,
+                                        chineseMeaning: line.zhText,
+                                        contextSentence: line.stressedRu
+                                    )
+                                    store.upsertFavorite(item)
+                                    savedLineIDs.insert(line.id)
+                                } label: {
+                                    Image(systemName: isSaved ? "bookmark.fill" : "bookmark")
+                                }
 
                                 Spacer()
 
@@ -295,7 +366,7 @@ struct ListeningCourseView: View {
                                         session.revealedLineIDs.insert(line.id)
                                     }
                                 } label: {
-                                    Text(isRevealed ? (ru ? "Скрыть перевод" : "隐藏译文") : (ru ? "Показать перевод" : "显示译文"))
+                                    Text(isRevealed ? (ru ? "Скрыть" : "隐译") : (ru ? "Перевод" : "译文"))
                                 }
                             }
                             .font(.footnote.weight(.semibold))
@@ -500,7 +571,7 @@ struct DictationPracticeView: View {
 
     private var displayItems: [DictationItem] {
         if !activeItems.isEmpty { return activeItems }
-        return selectedMode == .word ? wordItems : sentenceItems
+        return selectedMode == .word ? wordItems : (session.customDictationItems + sentenceItems)
     }
 
     private var currentItem: DictationItem? {

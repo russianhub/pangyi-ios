@@ -27,4 +27,17 @@ final class LexiconExtensionsTests: XCTestCase {
         XCTAssertEqual(res.annotatedText, "Приве\u{0301}т, за\u{0301}мок!")
         XCTAssertEqual(res.ambiguousWords.map(\.baseWord), ["замок"])
     }
+
+    func testExpandedLexiconDatasetHasSixteenRootsFourteenHomographsAndTwoZamokSenses() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/lexicon-extensions.json"))
+        let ds = try LexiconExtensionDataset.decode(from: data)
+        XCTAssertGreaterThanOrEqual(ds.rootFamilies.count, 16)
+        XCTAssertGreaterThanOrEqual(ds.homographs.count, 14)
+        let zamok = ds.homographs.first(where: { $0.baseWord == "замок" })
+        XCTAssertEqual(zamok?.senses.count, 2)
+    }
 }

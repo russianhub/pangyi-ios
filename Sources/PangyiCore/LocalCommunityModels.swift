@@ -57,6 +57,9 @@ public struct LocalTeamGoal: Codable, Equatable, Identifiable, Sendable {
 
 
 public struct LocalBackupBundle: Codable, Equatable, Sendable {
+    public static let currentSchemaVersion = 2
+
+    public let schemaVersion: Int
     public let version: Int
     public let deviceOnly: Bool
     public let generatedAtISO: String
@@ -64,7 +67,12 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
     public let checkInDates: [String]
     public let teams: [LocalTeamGoal]
 
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, version, deviceOnly, generatedAtISO, items, checkInDates, teams
+    }
+
     public init(
+        schemaVersion: Int = LocalBackupBundle.currentSchemaVersion,
         version: Int = 1,
         deviceOnly: Bool = true,
         generatedAtISO: String,
@@ -72,12 +80,24 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
         checkInDates: [String],
         teams: [LocalTeamGoal]
     ) {
+        self.schemaVersion = schemaVersion
         self.version = version
         self.deviceOnly = deviceOnly
         self.generatedAtISO = generatedAtISO
         self.items = items
         self.checkInDates = checkInDates
         self.teams = teams
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+        self.version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        self.deviceOnly = try c.decodeIfPresent(Bool.self, forKey: .deviceOnly) ?? true
+        self.generatedAtISO = try c.decodeIfPresent(String.self, forKey: .generatedAtISO) ?? ""
+        self.items = try c.decodeIfPresent([StudyItem].self, forKey: .items) ?? []
+        self.checkInDates = try c.decodeIfPresent([String].self, forKey: .checkInDates) ?? []
+        self.teams = try c.decodeIfPresent([LocalTeamGoal].self, forKey: .teams) ?? []
     }
 
     public static func make(
@@ -87,6 +107,7 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
         now: Date = Date()
     ) -> LocalBackupBundle {
         LocalBackupBundle(
+            schemaVersion: currentSchemaVersion,
             version: 1,
             deviceOnly: true,
             generatedAtISO: ISO8601DateFormatter().string(from: now),
@@ -158,10 +179,14 @@ public enum LocalCommunityEngine {
         }
     }
 
+    public static func mergeCheckInDateSets(local: [String], incoming: [String]) -> [String] {
+        Array(Set(local).union(incoming)).sorted()
+    }
+
     @discardableResult
     public static func mergeCheckInDates(_ incoming: [String], defaults: UserDefaults = .standard) -> [String] {
         let existing = StudyRecordsEngine.loadCheckInDates(defaults: defaults)
-        let merged = Array(Set(existing).union(incoming)).sorted()
+        let merged = mergeCheckInDateSets(local: existing, incoming: incoming)
         defaults.set(merged, forKey: StudyRecordsEngine.checkInDatesKey)
         return merged
     }

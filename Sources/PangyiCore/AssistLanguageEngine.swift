@@ -240,6 +240,7 @@ public enum RussianWritingChecker {
         for p in [",", ".", "?", "!"] {
             out = out.replacingOccurrences(of: " \(p)", with: p)
         }
+        out = ensureSpaceAfterComma(out)
         let fixes: [(String, String)] = [
             ("жы", "жи"), ("шы", "ши"), ("чя", "ча"), ("щя", "ща"), ("чю", "чу"), ("щю", "щу"),
             ("Жы", "Жи"), ("Шы", "Ши"), ("Чя", "Ча"), ("Щя", "Ща"), ("Чю", "Чу"), ("Щю", "Щу")
@@ -267,5 +268,174 @@ public enum LocalTutorMatcher {
             || item.keywords.contains(where: { $0.lowercased().contains(q) || q.contains($0.lowercased()) })
         }
         return matched
+    }
+}
+
+
+public struct WritingFixSuggestion: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let ruleTitleZh: String
+    public let beforeSnippet: String
+    public let afterSnippet: String
+    public let appliedText: String
+
+    public init(id: String, ruleTitleZh: String, beforeSnippet: String, afterSnippet: String, appliedText: String) {
+        self.id = id
+        self.ruleTitleZh = ruleTitleZh
+        self.beforeSnippet = beforeSnippet
+        self.afterSnippet = afterSnippet
+        self.appliedText = appliedText
+    }
+}
+
+public extension RussianWritingChecker {
+    static func ensureSpaceAfterComma(_ text: String) -> String {
+        let chars = Array(text)
+        var out = ""
+        for i in chars.indices {
+            out.append(chars[i])
+            if chars[i] == ",", i + 1 < chars.count {
+                let next = chars[i + 1]
+                if !next.isWhitespace && next != "\"" && next != "»" && next != ")" {
+                    out.append(" ")
+                }
+            }
+        }
+        return out
+    }
+
+    static func suggestFixes(_ text: String) -> [WritingFixSuggestion] {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+        var suggestions: [WritingFixSuggestion] = []
+
+        if let first = trimmed.first, first.isLetter && first.isLowercase {
+            let cap = String(first).uppercased(with: Locale(identifier: "ru_RU")) + trimmed.dropFirst()
+            suggestions.append(WritingFixSuggestion(
+                id: "fix-cap-start",
+                ruleTitleZh: "句首字母大写",
+                beforeSnippet: String(trimmed.prefix(12)),
+                afterSnippet: String(cap.prefix(12)),
+                appliedText: cap
+            ))
+        }
+
+        let commaFixed = ensureSpaceAfterComma(trimmed)
+        if commaFixed != trimmed {
+            suggestions.append(WritingFixSuggestion(
+                id: "fix-comma-space",
+                ruleTitleZh: "逗号后补充空格",
+                beforeSnippet: trimmed,
+                afterSnippet: commaFixed,
+                appliedText: commaFixed
+            ))
+        }
+
+        let orthoPairs: [(String, String, String)] = [
+            ("жы", "жи", "жи/ши 正字法"), ("шы", "ши", "жи/ши 正字法"),
+            ("чя", "ча", "ча/ща 正字法"), ("щя", "ща", "ча/ща 正字法"),
+            ("чю", "чу", "чу/щу 正字法"), ("щю", "щу", "чу/щу 正字法"),
+            ("Жы", "Жи", "жи/ши 正字法"), ("Шы", "Ши", "жи/ши 正字法"),
+            ("Чя", "Ча", "ча/ща 正字法"), ("Щя", "Ща", "ча/ща 正字法"),
+            ("Чю", "Чу", "чу/щу 正字法"), ("Щю", "Щу", "чу/щу 正字法")
+        ]
+        for (bad, good, label) in orthoPairs where trimmed.contains(bad) {
+            let fixed = trimmed.replacingOccurrences(of: bad, with: good)
+            suggestions.append(WritingFixSuggestion(
+                id: "fix-ortho-\(bad)",
+                ruleTitleZh: "\(label)（\(bad) → \(good)）",
+                beforeSnippet: bad,
+                afterSnippet: good,
+                appliedText: fixed
+            ))
+        }
+
+        if let last = trimmed.last, ![".", "!", "?", "…"].contains(last) {
+            let ended = trimmed + "."
+            suggestions.append(WritingFixSuggestion(
+                id: "fix-end-period",
+                ruleTitleZh: "补充句末句号",
+                beforeSnippet: String(trimmed.suffix(12)),
+                afterSnippet: String(ended.suffix(13)),
+                appliedText: ended
+            ))
+        }
+        return suggestions
+    }
+}
+
+public enum LocalTranslationTone: String, CaseIterable, Identifiable, Sendable {
+    case idiomatic
+    case formal
+    case casual
+    case classroom
+
+    public var id: String { rawValue }
+    public var labelZh: String {
+        switch self {
+        case .idiomatic: return "本地意译"
+        case .formal: return "正式语气"
+        case .casual: return "口语语气"
+        case .classroom: return "课堂表达"
+        }
+    }
+}
+
+public struct LocalToneVariant: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let tone: LocalTranslationTone
+    public let labelZh: String
+    public let text: String
+    public let noteZh: String
+
+    public init(id: String, tone: LocalTranslationTone, labelZh: String, text: String, noteZh: String) {
+        self.id = id
+        self.tone = tone
+        self.labelZh = labelZh
+        self.text = text
+        self.noteZh = noteZh
+    }
+}
+
+public enum LocalTranslationAlternativesEngine {
+    private static let formalReplacements: [(String, String)] = [
+        ("你好", "您好"), ("谢谢", "非常感谢"), ("再见", "再会"),
+        ("Привет", "Здравствуйте"), ("Пока", "До свидания"), ("Спасибо", "Благодарю вас"),
+        ("ты", "вы"), ("Ты", "Вы"), ("Скажи", "Скажите"), ("Помоги", "Помогите")
+    ]
+    private static let casualReplacements: [(String, String)] = [
+        ("您好", "你好"), ("非常感谢", "谢啦"), ("请问", "问一下"),
+        ("Здравствуйте", "Привет"), ("До свидания", "Пока"), ("Благодарю вас", "Спасибо"),
+        ("Скажите, пожалуйста", "Слушай, скажи")
+    ]
+    private static let classroomReplacements: [(String, String)] = [
+        ("请问", "老师，请问"), ("谢谢", "谢谢老师"), ("你好", "老师好"),
+        ("Привет", "Добрый день"), ("Спасибо", "Большое спасибо")
+    ]
+
+    public static func applyReplacements(_ text: String, pairs: [(String, String)]) -> String {
+        var out = text
+        for (src, dst) in pairs {
+            out = out.replacingOccurrences(of: src, with: dst)
+        }
+        return out
+    }
+
+    public static func buildLocalVariants(sourceText: String, literalTranslation: String?) -> [LocalToneVariant] {
+        let base = (literalTranslation?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
+            ?? sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !base.isEmpty else { return [] }
+
+        let idiomatic = applyReplacements(base, pairs: [("我想要", "我想来一份"), ("非常好的", "很棒的"), ("去到", "前往")])
+        let formal = applyReplacements(base, pairs: formalReplacements)
+        let casual = applyReplacements(base, pairs: casualReplacements)
+        let classroom = applyReplacements(base, pairs: classroomReplacements)
+
+        return [
+            LocalToneVariant(id: "tone-idiomatic", tone: .idiomatic, labelZh: LocalTranslationTone.idiomatic.labelZh, text: idiomatic, noteZh: "基于本地短语替换表润色，不调用云端大模型。"),
+            LocalToneVariant(id: "tone-formal", tone: .formal, labelZh: LocalTranslationTone.formal.labelZh, text: formal, noteZh: "使用尊称与书面礼貌替换表（如 вы / Здравствуйте / 您好）。"),
+            LocalToneVariant(id: "tone-casual", tone: .casual, labelZh: LocalTranslationTone.casual.labelZh, text: casual, noteZh: "使用日常口语替换表（如 Привет / Пока）。"),
+            LocalToneVariant(id: "tone-classroom", tone: .classroom, labelZh: LocalTranslationTone.classroom.labelZh, text: classroom, noteZh: "适合课堂提问与师生交流的礼貌句式。")
+        ]
     }
 }

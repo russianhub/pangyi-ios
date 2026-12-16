@@ -24,4 +24,26 @@ final class LocalCommunityTests: XCTestCase {
         XCTAssertEqual(decoded.checkInDates, ["2026-12-14", "2026-12-15"])
         XCTAssertEqual(decoded.teams.count, 1)
     }
+
+    func testLocalBackupBundleSchemaVersionAndUnknownFieldTolerance() throws {
+        let bundle = LocalBackupBundle.make(items: [], checkInDates: ["2026-12-15"], teams: [])
+        XCTAssertEqual(bundle.schemaVersion, LocalBackupBundle.currentSchemaVersion)
+
+        let incomingJSON = """
+        {
+          "version": 1,
+          "schemaVersion": 2,
+          "exportedAt": "2026-12-15T00:00:00Z",
+          "deviceOnly": true,
+          "unknownFutureField": "should-be-ignored",
+          "items": [],
+          "checkInDates": ["2026-12-12", "2026-12-14"],
+          "teams": []
+        }
+        """
+        let decoded = try LocalBackupBundle.decode(from: Data(incomingJSON.utf8))
+        XCTAssertEqual(decoded.schemaVersion, 2)
+        let merged = LocalCommunityEngine.mergeCheckInDateSets(local: ["2026-12-15"], incoming: decoded.checkInDates)
+        XCTAssertEqual(merged, ["2026-12-12", "2026-12-14", "2026-12-15"])
+    }
 }

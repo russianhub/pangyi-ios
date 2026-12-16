@@ -334,4 +334,38 @@ public enum StudyRecordsEngine {
         }
         return "旁译俄语本机打卡：已连续坚持 \(streak) 天，累计打卡 \(totalDays) 天！"
     }
+
+    public static let lastOpenedFeatureKey = "pangyi.home.lastOpenedFeature.v1"
+
+    public static func saveLastOpenedFeature(_ id: String, defaults: UserDefaults = .standard) {
+        let trimmed = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        defaults.set(trimmed, forKey: lastOpenedFeatureKey)
+    }
+
+    public static func loadLastOpenedFeature(defaults: UserDefaults = .standard) -> String? {
+        guard let value = defaults.string(forKey: lastOpenedFeatureKey)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !value.isEmpty else { return nil }
+        return value
+    }
+
+    /// 统计本周（周一至今天）的累计学习次数
+    public static func currentWeekTotal(
+        activity: [String: Int],
+        today: Date = Date(),
+        calendar: Calendar = Calendar(identifier: .gregorian)
+    ) -> Int {
+        var cal = calendar
+        cal.firstWeekday = 2 // 周一为一周开始
+        let weekday = cal.component(.weekday, from: today)
+        let daysFromMonday = (weekday - 2 + 7) % 7
+        var total = 0
+        for offset in 0...daysFromMonday {
+            if let date = cal.date(byAdding: .day, value: -offset, to: today) {
+                total += max(0, activity[dayKey(for: date, calendar: cal)] ?? 0)
+            }
+        }
+        return total
+    }
+
 }
