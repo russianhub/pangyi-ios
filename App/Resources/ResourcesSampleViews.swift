@@ -50,7 +50,6 @@ struct ResourceLibraryView: View {
 
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var selectedWord: SelectedResourceWord?
-    @State private var lastLessonID: String? = VideoCourseProgressStore.loadLastLessonID()
     @State private var favVersion = 0
     @State private var selectedLevel = "ALL"
     @State private var searchQuery = LibrarySearchDraftStore.load()
@@ -150,6 +149,7 @@ struct ResourceVideosView: View {
 
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var selectedWord: SelectedResourceWord?
+    @State private var lastLessonID: String? = VideoCourseProgressStore.loadLastLessonID()
     @State private var favVersion = 0
 
     var body: some View {
