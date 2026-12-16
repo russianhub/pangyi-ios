@@ -8,6 +8,7 @@ import PangyiCore
 final class ExamsSession: ObservableObject {
     @Published var course: ExamCourse?
     @Published var grammarLessons: [GrammarLesson] = []
+    @Published var morphologyParadigms: [MorphologyParadigm] = []
     @Published var isLoading = false
     @Published var loadError: ServiceError?
     @Published var mistakes: [ExamMistakeRecord] = []
@@ -36,6 +37,9 @@ final class ExamsSession: ObservableObject {
                 self?.course = loaded
                 if let g = try? await api.grammar(), !Task.isCancelled {
                     self?.grammarLessons = g.lessons
+                }
+                if let m = try? await api.morphology(), !Task.isCancelled {
+                    self?.morphologyParadigms = m.paradigms
                 }
             } catch is CancellationError {
                 return
@@ -397,8 +401,11 @@ struct PastPapersView: View {
     let api: APIClient
     @ObservedObject var session: ExamsSession
 
-    @State private var selectedYear: Int? = nil
+    @State private var selectedYear: Int? = PastPapersFilterStore.loadYear()
+    @State private var selectedExamType: String? = PastPapersFilterStore.loadExamType()
     @State private var answers: [String: Int] = [:]
+
+    private let examTypes = ["专四", "专八", "等级考试"]
 
     private var years: [Int] {
         Array(Set((session.course?.questions ?? []).map(\.year))).sorted(by: >)
@@ -406,8 +413,11 @@ struct PastPapersView: View {
 
     private var filtered: [ExamQuestion] {
         let all = session.course?.questions ?? []
-        guard let selectedYear else { return all }
-        return all.filter { $0.year == selectedYear }
+        return all.filter { q in
+            if let selectedYear, q.year != selectedYear { return false }
+            if let selectedExamType, q.examType != selectedExamType { return false }
+            return true
+        }
     }
 
     var body: some View {
@@ -422,6 +432,15 @@ struct PastPapersView: View {
                         yearChip(nil, title: ru ? "Все годы" : "全部年份")
                         ForEach(years, id: \.self) { yr in
                             yearChip(yr, title: "\(yr)")
+                        }
+                    }
+                }
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        examTypeChip(nil, title: ru ? "Все типы" : "全部题型")
+                        ForEach(examTypes, id: \.self) { t in
+                            examTypeChip(t, title: t)
                         }
                     }
                 }
@@ -446,6 +465,23 @@ struct PastPapersView: View {
         let active = selectedYear == year
         return Button {
             selectedYear = year
+            PastPapersFilterStore.saveYear(year)
+        } label: {
+            Text(title)
+                .font(.caption.weight(.medium))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(active ? Color("PangyiAccent") : Color.secondary.opacity(0.12)))
+                .foregroundStyle(active ? .white : .primary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func examTypeChip(_ examType: String?, title: String) -> some View {
+        let active = selectedExamType == examType
+        return Button {
+            selectedExamType = examType
+            PastPapersFilterStore.saveExamType(examType)
         } label: {
             Text(title)
                 .font(.caption.weight(.medium))
@@ -640,6 +676,16 @@ struct ScanQuestionView: View {
         )
     }
 
+    private var knowledgeHits: [KnowledgeSearchHit] {
+        LocalKnowledgeIndexer.search(
+            query: cleanedQuery,
+            grammar: session.grammarLessons,
+            paradigms: session.morphologyParadigms,
+            exams: session.course?.questions ?? [],
+            ru: ru
+        )
+    }
+
     var body: some View {
         List {
             Section {
@@ -728,6 +774,24 @@ struct ScanQuestionView: View {
                         }
                         .padding(.vertical, 2)
                     }
+                }
+            }
+
+            if !knowledgeHits.isEmpty {
+                Section(ru ? "Локальный индекс знаний (\(knowledgeHits.count))" : "本机知识库命中（\(knowledgeHits.count)）") {
+                    ForEach(knowledgeHits.prefix(8)) { hit in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(hit.title).font(.subheadline.weight(.semibold))
+                            Text(hit.subtitle).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            } else if !cleanedQuery.isEmpty && matchResult.matchedQuestions.isEmpty && matchResult.matchedGrammarLessonIDs.isEmpty {
+                Section {
+                    Text(ru ? "В локальных материалах нет подходящих записей." : "本机资料里没有对应条目")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
             }
         }

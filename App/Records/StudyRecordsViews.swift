@@ -250,9 +250,25 @@ struct RewardsView: View {
     let store: StudyRepository
 
     @State private var tasks: [StudyRewardTask] = []
+    @State private var localPoints = 0
 
     var body: some View {
         List {
+            Section(ru ? "Локальные баллы (только на устройстве)" : "本机学习积分（无商城、无联网）") {
+                HStack {
+                    Label(ru ? "Накоплено баллов" : "当前本机积分", systemImage: "star.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.orange)
+                    Spacer()
+                    Text("\(localPoints)")
+                        .font(.title3.bold().monospacedDigit())
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+                Text(ru ? StudyRecordsEngine.localPointsFormulaRu : StudyRecordsEngine.localPointsFormulaZh)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section {
                 let doneCount = tasks.filter(\.isCompleted).count
                 HStack {
@@ -303,6 +319,10 @@ struct RewardsView: View {
             checkInDates: dates
         )
         tasks = StudyRecordsEngine.computeRewards(summary: summary, checkedInToday: dates.contains(today))
+        localPoints = StudyRecordsEngine.computeLocalPoints(
+            checkInDates: dates,
+            dailyActivity: StudyRecordsEngine.loadDailyStudyActivity()
+        )
     }
 }
 
@@ -313,6 +333,7 @@ struct WidgetsPreviewView: View {
     @State private var snapshot = WidgetSnapshot(savedCount: 0, dueCount: 0, streakDays: 0, checkedInToday: false, updatedAtISO: "")
     @State private var selectedTheme = StudyRecordsEngine.loadWidgetTheme()
     @State private var copiedNotice = false
+    @State private var lastFeatureTitle: String = "" 
 
     private let themeOptions: [(id: String, titleZh: String, titleRu: String, colors: [Color])] = [
         ("ocean", "海蓝", "Океан", [Color(red: 0.16, green: 0.38, blue: 0.89), Color(red: 0, green: 0.60, blue: 0.64)]),
@@ -442,6 +463,13 @@ struct WidgetsPreviewView: View {
                             Spacer()
                             Text(snapshot.checkedInToday ? "✓" : "未打卡").foregroundStyle(snapshot.checkedInToday ? .green : .secondary)
                         }.font(.subheadline)
+                        HStack {
+                            Text(ru ? "Недавно" : "最近学习")
+                            Spacer()
+                            Text(lastFeatureTitle.isEmpty ? (ru ? "Нет" : "暂无") : lastFeatureTitle)
+                                .lineLimit(1)
+                                .foregroundStyle(.secondary)
+                        }.font(.caption)
                     }
                     .padding()
                     .frame(maxWidth: .infinity, minHeight: 130, alignment: .leading)
@@ -481,5 +509,11 @@ struct WidgetsPreviewView: View {
             checkInDates: dates
         )
         snapshot = StudyRecordsEngine.exportWidgetSnapshot(summary: summary, checkedInToday: dates.contains(today))
+        if let featureID = StudyRecordsEngine.loadLastOpenedFeature(),
+           let feature = LearningFeature.all.first(where: { $0.id == featureID }) {
+            lastFeatureTitle = feature.title(ru)
+        } else {
+            lastFeatureTitle = ""
+        }
     }
 }

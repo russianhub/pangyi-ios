@@ -338,4 +338,40 @@ final class MorphologyCourseTests: XCTestCase {
         XCTAssertEqual(formRound.totalCount, 10)
         XCTAssertTrue(formRound.questionIDs.allSatisfy { course.question(withID: $0)?.kind == .formOrGrammar })
     }
+
+    func testMorphologyProgressStorePersistsParadigmAndKeepsZamokSensesSeparate() {
+        let suiteName = "pangyi.morph.progress.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        MorphologyProgressStore.saveLastParadigmID("idti-directed", defaults: defaults)
+        _ = MorphologyProgressStore.recordAnswer(
+            questionID: "q-zamok-castle",
+            isCorrect: false,
+            isStress: true,
+            stressTargetID: "zamok-castle",
+            defaults: defaults
+        )
+        _ = MorphologyProgressStore.recordAnswer(
+            questionID: "q-zamok-lock",
+            isCorrect: false,
+            isStress: true,
+            stressTargetID: "zamok-lock",
+            defaults: defaults
+        )
+
+        let snap = MorphologyProgressStore.load(defaults: defaults)
+        XCTAssertEqual(snap.lastParadigmID, "idti-directed")
+        XCTAssertEqual(snap.wrongStressItemIDs, Set(["zamok-castle", "zamok-lock"]))
+
+        _ = MorphologyProgressStore.recordAnswer(
+            questionID: "q-zamok-castle",
+            isCorrect: true,
+            isStress: true,
+            stressTargetID: "zamok-castle",
+            defaults: defaults
+        )
+        let afterFix = MorphologyProgressStore.load(defaults: defaults)
+        XCTAssertEqual(afterFix.wrongStressItemIDs, Set(["zamok-lock"]))
+    }
 }

@@ -445,10 +445,10 @@ final class WordBookTests: XCTestCase {
 
         let reloaded = WordBooksMemoryState.load(from: defaults)
         XCTAssertEqual(reloaded.activeBookID, "campus")
-        XCTAssertEqual(reloaded.progress(for: "daily").masteredWordIDs, ["d-1"])
-        XCTAssertEqual(reloaded.progress(for: "daily").wrongWordIDs, ["d-2"])
+        XCTAssertEqual(reloaded.progress(for: "daily").masteredWordIDs, Set(["d-1"]))
+        XCTAssertEqual(reloaded.progress(for: "daily").wrongWordIDs, Set(["d-2"]))
         XCTAssertEqual(reloaded.progress(for: "daily").lastWordID, "d-2")
-        XCTAssertEqual(reloaded.progress(for: "campus").masteredWordIDs, ["c-1"])
+        XCTAssertEqual(reloaded.progress(for: "campus").masteredWordIDs, Set(["c-1"]))
         XCTAssertTrue(reloaded.progress(for: "campus").wrongWordIDs.isEmpty)
         XCTAssertFalse(reloaded.progress(for: "campus").masteredWordIDs.contains("d-1"))
     }

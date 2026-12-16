@@ -441,6 +441,11 @@ final class PangyiUITests: XCTestCase {
     }
 
     @MainActor
+    func testRounds51To68HubEntriesOpenInOrder() {
+        verifyEntriesInOrder(["news", "notes", "pastPapers", "dialects"])
+    }
+
+    @MainActor
     func testHomeContinueCardWhenPresentUsesLaunchApp() {
         let app = launchApp()
         let continueBtn = app.buttons["home.continue"].firstMatch

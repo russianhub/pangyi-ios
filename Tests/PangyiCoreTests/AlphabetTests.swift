@@ -355,4 +355,18 @@ final class AlphabetTests: XCTestCase {
             XCTAssertEqual(q.options[q.correctIndex].id, q.target.id)
         }
     }
+
+    func testAlphabetListeningMistakesStorePersistsAndClears() {
+        let suiteName = "pangyi.alphabet.mistakes.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertTrue(AlphabetListeningMistakesStore.load(defaults: defaults).isEmpty)
+        AlphabetListeningMistakesStore.recordWrong(letterID: "shcha", defaults: defaults)
+        AlphabetListeningMistakesStore.recordWrong(letterID: "yery", defaults: defaults)
+        AlphabetListeningMistakesStore.recordWrong(letterID: "shcha", defaults: defaults)
+        XCTAssertEqual(AlphabetListeningMistakesStore.load(defaults: defaults), ["shcha", "yery"])
+        AlphabetListeningMistakesStore.clear(defaults: defaults)
+        XCTAssertTrue(AlphabetListeningMistakesStore.load(defaults: defaults).isEmpty)
+    }
 }

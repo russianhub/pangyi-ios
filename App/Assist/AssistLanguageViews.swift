@@ -408,6 +408,7 @@ struct GrammarTutorView: View {
     @ObservedObject var session: AssistSession
 
     @State private var query = ""
+    @State private var recentQueries: [TutorQuestionHistoryEntry] = TutorHistoryStore.load()
     @StateObject private var speech = BilingualSpeechEngine()
 
     private var filteredQA: [TutorQAItem] {
@@ -420,6 +421,21 @@ struct GrammarTutorView: View {
                 CloudModelNoticeBanner(
                     text: session.dataset?.cloudModelNotice ?? "当前不调用新的云端模型，问答内容来自本地规则与内置语法知识。"
                 )
+            }
+            if !recentQueries.isEmpty {
+                Section(ru ? "Недавние вопросы (до 20)" : "最近提问（最多 20 条）") {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(recentQueries) { entry in
+                                Button(entry.query) {
+                                    query = entry.query
+                                }
+                                .font(.caption)
+                                .buttonStyle(.bordered)
+                            }
+                        }
+                    }
+                }
             }
             if session.isLoading && session.dataset == nil {
                 ProgressView()
@@ -458,8 +474,14 @@ struct GrammarTutorView: View {
             }
         }
         .searchable(text: $query, prompt: ru ? "Поиск по грамматике" : "搜索语法问题（如：六格、完成体）")
+        .onSubmit(of: .search) {
+            recentQueries = TutorHistoryStore.record(query: query)
+        }
         .navigationTitle(ru ? "Вопросы и ответы" : "语法问答")
         .accessibilityIdentifier("screen.tutor")
+        .onAppear {
+            recentQueries = TutorHistoryStore.load()
+        }
         .task { await session.load(api: api, ru: ru) }
         .onDisappear { speech.stop() }
     }

@@ -491,3 +491,31 @@ public enum AlphabetListeningQuizBuilder {
         return result
     }
 }
+
+
+public enum AlphabetListeningMistakesStore {
+    public static let storageKey = "pangyi.alphabet.listening.wrongIDs.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> [String] {
+        defaults.stringArray(forKey: storageKey) ?? []
+    }
+
+    public static func save(_ letterIDs: [String], defaults: UserDefaults = .standard) {
+        var seen = Set<String>()
+        let unique = letterIDs.filter { seen.insert($0).inserted }
+        defaults.set(unique, forKey: storageKey)
+    }
+
+    @discardableResult
+    public static func recordWrong(letterID: String, defaults: UserDefaults = .standard) -> [String] {
+        var list = load(defaults: defaults)
+        list.removeAll { $0 == letterID }
+        list.insert(letterID, at: 0)
+        save(list, defaults: defaults)
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}

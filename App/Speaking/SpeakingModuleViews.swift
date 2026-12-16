@@ -195,6 +195,9 @@ struct SpeakingScenarioView: View {
     let ru: Bool
     let api: APIClient
     @ObservedObject var session: SpeakingSession
+    var store: StudyRepository? = nil
+
+    @State private var lastScenarioID: String? = SpeakingScenarioStore.loadLastScenarioID()
 
     var body: some View {
         List {
@@ -232,11 +235,26 @@ struct SpeakingScenarioView: View {
                     }
                 }
             } else if let scenarios = session.course?.scenarios {
+                if let lastID = lastScenarioID,
+                   let lastScenario = scenarios.first(where: { $0.id == lastID }) {
+                    Section(ru ? "Последний сценарий" : "继续上次场景") {
+                        NavigationLink {
+                            ScenarioDialoguePracticeView(scenario: lastScenario, ru: ru, session: session, store: store)
+                        } label: {
+                            HStack {
+                                Image(systemName: "clock.arrow.circlepath")
+                                    .foregroundStyle(Color("PangyiAccent"))
+                                Text(lastScenario.title(ru: ru))
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                        }
+                    }
+                }
                 Section(ru ? "Сценарии (\(scenarios.count))" : "情景列表（\(scenarios.count) 个）") {
                     ForEach(scenarios) { scenario in
                         let done = session.completedTurnIDs[scenario.id]?.count ?? 0
                         NavigationLink {
-                            ScenarioDialoguePracticeView(scenario: scenario, ru: ru, session: session)
+                            ScenarioDialoguePracticeView(scenario: scenario, ru: ru, session: session, store: store)
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
@@ -272,6 +290,7 @@ struct SpeakingScenarioView: View {
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.scenario")
         .onAppear {
+            lastScenarioID = SpeakingScenarioStore.loadLastScenarioID()
             session.loadIfNeeded(using: api)
         }
     }
@@ -281,6 +300,7 @@ private struct ScenarioDialoguePracticeView: View {
     let scenario: SpeakingScenario
     let ru: Bool
     @ObservedObject var session: SpeakingSession
+    var store: StudyRepository? = nil
 
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var currentIndex = 0
@@ -288,6 +308,7 @@ private struct ScenarioDialoguePracticeView: View {
     @State private var showStressed = true
     @State private var showTranslation = true
     @State private var speechAlert = false
+    @State private var savedPartnerTurnIDs: Set<String> = []
 
     private var currentTurn: SpeakingTurn {
         scenario.turns[min(currentIndex, max(0, scenario.turns.count - 1))]
@@ -330,9 +351,32 @@ private struct ScenarioDialoguePracticeView: View {
                                 .font(.caption)
                         }
                         .buttonStyle(.borderedProminent)
+                        if let store {
+                            let favID = "speaking:partner:\(scenario.id):\(currentTurn.id)"
+                            let isSaved = savedPartnerTurnIDs.contains(currentTurn.id) || store.contains(id: favID)
+                            Button {
+                                let item = StudyItem(
+                                    id: favID,
+                                    kind: .sentence,
+                                    russianText: currentTurn.partnerRu,
+                                    stressedText: currentTurn.partnerStressedRu,
+                                    chineseMeaning: currentTurn.partnerZh,
+                                    contextSentence: scenario.titleZh
+                                )
+                                store.upsertFavorite(item)
+                                savedPartnerTurnIDs.insert(currentTurn.id)
+                            } label: {
+                                Label(isSaved ? (ru ? "Сохранено" : "已收藏") : (ru ? "В избранное" : "收藏对方俄语"), systemImage: isSaved ? "star.fill" : "star")
+                                    .font(.caption)
+                            }
+                            .buttonStyle(.bordered)
+                        }
                         if speechAlert {
                             Text("speech.unavailable").font(.caption).foregroundStyle(.orange)
                         }
+                    }
+                    .onAppear {
+                        SpeakingScenarioStore.saveLastScenarioID(scenario.id)
                     }
                 }
                 .padding(.vertical, 4)

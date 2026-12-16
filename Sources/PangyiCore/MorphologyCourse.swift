@@ -729,3 +729,74 @@ private struct SeededRandomNumberGenerator: RandomNumberGenerator {
         return z ^ (z >> 31)
     }
 }
+
+
+// MARK: - Device-Only Morphology Progress & Stress Mistakes Persistence
+
+public struct MorphologyProgressSnapshot: Codable, Equatable, Sendable {
+    public var lastParadigmID: String?
+    public var answeredQuestionIDs: Set<String>
+    public var wrongQuestionIDs: Set<String>
+    public var wrongStressItemIDs: Set<String>
+
+    public init(
+        lastParadigmID: String? = nil,
+        answeredQuestionIDs: Set<String> = [],
+        wrongQuestionIDs: Set<String> = [],
+        wrongStressItemIDs: Set<String> = []
+    ) {
+        self.lastParadigmID = lastParadigmID
+        self.answeredQuestionIDs = answeredQuestionIDs
+        self.wrongQuestionIDs = wrongQuestionIDs
+        self.wrongStressItemIDs = wrongStressItemIDs
+    }
+}
+
+public enum MorphologyProgressStore {
+    public static let storageKey = "pangyi.morphology.progress.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> MorphologyProgressSnapshot {
+        guard let data = defaults.data(forKey: storageKey),
+              let snap = try? JSONDecoder().decode(MorphologyProgressSnapshot.self, from: data) else {
+            return MorphologyProgressSnapshot()
+        }
+        return snap
+    }
+
+    public static func save(_ snapshot: MorphologyProgressSnapshot, defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(snapshot) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+
+    public static func saveLastParadigmID(_ id: String, defaults: UserDefaults = .standard) {
+        var snap = load(defaults: defaults)
+        snap.lastParadigmID = id
+        save(snap, defaults: defaults)
+    }
+
+    @discardableResult
+    public static func recordAnswer(
+        questionID: String,
+        isCorrect: Bool,
+        isStress: Bool,
+        stressTargetID: String? = nil,
+        defaults: UserDefaults = .standard
+    ) -> MorphologyProgressSnapshot {
+        var snap = load(defaults: defaults)
+        snap.answeredQuestionIDs.insert(questionID)
+        if isCorrect {
+            snap.wrongQuestionIDs.remove(questionID)
+            if isStress {
+                snap.wrongStressItemIDs.remove(stressTargetID ?? questionID)
+            }
+        } else {
+            snap.wrongQuestionIDs.insert(questionID)
+            if isStress {
+                snap.wrongStressItemIDs.insert(stressTargetID ?? questionID)
+            }
+        }
+        save(snap, defaults: defaults)
+        return snap
+    }
+}

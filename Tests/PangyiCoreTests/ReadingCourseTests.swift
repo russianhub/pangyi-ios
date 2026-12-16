@@ -145,9 +145,10 @@ final class ReadingCourseTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
         let data = try Data(contentsOf: root.appendingPathComponent("backend/data/reading-articles.json"))
-        let course = try ReadingCourse.decode(from: data)
-        XCTAssertEqual(course.articles.count, 9)
-        for article in course.articles {
+        struct ReadingArticlesFile: Decodable { let articles: [ReadingArticle] }
+        let decoded = try JSONDecoder().decode(ReadingArticlesFile.self, from: data)
+        XCTAssertEqual(decoded.articles.count, 9)
+        for article in decoded.articles {
             XCTAssertEqual(article.questions.count, 3)
             let cloze = ReadingClozeBuilder.buildQuestions(for: article, count: 3)
             XCTAssertEqual(cloze.count, 3, "Expected 3 cloze questions for \(article.id)")

@@ -325,7 +325,7 @@ struct ResourcePodcastsView: View {
     @State private var loopCurrentLine = false
     @State private var loopTask: Task<Void, Never>?
 
-    private func startSentencePlay(line: ResourceTranscriptLine) {
+    private func startSentencePlay(line: ResourceBilingualLine) {
         loopTask?.cancel()
         let rate = Float(ListeningSpeedStore.loadRate())
         if loopCurrentLine {

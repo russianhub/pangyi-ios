@@ -119,7 +119,7 @@ struct LearningStack<Content: View>: View {
                         } else if id == "news" {
                             NewsReadingView(ru: locale.usesRussian, api: api, store: store, session: reading)
                         } else if id == "scenario" {
-                            SpeakingScenarioView(ru: locale.usesRussian, api: api, session: speaking)
+                            SpeakingScenarioView(ru: locale.usesRussian, api: api, session: speaking, store: store)
                         } else if id == "pronunciation" {
                             PronunciationPracticeView(ru: locale.usesRussian, api: api, session: speaking)
                         } else if id == "interpret" {
@@ -329,8 +329,13 @@ private struct SavedWords: View {
         }
         return result
     }
-    @State private var lookupToken: RussianTextToken?
-    @State private var lookupContext = ""
+    private struct LookupSelection: Identifiable {
+        let id = UUID()
+        let token: RussianTextToken
+        let context: String
+    }
+
+    @State private var lookupSelection: LookupSelection?
     @StateObject private var speech = SpeechPlayer()
 
     private var visibleItems: [StudyItem] {
@@ -389,8 +394,10 @@ private struct SavedWords: View {
                             if item.kind == .word {
                                 let tok = RussianTextProcessor.tokenize(item.russianText).first { $0.kind == .russianWord }
                                 if let tok {
-                                    lookupContext = item.contextSentence ?? item.russianText
-                                    lookupToken = tok
+                                    lookupSelection = LookupSelection(
+                                        token: tok,
+                                        context: item.contextSentence ?? item.russianText
+                                    )
                                 } else {
                                     openReview()
                                 }
@@ -442,10 +449,10 @@ private struct SavedWords: View {
         .accessibilityIdentifier("screen.favorites")
         .searchable(text: $query, prompt: Text("study.search"))
         .onAppear { items = store.allItems() }
-        .sheet(item: $lookupToken, onDismiss: { speech.stop() }) { token in
+        .sheet(item: $lookupSelection, onDismiss: { speech.stop() }) { selection in
             WordLookupSheet(
-                token: token,
-                contextSentence: lookupContext,
+                token: selection.token,
+                contextSentence: selection.context,
                 api: api,
                 studyRepository: store,
                 onSpeak: { speech.play($0) }

@@ -458,6 +458,8 @@ public struct ReadingNote: Codable, Identifiable, Equatable, Hashable, Sendable 
             stressedText: excerptRu,
             chineseMeaning: meaning,
             contextSentence: articleTitleZh,
+            sourceArticleID: articleID,
+            sourceArticleTitle: articleTitleZh,
             createdAt: createdAt
         )
     }
@@ -561,5 +563,22 @@ public enum ReadingClozeBuilder {
             ))
         }
         return results
+    }
+}
+
+
+public enum NewsReadStore {
+    public static let storageKey = "pangyi.news.readIDs.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> Set<String> {
+        Set(defaults.stringArray(forKey: storageKey) ?? [])
+    }
+
+    @discardableResult
+    public static func markRead(_ newsID: String, defaults: UserDefaults = .standard) -> Set<String> {
+        var set = load(defaults: defaults)
+        set.insert(newsID)
+        defaults.set(Array(set).sorted(), forKey: storageKey)
+        return set
     }
 }

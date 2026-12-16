@@ -121,8 +121,8 @@ struct StudyPlanView: View {
         let poolCount = session.pool(store: store).count
         let wbState = WordBooksMemoryState.load()
         let newWordsCount: Int = {
-            if session.wordBooks.isEmpty { return poolCount }
-            return session.wordBooks.reduce(0) { acc, book in
+            if session.books.isEmpty { return poolCount }
+            return session.books.reduce(0) { acc, book in
                 acc + wbState.progress(for: book.id).unlearnedCount(in: book)
             }
         }()
