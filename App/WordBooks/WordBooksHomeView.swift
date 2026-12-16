@@ -3,11 +3,17 @@ import PangyiCore
 
 @MainActor
 final class WordBooksSession: ObservableObject {
-    @Published var state = WordBooksMemoryState()
+    @Published var state: WordBooksMemoryState {
+        didSet {
+            state.save()
+        }
+    }
 
     @Published var quizzes: [String: WordQuizSession] = [:]
 
-    init() {}
+    init() {
+        self.state = WordBooksMemoryState.load()
+    }
 
     var shelfBookIDs: [String] {
         state.shelfBookIDs

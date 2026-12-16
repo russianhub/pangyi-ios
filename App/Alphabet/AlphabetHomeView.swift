@@ -472,6 +472,8 @@ private struct AlphabetListeningDrillSheet: View {
     @State private var index = 0
     @State private var selectedIndex: Int?
     @State private var score = 0
+    @State private var wrongLetters: [RussianLetter] = []
+    @State private var finished = false
 
     private var questions: [AlphabetListeningQuestion] {
         AlphabetListeningQuizBuilder.buildQuestions(from: letters, limit: 10)
@@ -480,7 +482,40 @@ private struct AlphabetListeningDrillSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 18) {
-                if questions.indices.contains(index) {
+                if finished {
+                    VStack(spacing: 14) {
+                        Text(ru ? "Раунд завершён: \(score) / \(questions.count)" : "本轮听音完成：答对 \(score) / \(questions.count)")
+                            .font(.headline)
+                        if wrongLetters.isEmpty {
+                            Label(ru ? "Ошибок нет!" : "本轮全部听对！", systemImage: "checkmark.seal.fill")
+                                .foregroundStyle(.green)
+                        } else {
+                            Text(ru ? "Ошибочные буквы (нажмите, чтобы прослушать снова):" : "本轮听错字母（点击再听一遍）：")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            ForEach(wrongLetters) { letter in
+                                HStack {
+                                    Text(letter.displayPair).font(.title3.bold())
+                                    Text(letter.nameRu).font(.subheadline).foregroundStyle(.secondary)
+                                    Spacer()
+                                    Button {
+                                        _ = speechPlayer.play(letter.audioText)
+                                    } label: {
+                                        Label(ru ? "Слушать" : "再听一遍", systemImage: "speaker.wave.2.fill")
+                                            .font(.caption)
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                            }
+                        }
+                        Button(ru ? "Закрыть" : "完成返回") { dismiss() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    Spacer()
+                } else if questions.indices.contains(index) {
                     let q = questions[index]
                     Text(ru ? "Вопрос \(index + 1) / \(questions.count) · Верно: \(score)" : "第 \(index + 1) / \(questions.count) 题 · 已答对 \(score) 题")
                         .font(.caption.monospacedDigit())
@@ -503,7 +538,11 @@ private struct AlphabetListeningDrillSheet: View {
                             Button {
                                 guard selectedIndex == nil else { return }
                                 selectedIndex = optIdx
-                                if isCorrect { score += 1 }
+                                if isCorrect {
+                                    score += 1
+                                } else if !wrongLetters.contains(where: { $0.id == q.target.id }) {
+                                    wrongLetters.append(q.target)
+                                }
                             } label: {
                                 VStack(spacing: 4) {
                                     Text(option.displayPair)
@@ -537,7 +576,7 @@ private struct AlphabetListeningDrillSheet: View {
                                 index += 1
                                 selectedIndex = nil
                             } else {
-                                dismiss()
+                                finished = true
                             }
                         }
                         .buttonStyle(.borderedProminent)

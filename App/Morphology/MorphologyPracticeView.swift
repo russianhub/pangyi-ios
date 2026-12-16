@@ -431,7 +431,7 @@ struct MorphologyPracticeView: View {
                     Button {
                         session.retryWrongOnly()
                     } label: {
-                        Text(ru ? "Повторить только ошибки (\(wrongQuestions.count))" : "只练错题（\(wrongQuestions.count) 题）")
+                        Text(ru ? "Повторить только ошибки (\(wrongQuestions.count))" : "重音/词形错题再练（\(wrongQuestions.count) 题）")
                             .font(.headline)
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
@@ -442,6 +442,7 @@ struct MorphologyPracticeView: View {
                             )
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("morphology.retryWrong")
                 }
 
                 Button {

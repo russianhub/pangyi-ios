@@ -73,4 +73,16 @@ final class ListeningCourseTests: XCTestCase {
         queue.isLooping = false
         XCTAssertNil(queue.next())
     }
+
+    func testListeningSpeedStorePersistsAndReadsNSNumber() {
+        let suiteName = "pangyi.listening.speed.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertEqual(ListeningSpeedStore.loadRate(defaults: defaults), ListeningSpeedStore.defaultRate, accuracy: 0.001)
+        ListeningSpeedStore.saveRate(0.38, defaults: defaults)
+        XCTAssertEqual(ListeningSpeedStore.loadRate(defaults: defaults), 0.38, accuracy: 0.001)
+        defaults.set(NSNumber(value: 0.55), forKey: ListeningSpeedStore.storageKey)
+        XCTAssertEqual(ListeningSpeedStore.loadRate(defaults: defaults), 0.55, accuracy: 0.001)
+    }
 }

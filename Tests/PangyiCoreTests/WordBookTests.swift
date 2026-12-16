@@ -429,4 +429,27 @@ final class WordBookTests: XCTestCase {
         XCTAssertTrue(memory.shelfBookIDs.isEmpty)
         XCTAssertNil(memory.activeBookID)
     }
+
+    func testWordBookProgressPersistsPerBookWithoutCrossBookLeakage() {
+        let suiteName = "pangyi.wordbooks.persist.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        var state = WordBooksMemoryState()
+        state.selectActiveBook("daily")
+        state.markWordKnown(bookID: "daily", wordID: "d-1")
+        state.recordQuizOutcome(bookID: "daily", wordID: "d-2", isCorrect: false)
+        state.selectActiveBook("campus")
+        state.markWordKnown(bookID: "campus", wordID: "c-1")
+        state.save(to: defaults)
+
+        let reloaded = WordBooksMemoryState.load(from: defaults)
+        XCTAssertEqual(reloaded.activeBookID, "campus")
+        XCTAssertEqual(reloaded.progress(for: "daily").masteredWordIDs, Set(["d-1"]))
+        XCTAssertEqual(reloaded.progress(for: "daily").wrongWordIDs, Set(["d-2"]))
+        XCTAssertEqual(reloaded.progress(for: "daily").lastWordID, "d-2")
+        XCTAssertEqual(reloaded.progress(for: "campus").masteredWordIDs, Set(["c-1"]))
+        XCTAssertTrue(reloaded.progress(for: "campus").wrongWordIDs.isEmpty)
+        XCTAssertFalse(reloaded.progress(for: "campus").masteredWordIDs.contains("d-1"))
+    }
 }

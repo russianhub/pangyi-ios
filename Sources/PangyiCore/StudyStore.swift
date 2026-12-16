@@ -13,6 +13,8 @@ public struct StudyItem: Codable, Identifiable, Equatable, Sendable {
     public let lemma: String?
     public let chineseMeaning: String
     public let contextSentence: String?
+    public let sourceArticleID: String?
+    public let sourceArticleTitle: String?
     public let createdAt: Date
     public var reviewState: ReviewState
 
@@ -24,6 +26,8 @@ public struct StudyItem: Codable, Identifiable, Equatable, Sendable {
         lemma: String? = nil,
         chineseMeaning: String,
         contextSentence: String? = nil,
+        sourceArticleID: String? = nil,
+        sourceArticleTitle: String? = nil,
         createdAt: Date = Date(),
         reviewState: ReviewState? = nil
     ) {
@@ -38,6 +42,8 @@ public struct StudyItem: Codable, Identifiable, Equatable, Sendable {
         self.lemma = lemma
         self.chineseMeaning = chineseMeaning.trimmingCharacters(in: .whitespacesAndNewlines)
         self.contextSentence = contextSentence?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.sourceArticleID = sourceArticleID?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.sourceArticleTitle = sourceArticleTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.createdAt = createdAt
         self.reviewState = reviewState ?? ReviewState(dueAt: createdAt, streak: 0)
     }
@@ -249,5 +255,64 @@ public final class StudyRepository: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         sessionHistory.removeAll()
+    }
+}
+
+
+// MARK: - Device-Only Lookup History (Max 40, Newest First)
+
+public struct LookupHistoryEntry: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public let lemma: String
+    public let chineseMeaning: String
+    public let lookedUpAt: Date
+
+    public init(id: String? = nil, lemma: String, chineseMeaning: String, lookedUpAt: Date = Date()) {
+        let clean = lemma.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.id = id ?? RussianTextProcessor.normalizeRussianWord(clean)
+        self.lemma = clean
+        self.chineseMeaning = chineseMeaning.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.lookedUpAt = lookedUpAt
+    }
+}
+
+public enum LookupHistoryStore {
+    public static let storageKey = "pangyi.lookup.history.v1"
+    public static let maxEntries = 40
+
+    public static func load(defaults: UserDefaults = .standard) -> [LookupHistoryEntry] {
+        guard let data = defaults.data(forKey: storageKey) else { return [] }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return (try? decoder.decode([LookupHistoryEntry].self, from: data)) ?? []
+    }
+
+    @discardableResult
+    public static func record(
+        lemma: String,
+        chineseMeaning: String,
+        at date: Date = Date(),
+        defaults: UserDefaults = .standard
+    ) -> [LookupHistoryEntry] {
+        let cleanLemma = lemma.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanZh = chineseMeaning.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanLemma.isEmpty else { return load(defaults: defaults) }
+        var list = load(defaults: defaults)
+        let entry = LookupHistoryEntry(lemma: cleanLemma, chineseMeaning: cleanZh, lookedUpAt: date)
+        list.removeAll { $0.id == entry.id }
+        list.insert(entry, at: 0)
+        if list.count > maxEntries {
+            list = Array(list.prefix(maxEntries))
+        }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        if let data = try? encoder.encode(list) {
+            defaults.set(data, forKey: storageKey)
+        }
+        return list
+    }
+
+    public static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
     }
 }

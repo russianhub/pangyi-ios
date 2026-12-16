@@ -6,7 +6,11 @@ import PangyiCore
 final class ListeningSession: ObservableObject {
     @Published var selectedDialogueID: String?
     @Published var revealedLineIDs: Set<String> = []
-    @Published var speechRate: Float = AVSpeechUtteranceDefaultSpeechRate
+    @Published var speechRate: Float = Float(ListeningSpeedStore.loadRate()) {
+        didSet {
+            ListeningSpeedStore.saveRate(Double(speechRate))
+        }
+    }
     @Published var dictationYoPolicy: DictationYoPolicy = .strict
     @Published var wrongDictationItems: [DictationItem] = []
     @Published var customDictationItems: [DictationItem] = []
@@ -390,7 +394,7 @@ struct WordPlaylistView: View {
     @State private var queue = WordPlaylistQueue(items: [])
     @State private var isPlaying = false
     @State private var singleLoop = false
-    @State private var speechRate: Float = 0.46
+    @State private var speechRate: Float = Float(ListeningSpeedStore.loadRate())
     @State private var timerMinutes = 0
     @State private var playbackTask: Task<Void, Never>?
     @StateObject private var speech = BilingualSpeechEngine()
@@ -453,6 +457,9 @@ struct WordPlaylistView: View {
                     Text(ru ? "Скорость: \(String(format: "%.2f", speechRate))" : "语速：\(String(format: "%.2f", speechRate))")
                         .font(.subheadline)
                     Slider(value: $speechRate, in: 0.30...0.60)
+                        .onChange(of: speechRate) { _, newVal in
+                            ListeningSpeedStore.saveRate(Double(newVal))
+                        }
                 }
                 Toggle(ru ? "Повтор одного слова" : "单曲循环", isOn: $singleLoop)
                     .accessibilityIdentifier("playlist.singleLoop")
@@ -755,7 +762,7 @@ struct MixedSpeechView: View {
     var store: StudyRepository? = nil
 
     @State private var text = "今天学 2 个词：за́мок（城堡）和 замо́к（门锁）。"
-    @State private var rate: Float = 0.48
+    @State private var rate: Float = Float(ListeningSpeedStore.loadRate())
     @State private var savedNotice = false
     @StateObject private var speech = BilingualSpeechEngine()
 

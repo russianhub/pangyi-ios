@@ -67,4 +67,17 @@ final class AssistLanguageEngineTests: XCTestCase {
         XCTAssertEqual(Set(variants.map(\.tone)), Set(LocalTranslationTone.allCases))
         XCTAssertTrue(variants.first(where: { $0.tone == .formal })?.text.contains("您好") == true)
     }
+
+    func testSlavicComparisonIncludesSixEastSlavicPhrasesWithUkAndBe() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("backend/data/assist-course.json"))
+        let dataset = try AssistCourseDataset.decode(from: data)
+        let eastSlavic = dataset.slavicPhrases.filter {
+            ($0.uk?.isEmpty == false) && ($0.be?.isEmpty == false)
+        }
+        XCTAssertGreaterThanOrEqual(eastSlavic.count, 6)
+    }
 }

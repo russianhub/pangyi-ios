@@ -58,7 +58,13 @@ public struct Lexeme: Decodable, Identifiable, Equatable, Sendable {
 
 public extension StudyItem {
     /// Builds a sense-specific StudyItem so polysemous entries (e.g. за́мок vs замо́к) do not collide in favorites.
-    static func fromLexeme(_ entry: Lexeme, surface: String? = nil, contextSentence: String? = nil) -> StudyItem {
+    static func fromLexeme(
+        _ entry: Lexeme,
+        surface: String? = nil,
+        contextSentence: String? = nil,
+        sourceArticleID: String? = nil,
+        sourceArticleTitle: String? = nil
+    ) -> StudyItem {
         let trimmedID = entry.id.trimmingCharacters(in: .whitespacesAndNewlines)
         let senseID = trimmedID.isEmpty ? nil : "word:lexeme:\(trimmedID)"
         return StudyItem(
@@ -68,7 +74,9 @@ public extension StudyItem {
             stressedText: entry.stress,
             lemma: entry.lemma,
             chineseMeaning: entry.gloss,
-            contextSentence: contextSentence
+            contextSentence: contextSentence,
+            sourceArticleID: sourceArticleID,
+            sourceArticleTitle: sourceArticleTitle
         )
     }
 }

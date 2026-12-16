@@ -7,6 +7,8 @@ public struct WordLookupSheet: View {
     public let api: APIClient
     public let studyRepository: StudyRepository
     public let onSpeak: (String) -> Bool
+    public let sourceArticleID: String?
+    public let sourceArticleTitle: String?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -36,13 +38,17 @@ public struct WordLookupSheet: View {
         contextSentence: String,
         api: APIClient,
         studyRepository: StudyRepository,
-        onSpeak: @escaping (String) -> Bool
+        onSpeak: @escaping (String) -> Bool,
+        sourceArticleID: String? = nil,
+        sourceArticleTitle: String? = nil
     ) {
         self.token = token
         self.contextSentence = contextSentence
         self.api = api
         self.studyRepository = studyRepository
         self.onSpeak = onSpeak
+        self.sourceArticleID = sourceArticleID
+        self.sourceArticleTitle = sourceArticleTitle
     }
 
     public var body: some View {
@@ -266,7 +272,9 @@ public struct WordLookupSheet: View {
             return StudyItem.fromLexeme(
                 activeEntry,
                 surface: token.normalized,
-                contextSentence: minimizedContext
+                contextSentence: minimizedContext,
+                sourceArticleID: sourceArticleID,
+                sourceArticleTitle: sourceArticleTitle
             )
         }
         return StudyItem(
@@ -275,7 +283,9 @@ public struct WordLookupSheet: View {
             stressedText: nil,
             lemma: nil,
             chineseMeaning: "",
-            contextSentence: minimizedContext
+            contextSentence: minimizedContext,
+            sourceArticleID: sourceArticleID,
+            sourceArticleTitle: sourceArticleTitle
         )
     }
 
@@ -300,6 +310,9 @@ public struct WordLookupSheet: View {
             let result = try await DictionaryService(api: api).lookup(attempt.query, context: attempt.context)
             try Task.checkCancellation()
             entries = result
+            if let first = result.first {
+                LookupHistoryStore.record(lemma: first.lemma, chineseMeaning: first.gloss)
+            }
             syncFavoriteState()
         } catch is CancellationError {
         } catch {
