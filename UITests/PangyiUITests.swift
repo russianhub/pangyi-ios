@@ -308,6 +308,18 @@ final class PangyiUITests: XCTestCase {
     }
 
     @MainActor
+    private func launchApp() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_TEST_SPEAKING"] = "1"
+        app.launchEnvironment["PANGYI_TEST_EXAMS"] = "1"
+        app.launchEnvironment["PANGYI_TEST_LISTENING"] = "1"
+        app.launchEnvironment["PANGYI_TEST_GRAMMAR"] = "1"
+        app.launch()
+        return app
+    }
+
+    @MainActor
     private func launchHubWithFixtures() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
@@ -420,7 +432,7 @@ final class PangyiUITests: XCTestCase {
 
     @MainActor
     func testRounds10To20ListeningAndKnowledgeEntriesOpen() {
-        let app = launchApp()
+        let app = launchHubWithFixtures()
         let ids = ["dictation", "playlist", "mixedSpeech", "knowledge"]
         for id in ids {
             openLearningFeature(app, id: id)
