@@ -20,7 +20,7 @@ struct CameraTranslateView: View {
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var savedResult = false
     @State private var addedDictationSentences: Set<String> = []
-    @State private var extractedText = ""
+    @State private var extractedText = PhotoOCRTextStore.load()
     @State private var sourceLanguage: Language = .russian
     @State private var translatedText: String?
     @State private var isOCRRunning = false
@@ -61,6 +61,11 @@ struct CameraTranslateView: View {
                         ProgressView()
                         Text(ru ? "Распознавание на устройстве…" : "正在本机识别文字…").font(.footnote)
                     }
+                }
+                if extractedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(ru ? "Текста пока нет: выберите фото выше для локального распознавания или введите текст вручную." : "还没有识别文字：点击上方选择本机照片做离线识别，或直接在此输入文字后再翻译。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 TextField(ru ? "Текст с фото появится здесь…" : "识别结果将显示在此，也可手动编辑…", text: $extractedText, axis: .vertical)
                     .lineLimit(3...6)
@@ -186,6 +191,9 @@ struct CameraTranslateView: View {
         .navigationTitle(ru ? "Перевод по фото" : "拍照翻译")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.camera")
+        .onChange(of: extractedText) { _, newValue in
+            PhotoOCRTextStore.save(newValue)
+        }
         .onDisappear { translateTask?.cancel() }
     }
 
@@ -251,7 +259,7 @@ struct TranslationAlternativesView: View {
 
     @State private var sourceLanguage: Language = .russian
     @State private var savedIDs: Set<String> = []
-    @State private var inputText = "Принесите, пожалуйста, тёплый чай."
+    @State private var inputText = BilingualCompareDraftStore.load() ?? "Принесите, пожалуйста, тёплый чай."
     @State private var literalText = "请给我来一杯热茶。"
     @State private var isTranslating = false
     @State private var errorText: String?
@@ -377,6 +385,9 @@ struct TranslationAlternativesView: View {
         .navigationTitle(ru ? "Варианты перевода" : "译文对照")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.alternatives")
+        .onChange(of: inputText) { _, newValue in
+            BilingualCompareDraftStore.save(newValue)
+        }
         .onDisappear { translateTask?.cancel() }
     }
 
@@ -418,7 +429,10 @@ struct DocumentTranslateView: View {
     @State private var savedChunk = false
     @State private var addedChunkDictation = false
     @State private var fileName = ""
-    @State private var chunks: [String] = []
+    @State private var chunks: [String] = {
+        let saved = DocumentDraftTextStore.load()
+        return saved.isEmpty ? [] : [saved]
+    }()
     @State private var selectedChunkIndex = 0
     @State private var sourceLanguage: Language = .russian
     @State private var translatedText: String?
@@ -451,6 +465,10 @@ struct DocumentTranslateView: View {
 
                 if !fileName.isEmpty {
                     Text("\(ru ? "Файл:" : "当前文件：") \(fileName) · \(chunks.count) \(ru ? "фрагм." : "段")")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else if chunks.isEmpty {
+                    Text(ru ? "Подтверждённого абзаца пока нет: выберите TXT, MD или PDF выше, чтобы локально извлечь текст." : "还没有确认过的文档段落：点击上方选择本机 TXT、MD 或 PDF，抽取文字后即可逐段核对翻译。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -585,6 +603,7 @@ struct DocumentTranslateView: View {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
 
+        DocumentDraftTextStore.clear()
         fileName = url.lastPathComponent
         let extracted: String
         if url.pathExtension.lowercased() == "pdf" {
@@ -605,6 +624,7 @@ struct DocumentTranslateView: View {
     private func confirmTranslateChunk() {
         let clean = currentChunk.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
+        DocumentDraftTextStore.save(clean)
         translateTask?.cancel()
         isTranslating = true
         errorText = nil
@@ -638,7 +658,7 @@ struct MediaTranslateView: View {
     @State private var showingImporter = false
     @State private var fileName = ""
     @State private var sourceLanguage: Language = .russian
-    @State private var transcript = ""
+    @State private var transcript = MediaTranscriptionTextStore.load()
     @State private var translatedText: String?
     @State private var isTranscribing = false
     @State private var isTranslating = false
@@ -684,6 +704,11 @@ struct MediaTranslateView: View {
             }
 
             Section(ru ? "Расшифрованный текст (проверьте перед переводом)" : "转写文本（核对后再确认翻译）") {
+                if transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(ru ? "Расшифровки пока нет: выберите короткий аудио/видео файл (≤60 с) выше или введите текст вручную." : "还没有音视频转写文字：点击上方选择 60 秒以内的本机短音视频离线转写，或直接输入文本。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 TextField(ru ? "Текст расшифровки появится здесь…" : "本机转写文字将显示在此…", text: $transcript, axis: .vertical)
                     .lineLimit(3...6)
                 Button {
@@ -822,6 +847,7 @@ struct MediaTranslateView: View {
     private func confirmTranslateTranscript() {
         let clean = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
+        MediaTranscriptionTextStore.save(clean)
         translateTask?.cancel()
         isTranslating = true
         errorText = nil

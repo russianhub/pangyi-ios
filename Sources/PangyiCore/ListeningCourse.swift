@@ -482,3 +482,102 @@ public enum MixedSpeechSpeedStore {
         defaults.set(clamped, forKey: storageKey)
     }
 }
+
+// MARK: - Device-Only Sentence Listening Position, Loop Word State & Sentence Quiz Store
+
+public struct SentenceListeningPosition: Codable, Equatable, Sendable {
+    public let dialogueID: String
+    public let lineIndex: Int
+
+    public init(dialogueID: String, lineIndex: Int) {
+        self.dialogueID = dialogueID
+        self.lineIndex = max(0, lineIndex)
+    }
+}
+
+public enum SentenceListeningProgressStore {
+    public static let storageKey = "pangyi.listening.sentence.lastPosition.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> SentenceListeningPosition? {
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode(SentenceListeningPosition.self, from: data) else {
+            return nil
+        }
+        return decoded
+    }
+
+    public static func save(dialogueID: String, lineIndex: Int, defaults: UserDefaults = .standard) {
+        let pos = SentenceListeningPosition(dialogueID: dialogueID, lineIndex: lineIndex)
+        if let data = try? JSONEncoder().encode(pos) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+}
+
+public struct LoopWordStateSnapshot: Codable, Equatable, Sendable {
+    public let lastWordID: String?
+    public let isLooping: Bool
+
+    public init(lastWordID: String? = nil, isLooping: Bool = true) {
+        self.lastWordID = lastWordID
+        self.isLooping = isLooping
+    }
+}
+
+public enum LoopWordProgressStore {
+    public static let storageKey = "pangyi.listening.loopWord.state.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> LoopWordStateSnapshot {
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode(LoopWordStateSnapshot.self, from: data) else {
+            return LoopWordStateSnapshot()
+        }
+        return decoded
+    }
+
+    public static func save(lastWordID: String?, isLooping: Bool, defaults: UserDefaults = .standard) {
+        let snap = LoopWordStateSnapshot(lastWordID: lastWordID, isLooping: isLooping)
+        if let data = try? JSONEncoder().encode(snap) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+}
+
+public struct SentenceListeningQuizSnapshot: Codable, Equatable, Sendable {
+    public var scoresByDialogueID: [String: Int]
+    public var wrongLineIDsByDialogueID: [String: [String]]
+
+    public init(
+        scoresByDialogueID: [String: Int] = [:],
+        wrongLineIDsByDialogueID: [String: [String]] = [:]
+    ) {
+        self.scoresByDialogueID = scoresByDialogueID
+        self.wrongLineIDsByDialogueID = wrongLineIDsByDialogueID
+    }
+}
+
+public enum SentenceListeningQuizStore {
+    public static let storageKey = "pangyi.listening.sentenceQuiz.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> SentenceListeningQuizSnapshot {
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode(SentenceListeningQuizSnapshot.self, from: data) else {
+            return SentenceListeningQuizSnapshot()
+        }
+        return decoded
+    }
+
+    public static func saveResult(
+        dialogueID: String,
+        score: Int,
+        wrongLineIDs: [String],
+        defaults: UserDefaults = .standard
+    ) {
+        var snap = load(defaults: defaults)
+        snap.scoresByDialogueID[dialogueID] = score
+        snap.wrongLineIDsByDialogueID[dialogueID] = wrongLineIDs
+        if let data = try? JSONEncoder().encode(snap) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+}

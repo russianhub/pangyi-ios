@@ -37,4 +37,30 @@ final class StudyLoopEngineTests: XCTestCase {
             0
         )
     }
+
+func testVocabDrillsProgressStoreAndWordGamesBestStore() {
+        let suiteName = "pangyi.test.drills.games.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        VocabDrillsProgressStore.saveMode("listening", defaults: defaults)
+        _ = VocabDrillsProgressStore.recordWrong(wordID: "w1", defaults: defaults)
+        _ = VocabDrillsProgressStore.recordWrong(wordID: "w2", defaults: defaults)
+        XCTAssertEqual(VocabDrillsProgressStore.load(defaults: defaults).lastModeRaw, "listening")
+        XCTAssertEqual(VocabDrillsProgressStore.load(defaults: defaults).wrongWordIDs, ["w1", "w2"])
+
+        _ = VocabDrillsProgressStore.removeWrong(wordID: "w1", defaults: defaults)
+        XCTAssertEqual(VocabDrillsProgressStore.load(defaults: defaults).wrongWordIDs, ["w2"])
+
+        _ = WordGamesBestStore.recordScramble(seconds: 12, defaults: defaults)
+        _ = WordGamesBestStore.recordScramble(seconds: 7, defaults: defaults)
+        _ = WordGamesBestStore.recordScramble(seconds: 15, defaults: defaults)
+        _ = WordGamesBestStore.recordTimed(score: 40, defaults: defaults)
+        _ = WordGamesBestStore.recordTimed(score: 20, defaults: defaults)
+        _ = WordGamesBestStore.recordSpotError(score: 30, defaults: defaults)
+        let best = WordGamesBestStore.load(defaults: defaults)
+        XCTAssertEqual(best.bestScrambleSeconds, 7)
+        XCTAssertEqual(best.bestTimedScore, 40)
+        XCTAssertEqual(best.bestSpotErrorScore, 30)
+    }
 }

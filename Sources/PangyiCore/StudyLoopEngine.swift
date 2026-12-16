@@ -202,3 +202,159 @@ public enum SpellingProgressStore {
         save(snap, defaults: defaults)
     }
 }
+
+// MARK: - Device-Only Vocab Drills Progress Persistence
+
+public struct VocabDrillsProgressSnapshot: Codable, Equatable, Sendable {
+    public var lastModeRaw: String?
+    public var wrongWordIDs: [String]
+
+    public init(lastModeRaw: String? = nil, wrongWordIDs: [String] = []) {
+        self.lastModeRaw = lastModeRaw
+        self.wrongWordIDs = wrongWordIDs
+    }
+}
+
+public enum VocabDrillsProgressStore {
+    public static let storageKey = "pangyi.drills.progress.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> VocabDrillsProgressSnapshot {
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode(VocabDrillsProgressSnapshot.self, from: data) else {
+            return VocabDrillsProgressSnapshot()
+        }
+        return decoded
+    }
+
+    public static func save(_ snapshot: VocabDrillsProgressSnapshot, defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(snapshot) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+
+    public static func saveMode(_ modeRaw: String, defaults: UserDefaults = .standard) {
+        var snap = load(defaults: defaults)
+        snap.lastModeRaw = modeRaw
+        save(snap, defaults: defaults)
+    }
+
+    @discardableResult
+    public static func recordWrong(wordID: String, defaults: UserDefaults = .standard) -> [String] {
+        var snap = load(defaults: defaults)
+        if !snap.wrongWordIDs.contains(wordID) {
+            snap.wrongWordIDs.append(wordID)
+            save(snap, defaults: defaults)
+        }
+        return snap.wrongWordIDs
+    }
+
+    @discardableResult
+    public static func removeWrong(wordID: String, defaults: UserDefaults = .standard) -> [String] {
+        var snap = load(defaults: defaults)
+        let before = snap.wrongWordIDs.count
+        snap.wrongWordIDs.removeAll { $0 == wordID }
+        if snap.wrongWordIDs.count != before {
+            save(snap, defaults: defaults)
+        }
+        return snap.wrongWordIDs
+    }
+
+    public static func clearWrong(defaults: UserDefaults = .standard) {
+        var snap = load(defaults: defaults)
+        snap.wrongWordIDs = []
+        save(snap, defaults: defaults)
+    }
+}
+
+// MARK: - Device-Only Word Games Best Scores
+
+public struct WordGamesBestScores: Codable, Equatable, Sendable {
+    public var bestScrambleSeconds: Int?
+    public var bestTimedScore: Int?
+    public var bestSpotErrorScore: Int?
+
+    public init(
+        bestScrambleSeconds: Int? = nil,
+        bestTimedScore: Int? = nil,
+        bestSpotErrorScore: Int? = nil
+    ) {
+        self.bestScrambleSeconds = bestScrambleSeconds
+        self.bestTimedScore = bestTimedScore
+        self.bestSpotErrorScore = bestSpotErrorScore
+    }
+}
+
+public enum WordGamesBestStore {
+    public static let storageKey = "pangyi.games.best.v1"
+
+    public static func load(defaults: UserDefaults = .standard) -> WordGamesBestScores {
+        if let data = defaults.data(forKey: storageKey),
+           let decoded = try? JSONDecoder().decode(WordGamesBestScores.self, from: data) {
+            return decoded
+        }
+        return WordGamesBestScores()
+    }
+
+    public static func save(_ scores: WordGamesBestScores, defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(scores) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+
+    @discardableResult
+    public static func recordScramble(seconds: Int, defaults: UserDefaults = .standard) -> WordGamesBestScores {
+        let clamped = max(1, seconds)
+        var scores = load(defaults: defaults)
+        if scores.bestScrambleSeconds == nil || clamped < (scores.bestScrambleSeconds ?? Int.max) {
+            scores.bestScrambleSeconds = clamped
+            save(scores, defaults: defaults)
+        }
+        return scores
+    }
+
+    @discardableResult
+    public static func recordTimed(score: Int, defaults: UserDefaults = .standard) -> WordGamesBestScores {
+        let clamped = max(0, score)
+        var scores = load(defaults: defaults)
+        if scores.bestTimedScore == nil || clamped > (scores.bestTimedScore ?? -1) {
+            scores.bestTimedScore = clamped
+            save(scores, defaults: defaults)
+        }
+        return scores
+    }
+
+    @discardableResult
+    public static func recordSpotError(score: Int, defaults: UserDefaults = .standard) -> WordGamesBestScores {
+        let clamped = max(0, score)
+        var scores = load(defaults: defaults)
+        if scores.bestSpotErrorScore == nil || clamped > (scores.bestSpotErrorScore ?? -1) {
+            scores.bestSpotErrorScore = clamped
+            save(scores, defaults: defaults)
+        }
+        return scores
+    }
+}
+
+// MARK: - Device-Only Study Plan Daily Goal Persistence
+
+public enum StudyPlanGoalStore {
+    public static let storageKey = "pangyi.studyPlan.dailyGoal.v1"
+    public static let defaultGoal = 15
+
+    public static func loadGoal(defaults: UserDefaults = .standard) -> Int {
+        guard let raw = defaults.object(forKey: storageKey) else { return defaultGoal }
+        let val: Int
+        if let i = raw as? Int {
+            val = i
+        } else if let n = raw as? NSNumber {
+            val = n.intValue
+        } else {
+            return defaultGoal
+        }
+        return min(max(val, 5), 100)
+    }
+
+    public static func saveGoal(_ goal: Int, defaults: UserDefaults = .standard) {
+        defaults.set(min(max(goal, 5), 100), forKey: storageKey)
+    }
+}

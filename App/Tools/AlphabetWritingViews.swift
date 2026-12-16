@@ -32,6 +32,7 @@ struct PhonicsPracticeView: View {
                     Spacer()
                     Button(ru ? "Следующая" : "换一字母") {
                         traceIndex = (traceIndex + 1) % traceLetters.count
+                        WritingPhonicsProgressStore.saveLastLetterID(traceLetters[traceIndex])
                         strokes.removeAll()
                     }
                     .buttonStyle(.bordered)
@@ -147,6 +148,12 @@ struct PhonicsPracticeView: View {
         .navigationTitle(ru ? "Письмо и чтение" : "书写与拼读")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.phonics")
+        .onAppear {
+            if let saved = WritingPhonicsProgressStore.loadLastLetterID(),
+               let idx = traceLetters.firstIndex(of: saved) {
+                traceIndex = idx
+            }
+        }
         .onDisappear { speech.stop() }
     }
 }
@@ -163,6 +170,7 @@ struct RussianTypingView: View {
     @State private var totalCharsCompleted = 0
     @State private var startedAt: Date? = nil
     @State private var bestCPM: Int = RussianToolsEngine.loadBestTypingCPM()
+    @State private var recentSpeeds: [TypingSpeedRecord] = TypingRecentSpeedsStore.load()
 
     private let levels = ["A1", "A2", "短句"]
 
@@ -264,6 +272,7 @@ struct RussianTypingView: View {
                                     elapsedSeconds: Date().timeIntervalSince(startedAt)
                                 )
                                 bestCPM = RussianToolsEngine.updateBestTypingCPM(cpm)
+                                recentSpeeds = TypingRecentSpeedsStore.record(cpm: cpm)
                             }
                         }
                         typed = ""
@@ -293,10 +302,34 @@ struct RussianTypingView: View {
                 }
                 .padding(.vertical, 4)
             }
+
+            Section(ru ? "Последние 10 замеров скорости (знаков/мин)" : "最近 10 次打字速度（字/分 · 仅本机）") {
+                if recentSpeeds.isEmpty {
+                    Text(ru ? "Записей пока нет: введите слово выше и нажмите «Следующее», чтобы сохранить скорость." : "还没有打字速度记录：完成上方任意俄语单词输入并点击「下一词」，即可记录最近 10 次速度。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(recentSpeeds.enumerated()), id: \.element.id) { idx, rec in
+                        HStack {
+                            Text(ru ? "Попытка #\(idx + 1)" : "第 \(idx + 1) 次（最新在前）")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text("\(rec.cpm) " + (ru ? "зн/мин" : "字/分"))
+                                .font(.subheadline.bold().monospacedDigit())
+                                .foregroundStyle(.primary)
+                        }
+                    }
+                }
+            }
         }
         .navigationTitle(ru ? "Набор текста" : "俄语打字")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.typing")
+        .onAppear {
+            bestCPM = RussianToolsEngine.loadBestTypingCPM()
+            recentSpeeds = TypingRecentSpeedsStore.load()
+        }
     }
 }
 
@@ -304,7 +337,7 @@ struct RussianTypingView: View {
 
 struct CursivePreviewView: View {
     let ru: Bool
-    @State private var sampleText = "Привет, мир! Шиншилла и лилия."
+    @State private var sampleText = HandwritingDraftStore.load() ?? "Привет, мир! Шиншилла и лилия."
     @State private var fontSize: Double = 32
     @State private var previewImage: UIImage?
 
@@ -397,6 +430,12 @@ struct CursivePreviewView: View {
         .navigationTitle(ru ? "Пропись" : "手写体预览")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.cursive")
+        .onChange(of: sampleText) { _, newValue in
+            if newValue.count > HandwritingDraftStore.maxLength {
+                sampleText = String(newValue.prefix(HandwritingDraftStore.maxLength))
+            }
+            HandwritingDraftStore.save(sampleText)
+        }
     }
 }
 
@@ -406,6 +445,7 @@ struct NameTransliterationView: View {
     let ru: Bool
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var pinyinInput = "Li Ming"
+    @State private var recentNames: [String] = NameTransliterationHistoryStore.load()
 
     private let presets = ["Li Ming", "Wang Fang", "Zhang Wei", "Chen Jing", "Lin Xiao"]
 
@@ -413,9 +453,37 @@ struct NameTransliterationView: View {
         let russianName = RussianToolsEngine.transliteratePinyinName(pinyinInput)
         List {
             Section(ru ? "Введите имя пиньинь (через пробел)" : "输入中文姓名拼音（以空格分隔音节）") {
-                TextField("Li Ming", text: $pinyinInput)
-                    .textInputAutocapitalization(.words)
-                    .autocorrectionDisabled()
+                HStack {
+                    TextField("Li Ming", text: $pinyinInput)
+                        .textInputAutocapitalization(.words)
+                        .autocorrectionDisabled()
+                        .onSubmit {
+                            recentNames = NameTransliterationHistoryStore.record(pinyinInput)
+                        }
+                    Button(ru ? "Сохранить" : "记录") {
+                        recentNames = NameTransliterationHistoryStore.record(pinyinInput)
+                    }
+                    .buttonStyle(.bordered)
+                    .font(.caption)
+                    .disabled(pinyinInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                if !recentNames.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            Text(ru ? "Недавние:" : "最近查询：")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            ForEach(recentNames, id: \.self) { item in
+                                Button(item) {
+                                    pinyinInput = item
+                                    recentNames = NameTransliterationHistoryStore.record(item)
+                                }
+                                .buttonStyle(.bordered)
+                                .font(.caption)
+                            }
+                        }
+                    }
+                }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(presets, id: \.self) { p in
@@ -440,6 +508,7 @@ struct NameTransliterationView: View {
                         .buttonStyle(.bordered)
                         .accessibilityLabel(ru ? "Копировать" : "复制")
                         Button {
+                            recentNames = NameTransliterationHistoryStore.record(pinyinInput)
                             _ = speech.speakRussian(russianName, ru: ru)
                         } label: {
                             Label(ru ? "Озвучить" : "试听", systemImage: "speaker.wave.2.fill")
@@ -455,6 +524,7 @@ struct NameTransliterationView: View {
                     ForEach(RussianToolsEngine.commonChineseSurnames) { s in
                         Button {
                             pinyinInput = s.pinyin
+                            recentNames = NameTransliterationHistoryStore.record(s.hanzi)
                         } label: {
                             VStack(spacing: 2) {
                                 Text("\(s.hanzi) · \(s.russian)").font(.subheadline.weight(.semibold))

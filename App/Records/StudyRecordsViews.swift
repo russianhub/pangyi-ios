@@ -80,6 +80,31 @@ struct StudyStatisticsView: View {
                 statRow(ru ? "Всего повторений" : "累计复习次数", "\(summary.totalReviews)")
             }
 
+            Section(ru ? "Активность за последние 14 дней" : "最近 14 天学习次数（无记录显示 0）") {
+                let points = StudyRecordsEngine.recent14DaysActivity(
+                    activity: StudyRecordsEngine.loadDailyStudyActivity()
+                )
+                let maxVal = max(1, points.map(\.count).max() ?? 1)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .bottom, spacing: 8) {
+                        ForEach(points) { pt in
+                            VStack(spacing: 4) {
+                                Text("\(pt.count)")
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(pt.count > 0 ? .primary : .secondary)
+                                RoundedRectangle(cornerRadius: 4)
+                                    .fill(pt.count > 0 ? Color("PangyiAccent") : Color.secondary.opacity(0.2))
+                                    .frame(width: 18, height: max(6, CGFloat(pt.count) / CGFloat(maxVal) * 64))
+                                Text(pt.dayLabel)
+                                    .font(.system(size: 9).monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 6)
+                }
+            }
+
             Section(ru ? "Регулярность" : "打卡记录") {
                 statRow(ru ? "Дней с отметкой" : "累计打卡天数", "\(summary.checkInDays)")
                 statRow(ru ? "Текущая серия" : "当前连续打卡", "\(summary.currentStreak) 天")
@@ -337,6 +362,27 @@ struct RewardsView: View {
                     Spacer()
                     Button(ru ? "Обновить" : "立即刷新") { refresh() }
                         .font(.caption)
+                }
+            }
+
+            Section(ru ? "Задания на сегодня (вычисляются из записей)" : "今日 3 项自动推导任务（无手动勾选）") {
+                let todayTasks = StudyRecordsEngine.deriveTodayTasks(
+                    checkInDates: StudyRecordsEngine.loadCheckInDates(),
+                    reviewedToday: StudyRecordsEngine.hasReviewedToday(),
+                    spellingAnsweredToday: StudyRecordsEngine.hasAnsweredSpellingToday()
+                )
+                ForEach(todayTasks) { item in
+                    HStack(spacing: 10) {
+                        Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(item.isCompleted ? .green : .secondary)
+                        Text(ru ? item.titleRu : item.titleZh)
+                            .font(.subheadline)
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Text(item.isCompleted ? (ru ? "Выполнено" : "已完成") : (ru ? "Ожидает" : "未完成"))
+                            .font(.caption)
+                            .foregroundStyle(item.isCompleted ? .green : .secondary)
+                    }
                 }
             }
 

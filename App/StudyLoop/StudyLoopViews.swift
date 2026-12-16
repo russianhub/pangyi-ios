@@ -13,10 +13,13 @@ final class StudyLoopSession: ObservableObject {
 
     init() {
         if let data = UserDefaults.standard.data(forKey: "pangyi.studyloop.plan.v1"),
-           let decoded = try? JSONDecoder().decode(DailyStudyPlanConfig.self, from: data) {
+           var decoded = try? JSONDecoder().decode(DailyStudyPlanConfig.self, from: data) {
+            decoded.dailyNewTarget = StudyPlanGoalStore.loadGoal()
             self.plan = decoded
         } else {
-            self.plan = DailyStudyPlanConfig()
+            var cfg = DailyStudyPlanConfig()
+            cfg.dailyNewTarget = StudyPlanGoalStore.loadGoal()
+            self.plan = cfg
         }
         resetDailyCounterIfNeeded()
     }
@@ -81,6 +84,7 @@ final class StudyLoopSession: ObservableObject {
     }
 
     func savePlan() {
+        StudyPlanGoalStore.saveGoal(plan.dailyNewTarget)
         if let data = try? JSONEncoder().encode(plan) {
             UserDefaults.standard.set(data, forKey: planKey)
         }
@@ -257,14 +261,31 @@ struct VocabDrillsView: View {
     @ObservedObject var session: StudyLoopSession
 
     @StateObject private var speech = BilingualSpeechEngine()
-    @State private var mode: DrillPracticeMode = .meaning
+    @State private var mode: DrillPracticeMode = {
+        if let raw = VocabDrillsProgressStore.load().lastModeRaw,
+           let saved = DrillPracticeMode(rawValue: raw) {
+            return saved
+        }
+        return .meaning
+    }()
     @State private var index = 0
     @State private var pickedIndex: Int?
     @State private var fillInput = ""
     @State private var fillChecked: Bool?
+    @State private var wrongWordIDs: [String] = VocabDrillsProgressStore.load().wrongWordIDs
+    @State private var wrongOnlyMode = false
 
     var body: some View {
-        let questions = StudyLoopEngine.buildDrillQuestions(from: session.pool(store: store), limit: 12)
+        let fullPool = session.pool(store: store)
+        let activePool: [StudyPoolWord] = {
+            if wrongOnlyMode {
+                let wrongSet = Set(wrongWordIDs)
+                let subset = fullPool.filter { wrongSet.contains($0.id) }
+                if !subset.isEmpty { return subset }
+            }
+            return fullPool
+        }()
+        let questions = StudyLoopEngine.buildDrillQuestions(from: activePool, limit: 12)
         List {
             Section {
                 Picker(ru ? "Режим" : "精练模式", selection: $mode) {
@@ -273,10 +294,29 @@ struct VocabDrillsView: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                .onChange(of: mode) { _, _ in
+                .onChange(of: mode) { _, newMode in
+                    VocabDrillsProgressStore.saveMode(newMode.rawValue)
                     pickedIndex = nil
                     fillInput = ""
                     fillChecked = nil
+                }
+
+                if !wrongWordIDs.isEmpty {
+                    Toggle(
+                        ru ? "Только ошибки (\(wrongWordIDs.count))" : "只练错词（当前 \(wrongWordIDs.count) 词）",
+                        isOn: $wrongOnlyMode
+                    )
+                    .tint(.orange)
+                    .onChange(of: wrongOnlyMode) { _, _ in
+                        index = 0
+                        pickedIndex = nil
+                        fillInput = ""
+                        fillChecked = nil
+                    }
+                } else {
+                    Text(ru ? "Ошибок пока нет: начните тренировку ниже, и трудные слова появятся здесь для повторной практики." : "还没有精练错词：先做几道下方练习，答错的词会自动收进这里方便只练错词。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -309,7 +349,12 @@ struct VocabDrillsView: View {
                             Button(ru ? "Проверить" : "提交填空") {
                                 let ok = StudyLoopEngine.isSpellingMatch(input: fillInput, target: q.target.russian)
                                 fillChecked = ok
-                                if ok { session.recordDrill() }
+                                if ok {
+                                    wrongWordIDs = VocabDrillsProgressStore.removeWrong(wordID: q.target.id)
+                                    session.recordDrill()
+                                } else {
+                                    wrongWordIDs = VocabDrillsProgressStore.recordWrong(wordID: q.target.id)
+                                }
                             }
                             .buttonStyle(.borderedProminent)
                             .disabled(fillInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -341,7 +386,12 @@ struct VocabDrillsView: View {
                         pickedIndex: pickedIndex,
                         onPick: { idx, isRight in
                             pickedIndex = idx
-                            if isRight { session.recordDrill() }
+                            if isRight {
+                                wrongWordIDs = VocabDrillsProgressStore.removeWrong(wordID: q.target.id)
+                                session.recordDrill()
+                            } else {
+                                wrongWordIDs = VocabDrillsProgressStore.recordWrong(wordID: q.target.id)
+                            }
                         },
                         onSpeak: { speech.speakRussian($0, lineID: $1, ru: ru) },
                         onNext: {
@@ -356,7 +406,10 @@ struct VocabDrillsView: View {
         .navigationTitle(ru ? "Тренировка слов" : "词汇精练")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.drills")
-        .onAppear { session.loadWordBooksIfNeeded(using: api) }
+        .onAppear {
+            wrongWordIDs = VocabDrillsProgressStore.load().wrongWordIDs
+            session.loadWordBooksIfNeeded(using: api)
+        }
         .onDisappear { speech.stop() }
     }
 }
@@ -506,6 +559,8 @@ struct WordGamesView: View {
     @State private var timedActive = false
     @State private var timedSecondsLeft = 30
     @State private var timerTask: Task<Void, Never>?
+    @State private var scrambleStartedAt = Date()
+    @State private var bestScores: WordGamesBestScores = WordGamesBestStore.load()
 
     var body: some View {
         let pool = session.pool(store: store)
@@ -521,6 +576,33 @@ struct WordGamesView: View {
                     stopTimer()
                     feedback = nil
                     assembled = ""
+                    score = 0
+                    scrambleStartedAt = Date()
+                }
+
+                if bestScores.bestScrambleSeconds == nil && bestScores.bestTimedScore == nil && bestScores.bestSpotErrorScore == nil {
+                    Text(ru ? "Рекордов пока нет: выберите любой режим ниже и завершите первую попытку, чтобы зафиксировать лучший результат." : "还没有最佳成绩：在下方任选一种玩法完成一题或一局，系统会自动记录本机最佳。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    HStack(spacing: 12) {
+                        Label(
+                            ru ? "Сборка: \(bestScores.bestScrambleSeconds.map { "\($0)с" } ?? "—")" : "最佳拼词 \(bestScores.bestScrambleSeconds.map { "\($0)秒" } ?? "—")",
+                            systemImage: "timer"
+                        )
+                        Spacer()
+                        Label(
+                            ru ? "На время: \(bestScores.bestTimedScore.map(String.init) ?? "—")" : "限时最佳 \(bestScores.bestTimedScore.map(String.init) ?? "—")",
+                            systemImage: "bolt.fill"
+                        )
+                        Spacer()
+                        Label(
+                            ru ? "Ошибки: \(bestScores.bestSpotErrorScore.map(String.init) ?? "—")" : "找错最佳 \(bestScores.bestSpotErrorScore.map(String.init) ?? "—")",
+                            systemImage: "magnifyingglass"
+                        )
+                    }
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.primary)
                 }
             }
 
@@ -544,10 +626,13 @@ struct WordGamesView: View {
                     onSubmit: {
                         let target = pool[min(index, pool.count - 1)]
                         if StudyLoopEngine.isSpellingMatch(input: assembled, target: target.russian) {
+                            let elapsed = max(1, Int(Date().timeIntervalSince(scrambleStartedAt).rounded()))
+                            bestScores = WordGamesBestStore.recordScramble(seconds: elapsed)
                             score += 10
                             session.recordGame()
-                            feedback = ru ? "Отлично! \(target.stressed)" : "闯关成功！\(target.stressed)"
+                            feedback = ru ? "Отлично! \(target.stressed) (\(elapsed)с)" : "闯关成功！\(target.stressed)（用时 \(elapsed) 秒）"
                             assembled = ""
+                            scrambleStartedAt = Date()
                             index = (index + 1) % pool.count
                         } else {
                             feedback = ru ? "Попробуйте ещё раз. Подсказка: \(target.stressed)" : "再试一次，提示：\(target.stressed)"
@@ -569,6 +654,7 @@ struct WordGamesView: View {
                         let target = pool[index % pool.count]
                         if opt.id == target.id {
                             score += 10
+                            bestScores = WordGamesBestStore.recordTimed(score: score)
                             session.recordGame()
                             feedback = ru ? "+10 верно!" : "答对 +10 分！"
                         } else {
@@ -586,6 +672,7 @@ struct WordGamesView: View {
                     onPick: { pair in
                         if pair.isWrong {
                             score += 10
+                            bestScores = WordGamesBestStore.recordSpotError(score: score)
                             session.recordGame()
                             feedback = ru ? "Верно! «\(pair.ruWord)» = \(pair.actualZh)" : "找对了！\(pair.ruWord) 的正确释义是「\(pair.actualZh)」"
                             index = (index + 1) % pool.count
@@ -599,7 +686,11 @@ struct WordGamesView: View {
         .navigationTitle(ru ? "Игры со словами" : "单词闯关")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.games")
-        .onAppear { session.loadWordBooksIfNeeded(using: api) }
+        .onAppear {
+            bestScores = WordGamesBestStore.load()
+            scrambleStartedAt = Date()
+            session.loadWordBooksIfNeeded(using: api)
+        }
         .onDisappear { stopTimer() }
     }
 
@@ -863,6 +954,7 @@ struct SpellingTrainerView: View {
                             let ok = StudyLoopEngine.isSpellingMatch(input: input, target: word.russian)
                             checkedResult = ok
                             _ = SpellingProgressStore.recordAnswered(bookID: activeBookID, wordID: word.id)
+                            StudyRecordsEngine.markSpellingAnsweredToday()
                             if ok { session.recordSpelling() }
                         }
                         .buttonStyle(.borderedProminent)

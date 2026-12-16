@@ -145,6 +145,10 @@ struct ListeningCourseView: View {
     @State private var shadowLineID: String?
     @State private var shadowScores: [String: Int] = [:]
     @State private var savedLineIDs: Set<String> = []
+    @State private var activeLineIndex: Int = SentenceListeningProgressStore.load()?.lineIndex ?? 0
+    @State private var quizSnapshot: SentenceListeningQuizSnapshot = SentenceListeningQuizStore.load()
+    @State private var wrongLinesOnly = false
+    @State private var lineCorrectMap: [String: Bool] = [:]
 
     private struct SelectedListeningWord: Identifiable {
         let id = UUID()
@@ -194,7 +198,13 @@ struct ListeningCourseView: View {
                 try Task.checkCancellation()
                 course = loaded
                 if session.selectedDialogueID == nil {
-                    session.selectedDialogueID = loaded.dialogues.first?.id
+                    if let savedPos = SentenceListeningProgressStore.load(),
+                       loaded.dialogues.contains(where: { $0.id == savedPos.dialogueID }) {
+                        session.selectedDialogueID = savedPos.dialogueID
+                        activeLineIndex = savedPos.lineIndex
+                    } else {
+                        session.selectedDialogueID = loaded.dialogues.first?.id
+                    }
                 }
             } catch {
                 guard !Task.isCancelled else { return }
@@ -226,6 +236,10 @@ struct ListeningCourseView: View {
                             Button {
                                 speech.stop()
                                 session.selectedDialogueID = dlg.id
+                                activeLineIndex = 0
+                                wrongLinesOnly = false
+                                lineCorrectMap = [:]
+                                SentenceListeningProgressStore.save(dialogueID: dlg.id, lineIndex: 0)
                             } label: {
                                 Text("\(dlg.level) · \(ru ? dlg.titleRu : dlg.titleZh)")
                                     .font(.caption.weight(.semibold))
@@ -254,7 +268,46 @@ struct ListeningCourseView: View {
             }
 
             if let dlg = activeDialogue {
-                ForEach(dlg.lines) { line in
+                let savedWrongIDs = quizSnapshot.wrongLineIDsByDialogueID[dlg.id] ?? []
+                let lastQuizScore = quizSnapshot.scoresByDialogueID[dlg.id]
+                let displayLines: [ListeningLine] = {
+                    if wrongLinesOnly && !savedWrongIDs.isEmpty {
+                        let wrongSet = Set(savedWrongIDs)
+                        let sub = dlg.lines.filter { wrongSet.contains($0.id) }
+                        if !sub.isEmpty { return sub }
+                    }
+                    return dlg.lines
+                }()
+                Section(ru ? "Самопроверка диалога" : "逐句听读小测（独立存储）") {
+                    HStack {
+                        Text(
+                            lastQuizScore != nil
+                                ? (ru ? "Последний счёт: \(lastQuizScore!)%" : "上次小测得分：\(lastQuizScore!) 分")
+                                : (ru ? "Отметьте сложные фразы и сохраните счёт" : "听读后可勾选听错句并保存本段小测得分")
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        Spacer()
+                        Button(ru ? "Сохранить счёт" : "完成本段小测") {
+                            let total = max(1, dlg.lines.count)
+                            let wrongIDs = dlg.lines.filter { lineCorrectMap[$0.id] == false }.map(\.id)
+                            let pct = Int((Double(total - wrongIDs.count) / Double(total) * 100.0).rounded())
+                            SentenceListeningQuizStore.saveResult(dialogueID: dlg.id, score: pct, wrongLineIDs: wrongIDs)
+                            quizSnapshot = SentenceListeningQuizStore.load()
+                        }
+                        .buttonStyle(.bordered)
+                        .font(.caption)
+                    }
+                    if !savedWrongIDs.isEmpty {
+                        Toggle(
+                            ru ? "Только прошлые ошибки (\(savedWrongIDs.count))" : "只重听上次答错的句子（\(savedWrongIDs.count) 句）",
+                            isOn: $wrongLinesOnly
+                        )
+                        .font(.caption)
+                        .tint(.orange)
+                    }
+                }
+                ForEach(displayLines) { line in
                     let isPlayingLine = speech.activeLineID == line.id && speech.isSpeaking
                     let isRevealed = session.revealedLineIDs.contains(line.id)
                     Section {
@@ -299,6 +352,10 @@ struct ListeningCourseView: View {
                             HStack(spacing: 10) {
                                 let isLoopingThis = loopingLineID == line.id
                                 Button {
+                                    if let idx = dlg.lines.firstIndex(where: { $0.id == line.id }) {
+                                        activeLineIndex = idx
+                                        SentenceListeningProgressStore.save(dialogueID: dlg.id, lineIndex: idx)
+                                    }
                                     if isPlayingLine || isLoopingThis {
                                         loopTask?.cancel()
                                         loopTask = nil
@@ -464,6 +521,9 @@ struct WordPlaylistView: View {
                 Toggle(ru ? "Повтор одного слова" : "单曲循环", isOn: $singleLoop)
                     .accessibilityIdentifier("playlist.singleLoop")
                 Toggle(ru ? "Повтор по кругу" : "列表循环", isOn: $queue.isLooping)
+                    .onChange(of: queue.isLooping) { _, looping in
+                        LoopWordProgressStore.save(lastWordID: queue.currentItem?.id, isLooping: looping)
+                    }
                 Toggle(ru ? "Случайный порядок" : "随机顺序", isOn: $queue.isShuffled)
                 Stepper(
                     ru ? "Интервал: \(String(format: "%.1f", queue.intervalSeconds)) с" : "间隔：\(String(format: "%.1f", queue.intervalSeconds)) 秒",
@@ -485,6 +545,9 @@ struct WordPlaylistView: View {
         .navigationTitle(ru ? "Слова на повторе" : "循环听词")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.playlist")
+        .onChange(of: queue.currentIndex) { _, _ in
+            LoopWordProgressStore.save(lastWordID: queue.currentItem?.id, isLooping: queue.isLooping)
+        }
         .task {
             await loadQueueItems()
         }

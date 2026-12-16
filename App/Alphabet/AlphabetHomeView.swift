@@ -42,7 +42,7 @@ struct AlphabetHomeView: View {
 
     @State private var selectedFilter: AlphabetFilter = .all
     @State private var masteredIDs: Set<String> = []
-    @State private var lastViewedLetterID: String?
+    @State private var lastViewedLetterID: String? = UserDefaults.standard.string(forKey: "pangyi.alphabet.lastViewedLetterID.v1")
     @State private var selectedLetter: RussianLetter?
     @State private var isShowingQuiz = false
     @State private var isShowingListeningDrill = false
@@ -140,6 +140,11 @@ struct AlphabetHomeView: View {
         .navigationTitle(ru ? "Алфавит" : "俄语字母表")
         .navigationBarTitleDisplayMode(.large)
         .accessibilityIdentifier("screen.alphabet")
+        .onChange(of: lastViewedLetterID) { _, newID in
+            if let newID, !newID.isEmpty {
+                UserDefaults.standard.set(newID, forKey: "pangyi.alphabet.lastViewedLetterID.v1")
+            }
+        }
         .navigationDestination(item: $selectedLetter) { letter in
             AlphabetDetailView(
                 ru: ru,

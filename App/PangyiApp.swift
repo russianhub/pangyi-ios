@@ -157,6 +157,10 @@ struct SettingsScreen: View {
     @State private var confirmsClear = false
     @State private var lookupHistoryCount = LookupHistoryStore.load().count
     @State private var simultaneousHistoryCount = SimultaneousHistoryStore.load().count
+            voiceConversationCount = VoiceConversationHistoryStore.load().count
+            hasCapturedMediaTexts = MediaLocalTextCleaner.hasAnyCapturedText()
+    @State private var voiceConversationCount = VoiceConversationHistoryStore.load().count
+    @State private var hasCapturedMediaTexts = MediaLocalTextCleaner.hasAnyCapturedText()
 
     var body: some View {
         Form {
@@ -208,6 +212,32 @@ struct SettingsScreen: View {
                 }
                 .disabled(simultaneousHistoryCount == 0)
                 .accessibilityIdentifier("settings.clearSimultaneousHistory")
+
+                Button(role: .destructive) {
+                    VoiceConversationHistoryStore.clear()
+                    voiceConversationCount = 0
+                } label: {
+                    Text(
+                        language == .russian
+                            ? "Очистить историю голосового перевода (\(voiceConversationCount))"
+                            : "清空语音对译本机记录（当前 \(voiceConversationCount) 条）"
+                    )
+                }
+                .disabled(voiceConversationCount == 0)
+                .accessibilityIdentifier("settings.clearVoiceConversationHistory")
+
+                Button(role: .destructive) {
+                    MediaLocalTextCleaner.clearAllCapturedTexts()
+                    hasCapturedMediaTexts = false
+                } label: {
+                    Text(
+                        language == .russian
+                            ? "Очистить распознанный текст фото/документов/медиа"
+                            : "清空拍照、文档、音视频留下的文字"
+                    )
+                }
+                .disabled(!hasCapturedMediaTexts)
+                .accessibilityIdentifier("settings.clearMediaCapturedTexts")
             }
             Section("settings.account") {
                 Text("settings.account.pending").foregroundStyle(.secondary)

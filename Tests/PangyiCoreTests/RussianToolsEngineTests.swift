@@ -71,4 +71,21 @@ final class RussianToolsEngineTests: XCTestCase {
             XCTAssertFalse(ex.noteZh.isEmpty)
         }
     }
+
+func testTypingRecentSpeedsStoreCapsAtTenNewestFirstAndDistinctKeys() {
+        let suiteName = "pangyi.test.typing.recent10.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertNotEqual(TypingRecentSpeedsStore.storageKey, PronunciationRecentScoresStore.storageKey)
+        XCTAssertNotEqual(TypingRecentSpeedsStore.storageKey, MixedSpeechSpeedStore.storageKey)
+
+        for cpm in 10...22 {
+            _ = TypingRecentSpeedsStore.record(cpm: cpm, defaults: defaults)
+        }
+        let loaded = TypingRecentSpeedsStore.load(defaults: defaults)
+        XCTAssertEqual(loaded.count, 10)
+        XCTAssertEqual(loaded.first?.cpm, 22)
+        XCTAssertEqual(loaded.last?.cpm, 13)
+    }
 }
