@@ -12,6 +12,26 @@ struct StudyStatisticsView: View {
 
     var body: some View {
         List {
+            Section(ru ? "Прогресс освоения" : "熟练度概览") {
+                let ratio = summary.totalSaved > 0 ? Double(summary.masteredCount) / Double(summary.totalSaved) : 0
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(ru ? "Освоено слов и фраз" : "已熟练占比")
+                            .font(.subheadline.weight(.medium))
+                        Spacer()
+                        Text("\(Int((ratio * 100).rounded()))%")
+                            .font(.subheadline.monospacedDigit().bold())
+                            .foregroundStyle(.green)
+                    }
+                    ProgressView(value: ratio)
+                        .tint(.green)
+                    Text(ru ? "\(summary.masteredCount) из \(summary.totalSaved) · к повторению сегодня: \(summary.dueCount)" : "已熟练 \(summary.masteredCount) / \(summary.totalSaved) 条 · 今日待复习 \(summary.dueCount) 条")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 4)
+            }
+
             Section(ru ? "Локальная сводка" : "本机学习统计（实时计算）") {
                 statRow(ru ? "Всего в избранном" : "累计收藏条目", "\(summary.totalSaved)")
                 statRow(ru ? "Слова" : "词汇条目", "\(summary.wordCount)")
@@ -96,6 +116,32 @@ struct CheckInView: View {
                 .padding()
                 .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
 
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(ru ? "Последние 14 дней" : "近 14 天打卡日历")
+                        .font(.headline)
+                    let recentDays = Self.recentDayCells(dates: dates)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 8) {
+                        ForEach(recentDays, id: \.key) { cell in
+                            VStack(spacing: 3) {
+                                Text(cell.dayLabel)
+                                    .font(.caption.monospacedDigit().weight(cell.isToday ? .bold : .regular))
+                                    .frame(width: 32, height: 32)
+                                    .background(
+                                        Circle()
+                                            .fill(cell.checked ? Color.green.opacity(0.85) : Color.secondary.opacity(0.12))
+                                    )
+                                    .overlay(
+                                        Circle()
+                                            .stroke(cell.isToday ? Color("PangyiAccent") : Color.clear, lineWidth: 2)
+                                    )
+                                    .foregroundStyle(cell.checked ? .white : .primary)
+                            }
+                        }
+                    }
+                }
+                .padding()
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+
                 VStack(alignment: .leading, spacing: 8) {
                     Text(ru ? "История отметок (локально)" : "近期本机打卡日期")
                         .font(.headline)
@@ -122,6 +168,26 @@ struct CheckInView: View {
         .navigationTitle(ru ? "Ежедневная отметка" : "学习打卡")
         .accessibilityIdentifier("screen.checkIn")
         .onAppear { dates = StudyRecordsEngine.loadCheckInDates() }
+    }
+
+    private struct DayCell {
+        let key: String
+        let dayLabel: String
+        let checked: Bool
+        let isToday: Bool
+    }
+
+    private static func recentDayCells(dates: [String]) -> [DayCell] {
+        let cal = Calendar(identifier: .gregorian)
+        let today = Date()
+        let todayKey = StudyRecordsEngine.dayKey(for: today)
+        let set = Set(dates)
+        return (0..<14).reversed().compactMap { offset in
+            guard let date = cal.date(byAdding: .day, value: -offset, to: today) else { return nil }
+            let key = StudyRecordsEngine.dayKey(for: date)
+            let dayNum = cal.component(.day, from: date)
+            return DayCell(key: key, dayLabel: "\(dayNum)", checked: set.contains(key), isToday: key == todayKey)
+        }
     }
 }
 

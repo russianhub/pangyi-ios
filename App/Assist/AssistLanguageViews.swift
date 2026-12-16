@@ -256,6 +256,12 @@ struct WritingCorrectionView: View {
                     Label(ru ? "Явных ошибок по локальным правилам не найдено." : "未发现明显的基础拼写或格式问题。", systemImage: "checkmark.circle")
                         .foregroundStyle(.green)
                 } else {
+                    Button {
+                        draft = RussianWritingChecker.autoFix(draft)
+                    } label: {
+                        Label(ru ? "Исправить формат и орфографию" : "一键应用基础格式与拼写修正", systemImage: "wand.and.stars")
+                    }
+                    .buttonStyle(.borderedProminent)
                     ForEach(issues) { issue in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
@@ -455,6 +461,31 @@ struct SlavicComparisonView: View {
     let api: APIClient
     @ObservedObject var session: AssistSession
     @StateObject private var speech = BilingualSpeechEngine()
+    @State private var selectedCategory = "ALL"
+    @State private var searchText = ""
+
+    private var categories: [String] {
+        var seen = Set<String>()
+        var res = ["ALL"]
+        for p in session.dataset?.slavicPhrases ?? [] where seen.insert(p.category).inserted {
+            res.append(p.category)
+        }
+        return res
+    }
+
+    private var filteredPhrases: [SlavicComparisonPhrase] {
+        let all = session.dataset?.slavicPhrases ?? []
+        let byCat = selectedCategory == "ALL" ? all : all.filter { $0.category == selectedCategory }
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !q.isEmpty else { return byCat }
+        return byCat.filter {
+            $0.zh.lowercased().contains(q)
+                || $0.ru.lowercased().contains(q)
+                || $0.pl.lowercased().contains(q)
+                || $0.cs.lowercased().contains(q)
+                || $0.category.lowercased().contains(q)
+        }
+    }
 
     var body: some View {
         List {
@@ -464,9 +495,27 @@ struct SlavicComparisonView: View {
                         ? "Оригинальные примеры Pangyi. Внешние переводчики не подключаются."
                         : "旁译原创示例 · 仅展示内置斯拉夫语对照短句，不接入外部翻译器，不调用新的云端模型。"
                 )
+                if categories.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(categories, id: \.self) { cat in
+                                let active = selectedCategory == cat
+                                Button(cat == "ALL" ? (ru ? "Все" : "全部") : cat) {
+                                    selectedCategory = cat
+                                }
+                                .font(.caption.weight(.medium))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(Capsule().fill(active ? Color("PangyiAccent") : Color.secondary.opacity(0.12)))
+                                .foregroundStyle(active ? .white : .primary)
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
             }
-            if let phrases = session.dataset?.slavicPhrases {
-                ForEach(phrases) { item in
+            if session.dataset != nil {
+                ForEach(filteredPhrases) { item in
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
                             Text(item.category)
@@ -498,6 +547,7 @@ struct SlavicComparisonView: View {
                 Text(error).foregroundStyle(.secondary)
             }
         }
+        .searchable(text: $searchText, prompt: ru ? "Поиск фразы" : "搜中文、俄语或分类")
         .navigationTitle(ru ? "Славянские языки" : "斯拉夫语对照")
         .accessibilityIdentifier("screen.slavic")
         .task { await session.load(api: api, ru: ru) }

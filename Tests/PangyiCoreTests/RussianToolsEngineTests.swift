@@ -14,4 +14,19 @@ final class RussianToolsEngineTests: XCTestCase {
         XCTAssertTrue(ipa.contains("ˈo"))
         XCTAssertTrue(ipa.contains("ɐ"))
     }
+
+    func testTypingEvaluationAndReferenceTables() {
+        let partial = RussianToolsEngine.evaluateTyping(target: "привет", typed: "прив")
+        XCTAssertEqual(partial.matchedPrefixCount, 4)
+        XCTAssertEqual(partial.accuracyPercent, 100)
+        XCTAssertFalse(partial.isComplete)
+
+        let complete = RussianToolsEngine.evaluateTyping(target: "привет", typed: "привет")
+        XCTAssertTrue(complete.isComplete)
+        XCTAssertEqual(complete.accuracyPercent, 100)
+
+        XCTAssertGreaterThanOrEqual(RussianToolsEngine.cursiveConfusions.count, 6)
+        XCTAssertGreaterThanOrEqual(RussianToolsEngine.commonChineseSurnames.count, 16)
+        XCTAssertGreaterThanOrEqual(RussianToolsEngine.phoneticReductionExamples.count, 5)
+    }
 }

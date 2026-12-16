@@ -1,5 +1,6 @@
 import PangyiCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 private struct LocalOnlyBanner: View {
     let ru: Bool
@@ -22,6 +23,9 @@ struct LocalSyncDemoView: View {
     let store: StudyRepository
 
     @State private var summary = LocalBackupSummary(deviceOnly: true, savedItemsCount: 0, checkInDaysCount: 0, generatedAtISO: "")
+    @State private var backupJSON = "{}"
+    @State private var showingImporter = false
+    @State private var statusMessage: String?
 
     var body: some View {
         ScrollView {
@@ -48,6 +52,28 @@ struct LocalSyncDemoView: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
+
+                    HStack(spacing: 10) {
+                        ShareLink(item: backupJSON, preview: SharePreview("pangyi-local-backup.json")) {
+                            Label(ru ? "Экспорт JSON" : "导出本机备份", systemImage: "square.and.arrow.up")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+
+                        Button {
+                            showingImporter = true
+                        } label: {
+                            Label(ru ? "Импорт JSON" : "导入合并备份", systemImage: "square.and.arrow.down")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+
+                    if let statusMessage {
+                        Text(statusMessage)
+                            .font(.caption)
+                            .foregroundStyle(.green)
+                    }
                 }
                 .padding()
                 .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
@@ -67,14 +93,46 @@ struct LocalSyncDemoView: View {
         }
         .navigationTitle(ru ? "Синхронизация (локально)" : "多端同步（本机演示）")
         .accessibilityIdentifier("screen.sync")
+        .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.json], allowsMultipleSelection: false) { result in
+            handleImport(result)
+        }
         .onAppear(perform: refresh)
     }
 
     private func refresh() {
-        summary = LocalBackupSummary.make(
-            items: store.allItems(),
-            checkInDates: StudyRecordsEngine.loadCheckInDates()
-        )
+        let items = store.allItems()
+        let dates = StudyRecordsEngine.loadCheckInDates()
+        let teams = LocalCommunityEngine.loadLocalTeams()
+        summary = LocalBackupSummary.make(items: items, checkInDates: dates)
+        backupJSON = LocalBackupBundle.make(items: items, checkInDates: dates, teams: teams).encodedJSON()
+    }
+
+    private func handleImport(_ result: Result<[URL], Error>) {
+        guard case .success(let urls) = result, let url = urls.first else { return }
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let data = try Data(contentsOf: url)
+            let bundle = try LocalBackupBundle.decode(from: data)
+            var addedItems = 0
+            for item in bundle.items where !store.contains(id: item.id) {
+                store.upsertFavorite(item)
+                addedItems += 1
+            }
+            _ = LocalCommunityEngine.mergeCheckInDates(bundle.checkInDates)
+            var existingTeams = LocalCommunityEngine.loadLocalTeams()
+            let existingTeamIDs = Set(existingTeams.map(\.id))
+            for team in bundle.teams where !existingTeamIDs.contains(team.id) {
+                existingTeams.append(team)
+            }
+            LocalCommunityEngine.saveLocalTeams(existingTeams)
+            refresh()
+            statusMessage = ru
+                ? "Импорт завершён: добавлено записей — \(addedItems)."
+                : "已离线合并备份：新增收藏 \(addedItems) 条，打卡与目标已去重合并。"
+        } catch {
+            statusMessage = ru ? "Не удалось прочитать файл резервной копии." : "备份文件格式无效，未修改本机数据。"
+        }
     }
 }
 
@@ -175,6 +233,10 @@ struct LocalTeamsDemoView: View {
                         Text(team.noteZh).font(.caption).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
+                }
+                .onDelete { offsets in
+                    teams.remove(atOffsets: offsets)
+                    LocalCommunityEngine.saveLocalTeams(teams)
                 }
             }
         }

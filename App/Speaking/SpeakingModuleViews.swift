@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import AVFoundation
 import Speech
 import PangyiCore
@@ -451,6 +452,7 @@ struct PronunciationPracticeView: View {
     @StateObject private var recognizer = OnDeviceSpeechRecognizer()
     @State private var sampleIndex = 0
     @State private var evaluation: PronunciationEvaluation?
+    @State private var bestScores: [String: Int] = (UserDefaults.standard.dictionary(forKey: "pangyi.pronunciation.best.v1") as? [String: Int]) ?? [:]
 
     private struct PracticeLine: Identifiable {
         let id: String
@@ -459,14 +461,36 @@ struct PronunciationPracticeView: View {
         let zhText: String
     }
 
+    private let bonusRhythmLines: [PracticeLine] = [
+        PracticeLine(
+            id: "rhythm-1",
+            ruText: "Шесть шустрых мышат в камышах шуршат.",
+            stressedRu: "Шесть шу\u{0301}стрых мыша\u{0301}т в камыша\u{0301}х шурша\u{0301}т.",
+            zhText: "【发音节奏练习 · ш】六只机灵的小老鼠在芦苇丛中沙沙作响。"
+        ),
+        PracticeLine(
+            id: "rhythm-2",
+            ruText: "На дворе трава, на траве дрова.",
+            stressedRu: "На дворе\u{0301} трава\u{0301}, на траве\u{0301} дрова\u{0301}.",
+            zhText: "【颤音练习 · р】院子里有草，草地上有木柴。"
+        ),
+        PracticeLine(
+            id: "rhythm-3",
+            ruText: "Старый замок закрыт на большой замок.",
+            stressedRu: "Ста\u{0301}рый за\u{0301}мок закры\u{0301}т на большо\u{0301}й замо\u{0301}к.",
+            zhText: "【重音对比练习】古老的城堡上了一把大锁。"
+        )
+    ]
+
     private var practiceLines: [PracticeLine] {
         if let scenarios = session.course?.scenarios, !scenarios.isEmpty {
-            return scenarios.flatMap { scn in
+            let fromScenarios = scenarios.flatMap { scn in
                 scn.turns.compactMap { turn -> PracticeLine? in
                     guard let best = turn.correctOption else { return nil }
                     return PracticeLine(id: best.id, ruText: best.ruText, stressedRu: best.stressedRu, zhText: best.zhText)
                 }
             }
+            return fromScenarios + bonusRhythmLines
         }
         return [
             PracticeLine(
@@ -508,6 +532,11 @@ struct PronunciationPracticeView: View {
                     Text(currentLine.zhText)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                    if let best = bestScores[currentLine.id] {
+                        Label(ru ? "Лучший результат: \(best)/100" : "本句历史最高：\(best) / 100", systemImage: "trophy.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.orange)
+                    }
                     HStack(spacing: 12) {
                         Button {
                             _ = speech.speakRussian(currentLine.ruText, lineID: currentLine.id, ru: ru)
@@ -602,6 +631,14 @@ struct PronunciationPracticeView: View {
         .navigationTitle(ru ? "Оценка произношения" : "跟读评分")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.pronunciation")
+        .onChange(of: evaluation) { _, newEval in
+            guard let newEval else { return }
+            let prev = bestScores[currentLine.id] ?? 0
+            if newEval.score > prev {
+                bestScores[currentLine.id] = newEval.score
+                UserDefaults.standard.set(bestScores, forKey: "pangyi.pronunciation.best.v1")
+            }
+        }
         .onAppear { session.loadIfNeeded(using: api) }
         .onDisappear {
             recognizer.stop()
@@ -625,6 +662,14 @@ struct VoiceInterpretView: View {
     @State private var isTranslating = false
     @State private var diagnostic: TranslationDiagnostic?
     @State private var activeTask: Task<Void, Never>?
+    @State private var history: [InterpretHistoryEntry] = []
+
+    private struct InterpretHistoryEntry: Identifiable {
+        let id = UUID()
+        let sourceText: String
+        let translatedText: String
+        let sourceLanguage: Language
+    }
 
     private var recognizerLocale: String {
         sourceLanguage == .russian ? "ru-RU" : "zh-Hans-CN"
@@ -750,6 +795,40 @@ struct VoiceInterpretView: View {
                     }
                 }
             }
+
+            if !history.isEmpty {
+                Section {
+                    ForEach(history) { item in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(item.sourceText).font(.subheadline)
+                            Text(item.translatedText).font(.footnote).foregroundStyle(.secondary)
+                            HStack(spacing: 12) {
+                                Button {
+                                    UIPasteboard.general.string = item.translatedText
+                                } label: {
+                                    Label(ru ? "Копировать" : "复制", systemImage: "doc.on.doc").font(.caption2)
+                                }
+                                .buttonStyle(.borderless)
+                                let ruText = item.sourceLanguage == .russian ? item.sourceText : item.translatedText
+                                Button {
+                                    _ = speech.speakRussian(ruText, lineID: item.id.uuidString, ru: ru)
+                                } label: {
+                                    Label(ru ? "Озвучить" : "朗读俄语", systemImage: "speaker.wave.2").font(.caption2)
+                                }
+                                .buttonStyle(.borderless)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                } header: {
+                    HStack {
+                        Text(ru ? "История сеанса (\(history.count))" : "本次对译记录（\(history.count) 条）")
+                        Spacer()
+                        Button(ru ? "Очистить" : "清空") { history.removeAll() }
+                            .font(.caption)
+                    }
+                }
+            }
         }
         .navigationTitle(ru ? "Голосовой перевод" : "语音对译")
         .navigationBarTitleDisplayMode(.inline)
@@ -779,6 +858,7 @@ struct VoiceInterpretView: View {
                 switch result {
                 case .success(let output):
                     translatedText = output.translation
+                    history.insert(InterpretHistoryEntry(sourceText: clean, translatedText: output.translation, sourceLanguage: sourceLanguage), at: 0)
                 case .failure(let diag):
                     diagnostic = diag
                 }

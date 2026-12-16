@@ -31,6 +31,67 @@ public struct DialectNote: Identifiable, Equatable, Sendable {
     }
 }
 
+
+public struct TypingEvaluation: Equatable, Sendable {
+    public let matchedPrefixCount: Int
+    public let totalTargetCount: Int
+    public let accuracyPercent: Int
+    public let isComplete: Bool
+
+    public init(matchedPrefixCount: Int, totalTargetCount: Int, accuracyPercent: Int, isComplete: Bool) {
+        self.matchedPrefixCount = matchedPrefixCount
+        self.totalTargetCount = totalTargetCount
+        self.accuracyPercent = accuracyPercent
+        self.isComplete = isComplete
+    }
+}
+
+public struct CursiveConfusionPair: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let printLetter: String
+    public let cursiveLookalike: String
+    public let noteZh: String
+    public let noteRu: String
+
+    public init(id: String, printLetter: String, cursiveLookalike: String, noteZh: String, noteRu: String) {
+        self.id = id
+        self.printLetter = printLetter
+        self.cursiveLookalike = cursiveLookalike
+        self.noteZh = noteZh
+        self.noteRu = noteRu
+    }
+}
+
+public struct SurnameTransliteration: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let hanzi: String
+    public let pinyin: String
+    public let russian: String
+
+    public init(id: String, hanzi: String, pinyin: String, russian: String) {
+        self.id = id
+        self.hanzi = hanzi
+        self.pinyin = pinyin
+        self.russian = russian
+    }
+}
+
+public struct PhoneticRuleExample: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let word: String
+    public let ipa: String
+    public let ruleZh: String
+    public let ruleRu: String
+
+    public init(id: String, word: String, ipa: String, ruleZh: String, ruleRu: String) {
+        self.id = id
+        self.word = word
+        self.ipa = ipa
+        self.ruleZh = ruleZh
+        self.ruleRu = ruleRu
+    }
+}
+
 public enum RussianToolsEngine {
     public static let voicedVoicelessPairs: [(voiced: String, voiceless: String, exampleRu: String, exampleZh: String)] = [
         ("б", "п", "бар / пар", "酒吧 / 蒸汽"),
@@ -235,4 +296,66 @@ public enum RussianToolsEngine {
         }
         return "[\(result)]"
     }
+
+    public static func evaluateTyping(target: String, typed: String) -> TypingEvaluation {
+        let normTarget = Array(RussianTextProcessor.stripAcuteAccents(from: target).lowercased().trimmingCharacters(in: .whitespacesAndNewlines))
+        let normTyped = Array(RussianTextProcessor.stripAcuteAccents(from: typed).lowercased().trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !normTarget.isEmpty else {
+            return TypingEvaluation(matchedPrefixCount: 0, totalTargetCount: 0, accuracyPercent: 100, isComplete: true)
+        }
+        var prefix = 0
+        for i in 0..<min(normTarget.count, normTyped.count) {
+            if normTarget[i] == normTyped[i] {
+                prefix += 1
+            } else {
+                break
+            }
+        }
+        let matchingPositions = (0..<min(normTarget.count, normTyped.count)).filter { normTarget[$0] == normTyped[$0] }.count
+        let denom = max(normTyped.count, 1)
+        let acc = normTyped.isEmpty ? 100 : Int((Double(matchingPositions) / Double(denom) * 100).rounded())
+        let complete = normTyped == normTarget
+        return TypingEvaluation(
+            matchedPrefixCount: prefix,
+            totalTargetCount: normTarget.count,
+            accuracyPercent: acc,
+            isComplete: complete
+        )
+    }
+
+    public static let cursiveConfusions: [CursiveConfusionPair] = [
+        CursiveConfusionPair(id: "cc-t", printLetter: "Т т", cursiveLookalike: "像拉丁字母 m", noteZh: "俄语手写体小写 т 形似三竖的 m，与拉丁字母 t 完全不同。", noteRu: "Строчная рукописная «т» похожа на латинскую «m»."),
+        CursiveConfusionPair(id: "cc-p", printLetter: "П п", cursiveLookalike: "像拉丁字母 n", noteZh: "俄语手写体小写 п 形似两竖的 n，注意与 и 区分顶部弯钩方向。", noteRu: "Строчная «п» в прописи похожа на «n»."),
+        CursiveConfusionPair(id: "cc-i", printLetter: "И и", cursiveLookalike: "像拉丁字母 u", noteZh: "手写体小写 и 底部连接形似 u，与 ш 连写时需仔细数清竖画。", noteRu: "Строчная «и» напоминает «u»; в связках с «ш/л» важно считать элементы."),
+        CursiveConfusionPair(id: "cc-g", printLetter: "Г г", cursiveLookalike: "像倒圆弧 r", noteZh: "手写体小写 г 是一道圆润的弧线，初看容易误认成小波浪。", noteRu: "Строчная «г» пишется как плавная дуга."),
+        CursiveConfusionPair(id: "cc-d", printLetter: "Д д", cursiveLookalike: "像拉丁字母 g", noteZh: "手写体小写 д 带向下回环，与拉丁手写体 g 十分接近。", noteRu: "Строчная «д» часто пишется с нижней петлёй, как «g»."),
+        CursiveConfusionPair(id: "cc-sh", printLetter: "Ш ш / Щ щ", cursiveLookalike: "三连竖钩", noteZh: "ш 与 щ 在手写体里仅靠右下角小尾巴区分，连写 шиншилла 尤为考验辨认。", noteRu: "«ш» и «щ» различаются только нижней петелькой справа.")
+    ]
+
+    public static let commonChineseSurnames: [SurnameTransliteration] = [
+        SurnameTransliteration(id: "sn-wang", hanzi: "王", pinyin: "Wang", russian: "Ван"),
+        SurnameTransliteration(id: "sn-li", hanzi: "李", pinyin: "Li", russian: "Ли"),
+        SurnameTransliteration(id: "sn-zhang", hanzi: "张", pinyin: "Zhang", russian: "Чжан"),
+        SurnameTransliteration(id: "sn-liu", hanzi: "刘", pinyin: "Liu", russian: "Лю"),
+        SurnameTransliteration(id: "sn-chen", hanzi: "陈", pinyin: "Chen", russian: "Чэнь"),
+        SurnameTransliteration(id: "sn-yang", hanzi: "杨", pinyin: "Yang", russian: "Ян"),
+        SurnameTransliteration(id: "sn-huang", hanzi: "黄", pinyin: "Huang", russian: "Хуан"),
+        SurnameTransliteration(id: "sn-zhao", hanzi: "赵", pinyin: "Zhao", russian: "Чжао"),
+        SurnameTransliteration(id: "sn-wu", hanzi: "吴", pinyin: "Wu", russian: "У"),
+        SurnameTransliteration(id: "sn-zhou", hanzi: "周", pinyin: "Zhou", russian: "Чжоу"),
+        SurnameTransliteration(id: "sn-xu", hanzi: "徐", pinyin: "Xu", russian: "Сюй"),
+        SurnameTransliteration(id: "sn-sun", hanzi: "孙", pinyin: "Sun", russian: "Сунь"),
+        SurnameTransliteration(id: "sn-ma", hanzi: "马", pinyin: "Ma", russian: "Ма"),
+        SurnameTransliteration(id: "sn-zhu", hanzi: "朱", pinyin: "Zhu", russian: "Чжу"),
+        SurnameTransliteration(id: "sn-hu", hanzi: "胡", pinyin: "Hu", russian: "Ху"),
+        SurnameTransliteration(id: "sn-lin", hanzi: "林", pinyin: "Lin", russian: "Линь")
+    ]
+
+    public static let phoneticReductionExamples: [PhoneticRuleExample] = [
+        PhoneticRuleExample(id: "pr-akanie", word: "молоко\u{0301}", ipa: "[məɫɐˈko]", ruleZh: "非重读 о 弱化（аканье）：重音前第一音节读作近似 [ɐ]，更早音节弱化为 [ə]。", ruleRu: "Аканье: безударные «о» ослабляются до [ɐ] и [ə]."),
+        PhoneticRuleExample(id: "pr-ikanie", word: "весна\u{0301}", ipa: "[vʲɪˈsna]", ruleZh: "非重读 е/я 弱化（иканье）：重音前的 е 倾向读作短而轻的 [ɪ]。", ruleRu: "Иканье: безударная «е» перед ударением звучит близко к [ɪ]."),
+        PhoneticRuleExample(id: "pr-devoice", word: "го\u{0301}род", ipa: "[ˈɡorət]", ruleZh: "词尾浊辅音清化：词尾的 д 读作对应的清辅音 [t]（类似 б→п, в→ф, г→к）。", ruleRu: "Оглушение на конце слова: конечная «д» звучит как [t]."),
+        PhoneticRuleExample(id: "pr-voice", word: "вокза\u{0301}л", ipa: "[vɐɡˈzaɫ]", ruleZh: "逆向同化浊化：清辅音 к 在浊辅音 з 前同化为浊辅音 [ɡ]。", ruleRu: "Озвончение: «к» перед звонкой «з» произносится как [ɡ]."),
+        PhoneticRuleExample(id: "pr-silent", word: "здра\u{0301}вствуйте", ipa: "[ˈzdrastvʊjtʲɪ]", ruleZh: "辅音群简化：вств 中的第一个 в 在自然语流中不发音。", ruleRu: "Непроизносимый согласный: первая «в» в «вств» опускается.")
+    ]
 }

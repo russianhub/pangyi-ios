@@ -395,4 +395,26 @@ final class PangyiUITests: XCTestCase {
             "ranking", "checkIn", "rewards", "teams"
         ])
     }
+
+    @MainActor
+    func testHomeAdvancedShortcutsOpen() throws {
+        let app = launchApp()
+        let shortcuts: [(String, String)] = [
+            ("home.scenario", "screen.scenario"),
+            ("home.mock", "screen.mock"),
+            ("home.plan", "screen.plan"),
+            ("home.checkIn", "screen.checkIn")
+        ]
+        for (buttonID, screenID) in shortcuts {
+            let btn = app.buttons[buttonID]
+            for _ in 0..<4 where !btn.exists || !btn.isHittable {
+                app.swipeUp()
+            }
+            XCTAssertTrue(btn.waitForExistence(timeout: 6), "Missing home shortcut \(buttonID)")
+            btn.tap()
+            let screen = app.descendants(matching: .any)[screenID].firstMatch
+            XCTAssertTrue(screen.waitForExistence(timeout: 8), "Expected screen \(screenID) for \(buttonID)")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+    }
 }

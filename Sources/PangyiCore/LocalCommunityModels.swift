@@ -55,6 +55,67 @@ public struct LocalTeamGoal: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+
+public struct LocalBackupBundle: Codable, Equatable, Sendable {
+    public let version: Int
+    public let deviceOnly: Bool
+    public let generatedAtISO: String
+    public let items: [StudyItem]
+    public let checkInDates: [String]
+    public let teams: [LocalTeamGoal]
+
+    public init(
+        version: Int = 1,
+        deviceOnly: Bool = true,
+        generatedAtISO: String,
+        items: [StudyItem],
+        checkInDates: [String],
+        teams: [LocalTeamGoal]
+    ) {
+        self.version = version
+        self.deviceOnly = deviceOnly
+        self.generatedAtISO = generatedAtISO
+        self.items = items
+        self.checkInDates = checkInDates
+        self.teams = teams
+    }
+
+    public static func make(
+        items: [StudyItem],
+        checkInDates: [String],
+        teams: [LocalTeamGoal],
+        now: Date = Date()
+    ) -> LocalBackupBundle {
+        LocalBackupBundle(
+            version: 1,
+            deviceOnly: true,
+            generatedAtISO: ISO8601DateFormatter().string(from: now),
+            items: items,
+            checkInDates: Array(Set(checkInDates)).sorted(),
+            teams: teams
+        )
+    }
+
+    public func encodedJSON() -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(self),
+              let text = String(data: data, encoding: .utf8) else {
+            return "{}"
+        }
+        return text
+    }
+
+    public static func decode(from data: Data) throws -> LocalBackupBundle {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let bundle = try decoder.decode(LocalBackupBundle.self, from: data)
+        guard bundle.version == 1 else { throw ServiceError.invalidResponse }
+        return bundle
+    }
+}
+
 public enum LocalCommunityEngine {
     public static let offlineNoticeZh = "未连接服务器，数据不出这台手机。本页仅为本机演示，不含账号、登录、云端上传或邀请链接。"
     public static let offlineNoticeRu = "Сервер не подключён, данные не покидают это устройство. Локальная демонстрация без аккаунтов и загрузки."
@@ -95,5 +156,13 @@ public enum LocalCommunityEngine {
         if let data = try? JSONEncoder().encode(teams) {
             defaults.set(data, forKey: teamsKey)
         }
+    }
+
+    @discardableResult
+    public static func mergeCheckInDates(_ incoming: [String], defaults: UserDefaults = .standard) -> [String] {
+        let existing = StudyRecordsEngine.loadCheckInDates(defaults: defaults)
+        let merged = Array(Set(existing).union(incoming)).sorted()
+        defaults.set(merged, forKey: StudyRecordsEngine.checkInDatesKey)
+        return merged
     }
 }

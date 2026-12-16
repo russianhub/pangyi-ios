@@ -24,4 +24,12 @@ final class AssistLanguageEngineTests: XCTestCase {
         XCTAssertEqual(LocalTutorMatcher.search(query: "六格", items: items).count, 1)
         XCTAssertEqual(LocalTutorMatcher.search(query: "不存在的词", items: items).count, 0)
     }
+
+    func testWritingCheckerAutoFixAndSpacing() {
+        let raw = "сегодня  я жыву , дома"
+        let issues = RussianWritingChecker.check(raw)
+        XCTAssertTrue(issues.contains(where: { $0.id == "space-before-punct" }))
+        let fixed = RussianWritingChecker.autoFix(raw)
+        XCTAssertEqual(fixed, "Сегодня я живу, дома.")
+    }
 }

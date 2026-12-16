@@ -180,7 +180,52 @@ public enum RussianWritingChecker {
             ))
         }
 
+        if trimmed.contains(" ,") || trimmed.contains(" .") || trimmed.contains(" ?") || trimmed.contains(" !") {
+            issues.append(WritingIssue(
+                id: "space-before-punct",
+                severity: "标点",
+                titleZh: "标点符号前存在多余空格",
+                suggestionZh: "俄语逗号、句号、问号与感叹号前不应留空格。"
+            ))
+        }
+
+        let words = trimmed.split(whereSeparator: { $0.isWhitespace })
+        if words.count > 18 {
+            issues.append(WritingIssue(
+                id: "long-sentence",
+                severity: "可读性",
+                titleZh: "单句偏长（\(words.count) 词）",
+                suggestionZh: "建议按意群拆分为两句，减少长句从句嵌套带来的格变错误。"
+            ))
+        }
+
         return issues
+    }
+
+    /// 本地一键应用基础格式与正字法修正（不调用云端模型）
+    public static func autoFix(_ text: String) -> String {
+        var out = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !out.isEmpty else { return "" }
+        while out.contains("  ") {
+            out = out.replacingOccurrences(of: "  ", with: " ")
+        }
+        for p in [",", ".", "?", "!"] {
+            out = out.replacingOccurrences(of: " \(p)", with: p)
+        }
+        let fixes: [(String, String)] = [
+            ("жы", "жи"), ("шы", "ши"), ("чя", "ча"), ("щя", "ща"), ("чю", "чу"), ("щю", "щу"),
+            ("Жы", "Жи"), ("Шы", "Ши"), ("Чя", "Ча"), ("Щя", "Ща"), ("Чю", "Чу"), ("Щю", "Щу")
+        ]
+        for (bad, good) in fixes {
+            out = out.replacingOccurrences(of: bad, with: good)
+        }
+        if let first = out.first, first.isLetter && first.isLowercase {
+            out = String(first).uppercased(with: Locale(identifier: "ru_RU")) + out.dropFirst()
+        }
+        if let last = out.last, ![".", "!", "?", "…"].contains(last) {
+            out.append(".")
+        }
+        return out
     }
 }
 

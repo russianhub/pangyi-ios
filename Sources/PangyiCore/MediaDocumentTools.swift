@@ -27,7 +27,11 @@ public enum TranslationAlternativesEngine {
                 ("我需要", "我这边需要", "自然口语衔接：「我需要」→「我这边需要」", "Естественный разговорный оборот"),
                 ("非常感谢", "太谢谢您了", "礼貌口语化：「非常感谢」→「太谢谢您了」", "Разговорная вежливая благодарность"),
                 ("你好", "您好", "尊称语气调整：「你好」→「您好」", "Вежливая форма обращения"),
-                ("多少钱", "请问这个怎么卖", "购物场景地道化：「多少钱」→「请问这个怎么卖」", "Естественный вопрос о цене в магазине")
+                ("多少钱", "请问这个怎么卖", "购物场景地道化：「多少钱」→「请问这个怎么卖」", "Естественный вопрос о цене в магазине"),
+                ("对不起", "不好意思，打扰一下", "口语缓和：「对不起」→「不好意思，打扰一下」", "Мягкая разговорная форма извинения"),
+                ("我不知道", "这个我不太清楚", "委婉表达：「我不知道」→「这个我不太清楚」", "Вежливый способ сказать «не знаю»"),
+                ("没关系", "不要紧，没关系的", "语气亲切化：「没关系」→「不要紧，没关系的」", "Дружелюбный ответ на извинение"),
+                ("可以吗", "请问方便吗", "礼貌征询：「可以吗」→「请问方便吗」", "Вежливый запрос разрешения")
             ]
             for (from, to, rZh, rRu) in replacements where idiomatic.contains(from) {
                 idiomatic = idiomatic.replacingOccurrences(of: from, with: to)
@@ -46,7 +50,11 @@ public enum TranslationAlternativesEngine {
                 ("Дай мне", "Передайте, пожалуйста,", "礼貌请求改写：命令式「Дай мне」→ 敬语「Передайте, пожалуйста,」", "Вежливая просьба вместо прямого императива"),
                 ("Привет", "Здравствуйте", "正式场合敬称：「Привет」→「Здравствуйте」", "Переход к вежливому обращению на «вы»"),
                 ("Спасибо", "Большое спасибо", "加强致谢语气：「Спасибо」→「Большое спасибо」", "Усиление вежливой благодарности"),
-                ("Я хочу", "Мне бы хотелось", "委婉表达意愿：「Я хочу」→「Мне бы хотелось」", "Более мягкая форма желания «Мне бы хотелось»")
+                ("Я хочу", "Мне бы хотелось", "委婉表达意愿：「Я хочу」→「Мне бы хотелось」", "Более мягкая форма желания «Мне бы хотелось»"),
+                ("Скажи мне", "Подскажите, пожалуйста,", "礼貌询问改写：「Скажи мне」→「Подскажите, пожалуйста,」", "Вежливая форма вопроса на «вы»"),
+                ("Я не знаю", "К сожалению, я не в курсе", "委婉答复：「Я не знаю」→「К сожалению, я не в курсе」", "Дипломатичный вариант ответа «не знаю»"),
+                ("Извини", "Извините, пожалуйста", "正式致歉：「Извини」→「Извините, пожалуйста」", "Вежливое обращение при извинении"),
+                ("Можно?", "Разрешите, пожалуйста?", "书面礼貌征询：「Можно?」→「Разрешите, пожалуйста?」", "Официально-вежливая просьба")
             ]
             for (from, to, rZh, rRu) in replacements where idiomatic.contains(from) {
                 idiomatic = idiomatic.replacingOccurrences(of: from, with: to)
@@ -98,6 +106,40 @@ public enum DocumentTextChunker {
         }
         if !current.isEmpty { chunks.append(current) }
         return chunks
+    }
+
+    /// 清理拍照 OCR 中的多余单行换行与连续空格
+    public static func cleanupOCRText(_ raw: String) -> String {
+        let unified = raw.replacingOccurrences(of: "\r\n", with: "\n")
+        let paragraphs = unified.components(separatedBy: "\n\n")
+        let cleaned = paragraphs.compactMap { para -> String? in
+            let joined = para
+                .components(separatedBy: .newlines)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+                .joined(separator: " ")
+            return joined.isEmpty ? nil : joined
+        }
+        return cleaned.joined(separator: "\n\n")
+    }
+
+    /// 按句末标点切分句子，供转写与文档逐句朗读/收藏
+    public static func splitSentences(_ text: String) -> [String] {
+        let cleaned = cleanupOCRText(text)
+        guard !cleaned.isEmpty else { return [] }
+        var result: [String] = []
+        var buffer = ""
+        for ch in cleaned {
+            buffer.append(ch)
+            if ".!?。！？\n".contains(ch) {
+                let s = buffer.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !s.isEmpty { result.append(s) }
+                buffer = ""
+            }
+        }
+        let tail = buffer.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !tail.isEmpty { result.append(tail) }
+        return result
     }
 }
 
