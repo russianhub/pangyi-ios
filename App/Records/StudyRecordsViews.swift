@@ -11,6 +11,7 @@ struct StudyStatisticsView: View {
         masteredCount: 0, totalReviews: 0, checkInDays: 0, currentStreak: 0
     )
     @State private var bars: [StudyRecordsEngine.DailyActivityBar] = []
+    @State private var weekTotal = 0
 
     var body: some View {
         List {
@@ -34,6 +35,15 @@ struct StudyStatisticsView: View {
                         }
                     }
                     .frame(height: 112, alignment: .bottom)
+                    HStack {
+                        Text(ru ? "Итого за эту неделю" : "本周合计学习次数")
+                            .font(.subheadline.weight(.medium))
+                        Spacer()
+                        Text(ru ? "\(weekTotal)" : "\(weekTotal) 次")
+                            .font(.subheadline.monospacedDigit().bold())
+                            .foregroundStyle(Color("PangyiAccent"))
+                    }
+                    .padding(.top, 2)
                     Text(ru ? "Данные сохраняются в UserDefaults и не отправляются на сервер." : "按本机 UserDefaults 每日学习次数实时绘制，不上传服务器。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -95,6 +105,7 @@ struct StudyStatisticsView: View {
         )
         let activity = StudyRecordsEngine.loadDailyStudyActivity()
         bars = StudyRecordsEngine.recent14DayActivity(activity: activity)
+        weekTotal = StudyRecordsEngine.currentWeekTotal(activity: activity)
     }
 
     private func statRow(_ title: String, _ value: String) -> some View {

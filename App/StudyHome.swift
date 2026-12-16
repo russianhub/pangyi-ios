@@ -11,6 +11,7 @@ struct StudyHome: View {
     @Environment(\.scenePhase) private var phase
     @State private var saved = 0
     @State private var due = 0
+    @State private var lastFeatureID: String? = StudyRecordsEngine.loadLastOpenedFeature()
 
     private var ru: Bool { locale.language.languageCode?.identifier == "ru" }
     private var large: Bool { size.isAccessibilitySize }
@@ -23,6 +24,7 @@ struct StudyHome: View {
             VStack(spacing: 16) {
                 header
                 challenge
+                continueCard
                 practice
                 notebook
                 advancedPractice
@@ -56,6 +58,7 @@ struct StudyHome: View {
     private func refresh() {
         saved = store.allItems().count
         due = store.dueItems().count
+        lastFeatureID = StudyRecordsEngine.loadLastOpenedFeature()
     }
 
     private var header: some View {
@@ -148,6 +151,37 @@ struct StudyHome: View {
                     .stroke(Color.orange.opacity(colorScheme == .dark ? 0.28 : 0), lineWidth: 1)
             )
         }.accessibilityIdentifier("quick.stress")
+    }
+
+
+    @ViewBuilder
+    private var continueCard: some View {
+        if let id = lastFeatureID,
+           let feature = LearningFeature.all.first(where: { $0.id == id }) {
+            NavigationLink(value: LearningRoute.feature(feature.id)) {
+                HStack(spacing: 12) {
+                    Image(systemName: feature.icon)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Color("PangyiAccent"))
+                        .frame(width: 40, height: 40)
+                        .background(Color("PangyiAccent").opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(ru ? "Продолжить обучение" : "继续上次学习")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Text(feature.title(ru))
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.bold())
+                        .foregroundStyle(.secondary)
+                }
+                .homePanel(dark: colorScheme == .dark)
+            }
+            .accessibilityIdentifier("home.continue")
+        }
     }
 
     private var practice: some View {

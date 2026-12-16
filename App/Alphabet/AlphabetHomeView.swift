@@ -45,6 +45,7 @@ struct AlphabetHomeView: View {
     @State private var lastViewedLetterID: String?
     @State private var selectedLetter: RussianLetter?
     @State private var isShowingQuiz = false
+    @State private var isShowingListeningDrill = false
 
     private let gridColumns = [
         GridItem(.adaptive(minimum: 94, maximum: 132), spacing: 12)
@@ -94,6 +95,7 @@ struct AlphabetHomeView: View {
         .background(pageBackground.ignoresSafeArea())
         .navigationTitle(ru ? "Алфавит" : "俄语字母表")
         .navigationBarTitleDisplayMode(.large)
+        .accessibilityIdentifier("screen.alphabet")
         .navigationDestination(item: $selectedLetter) { letter in
             AlphabetDetailView(
                 ru: ru,
@@ -112,6 +114,13 @@ struct AlphabetHomeView: View {
             ) {
                 isShowingQuiz = false
             }
+        }
+        .sheet(isPresented: $isShowingListeningDrill) {
+            AlphabetListeningDrillSheet(
+                ru: ru,
+                letters: sortedLetters,
+                speechPlayer: speechPlayer
+            )
         }
         .onDisappear {
             speechPlayer.stop()
@@ -198,6 +207,26 @@ struct AlphabetHomeView: View {
                     quizButton
                 }
             }
+
+            Button {
+                speechPlayer.stop()
+                isShowingListeningDrill = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "ear.and.waveform")
+                    Text(ru ? "Слушать и выбрать букву (33 буквы)" : "听发音选字母（33 字母专项练耳）")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .padding(.horizontal, 12)
+                .background(.white.opacity(0.20))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .disabled(sortedLetters.count < 4)
         }
         .padding(18)
         .background(
@@ -431,5 +460,103 @@ private struct AlphabetCardPressStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+    }
+}
+
+private struct AlphabetListeningDrillSheet: View {
+    let ru: Bool
+    let letters: [RussianLetter]
+    @ObservedObject var speechPlayer: SpeechPlayer
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var index = 0
+    @State private var selectedIndex: Int?
+    @State private var score = 0
+
+    private var questions: [AlphabetListeningQuestion] {
+        AlphabetListeningQuizBuilder.buildQuestions(from: letters, limit: 10)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 18) {
+                if questions.indices.contains(index) {
+                    let q = questions[index]
+                    Text(ru ? "Вопрос \(index + 1) / \(questions.count) · Верно: \(score)" : "第 \(index + 1) / \(questions.count) 题 · 已答对 \(score) 题")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+
+                    Button {
+                        _ = speechPlayer.play(q.target.audioText)
+                    } label: {
+                        Label(ru ? "Прослушать букву" : "播放字母发音", systemImage: "speaker.wave.2.fill")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                        ForEach(Array(q.options.enumerated()), id: \.offset) { optIdx, option in
+                            let chosen = selectedIndex == optIdx
+                            let isCorrect = optIdx == q.correctIndex
+                            Button {
+                                guard selectedIndex == nil else { return }
+                                selectedIndex = optIdx
+                                if isCorrect { score += 1 }
+                            } label: {
+                                VStack(spacing: 4) {
+                                    Text(option.displayPair)
+                                        .font(.title.weight(.bold))
+                                    Text(option.nameRu)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 16)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 14)
+                                        .fill(
+                                            selectedIndex == nil
+                                                ? Color(.secondarySystemGroupedBackground)
+                                                : (isCorrect ? Color.green.opacity(0.22) : (chosen ? Color.red.opacity(0.20) : Color(.secondarySystemGroupedBackground)))
+                                        )
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    if selectedIndex != nil {
+                        Text(q.target.pronunciationZh)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                        Button(index + 1 < questions.count ? (ru ? "Дальше" : "下一题") : (ru ? "Завершить" : "完成练习")) {
+                            if index + 1 < questions.count {
+                                index += 1
+                                selectedIndex = nil
+                            } else {
+                                dismiss()
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    Spacer()
+                } else {
+                    Text(ru ? "Недостаточно букв для упражнения." : "字母数量不足，无法开始听音练习。")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding()
+            .navigationTitle(ru ? "Слушать и выбрать букву" : "听发音选字母")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(ru ? "Закрыть" : "关闭") { dismiss() }
+                }
+            }
+            .onDisappear { speechPlayer.stop() }
+        }
     }
 }

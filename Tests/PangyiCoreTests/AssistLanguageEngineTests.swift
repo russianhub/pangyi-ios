@@ -47,4 +47,24 @@ final class AssistLanguageEngineTests: XCTestCase {
         let keywordCount = Set(dataset.tutorQA.flatMap(\.keywords)).count
         XCTAssertGreaterThanOrEqual(keywordCount, 40)
     }
+
+    func testWritingCheckerSuggestFixesAndCommaSpace() {
+        let raw = "сегодня,я жыву дома"
+        let suggestions = RussianWritingChecker.suggestFixes(raw)
+        XCTAssertTrue(suggestions.contains(where: { $0.id == "fix-cap-start" }))
+        XCTAssertTrue(suggestions.contains(where: { $0.id == "fix-comma-space" }))
+        XCTAssertTrue(suggestions.contains(where: { $0.id == "fix-ortho-жы" }))
+        XCTAssertTrue(suggestions.contains(where: { $0.id == "fix-end-period" }))
+        XCTAssertEqual(RussianWritingChecker.autoFix(raw), "Сегодня, я живу дома.")
+    }
+
+    func testLocalTranslationAlternativesEngineProducesFourTones() {
+        let variants = LocalTranslationAlternativesEngine.buildLocalVariants(
+            sourceText: "Привет, спасибо!",
+            literalTranslation: "你好，谢谢！"
+        )
+        XCTAssertEqual(variants.count, 4)
+        XCTAssertEqual(Set(variants.map(\.tone)), Set(LocalTranslationTone.allCases))
+        XCTAssertTrue(variants.first(where: { $0.tone == .formal })?.text.contains("您好") == true)
+    }
 }
