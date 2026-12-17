@@ -15,7 +15,7 @@ public struct OfflineLexiconIndex: Sendable {
 
     public var count: Int { entries.count }
 
-    public init(wordBooks: WordBookDataset? = nil, lexicon: LexiconExtensionDataset? = nil) {
+    public init(wordBooks: WordBookDataset? = nil, lexicon: LexiconExtensionDataset? = nil, extraPacks: [DownloadedLexiconPackPayload] = []) {
         var collected: [Lexeme] = ProDictionaryCatalog.allProfiles.map { $0.toLexeme() }
         var seenIDs = Set(collected.map { Self.key(for: $0.stress ?? $0.lemma) + "|" + Self.normZh($0.gloss) })
         for core in Self.coreA1Lexemes {
@@ -86,6 +86,14 @@ public struct OfflineLexiconIndex: Sendable {
                         )
                     )
                 }
+            }
+        }
+
+        for pack in extraPacks {
+            for item in pack.entries {
+                let dedupKey = (item.stress ?? Self.key(for: item.lemma)) + "|" + Self.normZh(item.gloss)
+                guard seenIDs.insert(dedupKey).inserted else { continue }
+                collected.append(item)
             }
         }
 

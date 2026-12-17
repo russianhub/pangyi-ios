@@ -137,3 +137,27 @@ public enum ExternalDictionarySource: String, CaseIterable, Identifiable, Sendab
         return components.url
     }
 }
+
+
+/// On-disk JSON payload format produced by `backend/scripts/build_open_lexicon_pack.mjs`.
+public struct DownloadedLexiconPackPayload: Decodable, Equatable, Sendable {
+    public let schemaVersion: Int
+    public let packId: String
+    public let version: Int
+    public let license: String
+    public let licenseURL: String
+    public let attribution: String
+    public let entryCount: Int
+    public let entries: [Lexeme]
+
+    public static func decode(from data: Data) throws -> DownloadedLexiconPackPayload {
+        let payload = try JSONDecoder().decode(DownloadedLexiconPackPayload.self, from: data)
+        guard payload.schemaVersion == 1,
+              !payload.packId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !payload.license.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !payload.attribution.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw ServiceError.invalidResponse
+        }
+        return payload
+    }
+}

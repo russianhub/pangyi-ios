@@ -181,8 +181,8 @@ final class PangyiUITests: XCTestCase {
         answer.tap()
         let next = app.buttons["lesson.next"]
         XCTAssertTrue(next.waitForExistence(timeout: 5))
-        app.tabBars.buttons["词典"].tap()
-        app.tabBars.buttons["翻译"].tap()
+        app.tabBars.buttons["学习"].tap()
+        app.tabBars.buttons["首页"].tap()
         XCTAssertTrue(next.waitForExistence(timeout: 5))
         next.tap()
         XCTAssertTrue(answer.waitForExistence(timeout: 5))

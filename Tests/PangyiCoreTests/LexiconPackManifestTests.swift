@@ -61,4 +61,37 @@ final class LexiconPackManifestTests: XCTestCase {
         XCTAssertFalse(ruURL?.absoluteString.contains("\u{0301}") == true)
         XCTAssertNil(ExternalDictionarySource.wiktionaryEn.url(for: "   "))
     }
+
+    func testDownloadedOpenPackIntegratesIntoOfflineLexiconIndex() throws {
+        let packJSON = """
+        {
+          "schemaVersion": 1,
+          "packId": "ru-wiktionary-core",
+          "version": 1,
+          "license": "CC BY-SA 4.0 / CC BY-SA 3.0",
+          "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "attribution": "Wiktionary & UniMorph",
+          "entryCount": 1,
+          "entries": [
+            {
+              "id": "open-1-библиотека",
+              "lemma": "библиотека",
+              "stress": "библиоте́ка",
+              "gloss": "noun · 图书馆",
+              "forms": [
+                { "surface": "библиоте́ки", "label": "N;INAN;FEM;SG;GEN" }
+              ],
+              "examples": [
+                "Я работаю в библиотеке.\n我在图书馆工作。"
+              ]
+            }
+          ]
+        }
+        """
+        let pack = try DownloadedLexiconPackPayload.decode(from: Data(packJSON.utf8))
+        XCTAssertEqual(pack.packId, "ru-wiktionary-core")
+        let index = OfflineLexiconIndex(extraPacks: [pack])
+        XCTAssertTrue(index.search("библиотеки").contains { $0.lemma == "библиотека" })
+        XCTAssertTrue(index.search("图书馆").contains { $0.lemma == "библиотека" })
+    }
 }
