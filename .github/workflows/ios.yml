@@ -2,6 +2,16 @@ name: Pangyi iOS Build and Tests
 
 on:
   workflow_dispatch:
+    inputs:
+      ui_suite:
+        description: "UI test suite to run (all, smoke, entries)"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - smoke
+          - entries
   push:
     branches:
       - "cursor/**"
@@ -76,11 +86,53 @@ jobs:
           xcrun simctl boot "$SIMULATOR_ID" || true
           xcrun simctl bootstatus "$SIMULATOR_ID" -b
       - name: Run iOS simulator tests
+        env:
+          UI_SUITE: ${{ inputs.ui_suite || 'all' }}
         run: |
           set -euo pipefail
+          TEST_FILTERS=()
+          case "$UI_SUITE" in
+            smoke)
+              TEST_FILTERS=(
+                -only-testing:PangyiUITests/PangyiUITests/testMorphologyPracticeAndFormsSearch
+                -only-testing:PangyiUITests/PangyiUITests/testGrammarLessonAndFeedback
+                -only-testing:PangyiUITests/PangyiUITests/testWordBookFlashcardsResume
+                -only-testing:PangyiUITests/PangyiUITests/testAlphabetCourse
+                -only-testing:PangyiUITests/PangyiUITests/testLearningDirectoryAndPracticeWithoutNetwork
+                -only-testing:PangyiUITests/PangyiUITests/testSingleTapTranslationKeepsTextOnTimeout
+                -only-testing:PangyiUITests/PangyiUITests/testTabsAndRussianInterfaceWithoutBackend
+                -only-testing:PangyiUITests/PangyiUITests/testQuickLookupConsentAndManualQuery
+                -only-testing:PangyiUITests/PangyiUITests/testListeningDictationAndMixedSpeechRoutes
+                -only-testing:PangyiUITests/PangyiUITests/testReadingArticlesNotesAndNewsRoutes
+                -only-testing:PangyiUITests/PangyiUITests/testHomeContinueCardWhenPresentUsesLaunchApp
+              )
+              ;;
+            entries)
+              TEST_FILTERS=(
+                -only-testing:PangyiUITests/PangyiUITests/testBatchDToMEntriesOpenTopHalf
+                -only-testing:PangyiUITests/PangyiUITests/testBatchDToMEntriesOpenBottomHalf
+                -only-testing:PangyiUITests/PangyiUITests/testHomeAdvancedShortcutsOpen
+                -only-testing:PangyiUITests/PangyiUITests/testRounds10To20ListeningAndKnowledgeEntriesOpen
+                -only-testing:PangyiUITests/PangyiUITests/testRounds21To32FavoritesPhonicsTypingAndAccentMarkOpen
+                -only-testing:PangyiUITests/PangyiUITests/testRounds33To50HubEntriesOpenInOrder
+                -only-testing:PangyiUITests/PangyiUITests/testRounds51To68HubEntriesOpenInOrder
+                -only-testing:PangyiUITests/PangyiUITests/testRounds69To84HubEntriesOpenInOrder
+                -only-testing:PangyiUITests/PangyiUITests/testRounds85To129HubEntriesOpenInOrder
+                -only-testing:PangyiUITests/PangyiUITests/testRounds130To174HubEntriesOpenInOrder
+              )
+              ;;
+            all)
+              ;;
+            *)
+              echo "Unknown ui_suite: $UI_SUITE" >&2
+              exit 1
+              ;;
+          esac
+          echo "Running ui_suite=$UI_SUITE"
           xcodebuild -project Pangyi.xcodeproj -scheme Pangyi \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID,arch=$SIMULATOR_ARCH" -derivedDataPath "$RUNNER_TEMP/Pangyi" \
             -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/Pangyi.xcresult" \
+            ${TEST_FILTERS[@]+"${TEST_FILTERS[@]}"} \
             ARCHS="$SIMULATOR_ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO test-without-building
       - name: Export simulator screenshots
         if: always()

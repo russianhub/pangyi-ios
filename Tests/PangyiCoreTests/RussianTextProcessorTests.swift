@@ -84,4 +84,16 @@ final class RussianTextProcessorTests: XCTestCase {
         XCTAssertEqual(h1.count, 16)
         XCTAssertNotEqual(h1, h3)
     }
+
+    func testNormalizedSearchKeyHandlesStressYoCaseAndWhitespace() {
+        XCTAssertEqual(
+            RussianTextProcessor.normalizedSearchKey(for: "  Ёлка\tи   мо\u{0301}ре\n "),
+            "елка и море"
+        )
+        XCTAssertEqual(
+            RussianTextProcessor.normalizedSearchKey(for: "МОСКВА́"),
+            RussianTextProcessor.normalizedSearchKey(for: "москва")
+        )
+        XCTAssertEqual(RussianTextProcessor.normalizedSearchKey(for: "   \n\t  "), "")
+    }
 }

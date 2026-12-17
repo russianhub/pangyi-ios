@@ -15,7 +15,7 @@ G10	P0	集成验收	待验证	gemini/integration-174 (a7af390, Draft PR #10)	a7a
 +privacy	P0	隐私治理	待验证					
 X01	P1	首页第一屏	待开发					
 X02	P1	个性化与首次使用	待开发					
-X03	P1	搜索、路由与返回	待开发					
+X03	P1	搜索、路由与返回	已实现但尚未测试	gemini/ci-split-x03	新增 RussianTextProcessor.normalizedSearchKey(for:) 及单测，并拆分 ios.yml UI 测试套件（all/smoke/entries）	Sources/PangyiCore/RussianTextProcessor.swift; Tests/PangyiCoreTests/RussianTextProcessorTests.swift; .github/workflows/ios.yml	待触发 macos-15 CI 实测验证	触发 ui_suite=smoke 校验单测及核心 UI 用例
 X04	P1	翻译工作台	已验证	gemini/p1-ux-diag (0765a69, Draft PR #11)	TranslationInputCheck 单测与 App/ServiceScreens.swift UI 接入通过 run 49943690478（无签名构建通过、swift test 167/167 全过）	Sources/PangyiCore/Translation.swift; App/ServiceScreens.swift; Tests/PangyiCoreTests/ServiceTests.swift; run 49943690478	run 49943690478 在 17/21 UI 用例全过后触达 55 分钟超时（0 失败）	等待 PR #11 合并授权或补跑全量 UI
 X05	P1	真机超时诊断交付	已验证	gemini/p1-ux-diag (0765a69, Draft PR #11)	AnonymousDiagnosticsRecorder 与 ServiceCheck UI 统计在 run 49943690478（无签名构建通过、swift test 167/167 全过，含 3 条 ServiceTests）验证通过	Sources/PangyiCore/Translation.swift; Sources/PangyiCore/API.swift; App/PangyiApp.swift; Tests/PangyiCoreTests/ServiceTests.swift; run 49943690478	真机 Wi-Fi/蜂窝网实测受限于无真机环境	等待 PR #11 合并授权
 X06	P1	词典生产化	待开发					

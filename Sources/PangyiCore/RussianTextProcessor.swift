@@ -71,6 +71,14 @@ public enum RussianTextProcessor {
             .replacingOccurrences(of: "Ё", with: "Е")
     }
 
+    /// 生成统一检索键：去首尾空白与折叠连续空白 -> 去组合重音符（U+0301）-> NFC -> 俄语小写 -> ё 折叠为 е
+    public static func normalizedSearchKey(for text: String) -> String {
+        let collapsed = text
+            .split(whereSeparator: { $0.isWhitespace })
+            .joined(separator: " ")
+        return foldYoToYe(normalizeRussianWord(collapsed))
+    }
+
     /// 安全地在指定元音字符索引后插入标准重音符（U+0301）
     /// 若目标位置不是俄语元音或索引越界，返回 nil（防止破坏字符显示）
     public static func applyAcuteAccent(to word: String, atVowelCharacterIndex index: Int) -> String? {
