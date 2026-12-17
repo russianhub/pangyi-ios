@@ -25,3 +25,8 @@ macOS 上的 `swift test` 还会启动临时 HTTPS 服务，通过真实 Swift �
   - Node.js `v22.14.0` 后端测试：`36/36` 通过；`backend/scripts/eval_morphology.mjs`：`15/15` 通过（`LEMMA_TOP1=15/15`、`STRESS_TOP1=15/15`、`ANALYSIS_TOP1=15/15`）。
   - `macos-15` / Xcode 26.2（run `49789274557`、`49802858781`）：无签名模拟器构建通过；`swift test` **164/164** 全量通过；`PangyiUITests` **20/21** 通过，仅 `testRounds130To174HubEntriesOpenInOrder` 因 `GrammarHomeView` 在 UI 测试模式下读取残留 `lastVisitedLesson` 自动跳转失败。
 - **2026-12-16（提交 `7ad07bf`）**：已修复 `GrammarHomeView` UI 测试自动跳转问题并将 `OfflineCourseFallbackProtocol` 限定于 `#if DEBUG`；因 GitHub 公共 `macos-15` runner 队列满载超 15 分钟，`49812365970` 与 `49816351238` 被平台自动取消，已重派 run `49821110550`。
+- **2026-12-16（提交 `a7af390`，[run 49929920600](https://github.com/russianhub/pangyi-ios/actions/runs/49929920600)）— 全量 CI 绿灯通过**：
+  - `macos-15` / Xcode 26.2 无签名模拟器构建：通过（含 `App/PrivacyInfo.xcprivacy` 打包）。
+  - 后端测试：`36/36` 通过（`fail 0`）；`backend/scripts/eval_morphology.mjs`：`15/15` 通过（`LEMMA_TOP1=15/15`、`STRESS_TOP1=15/15`、`ANALYSIS_TOP1=15/15`）。
+  - `swift test`：**164/164** 通过（`0 failures`）。
+  - `PangyiUITests`：**21/21** 通过（`0 failures`，`1969s`），模拟器截图已导出并上传至 `Pangyi-screenshots` 产物。
