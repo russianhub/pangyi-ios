@@ -165,6 +165,7 @@ struct SettingsScreen: View {
     @State private var simultaneousHistoryCount = SimultaneousHistoryStore.load().count
     @State private var voiceConversationCount = VoiceConversationHistoryStore.load().count
     @State private var hasCapturedMediaTexts = MediaLocalTextCleaner.hasAnyCapturedText()
+    @State private var learnerProfile = LearnerProfileStore.load()
 
     var body: some View {
         Form {
@@ -175,6 +176,33 @@ struct SettingsScreen: View {
             }
             .pickerStyle(.menu)
             .accessibilityIdentifier("settings.interfaceLanguage")
+            Section(language == .russian ? "Профиль обучения" : "学习目标与水平") {
+                Picker(language == .russian ? "Уровень" : "当前水平", selection: $learnerProfile.level) {
+                    ForEach(LearnerLevel.allCases) { level in
+                        Text(level.title(ru: language == .russian)).tag(level)
+                    }
+                }
+                .accessibilityIdentifier("settings.learnerLevel")
+                Picker(language == .russian ? "Цель" : "学习目标", selection: $learnerProfile.goal) {
+                    ForEach(LearnerGoal.allCases) { goal in
+                        Text(goal.title(ru: language == .russian)).tag(goal)
+                    }
+                }
+                .accessibilityIdentifier("settings.learnerGoal")
+                Stepper(value: $learnerProfile.dailyMinutes, in: 5...120, step: 5) {
+                    Text(
+                        language == .russian
+                            ? "Цель в день: \(learnerProfile.dailyMinutes) мин"
+                            : "每日目标：\(learnerProfile.dailyMinutes) 分钟"
+                    )
+                }
+                .accessibilityIdentifier("settings.dailyMinutes")
+            }
+            .onChange(of: learnerProfile) {
+                var updated = learnerProfile
+                updated.isOnboarded = true
+                LearnerProfileStore.save(updated)
+            }
             Section("settings.service") {
                 Label(api.isConfigured ? "service.configured" : "service.unconfigured",
                       systemImage: api.isConfigured ? "network" : "network.slash")
@@ -257,6 +285,8 @@ struct SettingsScreen: View {
                             SimultaneousHistoryStore.clear()
                             VoiceConversationHistoryStore.clear()
                             MediaLocalTextCleaner.clearAllCapturedTexts()
+                            LearnerProfileStore.reset()
+                            learnerProfile = LearnerProfileStore.load()
                             refreshLocalCounts()
                         }
                     }

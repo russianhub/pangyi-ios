@@ -86,4 +86,39 @@ func testVocabPairingRoundAndPairingModePersistence() {
         XCTAssertEqual(VocabDrillsProgressStore.load(defaults: defaults).lastModeRaw, "pairing")
         XCTAssertEqual(VocabDrillsProgressStore.load(defaults: defaults).wrongWordIDs, ["w2"])
     }
+
+    func testLearnerProfilePersistenceAndRecommendations() {
+        let suiteName = "pangyi.test.profile.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let initial = LearnerProfileStore.load(defaults: defaults)
+        XCTAssertFalse(initial.isOnboarded)
+        XCTAssertEqual(initial.dailyMinutes, 15)
+
+        let saved = LearnerProfile(level: .elementary, goal: .exam, dailyMinutes: 250, isOnboarded: true)
+        XCTAssertEqual(saved.dailyMinutes, 120)
+        LearnerProfileStore.save(saved, defaults: defaults)
+
+        let loaded = LearnerProfileStore.load(defaults: defaults)
+        XCTAssertEqual(loaded, saved)
+        XCTAssertEqual(loaded.recommendedFeatureIDs(), ["wordbooks", "forms", "mock"])
+
+        LearnerProfileStore.reset(defaults: defaults)
+        XCTAssertFalse(LearnerProfileStore.load(defaults: defaults).isOnboarded)
+    }
+
+    func testStudyClosingSummaryPrioritizesDueThenMistakesThenWordbooksThenCheckIn() {
+        let s1 = StudyLoopEngine.buildClosingSummary(dueCount: 3, mistakeCount: 2, masteredCount: 5, dailyGoalCount: 15, totalSavedCount: 10)
+        XCTAssertEqual(s1.nextFeatureID, "review")
+
+        let s2 = StudyLoopEngine.buildClosingSummary(dueCount: 0, mistakeCount: 2, masteredCount: 5, dailyGoalCount: 15, totalSavedCount: 10)
+        XCTAssertEqual(s2.nextFeatureID, "mistakes")
+
+        let s3 = StudyLoopEngine.buildClosingSummary(dueCount: 0, mistakeCount: 0, masteredCount: 0, dailyGoalCount: 15, totalSavedCount: 0)
+        XCTAssertEqual(s3.nextFeatureID, "wordbooks")
+
+        let s4 = StudyLoopEngine.buildClosingSummary(dueCount: 0, mistakeCount: 0, masteredCount: 8, dailyGoalCount: 15, totalSavedCount: 10)
+        XCTAssertEqual(s4.nextFeatureID, "checkIn")
+    }
 }

@@ -413,3 +413,161 @@ public extension StudyLoopEngine {
         return VocabPairingRound(leftItems: picked, rightItems: right)
     }
 }
+
+
+// MARK: - X02 Learner Profile & First-Run Personalization
+
+public enum LearnerLevel: String, Codable, CaseIterable, Identifiable, Sendable {
+    case beginner
+    case elementary
+    case intermediate
+
+    public var id: String { rawValue }
+
+    public func title(ru: Bool) -> String {
+        switch self {
+        case .beginner: return ru ? "С нуля" : "零基础入门"
+        case .elementary: return ru ? "Базовый (A1–A2)" : "基础巩固（A1–A2）"
+        case .intermediate: return ru ? "Средний (B1+)" : "进阶提升（B1+）"
+        }
+    }
+}
+
+public enum LearnerGoal: String, Codable, CaseIterable, Identifiable, Sendable {
+    case daily
+    case exam
+    case travel
+
+    public var id: String { rawValue }
+
+    public func title(ru: Bool) -> String {
+        switch self {
+        case .daily: return ru ? "Повседневное общение" : "日常学习"
+        case .exam: return ru ? "Подготовка к экзамену" : "等级备考"
+        case .travel: return ru ? "Путешествия и быт" : "出行与实用"
+        }
+    }
+}
+
+public struct LearnerProfile: Codable, Equatable, Sendable {
+    public var level: LearnerLevel
+    public var goal: LearnerGoal
+    public var dailyMinutes: Int
+    public var isOnboarded: Bool
+
+    public init(
+        level: LearnerLevel = .beginner,
+        goal: LearnerGoal = .daily,
+        dailyMinutes: Int = 15,
+        isOnboarded: Bool = false
+    ) {
+        self.level = level
+        self.goal = goal
+        self.dailyMinutes = max(5, min(120, dailyMinutes))
+        self.isOnboarded = isOnboarded
+    }
+
+    /// 返回与当前水平/目标匹配的 3 个核心推荐功能 ID（均为 LearningCatalog 现有可用入口）
+    public func recommendedFeatureIDs() -> [String] {
+        switch (level, goal) {
+        case (.beginner, .travel):
+            return ["alphabet", "translate", "scenario"]
+        case (.beginner, .exam):
+            return ["alphabet", "wordbooks", "grammar"]
+        case (.beginner, .daily):
+            return ["alphabet", "wordbooks", "listenSample"]
+        case (.elementary, .exam):
+            return ["wordbooks", "forms", "mock"]
+        case (.elementary, .travel):
+            return ["scenario", "translate", "listenSample"]
+        case (.elementary, .daily):
+            return ["wordbooks", "grammar", "drills"]
+        case (.intermediate, .exam):
+            return ["mock", "forms", "readingSample"]
+        case (.intermediate, .travel):
+            return ["scenario", "listenSample", "translate"]
+        case (.intermediate, .daily):
+            return ["readingSample", "drills", "grammar"]
+        }
+    }
+}
+
+public enum LearnerProfileStore {
+    public static let storageKey = "pangyi.local.learner.profile"
+
+    public static func load(defaults: UserDefaults = .standard) -> LearnerProfile {
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode(LearnerProfile.self, from: data) else {
+            return LearnerProfile()
+        }
+        return decoded
+    }
+
+    public static func save(_ profile: LearnerProfile, defaults: UserDefaults = .standard) {
+        guard let data = try? JSONEncoder().encode(profile) else { return }
+        defaults.set(data, forKey: storageKey)
+    }
+
+    public static func reset(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+}
+
+
+// MARK: - X07 Real Study Loop Closing Summary
+
+public struct StudyClosingSummary: Equatable, Sendable {
+    public let remainingDue: Int
+    public let mistakeCount: Int
+    public let masteredCount: Int
+    public let dailyGoalCount: Int
+    public let nextFeatureID: String
+
+    public init(
+        remainingDue: Int,
+        mistakeCount: Int,
+        masteredCount: Int,
+        dailyGoalCount: Int,
+        nextFeatureID: String
+    ) {
+        self.remainingDue = remainingDue
+        self.mistakeCount = mistakeCount
+        self.masteredCount = masteredCount
+        self.dailyGoalCount = dailyGoalCount
+        self.nextFeatureID = nextFeatureID
+    }
+}
+
+public extension StudyLoopEngine {
+    /// 按「到期复习 -> 错题回练 -> 词汇精练/词书 -> 打卡」闭环计算下一步推荐路由
+    static func buildClosingSummary(
+        dueCount: Int,
+        mistakeCount: Int,
+        masteredCount: Int,
+        dailyGoalCount: Int,
+        totalSavedCount: Int
+    ) -> StudyClosingSummary {
+        let due = max(0, dueCount)
+        let mistakes = max(0, mistakeCount)
+        let mastered = max(0, masteredCount)
+        let goal = max(1, dailyGoalCount)
+
+        let nextRoute: String
+        if due > 0 {
+            nextRoute = "review"
+        } else if mistakes > 0 {
+            nextRoute = "mistakes"
+        } else if totalSavedCount == 0 {
+            nextRoute = "wordbooks"
+        } else {
+            nextRoute = "checkIn"
+        }
+        return StudyClosingSummary(
+            remainingDue: due,
+            mistakeCount: mistakes,
+            masteredCount: mastered,
+            dailyGoalCount: goal,
+            nextFeatureID: nextRoute
+        )
+    }
+}

@@ -164,6 +164,7 @@ public actor DictionaryLookupSession {
 
     private let fetcher: Fetcher
     private var cache: [CacheKey: [Lexeme]] = [:]
+    private var cacheOrder: [CacheKey] = []
     private var inFlight: [CacheKey: Task<[Lexeme], Error>] = [:]
     private let maxEntries: Int
 
@@ -186,10 +187,25 @@ public actor DictionaryLookupSession {
 
     public func clearCache() {
         cache.removeAll()
+        cacheOrder.removeAll()
         for task in inFlight.values {
             task.cancel()
         }
         inFlight.removeAll()
+    }
+
+    /// 稳定排序词典结果：精确匹配归一化词元优先，其次前缀匹配，其余保持服务端原始顺序
+    public static func rankEntries(_ entries: [Lexeme], for query: String) -> [Lexeme] {
+        let targetKey = RussianTextProcessor.normalizedSearchKey(for: query)
+        guard !targetKey.isEmpty, entries.count > 1 else { return entries }
+        return entries.enumerated().sorted { lhs, rhs in
+            let lKey = RussianTextProcessor.normalizedSearchKey(for: lhs.element.lemma)
+            let rKey = RussianTextProcessor.normalizedSearchKey(for: rhs.element.lemma)
+            let lScore = lKey == targetKey ? 0 : (lKey.hasPrefix(targetKey) ? 1 : 2)
+            let rScore = rKey == targetKey ? 0 : (rKey.hasPrefix(targetKey) ? 1 : 2)
+            if lScore != rScore { return lScore < rScore }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
     }
 
     public func lookup(_ query: String, context: String? = nil) async throws -> [Lexeme] {
@@ -201,11 +217,15 @@ public actor DictionaryLookupSession {
         }
         let boundedContext = DictionaryService.minimizeContext(context, around: cleanQuery, maxScalars: 500)
         let key = CacheKey(
-            normalizedQuery: RussianTextProcessor.foldYoToYe(cleanQuery.lowercased()),
+            normalizedQuery: RussianTextProcessor.normalizedSearchKey(for: cleanQuery),
             normalizedContext: boundedContext ?? ""
         )
 
         if let cached = cache[key] {
+            if let idx = cacheOrder.firstIndex(of: key) {
+                cacheOrder.remove(at: idx)
+            }
+            cacheOrder.append(key)
             return cached
         }
 
@@ -220,12 +240,14 @@ public actor DictionaryLookupSession {
         inFlight[key] = task
 
         do {
-            let entries = try await task.value
+            let entries = Self.rankEntries(try await task.value, for: cleanQuery)
             inFlight[key] = nil
-            if cache.count >= maxEntries {
-                cache.removeAll()
+            if cache[key] == nil, cacheOrder.count >= maxEntries, let evicted = cacheOrder.first {
+                cacheOrder.removeFirst()
+                cache.removeValue(forKey: evicted)
             }
             cache[key] = entries
+            cacheOrder.append(key)
             return entries
         } catch {
             inFlight[key] = nil

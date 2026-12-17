@@ -181,6 +181,30 @@ struct StudyHome: View {
                 .homePanel(dark: colorScheme == .dark)
             }
             .accessibilityIdentifier("home.continue")
+        } else if due > 0 {
+            Button { openTab("review") } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "calendar.badge.exclamationmark")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.blue)
+                        .frame(width: 40, height: 40)
+                        .background(Color.blue.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(ru ? "План на сегодня" : "今日待复习")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Text(ru ? "К повторению: \(due)" : "有 \(due) 条收藏等待复习")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.bold())
+                        .foregroundStyle(.secondary)
+                }
+                .homePanel(dark: colorScheme == .dark)
+            }
+            .accessibilityIdentifier("home.continue.due")
         }
     }
 
@@ -228,9 +252,11 @@ struct StudyHome: View {
                 NavigationLink(value: LearningRoute.feature("favorites")) {
                     counter("bookmark.fill", ru ? "Избранное" : "我的收藏", saved, .orange)
                 }
+                .accessibilityIdentifier("home.favorites")
                 Button { openTab("review") } label: {
                     counter("calendar", ru ? "К повторению" : "待复习", due, .blue)
                 }
+                .accessibilityIdentifier("home.due")
             }
         }.homePanel(dark: colorScheme == .dark)
     }

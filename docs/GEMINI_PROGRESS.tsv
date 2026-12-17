@@ -1,5 +1,5 @@
 ID	优先级	主题	初始状态或当前状态	SHA与PR	实测环境与结果	证据路径	阻塞与恢复条件	下一步
-G01	P0	先确认唯一集成线	已验证	gemini/integration-174 (a7af390, Draft PR #10)	已核实 main=da18af8、before-round-130=f2decde、PR #1-#8 未动，唯一集成线为 gemini/integration-174	docs/GEMINI_PROGRESS.tsv; PR #10	等待负责人明确授权合并 PR #10	G02
+G01	P0	先确认唯一集成线	已验证	main (931ea93, PR #10)	PR #10 已合并至 main (931ea93)，PR #11 已合并至 main (6a252ee)，历史分支与 PR #1-#8 未动	docs/GEMINI_PROGRESS.tsv; PR #10; PR #11	无	G02
 G02	P0	解除编译阻断	已验证	gemini/integration-174 (a7af390)	macos-15 / Xcode 26.2 无签名模拟器构建通过（run 49929920600）	https://github.com/russianhub/pangyi-ios/actions/runs/49929920600	无编译阻断	G03
 G03	P0	建立真实验证通道	已验证	gemini/integration-174 (a7af390)	run 49929920600 全绿：后端 36/36、形态学 15/15、swift test 164/164、PangyiUITests 21/21 全部通过且导出截图	https://github.com/russianhub/pangyi-ios/actions/runs/49929920600; UITests/PangyiUITests.swift	无 CI 阻塞	G04
 G04	P0	网络安全和超时	已验证	gemini/integration-174 (f6177ca/a7af390)	APIClient.makeSecureSession 与 ServiceTests 在 run 49929920600 (164/164) 全量通过	Sources/PangyiCore/API.swift; App/PangyiApp.swift; Tests/PangyiCoreTests/ServiceTests.swift	真机 Wi-Fi/蜂窝网分段耗时与实时 429 压测受限于无真机环境	+network
@@ -8,24 +8,24 @@ G06	P0	安全备份与恢复	已验证	gemini/integration-174 (c677419/a7af390)	
 G07	P0	在线版边界	已实现但尚未测试	gemini/integration-174 (5faa1b7/a7af390)	OfflineCourseFallbackProtocol 限定 #if DEBUG；AppConfigRelease 已配置 EXCLUDED_SOURCE_FILE_NAMES=OfflineData/*.json；Debug CI 与 offline-fallback.test.mjs 在 run 49929920600 全过	App/PangyiApp.swift; Pangyi.xcodeproj/project.pbxproj; backend/tests/offline-fallback.test.mjs	待在 macOS/Xcode 执行 Release 归档并解包确认 .app 不含 OfflineData JSON	G08
 G08	P0	隐私与费用	已验证	gemini/integration-174 (5faa1b7/a7af390)	App/PrivacyInfo.xcprivacy（零追踪/零收集/UserDefaults CA92.1）已打包并通过 run 49929920600 构建；15 条 Worker 路由与客户端隐私 API 已核查	App/PrivacyInfo.xcprivacy; Pangyi.xcodeproj/project.pbxproj; backend/src/worker.mjs; docs/API_CONTRACT.md; docs/COST_CONTROL.md	无代码阻塞；上线前需复核 Cloudflare 当日共享额度余量	G09
 G09	P0	内容与数据真实性	已验证	gemini/integration-174 (5faa1b7/a7af390)	已产出 62 入口能力真实性矩阵 docs/CAPABILITY_MATRIX.md；batch_n_audit 与 21/21 UI 路由测试在 run 49929920600 全过	docs/CAPABILITY_MATRIX.md; App/LearningCatalog.swift; App/LearningHub.swift	真机语音、拍照 OCR 与在线翻译/词典端到端验收待真机环境	G10
-G10	P0	集成验收	待验证	gemini/integration-174 (a7af390, Draft PR #10)	a7af390 在 run 49929920600 全量 CI 绿灯（36/36 + 15/15 + 164/164 + 21/21），Draft PR #10 已更新完整交付说明与截图附件，未越权合入 main	https://github.com/russianhub/pangyi-ios/pull/10; https://github.com/russianhub/pangyi-ios/actions/runs/49929920600	等待负责人明确合并授权（及真机/Release 包体验收）	等待负责人指令
+G10	P0	集成验收	已验证	main (931ea93, PR #10)	负责人已批准并合并 PR #10 至 main；合并前 a7af390 在 run 49929920600 全量绿灯（36/36 + 15/15 + 164/164 + 21/21）	https://github.com/russianhub/pangyi-ios/pull/10; https://github.com/russianhub/pangyi-ios/actions/runs/49929920600	真机/Release 包体验收见 docs/BLOCKERS.md	继续推进 P1 X01-X08
 +integrate	P0	全工程集成	待验证					
 +network	P0	网络诊断	待验证					
 +budget	P0	费用上限	待验证					
 +privacy	P0	隐私治理	待验证					
-X01	P1	首页第一屏	待开发					
-X02	P1	个性化与首次使用	待开发					
-X03	P1	搜索、路由与返回	待开发					
-X04	P1	翻译工作台	已验证	gemini/p1-ux-diag (0765a69, Draft PR #11)	TranslationInputCheck 单测与 App/ServiceScreens.swift UI 接入通过 run 49943690478（无签名构建通过、swift test 167/167 全过）	Sources/PangyiCore/Translation.swift; App/ServiceScreens.swift; Tests/PangyiCoreTests/ServiceTests.swift; run 49943690478	run 49943690478 在 17/21 UI 用例全过后触达 55 分钟超时（0 失败）	等待 PR #11 合并授权或补跑全量 UI
-X05	P1	真机超时诊断交付	已验证	gemini/p1-ux-diag (0765a69, Draft PR #11)	AnonymousDiagnosticsRecorder 与 ServiceCheck UI 统计在 run 49943690478（无签名构建通过、swift test 167/167 全过，含 3 条 ServiceTests）验证通过	Sources/PangyiCore/Translation.swift; Sources/PangyiCore/API.swift; App/PangyiApp.swift; Tests/PangyiCoreTests/ServiceTests.swift; run 49943690478	真机 Wi-Fi/蜂窝网实测受限于无真机环境	等待 PR #11 合并授权
-X06	P1	词典生产化	待开发					
-X07	P1	真实学习闭环	待开发					
-X08	P1	全局体验标准	待开发					
+X01	P1	首页第一屏	已验证	gemini/ci-split-x03 (c3c029b, Draft PR #12)	run 49976113267 全绿：无签名构建通过、swift test 172/172、ui_suite=smoke 11/11（含 testHomeContinueCardWhenPresentUsesLaunchApp 与首页截图）	App/StudyHome.swift; https://github.com/russianhub/pangyi-ios/actions/runs/49976113267	小屏/大字号真机人工复核留待 R03	等待 PR #12 合并授权
+X02	P1	个性化与首次使用	已验证	gemini/ci-split-x03 (c3c029b, Draft PR #12)	run 49976113267 全绿：无签名构建通过、swift test 172/172（含 testLearnerProfilePersistenceAndRecommendations）、ui_suite=smoke 11/11 全过	Sources/PangyiCore/StudyLoopEngine.swift; App/PangyiApp.swift; Tests/PangyiCoreTests/StudyLoopEngineTests.swift; run 49976113267	无代码阻塞	等待 PR #12 合并授权
+X03	P1	搜索、路由与返回	已验证	gemini/ci-split-x03 (c3c029b, Draft PR #12)	run 49976113267 全绿：ios.yml ui_suite=smoke 实测生效（11/11 仅 403s），swift test 172/172 全过	Sources/PangyiCore/RussianTextProcessor.swift; App/LearningHub.swift; .github/workflows/ios.yml; run 49976113267	无代码阻塞	等待 PR #12 合并授权
+X04	P1	翻译工作台	已验证	main (6a252ee, PR #11)	已合入 main (6a252ee)；0765a69 在 run 49943690478 无签名构建通过、swift test 167/167 全过	Sources/PangyiCore/Translation.swift; App/ServiceScreens.swift; Tests/PangyiCoreTests/ServiceTests.swift; run 49943690478	剩余 4 条 UI 用例待 ui_suite=smoke 补跑确认	随 gemini/ci-split-x03 补跑核心 UI
+X05	P1	真机超时诊断交付	已验证	main (6a252ee, PR #11)	已合入 main (6a252ee)；0765a69 在 run 49943690478 无签名构建通过、swift test 167/167 全过	Sources/PangyiCore/Translation.swift; Sources/PangyiCore/API.swift; App/PangyiApp.swift; Tests/PangyiCoreTests/ServiceTests.swift; run 49943690478	真机 Wi-Fi/蜂窝网实测受限于无真机环境	真机环境补测分段耗时
+X06	P1	词典生产化	已验证	gemini/ci-split-x03 (c3c029b, Draft PR #12)	run 49976113267 全绿：swift test 172/172（含 LRU 逐出与精确词元排序单测）及 testQuickLookupConsentAndManualQuery 通过	Sources/PangyiCore/Dictionary.swift; Tests/PangyiCoreTests/ServiceTests.swift; run 49976113267	无代码阻塞	等待 PR #12 合并授权
+X07	P1	真实学习闭环	已验证	gemini/ci-split-x03 (c3c029b, Draft PR #12)	run 49976113267 全绿：swift test 172/172 及 testWordBookFlashcardsResume 等 11/11 核心 UI 全部通过	Sources/PangyiCore/StudyLoopEngine.swift; App/ReviewScreen.swift; Tests/PangyiCoreTests/StudyLoopEngineTests.swift; run 49976113267	无代码阻塞	等待 PR #12 合并授权
+X08	P1	全局体验标准	已验证	gemini/ci-split-x03 (c3c029b, Draft PR #12)	run 49976113267 全绿：后端/审计 46/46、swift test 172/172（含全部 ServiceError 双语提示与重试判定）、ui_suite=smoke 11/11 全过	Sources/PangyiCore/API.swift; Tests/PangyiCoreTests/ServiceTests.swift; backend/tests/x08_ux_audit.test.mjs; run 49976113267	多设备真机深浅色/最大字号留待 R03	等待 PR #12 合并授权
 R01	P1	新装与升级。全新启动、从主干老数据覆盖升级、语言切换、四栏返回、深链接、冷启动恢复。保留用户数据，不要求卸载。	待验证					
 R02	P1	自动化。对 62 个 ID 建路由枚举测试，核心旅程跑 XCUITest。覆盖空数据、有数据、重复进入、删除后、取消和错误恢复。冒烟测试不依赖真实公网。保留失败附件和失败前首个错误，禁止跳测刷绿。	待验证					
 R03	P1	设备。最低可得 iOS 17 环境、当前可用新版模拟器、小屏、大屏和至少一台签名真机。检查键盘遮挡、横竖屏、深浅色、最大字号、中文俄文、弱网和音频中断。缺少设备逐项标待验证。	待验证					
-R04	P1	服务。合同测试覆盖成功、空、坏 JSON、超长、取消、慢响应、429、5xx 和版本不匹配。验证 SQLite 迁移可回滚、读写量可估算、模型关闭时调用为零。生产数据与凭据不得进入测试。	待验证					
-R05	P1	发布包。检查 bundle ID、版本、最低系统、图标、权限用途、隐私清单、网络配置、授权署名、无调试入口、无敏感内容。生成 SHA256 和安装说明，签名留给负责人本地。整理 App Store 双语描述、截图、隐私与支持页、审核说明、年龄分级依据、数据删除和回滚手册，未经批准不提交。	待验证					
+R04	P1	服务。合同测试覆盖成功、空、坏 JSON、超长、取消、慢响应、429、5xx 和版本不匹配。验证 SQLite 迁移可回滚、读写量可估算、模型关闭时调用为零。生产数据与凭据不得进入测试。	已验证	gemini/ci-split-x03 (c3c029b, Draft PR #12)	run 49976113267 在 macos-15 全量后端测试 46/46 通过（含 worker.test.mjs + contract_r04.test.mjs + x08_ux_audit.test.mjs）且形态学 15/15	backend/tests/contract_r04.test.mjs; https://github.com/russianhub/pangyi-ios/actions/runs/49976113267	无	等待 PR #12 合并授权
+R05	P1	发布包。检查 bundle ID、版本、最低系统、图标、权限用途、隐私清单、网络配置、授权署名、无调试入口、无敏感内容。生成 SHA256 和安装说明，签名留给负责人本地。整理 App Store 双语描述、截图、隐私与支持页、审核说明、年龄分级依据、数据删除和回滚手册，未经批准不提交。	已实现但尚未测试	gemini/ci-split-x03	已产出 docs/RELEASE_CHECKLIST.md（核实 bundle ID/版本/iOS 17/隐私清单/权限/双语描述/审核说明/数据删除/回滚手册与本地解包校验命令）	docs/RELEASE_CHECKLIST.md; App/Info.plist; App/PrivacyInfo.xcprivacy	待负责人本地 macOS 执行 Release 签名归档并生成 IPA SHA256	本地签名归档后核实 .app 不含 OfflineData JSON
 R06	P1	放行。报告已验证路径、残留风险、排除功能、同 SHA CI 链接、真机证据、回退目标和上一版数据兼容性。核心崩溃、数据丢失、隐私越界、虚假能力、费用失控、无法复现构建、核心翻译仍超时均阻止正式发布。允许独立 PR 继续推进其他模块。	待验证					
 translate	P1	中俄互译	已实现但尚未测试					
 dictionary	P1	中俄词典	已实现但尚未测试					
