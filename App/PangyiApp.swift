@@ -201,6 +201,17 @@ struct SettingsScreen: View {
                 updated.isOnboarded = true
                 LearnerProfileStore.save(updated)
             }
+            Section(language == .russian ? "Оффлайн-словари и лицензии" : "离线词库与数据许可") {
+                NavigationLink {
+                    OfflineLexiconManagerView(ru: language == .russian)
+                } label: {
+                    Label(
+                        language == .russian ? "Управление оффлайн-словарями" : "离线词库包管理与许可署名",
+                        systemImage: "books.vertical"
+                    )
+                }
+                .accessibilityIdentifier("settings.offlineLexicon")
+            }
             Section("settings.service") {
                 Label(api.isConfigured ? "service.configured" : "service.unconfigured",
                       systemImage: api.isConfigured ? "network" : "network.slash")
@@ -600,5 +611,196 @@ private final class OfflineCourseFallbackProtocol: URLProtocol, @unchecked Senda
             if count > 0 { result.append(buffer, count: count) } else { break }
         }
         return result.isEmpty ? nil : result
+    }
+}
+
+
+private struct OfflineLexiconManagerView: View {
+    let ru: Bool
+
+    @State private var bundledCount = 0
+    @State private var installedPacks: [DownloadedLexiconPackPayload] = []
+    @State private var manifestURLText = ""
+    @State private var remotePacks: [LexiconPackEntry] = []
+    @State private var isLoadingManifest = false
+    @State private var downloadingPackID: String?
+    @State private var statusMessage: String?
+
+    var body: some View {
+        Form {
+            Section(ru ? "Встроенный базовый словарь" : "已内置基础词库（离线常驻）") {
+                LabeledContent(
+                    ru ? "Всего локальных статей" : "当前本地可检索词条",
+                    value: "\(bundledCount)"
+                )
+                Text(
+                    ru
+                        ? "Включает проверенные наборы слов A1–A2, 24 подробные словарные статьи с формами и 11 оффлайн-курсов. Работает без интернета."
+                        : "包含已核验 A1–A2 词书、24 个高频精释词条及 11 份离线学习数据，永不失效且不依赖外部服务器。"
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
+
+            Section(ru ? "Установленные пакеты расширения" : "已安装的按需扩展包") {
+                if installedPacks.isEmpty {
+                    Text(ru ? "Дополнительные пакеты не установлены." : "暂未安装额外的开放词库扩展包。")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(installedPacks, id: \.packId) { pack in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(pack.packId).font(.headline)
+                                Spacer()
+                                Text("v\(pack.version) · \(pack.entryCount)")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text("\(pack.license) · \(pack.attribution)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Button(role: .destructive) {
+                                LexiconPackStore.shared.removePack(id: pack.packId)
+                                reloadLocalState()
+                            } label: {
+                                Text(ru ? "Удалить пакет" : "移除该扩展包")
+                                    .font(.caption.weight(.medium))
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
+
+            Section(ru ? "Загрузка по HTTPS-манифесту" : "按需下载开放词库（HTTPS + SHA256 校验）") {
+                TextField(
+                    ru ? "HTTPS-ссылка на manifest.json" : "输入开放词库清单 manifest.json（仅限 https://）",
+                    text: $manifestURLText
+                )
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+                .accessibilityIdentifier("lexicon.manifestURL")
+
+                Button {
+                    Task { await fetchManifest() }
+                } label: {
+                    if isLoadingManifest {
+                        ProgressView()
+                    } else {
+                        Label(ru ? "Проверить манифест" : "拉取并校验词库清单", systemImage: "arrow.down.circle")
+                    }
+                }
+                .disabled(isLoadingManifest || manifestURLText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityIdentifier("lexicon.fetchManifest")
+
+                if let statusMessage {
+                    Text(statusMessage)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
+                ForEach(remotePacks) { pack in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text(ru ? pack.titleRu : pack.titleZh).font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text("v\(pack.version)").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Text("\(pack.license) · \(pack.entryCount) \(ru ? "статей" : "词条") · \(ByteCountFormatter.string(fromByteCount: pack.byteSize, countStyle: .file))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        let installedVer = installedPacks.first(where: { $0.packId == pack.id })?.version
+                        Button {
+                            Task { await downloadAndInstall(pack) }
+                        } label: {
+                            if downloadingPackID == pack.id {
+                                ProgressView()
+                            } else if let ver = installedVer, ver >= pack.version {
+                                Text(ru ? "Установлена актуальная версия" : "已是最新版本")
+                            } else {
+                                Text(ru ? "Скачать и проверить SHA256" : "下载并校验 SHA256 安装")
+                            }
+                        }
+                        .disabled(downloadingPackID != nil || (installedVer ?? 0) >= pack.version)
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+
+            Section(ru ? "Источники и лицензии" : "开放数据来源与许可署名") {
+                if let url = URL(string: "https://creativecommons.org/licenses/by-sa/4.0/") {
+                    Link("Wiktionary / Wiktextract — CC BY-SA 4.0", destination: url)
+                }
+                if let url = URL(string: "https://creativecommons.org/licenses/by-sa/3.0/") {
+                    Link("OpenCorpora & UniMorph — CC BY-SA 3.0", destination: url)
+                }
+                Text(
+                    ru
+                        ? "Все загружаемые пакеты проверяются по HTTPS и SHA256 перед сохранением. Ошибка загрузки не затрагивает встроенный словарь."
+                        : "所有按需扩展包均强制经过 HTTPS 与 SHA256 校验后原子替换；下载或校验失败绝不影响已内置的基础词库。"
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle(ru ? "Оффлайн-словари" : "离线词库管理")
+        .onAppear(perform: reloadLocalState)
+    }
+
+    private func reloadLocalState() {
+        installedPacks = LexiconPackStore.shared.loadAllInstalledPacks()
+        bundledCount = OfflineLexiconIndex.loadFromMainBundle().count
+    }
+
+    @MainActor
+    private func fetchManifest() async {
+        statusMessage = nil
+        remotePacks = []
+        let trimmed = manifestURLText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed), url.scheme == "https", url.host != nil else {
+            statusMessage = ru ? "Допускаются только защищённые ссылки https://." : "仅支持有效的 https:// 清单地址。"
+            return
+        }
+        isLoadingManifest = true
+        defer { isLoadingManifest = false }
+        do {
+            let (data, response) = try await APIClient.makeSecureSession().data(from: url)
+            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                statusMessage = ru ? "Не удалось получить манифест." : "无法读取清单文件，请检查地址或网络。"
+                return
+            }
+            let manifest = try LexiconPackManifest.decode(from: data)
+            remotePacks = manifest.validatedPacks
+            if remotePacks.isEmpty {
+                statusMessage = ru ? "В манифесте нет пакетов, прошедших проверку." : "清单中没有通过 HTTPS 与 SHA256 校验的可用包。"
+            }
+        } catch {
+            statusMessage = ru ? "Ошибка загрузки или разбора манифеста." : "清单下载或格式解析失败，已有本地词库未受影响。"
+        }
+    }
+
+    @MainActor
+    private func downloadAndInstall(_ pack: LexiconPackEntry) async {
+        guard let url = URL(string: pack.downloadURL), url.scheme == "https" else { return }
+        downloadingPackID = pack.id
+        statusMessage = nil
+        defer { downloadingPackID = nil }
+        do {
+            let (data, response) = try await APIClient.makeSecureSession().data(from: url)
+            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                statusMessage = ru ? "Ошибка загрузки пакета." : "扩展包下载失败，原有数据已保留。"
+                return
+            }
+            let installed = try LexiconPackStore.shared.install(data: data, manifestEntry: pack)
+            reloadLocalState()
+            statusMessage = ru
+                ? "Установлен пакет \(installed.packId) (\(installed.entryCount) статей)."
+                : "已通过 SHA256 校验并安装 \(installed.packId)（\(installed.entryCount) 词条）。"
+        } catch {
+            statusMessage = ru
+                ? "Проверка целостности SHA256 не пройдена. Существующие данные сохранены."
+                : "文件大小或 SHA256 校验未通过，已丢弃临时文件，原词库未受影响。"
+        }
     }
 }

@@ -94,4 +94,42 @@ final class LexiconPackManifestTests: XCTestCase {
         XCTAssertTrue(index.search("библиотеки").contains { $0.lemma == "библиотека" })
         XCTAssertTrue(index.search("图书馆").contains { $0.lemma == "библиотека" })
     }
+
+    func testLexiconPackStoreInstallsVerifiesSHA256AndProtectsAgainstTampering() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pangyi-pack-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let store = LexiconPackStore(directoryURL: tempDir)
+        let rawJSON = """
+        {"schemaVersion":1,"packId":"ru-test-pack","version":1,"license":"CC BY-SA 4.0","licenseURL":"https://creativecommons.org/licenses/by-sa/4.0/","attribution":"Wiktionary","entryCount":1,"entries":[{"id":"p1","lemma":"окно","stress":"окно́","gloss":"名词 · 窗户"}]}
+        """
+        let data = Data(rawJSON.utf8)
+        let digest = LexiconPackStore.sha256Hex(of: data) ?? validSHA
+        let entry = LexiconPackEntry(
+            id: "ru-test-pack",
+            titleZh: "测试词库包",
+            titleRu: "Тестовый пакет",
+            version: 1,
+            license: "CC BY-SA 4.0",
+            licenseURL: "https://creativecommons.org/licenses/by-sa/4.0/",
+            attribution: "Wiktionary",
+            downloadURL: "https://example.org/ru-test-pack.json",
+            byteSize: Int64(data.count),
+            sha256: digest,
+            entryCount: 1
+        )
+
+        let installed = try store.install(data: data, manifestEntry: entry)
+        XCTAssertEqual(installed.packId, "ru-test-pack")
+        XCTAssertEqual(store.loadAllInstalledPacks().count, 1)
+
+        // Tampered payload with mismatched SHA256 must be rejected without deleting existing valid pack
+        let tampered = Data(rawJSON.replacingOccurrences(of: "窗户", with: "大门").utf8)
+        XCTAssertThrowsError(try store.install(data: tampered, manifestEntry: entry))
+        XCTAssertEqual(store.loadAllInstalledPacks().first?.entries.first?.gloss, "名词 · 窗户")
+
+        store.removePack(id: "ru-test-pack")
+        XCTAssertTrue(store.loadAllInstalledPacks().isEmpty)
+    }
 }

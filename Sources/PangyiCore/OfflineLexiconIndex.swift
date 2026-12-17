@@ -127,7 +127,10 @@ public struct OfflineLexiconIndex: Sendable {
     public static func loadFromMainBundle() -> OfflineLexiconIndex {
         let wb = Bundle.main.url(forResource: "wordbooks", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
         let lex = Bundle.main.url(forResource: "lexicon", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
-        return fromBundle(wordBooksData: wb, lexiconData: lex)
+        let wbDecoded = wb.flatMap { try? WordBookDataset.decode(from: $0) }
+        let lexDecoded = lex.flatMap { try? LexiconExtensionDataset.decode(from: $0) }
+        let downloaded = LexiconPackStore.shared.loadAllInstalledPacks()
+        return OfflineLexiconIndex(wordBooks: wbDecoded, lexicon: lexDecoded, extraPacks: downloaded)
     }
 
     public func search(_ rawQuery: String, limit: Int = 20) -> [Lexeme] {
