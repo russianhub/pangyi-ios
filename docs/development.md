@@ -12,6 +12,14 @@
 - [x] 句内点词、上下文消歧、词句收藏、会话记录清理和间隔复习已接入。
 - [x] 建立本机 HTTPS、SQLite、模拟翻译和配额回归测试，运行方法见 [测试清单](testing.md)。
 
+## 已完成阶段（截至 2026-12-17）
+
+- [x] PR #10（`931ea93`）：完成 `G01–G10` 集成、安全会话默认值、稳定 `FNV-1a` 标识、备份校验、`PrivacyInfo.xcprivacy`、`OfflineData/*.json` Release 剔除与 62 入口能力真实性矩阵（[run 49929920600](https://github.com/russianhub/pangyi-ios/actions/runs/49929920600) 全绿）。
+- [x] PR #11（`6a252ee`）：完成 `X04` 翻译工作台输入检查与撤回清空、`X05` 匿名耗时诊断记录器（[run 49943690478](https://github.com/russianhub/pangyi-ios/actions/runs/49943690478) `swift test 167/167`）。
+- [x] PR #12（`e44cb16`）：完成 `X01–X03`、`X06–X08`、`R04` 后端合同测试、`R05` 发布核查手册与 `ios.yml` UI 套件拆分（[run 49976113267](https://github.com/russianhub/pangyi-ios/actions/runs/49976113267) `46/46` 后端 + `172/172` 单测 + `smoke 11/11`）。
+- [x] PR #13（`f6bec13`）：完成 P2 `X09–X16` 核心模型/单测、内容工厂质量门禁与 `docs/P3_ARCHITECTURE_PLAN.md`（[run 49981947781](https://github.com/russianhub/pangyi-ios/actions/runs/49981947781) `47/47` 后端 + `178/178` 单测 + `smoke 11/11`；主干 [run 49991617995](https://github.com/russianhub/pangyi-ios/actions/runs/49991617995) `entries 10/10`）。
+- [x] PR #14（`79dc83c`）：CI 模拟器 SpringBoard 预热与冷启动断言单次重试加固；并实测解包 `Build Unsigned iOS IPA`（[run 49999519084](https://github.com/russianhub/pangyi-ios/actions/runs/49999519084)），确认 Release `.app` 含 `0` 个 `.json` 且含 `PrivacyInfo.xcprivacy`（`G07` 已验证）。
+
 ## 上线前优先事项
 
 1. 核对环境。仓库的 Wrangler 配置指向开发 Worker `pangyi-ios-api-dev`，App 默认地址指向 `pangyi-ios-api`。两者不可混作同一次验收。核实数据库隔离、实际配额与停用流程后，才在隔离环境启用模型。

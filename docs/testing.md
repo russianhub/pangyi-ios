@@ -30,3 +30,14 @@ macOS 上的 `swift test` 还会启动临时 HTTPS 服务，通过真实 Swift �
   - 后端测试：`36/36` 通过（`fail 0`）；`backend/scripts/eval_morphology.mjs`：`15/15` 通过（`LEMMA_TOP1=15/15`、`STRESS_TOP1=15/15`、`ANALYSIS_TOP1=15/15`）。
   - `swift test`：**164/164** 通过（`0 failures`）。
   - `PangyiUITests`：**21/21** 通过（`0 failures`，`1969s`），模拟器截图已导出并上传至 `Pangyi-screenshots` 产物。
+
+## 2026-12-17 主干验收与 Release IPA 解包记录
+
+- **PR #12（`c3c029b` → merge `e44cb16`，[run 49976113267](https://github.com/russianhub/pangyi-ios/actions/runs/49976113267)，`ui_suite=smoke`）**：无签名构建通过；后端/合同/体验审计 `46/46`；形态学 `15/15`；`swift test` **172/172**；`PangyiUITests` `smoke` **11/11**（`403.0s`，`0` 失败）。
+- **PR #13（`9e87ac1` → merge `f6bec13`，[run 49981947781](https://github.com/russianhub/pangyi-ios/actions/runs/49981947781)，`ui_suite=smoke`）**：无签名构建通过；后端/合同/体验/内容工厂 `47/47`；形态学 `15/15`；`swift test` **178/178**；`PangyiUITests` `smoke` **11/11**（`340.4s`，`0` 失败）。
+- **主干全入口回归（`f6bec13`，[run 49991617995](https://github.com/russianhub/pangyi-ios/actions/runs/49991617995)，`ui_suite=entries`）**：无签名构建通过；后端 `47/47`；形态学 `15/15`；`swift test` **178/178**；`PangyiUITests` `entries` **10/10**（`1743.7s`，`0` 失败）。合计 `smoke 11/11 + entries 10/10 =` **21/21 全绿**。
+- **Release 无签名 IPA 解包核验（`79dc83c`，[run 49999519084](https://github.com/russianhub/pangyi-ios/actions/runs/49999519084)）**：
+  - `Pangyi.ipa` 体积：`4,710,420` 字节（约 4.49 MB）
+  - `SHA256`：`d9a82911057ff75a36a7ce510b24392f41c02c579d0dd287c16b8b9a4f8b9546`
+  - `Payload/Pangyi.app` 内 `.json` 文件数：**`0` 个**（11 份 `OfflineData/*.json` 已确认剔除）
+  - `Payload/Pangyi.app/PrivacyInfo.xcprivacy`：**已打包**
