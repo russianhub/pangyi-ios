@@ -43,11 +43,7 @@ struct PangyiApp: App {
             }
             return url
         }) ?? PangyiApp.defaultAPIBaseURL
-        #if DEBUG
         let protocols: [AnyClass] = [OfflineCourseFallbackProtocol.self]
-        #else
-        let protocols: [AnyClass] = []
-        #endif
         return APIClient(
             baseURL: resolved,
             session: APIClient.makeSecureSession(protocolClasses: protocols)
@@ -102,7 +98,7 @@ struct PangyiApp: App {
         WindowGroup {
             TabView(selection: $tab) {
                 stack("translate") {
-                    StudyHome(store: studyRepository) { destination in
+                    StudyHome(store: studyRepository, api: api) { destination in
                         routes[destination] = []
                         tab = destination
                     }
@@ -556,19 +552,23 @@ private final class OfflineCourseFallbackProtocol: URLProtocol, @unchecked Senda
         mutable.timeoutInterval = min(request.timeoutInterval, 6)
         let bodyCopy = Self.readBody(from: request)
 
+        // Offline-first: serve bundled course datasets immediately so core modules
+        // (wordbooks, speaking, exams, grammar, etc.) work instantaneously offline
+        // and are unaffected by outdated/unreachable Worker endpoints.
+        if let localData = OfflineCourseBundle.data(for: url, requestBody: bodyCopy),
+           let ok = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"]) {
+            client?.urlProtocol(self, didReceive: ok, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: localData)
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
+
         let session = URLSession(configuration: .ephemeral)
         activeTask = session.dataTask(with: mutable as URLRequest) { [weak self] data, response, error in
             guard let self else { return }
             if let http = response as? HTTPURLResponse, http.statusCode == 200, let data, !data.isEmpty {
                 self.client?.urlProtocol(self, didReceive: http, cacheStoragePolicy: .notAllowed)
                 self.client?.urlProtocol(self, didLoad: data)
-                self.client?.urlProtocolDidFinishLoading(self)
-                return
-            }
-            if let fallbackData = OfflineCourseBundle.data(for: url, requestBody: bodyCopy),
-               let ok = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"]) {
-                self.client?.urlProtocol(self, didReceive: ok, cacheStoragePolicy: .notAllowed)
-                self.client?.urlProtocol(self, didLoad: fallbackData)
                 self.client?.urlProtocolDidFinishLoading(self)
                 return
             }

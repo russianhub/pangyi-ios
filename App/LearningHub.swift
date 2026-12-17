@@ -77,7 +77,6 @@ struct LearningStack<Content: View>: View {
                             }
                         }
                     case .feature(let id):
-                        let _ = StudyRecordsEngine.saveLastOpenedFeature(id)
                         if id == "translate" {
                             TranslationScreen(api: api, studyRepository: store)
                         } else if id == "grammar" || id == "knowledge" {

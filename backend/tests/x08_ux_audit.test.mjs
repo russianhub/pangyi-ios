@@ -42,12 +42,23 @@ test("X08/G04/G05 audit: zero .hashValue and zero insecure http:// URLs in App/ 
   }
 });
 
-test("G07/G08 audit: PrivacyInfo.xcprivacy and Release OfflineData exclusion remain intact", () => {
+test("G07/G08/OPT-002 audit: PrivacyInfo.xcprivacy intact and OfflineData bundled in Release", () => {
   const privacy = readFileSync("App/PrivacyInfo.xcprivacy", "utf8");
   assert.ok(privacy.includes("<key>NSPrivacyTracking</key>"));
   assert.ok(privacy.includes("<false/>"));
   assert.ok(privacy.includes("CA92.1"));
 
   const pbx = readFileSync("Pangyi.xcodeproj/project.pbxproj", "utf8");
-  assert.ok(pbx.includes('EXCLUDED_SOURCE_FILE_NAMES = "OfflineData/*.json"'));
+  assert.ok(!pbx.includes('EXCLUDED_SOURCE_FILE_NAMES = "OfflineData/*.json"'), "OfflineData must not be excluded in Release");
+
+  const required = [
+    "alphabet.json", "assist.json", "exams.json", "grammar.json", "lexicon.json",
+    "listening.json", "morphology.json", "reading-articles.json", "resources.json",
+    "speaking.json", "wordbooks.json"
+  ];
+  for (const name of required) {
+    const raw = readFileSync(join("App/OfflineData", name), "utf8");
+    const parsed = JSON.parse(raw);
+    assert.ok(parsed && typeof parsed === "object", `${name} must be valid JSON object`);
+  }
 });
