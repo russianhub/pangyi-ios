@@ -410,10 +410,10 @@ func testAdjectiveGenderQuizBuilderReturnsEightValidQuestions() throws {
     }
 
     func testGrammarMasteryByGroupSummarizesAllGroups() {
-        let q1 = GrammarQuestion(id: "q1", promptZh: "题1", promptRu: "В1", options: ["a", "b", "c"], answerIndex: 0, explanationZh: "解", explanationRu: "О")
+        let q1 = GrammarQuestion(id: "q1", promptZh: "题1", promptRu: "В1", options: ["a", "b", "c"], answerIndex: 0, whyZh: "解", whyRu: "О")
         let lesson = GrammarLesson(
-            id: "l1", group: .basics, titleZh: "入门", titleRu: "Основы",
-            summaryZh: "摘要", summaryRu: "Кратко", keyRuleZh: "规则", keyRuleRu: "Правило",
+            id: "l1", titleZh: "入门", titleRu: "Основы",
+            ruleZh: "规则", ruleRu: "Правило",
             examples: [GrammarExample(ru: "Дом.", zh: "房子。")],
             questions: [q1]
         )

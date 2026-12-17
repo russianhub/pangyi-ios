@@ -37,9 +37,9 @@ final class ExamsCourseTests: XCTestCase {
             explanationZh: "完成体", explanationRu: "Сов. вид", keywords: ["написать"]
         )
         let course = ExamCourse(version: 1, language: "ru", noticeZh: "", noticeRu: "", questions: [q1, q2])
-        let m = ExamMistakeRecord(questionID: "q2", selectedIndex: 0)
+        let m = ExamMistakeRecord(questionID: "q2", wrongCount: 2)
         let diag = course.topicDiagnostics(mistakes: [m])
         XCTAssertEqual(diag.first?.topic, "aspect")
-        XCTAssertEqual(diag.first?.mistakeCount, 1)
+        XCTAssertEqual(diag.first?.mistakeCount, 2)
     }
 }

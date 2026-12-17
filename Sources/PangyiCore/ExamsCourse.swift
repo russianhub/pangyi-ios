@@ -261,7 +261,7 @@ public extension ExamCourse {
         let mistakeByID = Dictionary(grouping: mistakes, by: \.questionID)
         let grouped = Dictionary(grouping: questions, by: \.topic)
         return grouped.map { topic, qs in
-            let wrong = qs.reduce(0) { acc, q in acc + (mistakeByID[q.id]?.count ?? 0) }
+            let wrong = qs.reduce(0) { acc, q in acc + (mistakeByID[q.id]?.reduce(0) { $0 + $1.wrongCount } ?? 0) }
             return ExamTopicDiagnostic(topic: topic, totalQuestions: qs.count, mistakeCount: wrong)
         }
         .sorted { lhs, rhs in
