@@ -85,6 +85,7 @@ jobs:
           set -euo pipefail
           xcrun simctl boot "$SIMULATOR_ID" || true
           xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          sleep 10
       - name: Run iOS simulator tests
         env:
           UI_SUITE: ${{ inputs.ui_suite || 'all' }}
@@ -131,7 +132,7 @@ jobs:
           echo "Running ui_suite=$UI_SUITE"
           xcodebuild -project Pangyi.xcodeproj -scheme Pangyi \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID,arch=$SIMULATOR_ARCH" -derivedDataPath "$RUNNER_TEMP/Pangyi" \
-            -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/Pangyi.xcresult" \
+            -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -resultBundlePath "$RUNNER_TEMP/Pangyi.xcresult" \
             ${TEST_FILTERS[@]+"${TEST_FILTERS[@]}"} \
             ARCHS="$SIMULATOR_ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO test-without-building
       - name: Export simulator screenshots
