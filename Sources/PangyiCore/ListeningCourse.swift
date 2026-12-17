@@ -175,7 +175,7 @@ public struct DictationEvaluation: Equatable, Sendable {
     }
 }
 
-public enum WordLevelDictationEvaluator {
+public enum DictationEvaluator {
     /// Normalizes Russian dictation text: strips optional combining acute accent, collapses whitespace, ignores punctuation, and applies strict/lenient ё policy.
     public static func normalize(_ text: String, yoPolicy: DictationYoPolicy) -> String {
         let stripped = RussianTextProcessor.stripAcuteAccents(from: text).lowercased()
