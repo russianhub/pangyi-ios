@@ -85,6 +85,9 @@ final class PangyiUITests: XCTestCase {
         add(shot)
         start.tap()
         let option = app.buttons["grammar.option.0"].firstMatch
+        if !option.waitForExistence(timeout: 5), start.exists && start.isHittable {
+            start.tap()
+        }
         XCTAssertTrue(option.waitForExistence(timeout: 8))
         for _ in 0..<3 {
             if option.isHittable { break }
@@ -308,7 +311,7 @@ final class PangyiUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchHubWithFixtures() -> XCUIApplication {
+    private func launchApp() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
         app.launchEnvironment["PANGYI_TEST_SPEAKING"] = "1"
@@ -317,6 +320,12 @@ final class PangyiUITests: XCTestCase {
         app.launchEnvironment["PANGYI_TEST_ASSIST"] = "1"
         app.launchEnvironment["PANGYI_TEST_RESOURCES"] = "1"
         app.launch()
+        return app
+    }
+
+    @MainActor
+    private func launchHubWithFixtures() -> XCUIApplication {
+        let app = launchApp()
         let hub = app.buttons["learning.open"].firstMatch
         XCTAssertTrue(hub.waitForExistence(timeout: 12))
         hub.tap()
@@ -328,7 +337,7 @@ final class PangyiUITests: XCTestCase {
         guard el.exists && el.isHittable else { return false }
         let frame = el.frame
         guard !frame.isEmpty else { return false }
-        return frame.midY > app.frame.height * 0.14 && frame.midY < app.frame.height * 0.89
+        return frame.midY > app.frame.height * 0.22 && frame.midY < app.frame.height * 0.89
     }
 
     @MainActor
@@ -344,7 +353,7 @@ final class PangyiUITests: XCTestCase {
         if !isTappableRow(feature, in: app) {
             for _ in 0..<24 {
                 if isTappableRow(feature, in: app) { break }
-                if feature.exists && feature.frame.midY <= app.frame.height * 0.14 {
+                if feature.exists && feature.frame.midY <= app.frame.height * 0.22 {
                     dragList(app, up: false)
                 } else {
                     dragList(app, up: true)
@@ -371,6 +380,7 @@ final class PangyiUITests: XCTestCase {
             XCTAssertTrue(opened, "Missing screen.\(id)")
             if opened {
                 app.navigationBars.buttons.firstMatch.tap()
+                _ = app.navigationBars["全部功能"].waitForExistence(timeout: 2)
             }
         }
     }
@@ -420,7 +430,7 @@ final class PangyiUITests: XCTestCase {
 
     @MainActor
     func testRounds10To20ListeningAndKnowledgeEntriesOpen() {
-        let app = launchApp()
+        let app = launchHubWithFixtures()
         let ids = ["dictation", "playlist", "mixedSpeech", "knowledge"]
         for id in ids {
             openLearningFeature(app, id: id)
@@ -463,11 +473,13 @@ final class PangyiUITests: XCTestCase {
         }
     }
 
-func testRounds85To129HubEntriesOpenInOrder() {
+    @MainActor
+    func testRounds85To129HubEntriesOpenInOrder() {
         verifyEntriesInOrder(["drills", "games", "typing", "rewards", "statistics", "library"])
     }
 
-func testRounds130To174HubEntriesOpenInOrder() {
+    @MainActor
+    func testRounds130To174HubEntriesOpenInOrder() {
         verifyEntriesInOrder(["forms", "grammar", "wordbooks", "statistics"])
     }
 }

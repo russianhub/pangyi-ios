@@ -1,0 +1,114 @@
+ID	优先级	主题	初始状态或当前状态	SHA与PR	实测环境与结果	证据路径	阻塞与恢复条件	下一步
+G01	P0	先确认唯一集成线	已验证	gemini/integration-174 (a7af390, Draft PR #10)	已核实 main=da18af8、before-round-130=f2decde、PR #1-#8 未动，唯一集成线为 gemini/integration-174	docs/GEMINI_PROGRESS.tsv; PR #10	等待负责人明确授权合并 PR #10	G02
+G02	P0	解除编译阻断	已验证	gemini/integration-174 (a7af390)	macos-15 / Xcode 26.2 无签名模拟器构建通过（run 49929920600）	https://github.com/russianhub/pangyi-ios/actions/runs/49929920600	无编译阻断	G03
+G03	P0	建立真实验证通道	已验证	gemini/integration-174 (a7af390)	run 49929920600 全绿：后端 36/36、形态学 15/15、swift test 164/164、PangyiUITests 21/21 全部通过且导出截图	https://github.com/russianhub/pangyi-ios/actions/runs/49929920600; UITests/PangyiUITests.swift	无 CI 阻塞	G04
+G04	P0	网络安全和超时	已验证	gemini/integration-174 (f6177ca/a7af390)	APIClient.makeSecureSession 与 ServiceTests 在 run 49929920600 (164/164) 全量通过	Sources/PangyiCore/API.swift; App/PangyiApp.swift; Tests/PangyiCoreTests/ServiceTests.swift	真机 Wi-Fi/蜂窝网分段耗时与实时 429 压测受限于无真机环境	+network
+G05	P0	清除、权限与稳定标识	已验证	gemini/integration-174 (f6177ca/a7af390)	RussianTextProcessor.stableIDHash(FNV-1a 64位) 替换全部 9 处 String.hashValue，在 run 49929920600 (164/164) 全量通过	Sources/PangyiCore/RussianTextProcessor.swift; Tests/PangyiCoreTests/RussianTextProcessorTests.swift	真机重装与数据清除后持久化回归待真机验证	G06
+G06	P0	安全备份与恢复	已验证	gemini/integration-174 (c677419/a7af390)	LocalBackupBundle.decodeValidated 与预览确认弹窗及 LocalCommunityTests 在 run 49929920600 (164/164) 全量通过	Sources/PangyiCore/LocalCommunityModels.swift; App/Community/LocalCommunityViews.swift; Tests/PangyiCoreTests/LocalCommunityTests.swift	磁盘满异常写入模拟待真机补测	G07
+G07	P0	在线版边界	已实现但尚未测试	gemini/integration-174 (5faa1b7/a7af390)	OfflineCourseFallbackProtocol 限定 #if DEBUG；AppConfigRelease 已配置 EXCLUDED_SOURCE_FILE_NAMES=OfflineData/*.json；Debug CI 与 offline-fallback.test.mjs 在 run 49929920600 全过	App/PangyiApp.swift; Pangyi.xcodeproj/project.pbxproj; backend/tests/offline-fallback.test.mjs	待在 macOS/Xcode 执行 Release 归档并解包确认 .app 不含 OfflineData JSON	G08
+G08	P0	隐私与费用	已验证	gemini/integration-174 (5faa1b7/a7af390)	App/PrivacyInfo.xcprivacy（零追踪/零收集/UserDefaults CA92.1）已打包并通过 run 49929920600 构建；15 条 Worker 路由与客户端隐私 API 已核查	App/PrivacyInfo.xcprivacy; Pangyi.xcodeproj/project.pbxproj; backend/src/worker.mjs; docs/API_CONTRACT.md; docs/COST_CONTROL.md	无代码阻塞；上线前需复核 Cloudflare 当日共享额度余量	G09
+G09	P0	内容与数据真实性	已验证	gemini/integration-174 (5faa1b7/a7af390)	已产出 62 入口能力真实性矩阵 docs/CAPABILITY_MATRIX.md；batch_n_audit 与 21/21 UI 路由测试在 run 49929920600 全过	docs/CAPABILITY_MATRIX.md; App/LearningCatalog.swift; App/LearningHub.swift	真机语音、拍照 OCR 与在线翻译/词典端到端验收待真机环境	G10
+G10	P0	集成验收	待验证	gemini/integration-174 (a7af390, Draft PR #10)	a7af390 在 run 49929920600 全量 CI 绿灯（36/36 + 15/15 + 164/164 + 21/21），Draft PR #10 已更新完整交付说明与截图附件，未越权合入 main	https://github.com/russianhub/pangyi-ios/pull/10; https://github.com/russianhub/pangyi-ios/actions/runs/49929920600	等待负责人明确合并授权（及真机/Release 包体验收）	等待负责人指令
++integrate	P0	全工程集成	待验证					
++network	P0	网络诊断	待验证					
++budget	P0	费用上限	待验证					
++privacy	P0	隐私治理	待验证					
+X01	P1	首页第一屏	待开发					
+X02	P1	个性化与首次使用	待开发					
+X03	P1	搜索、路由与返回	待开发					
+X04	P1	翻译工作台	待开发					
+X05	P1	真机超时诊断交付	待开发					
+X06	P1	词典生产化	待开发					
+X07	P1	真实学习闭环	待开发					
+X08	P1	全局体验标准	待开发					
+R01	P1	新装与升级。全新启动、从主干老数据覆盖升级、语言切换、四栏返回、深链接、冷启动恢复。保留用户数据，不要求卸载。	待验证					
+R02	P1	自动化。对 62 个 ID 建路由枚举测试，核心旅程跑 XCUITest。覆盖空数据、有数据、重复进入、删除后、取消和错误恢复。冒烟测试不依赖真实公网。保留失败附件和失败前首个错误，禁止跳测刷绿。	待验证					
+R03	P1	设备。最低可得 iOS 17 环境、当前可用新版模拟器、小屏、大屏和至少一台签名真机。检查键盘遮挡、横竖屏、深浅色、最大字号、中文俄文、弱网和音频中断。缺少设备逐项标待验证。	待验证					
+R04	P1	服务。合同测试覆盖成功、空、坏 JSON、超长、取消、慢响应、429、5xx 和版本不匹配。验证 SQLite 迁移可回滚、读写量可估算、模型关闭时调用为零。生产数据与凭据不得进入测试。	待验证					
+R05	P1	发布包。检查 bundle ID、版本、最低系统、图标、权限用途、隐私清单、网络配置、授权署名、无调试入口、无敏感内容。生成 SHA256 和安装说明，签名留给负责人本地。整理 App Store 双语描述、截图、隐私与支持页、审核说明、年龄分级依据、数据删除和回滚手册，未经批准不提交。	待验证					
+R06	P1	放行。报告已验证路径、残留风险、排除功能、同 SHA CI 链接、真机证据、回退目标和上一版数据兼容性。核心崩溃、数据丢失、隐私越界、虚假能力、费用失控、无法复现构建、核心翻译仍超时均阻止正式发布。允许独立 PR 继续推进其他模块。	待验证					
+translate	P1	中俄互译	已实现但尚未测试					
+dictionary	P1	中俄词典	已实现但尚未测试					
+lookup	P1	快捷查词	已实现但尚未测试					
+readingSample	P1	阅读点词	已实现但尚未测试					
+articles	P1	分级阅读	已实现但尚未测试					
+mistakes	P1	错题回练	已实现但尚未测试					
+camera	P1	拍照翻译	已实现但尚未测试					
+plan	P1	学习计划	已实现但尚未测试					
+drills	P1	词汇精练	已实现但尚未测试					
+review	P1	今日复习	已实现但尚未测试					
+favorites	P1	我的收藏	已实现但尚未测试					
+wordbooks	P1	我的词书	已实现但尚未测试					
+alphabet	P1	俄语字母	已实现但尚未测试					
+grammar	P1	语法练习	已实现但尚未测试					
+forms	P1	变格与变位	已实现但尚未测试					
+stress	P1	重音练习	已实现但尚未测试					
+accentMark	P1	重音标注	已实现但尚未测试					
+context	P1	语境辨义	已实现但尚未测试					
++resources	P1	资源授权	待验证					
+statistics	P1	学习统计	已实现但尚未测试					
++home	P1	首页	待验证					
++profile	P1	个人中心	待验证					
++support	P1	反馈与支持	待验证					
++content	P1	语料验收	待验证					
++release	P1	发布准备	待验证					
+X09	P2	词书管理	待开发					
+X10	P2	语法能力图	待开发					
+X11	P2	等级与专项备考	待开发					
+X12	P2	阅读与词汇联动	待开发					
+X13	P2	听说训练	待开发					
+X14	P2	内容工厂	待开发					
+X15	P2	质量评测与纠错	待开发					
+X16	P2	系统入口	待开发					
+listenSample	P2	逐句听读	已实现但尚未测试					
+playlist	P2	循环听词	已实现但尚未测试					
+dictation	P2	单词与整句听写	已实现但尚未测试					
+mixedSpeech	P2	中俄混合朗读	已实现但尚未测试					
+notes	P2	阅读笔记	已实现但尚未测试					
+news	P2	时事阅读	已实现但尚未测试					
+scenario	P2	情景口语	已实现但尚未测试					
+pronunciation	P2	跟读评分	已实现但尚未测试					
+interpret	P2	语音对译	已实现但尚未测试					
+mock	P2	模拟考试	已实现但尚未测试					
+topics	P2	语法专项	已实现但尚未测试					
+scanQuestion	P2	拍照搜题	已实现但尚未测试					
+alternatives	P2	译文对照	已实现但尚未测试					
+document	P2	文档翻译	已实现但尚未测试					
+media	P2	音视频转写翻译	已实现但尚未测试					
+games	P2	单词闯关	已实现但尚未测试					
+spelling	P2	拼写练习	已实现但尚未测试					
+phonics	P2	书写与拼读	已实现但尚未测试					
+typing	P2	俄语打字	已实现但尚未测试					
+cursive	P2	手写体预览	已实现但尚未测试					
+names	P2	姓名音译	已实现但尚未测试					
+transcription	P2	音标与音节	已实现但尚未测试					
+knowledge	P2	搜知识点	已实现但尚未测试					
+roots	P2	同根词	已实现但尚未测试					
+syntax	P2	句子解析	已实现但尚未测试					
+writing	P2	写作纠错	已实现但尚未测试					
+tutor	P2	俄语问答	已实现但尚未测试					
+library	P2	课本与有声书	已实现但尚未测试					
+filmWords	P2	影视原声背词	已实现但尚未测试					
+checkIn	P2	学习打卡	已实现但尚未测试					
+rewards	P2	任务与奖励	已实现但尚未测试					
+X17	P3	账号与多设备	待开发					
+X18	P3	老师和班级	待开发					
+X19	P3	学习社区与帮助	待开发					
+X20	P3	留学生活	待开发					
+X21	P3	内容与商业边界	待开发					
+X22	P3	三产品协同	待开发					
+X23	P3	产品验证	待开发					
+X24	P3	可维护性与运营	待开发					
+simultaneous	P3	同声传译	已实现但尚未测试					
+pastPapers	P3	历年试题	已实现但尚未测试					
+dialects	P3	方言地图	已实现但尚未测试					
+aiTranslate	P3	AI 翻译	已实现但尚未测试					
+dialogue	P3	AI 语伴	已实现但尚未测试					
+slavic	P3	斯拉夫语互译	已实现但尚未测试					
+videos	P3	视频课程与影视	已实现但尚未测试					
+podcasts	P3	电台与播客	已实现但尚未测试					
+widgets	P3	主题与小组件	已实现但尚未测试					
+sync	P3	多端进度同步	已实现但尚未测试					
+ranking	P3	学习排行	已实现但尚未测试					
+teams	P3	组队学习	已实现但尚未测试					
++ecosystem	P3	产品联动	待验证					

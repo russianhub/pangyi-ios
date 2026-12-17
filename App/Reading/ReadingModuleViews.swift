@@ -185,7 +185,7 @@ final class ReadingSession: ObservableObject {
     func clearAllNotes(store: StudyRepository) {
         let favIDs = sessionNotes.filter(\.isFavoriteExcerpt).map { "reading:excerpt:\($0.id)" }
         if !favIDs.isEmpty {
-            store.removeItems(ids: favIDs)
+            store.removeItems(ids: Set(favIDs))
         }
         sessionNotes.removeAll()
         ReadingNotesStore.clearReadingNotes()
@@ -302,7 +302,7 @@ struct ReusableArticleReaderView: View {
                 studyRepository: store,
                 onSpeak: { speech.play($0) },
                 sourceArticleID: articleID,
-                sourceArticleTitle: article?.localizedTitle(ru: ru) ?? fallbackTitle
+                sourceArticleTitle: article.map { ru ? $0.titleRu : $0.titleZh }
             )
         }
         .sheet(item: $noteAnchor) { anchor in
@@ -513,7 +513,7 @@ struct ReusableArticleReaderView: View {
                             }
                             .padding(.vertical, 4)
                         }
-                        if clozes.allSatisfy({ clozeAnswers[$0.id] != nil }) {
+                        if clozeQuestions.allSatisfy({ clozeAnswers[$0.id] != nil }) {
                             Label(
                                 ru ? "Все пропуски заполнены! Перейдите к вопросам на понимание ниже или откройте следующую статью." : "本篇填空已全部完成！可以继续做下方阅读理解题，或切换下一篇分级短文。",
                                 systemImage: "checkmark.seal.fill"

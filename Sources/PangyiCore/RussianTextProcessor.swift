@@ -219,4 +219,15 @@ public enum RussianTextProcessor {
         let isAsciiDigit = (0x0030...0x0039).contains(v)
         return isAsciiLatin || isAsciiDigit
     }
+
+    /// 跨进程稳定的 FNV-1a 64 位十六进制哈希，用于替代 Swift 随机化的 `String.hashValue` 作为持久化 ID
+    public static func stableIDHash(for text: String) -> String {
+        var hash: UInt64 = 0xcbf29ce484222325
+        let prime: UInt64 = 0x100000001b3
+        for byte in text.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* prime
+        }
+        return String(format: "%016llx", hash)
+    }
 }

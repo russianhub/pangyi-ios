@@ -43,9 +43,15 @@ struct PangyiApp: App {
             }
             return url
         }) ?? PangyiApp.defaultAPIBaseURL
-        let config = URLSessionConfiguration.default
-        config.protocolClasses = [OfflineCourseFallbackProtocol.self] + (config.protocolClasses ?? [])
-        return APIClient(baseURL: resolved, session: URLSession(configuration: config))
+        #if DEBUG
+        let protocols: [AnyClass] = [OfflineCourseFallbackProtocol.self]
+        #else
+        let protocols: [AnyClass] = []
+        #endif
+        return APIClient(
+            baseURL: resolved,
+            session: APIClient.makeSecureSession(protocolClasses: protocols)
+        )
     }()
     private let studyRepository: StudyRepository = {
         #if DEBUG
@@ -157,8 +163,6 @@ struct SettingsScreen: View {
     @State private var confirmsClear = false
     @State private var lookupHistoryCount = LookupHistoryStore.load().count
     @State private var simultaneousHistoryCount = SimultaneousHistoryStore.load().count
-            voiceConversationCount = VoiceConversationHistoryStore.load().count
-            hasCapturedMediaTexts = MediaLocalTextCleaner.hasAnyCapturedText()
     @State private var voiceConversationCount = VoiceConversationHistoryStore.load().count
     @State private var hasCapturedMediaTexts = MediaLocalTextCleaner.hasAnyCapturedText()
 
@@ -251,17 +255,24 @@ struct SettingsScreen: View {
                             LookupHistoryStore.clear()
                             TutorHistoryStore.clear()
                             SimultaneousHistoryStore.clear()
-                            lookupHistoryCount = 0
-                            simultaneousHistoryCount = 0
+                            VoiceConversationHistoryStore.clear()
+                            MediaLocalTextCleaner.clearAllCapturedTexts()
+                            refreshLocalCounts()
                         }
                     }
             }
         }
         .navigationTitle("tab.profile")
         .onAppear {
-            lookupHistoryCount = LookupHistoryStore.load().count
-            simultaneousHistoryCount = SimultaneousHistoryStore.load().count
+            refreshLocalCounts()
         }
+    }
+
+    private func refreshLocalCounts() {
+        lookupHistoryCount = LookupHistoryStore.load().count
+        simultaneousHistoryCount = SimultaneousHistoryStore.load().count
+        voiceConversationCount = VoiceConversationHistoryStore.load().count
+        hasCapturedMediaTexts = MediaLocalTextCleaner.hasAnyCapturedText()
     }
 }
 

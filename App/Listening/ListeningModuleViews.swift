@@ -913,7 +913,7 @@ struct MixedSpeechView: View {
                             let ruPart = segments.filter { $0.language == .russian }.map(\.text).joined(separator: " ")
                             let zhPart = segments.filter { $0.language == .chinese }.map(\.text).joined(separator: " ")
                             let item = StudyItem(
-                                id: "mixed:\(abs(clean.hashValue))",
+                                id: "mixed:\(RussianTextProcessor.stableIDHash(for: clean))",
                                 kind: .sentence,
                                 russianText: RussianTextProcessor.stripAcuteAccents(from: ruPart.isEmpty ? clean : ruPart),
                                 stressedText: ruPart.isEmpty ? clean : ruPart,

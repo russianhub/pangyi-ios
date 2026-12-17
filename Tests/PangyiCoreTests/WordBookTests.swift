@@ -459,7 +459,7 @@ func testEnsureFlashcardRoundFocusingLastWordID() throws {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
         let data = try Data(contentsOf: root.appendingPathComponent("backend/data/wordbooks.json"))
-        let books = try WordBookCourse.decode(from: data)
+        let books = try WordBookDataset.decode(from: data).books
         guard let book = books.first, let targetWord = book.words.last else {
             XCTFail("Expected non-empty wordbooks.json")
             return

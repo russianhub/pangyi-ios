@@ -193,7 +193,7 @@ final class GrammarTests: XCTestCase {
         let course = try loadCourse()
         XCTAssertTrue(course.searchLessons(query: "不存在的语法关键词xyz").isEmpty)
         XCTAssertTrue(course.groupedLessons(matching: "不存在的语法关键词xyz").isEmpty)
-        XCTAssertEqual(course.searchLessons(query: "   \n ").count, 12)
+        XCTAssertEqual(course.searchLessons(query: "   \n ").count, 17)
     }
 
     func testDuplicateAnswerSubmissionDoesNotDoubleScore() throws {
@@ -313,7 +313,7 @@ final class GrammarTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let morphData = try Data(contentsOf: root.appendingPathComponent("backend/data/morphology.json"))
+        let morphData = try Data(contentsOf: root.appendingPathComponent("backend/data/morphology-course.json"))
         let morph = try MorphologyCourse.decode(from: morphData)
         let examsData = try Data(contentsOf: root.appendingPathComponent("backend/data/exams-course.json"))
         let exams = try ExamCourse.decode(from: examsData)

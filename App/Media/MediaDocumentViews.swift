@@ -123,7 +123,7 @@ struct CameraTranslateView: View {
                                 .font(.subheadline)
                             Spacer()
                             Button {
-                                let itemID = "cam-dic-\(abs(sentence.hashValue))"
+                                let itemID = "cam-dic-\(RussianTextProcessor.stableIDHash(for: sentence))"
                                 if !listening.customDictationItems.contains(where: { $0.id == itemID }) {
                                     listening.customDictationItems.insert(
                                         DictationItem(
@@ -172,7 +172,7 @@ struct CameraTranslateView: View {
                             Spacer()
                             Button {
                                 store.upsertFavorite(StudyItem(
-                                    id: "sentence:cam:\(abs(ruLine.hashValue))",
+                                    id: "sentence:cam:\(RussianTextProcessor.stableIDHash(for: ruLine))",
                                     kind: .sentence,
                                     russianText: ruLine,
                                     chineseMeaning: zhLine
@@ -345,7 +345,7 @@ struct TranslationAlternativesView: View {
                     ForEach(toneVariants) { variant in
                         let vRu = sourceLanguage == .russian ? inputText : variant.text
                         let vZh = sourceLanguage == .russian ? variant.text : inputText
-                        let favID = "sentence:alt:\(variant.id):\(abs(vRu.hashValue))"
+                        let favID = "sentence:alt:\(variant.id):\(RussianTextProcessor.stableIDHash(for: vRu))"
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
                                 Text(variant.labelZh)
@@ -521,7 +521,7 @@ struct DocumentTranslateView: View {
                         Button {
                             let russianSentence = sourceLanguage == .russian ? currentChunk : (translatedText ?? currentChunk)
                             let hintZhText = sourceLanguage == .russian ? (translatedText ?? "来自文档 \(fileName)") : currentChunk
-                            let itemID = "doc-dic-\(abs(russianSentence.hashValue))"
+                            let itemID = "doc-dic-\(RussianTextProcessor.stableIDHash(for: russianSentence))"
                             if !listening.customDictationItems.contains(where: { $0.id == itemID }) {
                                 listening.customDictationItems.insert(
                                     DictationItem(
@@ -573,7 +573,7 @@ struct DocumentTranslateView: View {
                             Spacer()
                             Button {
                                 store.upsertFavorite(StudyItem(
-                                    id: "sentence:doc:\(abs(ruLine.hashValue))",
+                                    id: "sentence:doc:\(RussianTextProcessor.stableIDHash(for: ruLine))",
                                     kind: .sentence,
                                     russianText: ruLine,
                                     chineseMeaning: zhLine
@@ -750,7 +750,7 @@ struct MediaTranslateView: View {
                             Spacer()
                             Button {
                                 store.upsertFavorite(StudyItem(
-                                    id: "sentence:media:\(abs(ruLine.hashValue))",
+                                    id: "sentence:media:\(RussianTextProcessor.stableIDHash(for: ruLine))",
                                     kind: .sentence,
                                     russianText: ruLine,
                                     chineseMeaning: zhLine

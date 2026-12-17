@@ -677,7 +677,6 @@ struct DialectsMapView: View {
                             }
                             .buttonStyle(.bordered)
                         }
-                            .font(.caption)
                     }
                     .padding(.vertical, 4)
                 }
@@ -862,7 +861,7 @@ private struct SoftSignQuizSheet: View {
                             } label: {
                                 HStack {
                                     Image(systemName: !answered ? "circle" : (isRight ? "checkmark.circle.fill" : (isPicked ? "xmark.circle.fill" : "circle")))
-                                        .foregroundStyle(!answered ? .secondary : (isRight ? .green : (isPicked ? .red : .secondary)))
+                                        .foregroundStyle(!answered ? Color.secondary : (isRight ? Color.green : (isPicked ? Color.red : Color.secondary)))
                                     Text(opt).foregroundStyle(.primary)
                                     Spacer()
                                 }

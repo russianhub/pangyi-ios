@@ -75,4 +75,13 @@ final class RussianTextProcessorTests: XCTestCase {
         XCTAssertTrue(tokens.contains { $0.surface == "Київ" && $0.kind == .otherWord })
         XCTAssertEqual(tokens.map(\.surface).joined(), text)
     }
+
+    func testStableIDHashIsDeterministicAndDistinguishesInputs() {
+        let h1 = RussianTextProcessor.stableIDHash(for: "Москва и ёлка")
+        let h2 = RussianTextProcessor.stableIDHash(for: "Москва и ёлка")
+        let h3 = RussianTextProcessor.stableIDHash(for: "Москва и елка")
+        XCTAssertEqual(h1, h2)
+        XCTAssertEqual(h1.count, 16)
+        XCTAssertNotEqual(h1, h3)
+    }
 }

@@ -356,12 +356,128 @@ public struct LocalBackupBundle: Codable, Equatable, Sendable {
         return text
     }
 
+    public static let maxBackupBytes = 2_097_152
+    public static let maxBackupEntries = 5_000
+
     public static func decode(from data: Data) throws -> LocalBackupBundle {
+        try decodeValidated(from: data)
+    }
+
+    public static func decodeValidated(
+        from data: Data,
+        maxBytes: Int = LocalBackupBundle.maxBackupBytes,
+        maxItems: Int = LocalBackupBundle.maxBackupEntries
+    ) throws -> LocalBackupBundle {
+        guard data.count <= maxBytes else {
+            throw LocalBackupValidationError.fileTooLarge(data.count)
+        }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let bundle = try decoder.decode(LocalBackupBundle.self, from: data)
-        guard bundle.version == 1 else { throw ServiceError.invalidResponse }
+        guard bundle.version == 1 else {
+            throw LocalBackupValidationError.unsupportedVersion(bundle.version)
+        }
+        guard (1...LocalBackupBundle.currentSchemaVersion).contains(bundle.schemaVersion) else {
+            throw LocalBackupValidationError.unsupportedSchemaVersion(bundle.schemaVersion)
+        }
+        guard bundle.items.count <= maxItems else {
+            throw LocalBackupValidationError.tooManyItems("items")
+        }
+        guard bundle.checkInDates.count <= 3_660 else {
+            throw LocalBackupValidationError.tooManyItems("checkInDates")
+        }
+        guard bundle.lookupHistory.count <= maxItems else {
+            throw LocalBackupValidationError.tooManyItems("lookupHistory")
+        }
+        guard bundle.readingNotes.count <= maxItems else {
+            throw LocalBackupValidationError.tooManyItems("readingNotes")
+        }
+        if !bundle.generatedAtISO.isEmpty {
+            let iso = ISO8601DateFormatter()
+            if iso.date(from: bundle.generatedAtISO) == nil {
+                throw LocalBackupValidationError.invalidDate(bundle.generatedAtISO)
+            }
+        }
+        var seenIDs = Set<String>()
+        for item in bundle.items {
+            let trimmedID = item.id.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmedRu = item.russianText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmedID.isEmpty, !trimmedRu.isEmpty else {
+                throw LocalBackupValidationError.invalidField("StudyItem")
+            }
+            guard seenIDs.insert(trimmedID).inserted else {
+                throw LocalBackupValidationError.duplicateItemID(trimmedID)
+            }
+        }
+        for dateStr in bundle.checkInDates {
+            guard isValidDateString(dateStr) else {
+                throw LocalBackupValidationError.invalidDate(dateStr)
+            }
+        }
+        if let scores = bundle.wordGamesBestScores {
+            guard (scores.bestScrambleSeconds ?? 0) >= 0,
+                  (scores.bestTimedScore ?? 0) >= 0,
+                  (scores.bestSpotErrorScore ?? 0) >= 0 else {
+                throw LocalBackupValidationError.invalidField("wordGamesBestScores")
+            }
+        }
+        for speed in bundle.typingRecentSpeeds {
+            guard speed.cpm >= 0 else {
+                throw LocalBackupValidationError.invalidField("typingRecentSpeeds")
+            }
+        }
+        for (_, score) in bundle.speakingScenarioScores {
+            guard score >= 0 else {
+                throw LocalBackupValidationError.invalidField("speakingScenarioScores")
+            }
+        }
         return bundle
+    }
+
+    private static func isValidDateString(_ value: String) -> Bool {
+        let parts = value.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 3,
+              parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
+              let y = Int(parts[0]), let m = Int(parts[1]), let d = Int(parts[2]),
+              (2000...2100).contains(y), (1...12).contains(m), (1...31).contains(d) else {
+            return false
+        }
+        return true
+    }
+}
+
+public enum LocalBackupValidationError: Error, Equatable, Sendable {
+    case fileTooLarge(Int)
+    case unsupportedVersion(Int)
+    case unsupportedSchemaVersion(Int)
+    case tooManyItems(String)
+    case duplicateItemID(String)
+    case invalidDate(String)
+    case invalidField(String)
+}
+
+public struct LocalBackupImportPreview: Equatable, Sendable {
+    public let schemaVersion: Int
+    public let newItemsCount: Int
+    public let existingItemsCount: Int
+    public let newCheckInDaysCount: Int
+    public let newNotesCount: Int
+    public let bundle: LocalBackupBundle
+
+    public init(
+        schemaVersion: Int,
+        newItemsCount: Int,
+        existingItemsCount: Int,
+        newCheckInDaysCount: Int,
+        newNotesCount: Int,
+        bundle: LocalBackupBundle
+    ) {
+        self.schemaVersion = schemaVersion
+        self.newItemsCount = newItemsCount
+        self.existingItemsCount = existingItemsCount
+        self.newCheckInDaysCount = newCheckInDaysCount
+        self.newNotesCount = newNotesCount
+        self.bundle = bundle
     }
 }
 
@@ -405,6 +521,31 @@ public enum LocalCommunityEngine {
         if let data = try? JSONEncoder().encode(teams) {
             defaults.set(data, forKey: teamsKey)
         }
+    }
+
+    public static func previewBackup(
+        _ bundle: LocalBackupBundle,
+        against repository: StudyRepository,
+        defaults: UserDefaults = .standard
+    ) -> LocalBackupImportPreview {
+        let existingIDs = Set(repository.allItems().map(\.id))
+        let newItems = bundle.items.filter { !existingIDs.contains($0.id) }.count
+        let existingItems = bundle.items.count - newItems
+
+        let localDates = Set(StudyRecordsEngine.loadCheckInDates(defaults: defaults))
+        let newDates = Set(bundle.checkInDates).subtracting(localDates).count
+
+        let localNoteIDs = Set(ReadingNotesStore.loadReadingNotes(defaults: defaults).map(\.id))
+        let newNotes = bundle.readingNotes.filter { !localNoteIDs.contains($0.id) }.count
+
+        return LocalBackupImportPreview(
+            schemaVersion: bundle.schemaVersion,
+            newItemsCount: newItems,
+            existingItemsCount: existingItems,
+            newCheckInDaysCount: newDates,
+            newNotesCount: newNotes,
+            bundle: bundle
+        )
     }
 
     public static func mergeCheckInDateSets(local: [String], incoming: [String]) -> [String] {

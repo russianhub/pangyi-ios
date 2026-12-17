@@ -202,6 +202,7 @@ struct WordBooksHomeView: View {
         .background(pageBackground.ignoresSafeArea())
         .navigationTitle(ru ? "Мои словари" : "我的词书")
         .navigationBarTitleDisplayMode(.large)
+        .accessibilityIdentifier("screen.wordbooks")
         .navigationDestination(item: $activeFlashcardBook) { book in
             WordFlashcardView(
                 ru: ru,
@@ -370,8 +371,7 @@ struct WordBooksHomeView: View {
                 if !wrongWords.isEmpty {
                     Button {
                         session.selectActiveBook(book.id)
-                        session.startQuiz(for: book, focus: wrongWords, count: wrongWords.count)
-                        activeQuizBook = book
+                        beginQuiz(book, focus: wrongWords)
                     } label: {
                         Label(
                             ru ? "Повторить только ошибки (\(wrongWords.count))" : "词书测验 · 只练错词（\(wrongWords.count) 词）",
