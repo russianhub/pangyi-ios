@@ -397,6 +397,17 @@ public struct OfflineLexiconIndex: Sendable {
                 WordForm(surface: "говори́л", label: "过去时阳性")
             ],
             examples: ["Я немного говорю́ по-ру́сски.\n我会说一点俄语。"]
+        ),
+        Lexeme(
+            id: "core-kniga", lemma: "книга", stress: "кни́га",
+            gloss: "名词 · 书；书籍",
+            forms: [
+                WordForm(surface: "кни́ги", label: "单数二格 / 复数一格"),
+                WordForm(surface: "кни́гу", label: "单数四格"),
+                WordForm(surface: "кни́гой", label: "单数五格"),
+                WordForm(surface: "кни́ге", label: "单数三格 / 六格")
+            ],
+            examples: ["Это интере́сная кни́га.\n这是一本有趣的书。"]
         )
     ]
 }
