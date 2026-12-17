@@ -15,6 +15,7 @@ struct TranslationScreen: View {
 
     @Environment(\.locale) private var locale
     @State private var text = ""
+    @State private var lastClearedText: String?
     @State private var source = Language.chinese
     @State private var result: Translation?
     @State private var error: LocalizedStringKey?
@@ -157,12 +158,26 @@ struct TranslationScreen: View {
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(scalarCount > 300 ? Color.red : Color.secondary)
                 if !text.isEmpty {
-                    Button { text = "" } label: {
+                    Button {
+                        lastClearedText = text
+                        text = ""
+                    } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.secondary)
                             .frame(width: 44, height: 44)
                     }
                     .accessibilityLabel("translate.clear.input")
+                    .disabled(request != nil)
+                } else if let cleared = lastClearedText, !cleared.isEmpty {
+                    Button {
+                        text = cleared
+                        lastClearedText = nil
+                    } label: {
+                        Label(ru ? "Вернуть" : "撤回清空", systemImage: "arrow.uturn.backward")
+                            .font(.caption.weight(.medium))
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("translation.undoClear")
                     .disabled(request != nil)
                 }
             }.frame(minHeight: 44)
@@ -193,6 +208,18 @@ struct TranslationScreen: View {
                 .accessibilityLabel(LocalizedStringKey(canRetry ? "translate.retry" : "translate.submit"))
                 .accessibilityIdentifier("translation.submit")
                 .accessibilityHint("translate.notice")
+            }
+            if case .tooLong(let count, let limit) = TranslationInputCheck.evaluate(text) {
+                Label(
+                    ru
+                        ? "Слишком длинный текст (\(count)/\(limit)). Сократите фрагмент или используйте перевод документов — мы не обрезаем текст автоматически."
+                        : "当前输入超出单次上限（\(count)/\(limit) 字符）。为避免静默截断，请缩短选段或前往「文档翻译」分段处理。",
+                    systemImage: "exclamationmark.triangle.fill"
+                )
+                .font(.caption)
+                .foregroundStyle(Color.orange)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("translation.tooLong")
             }
             Text("translate.notice")
                 .font(.footnote)

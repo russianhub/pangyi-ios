@@ -85,6 +85,46 @@ final class ServiceTests: XCTestCase {
         XCTAssertEqual(first.rated(remembered: false, at: now).streak, 0)
     }
 
+    func testMakeSecureSessionConfigurationDisablesCacheCookiesAndCredentials() {
+        let config = APIClient.makeSecureSessionConfiguration()
+        XCTAssertNil(config.urlCache)
+        XCTAssertNil(config.httpCookieStorage)
+        XCTAssertNil(config.urlCredentialStorage)
+        XCTAssertEqual(config.timeoutIntervalForRequest, 12)
+        XCTAssertEqual(config.timeoutIntervalForResource, 30)
+    }
+
+    func testTranslationInputCheckHandlesEmptyValidAndTooLong() {
+        XCTAssertEqual(TranslationInputCheck.evaluate("   \n "), .empty)
+        XCTAssertEqual(
+            TranslationInputCheck.evaluate("  Привет!  "),
+            .valid(trimmed: "Привет!", scalarCount: 7)
+        )
+        let over = String(repeating: "я", count: 301)
+        XCTAssertEqual(
+            TranslationInputCheck.evaluate(over),
+            .tooLong(scalarCount: 301, limit: 300)
+        )
+    }
+
+    func testAnonymousDiagnosticsRecorderComputesPercentilesAndCapsCapacity() {
+        let recorder = AnonymousDiagnosticsRecorder(capacity: 3)
+        recorder.record(AnonymousRequestDiagnostic(route: "translate", durationMs: 120, httpStatus: 200))
+        recorder.record(AnonymousRequestDiagnostic(route: "translate", durationMs: 400, httpStatus: 429, failureCategory: .quota))
+        recorder.record(AnonymousRequestDiagnostic(route: "lookup", durationMs: 80, httpStatus: 200))
+        recorder.record(AnonymousRequestDiagnostic(route: "translate", durationMs: 250, httpStatus: 200))
+
+        XCTAssertEqual(recorder.snapshot().count, 3)
+        XCTAssertEqual(recorder.snapshot().map(\.durationMs), [400, 80, 250])
+
+        let summary = try? XCTUnwrap(DiagnosticLatencySummary.compute(samplesMs: [500, 100, 200, 300, 400]))
+        XCTAssertEqual(summary?.count, 5)
+        XCTAssertEqual(summary?.minMs, 100)
+        XCTAssertEqual(summary?.medianMs, 300)
+        XCTAssertEqual(summary?.p95Ms, 500)
+        XCTAssertEqual(summary?.maxMs, 500)
+    }
+
     private func makeAPI(host: String = "fixture") -> APIClient {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [FixtureProtocol.self]
@@ -174,14 +214,5 @@ private final class FixtureProtocol: URLProtocol {
         client.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client.urlProtocol(self, didLoad: Data(text.utf8))
         client.urlProtocolDidFinishLoading(self)
-    }
-
-    func testMakeSecureSessionConfigurationDisablesCacheCookiesAndCredentials() {
-        let config = APIClient.makeSecureSessionConfiguration()
-        XCTAssertNil(config.urlCache)
-        XCTAssertNil(config.httpCookieStorage)
-        XCTAssertNil(config.urlCredentialStorage)
-        XCTAssertEqual(config.timeoutIntervalForRequest, 12)
-        XCTAssertEqual(config.timeoutIntervalForResource, 30)
     }
 }

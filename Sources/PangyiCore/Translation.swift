@@ -185,3 +185,116 @@ public struct TranslationService: Sendable {
         let target: Language
     }
 }
+
+// MARK: - X04 Translation Input Check
+
+public enum TranslationInputCheck: Equatable, Sendable {
+    case empty
+    case tooLong(scalarCount: Int, limit: Int)
+    case valid(trimmed: String, scalarCount: Int)
+
+    public static let defaultLimit = 300
+
+    public static func evaluate(_ rawText: String, limit: Int = defaultLimit) -> TranslationInputCheck {
+        let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .empty }
+        let count = trimmed.unicodeScalars.count
+        if count > limit {
+            return .tooLong(scalarCount: count, limit: limit)
+        }
+        return .valid(trimmed: trimmed, scalarCount: count)
+    }
+}
+
+// MARK: - X05 Anonymous Request Diagnostics (Zero User Content)
+
+public struct AnonymousRequestDiagnostic: Codable, Equatable, Sendable {
+    public let correlationID: String
+    public let route: String
+    public let durationMs: Int
+    public let httpStatus: Int?
+    public let failureCategory: NetworkFailureCategory?
+    public let timestampEpochSeconds: Int
+
+    public init(
+        correlationID: String = UUID().uuidString,
+        route: String,
+        durationMs: Int,
+        httpStatus: Int? = nil,
+        failureCategory: NetworkFailureCategory? = nil,
+        timestampEpochSeconds: Int = Int(Date().timeIntervalSince1970)
+    ) {
+        self.correlationID = correlationID
+        self.route = route
+        self.durationMs = max(0, durationMs)
+        self.httpStatus = httpStatus
+        self.failureCategory = failureCategory
+        self.timestampEpochSeconds = timestampEpochSeconds
+    }
+}
+
+public struct DiagnosticLatencySummary: Equatable, Sendable {
+    public let count: Int
+    public let minMs: Int
+    public let medianMs: Int
+    public let p95Ms: Int
+    public let maxMs: Int
+
+    public static func compute(samplesMs: [Int]) -> DiagnosticLatencySummary? {
+        let valid = samplesMs.map { max(0, $0) }.sorted()
+        guard let minVal = valid.first, let maxVal = valid.last else { return nil }
+        let count = valid.count
+        let median: Int
+        if count % 2 == 1 {
+            median = valid[count / 2]
+        } else {
+            median = (valid[count / 2 - 1] + valid[count / 2]) / 2
+        }
+        let p95Index = min(count - 1, max(0, Int(ceil(Double(count) * 0.95)) - 1))
+        return DiagnosticLatencySummary(
+            count: count,
+            minMs: minVal,
+            medianMs: median,
+            p95Ms: valid[p95Index],
+            maxMs: maxVal
+        )
+    }
+}
+
+public final class AnonymousDiagnosticsRecorder: @unchecked Sendable {
+    public static let shared = AnonymousDiagnosticsRecorder()
+    private let lock = NSLock()
+    private let capacity: Int
+    private var entries: [AnonymousRequestDiagnostic] = []
+
+    public init(capacity: Int = 50) {
+        self.capacity = max(1, capacity)
+    }
+
+    public func record(_ event: AnonymousRequestDiagnostic) {
+        lock.lock()
+        defer { lock.unlock() }
+        entries.append(event)
+        if entries.count > capacity {
+            entries.removeFirst(entries.count - capacity)
+        }
+    }
+
+    public func snapshot() -> [AnonymousRequestDiagnostic] {
+        lock.lock()
+        defer { lock.unlock() }
+        return entries
+    }
+
+    public func clear() {
+        lock.lock()
+        defer { lock.unlock() }
+        entries.removeAll()
+    }
+
+    public func latencySummary(for route: String? = nil) -> DiagnosticLatencySummary? {
+        let current = snapshot()
+        let filtered = route == nil ? current : current.filter { $0.route == route }
+        return DiagnosticLatencySummary.compute(samplesMs: filtered.map(\.durationMs))
+    }
+}
