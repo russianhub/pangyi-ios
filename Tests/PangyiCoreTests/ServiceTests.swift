@@ -125,6 +125,39 @@ final class ServiceTests: XCTestCase {
         XCTAssertEqual(summary?.maxMs, 500)
     }
 
+    func testDictionaryLookupSessionEvictsOldestAndRanksExactLemmaFirst() async throws {
+        actor CallCounter {
+            var count = 0
+            func bump() -> Int { count += 1; return count }
+        }
+        let counter = CallCounter()
+        let session = DictionaryLookupSession(maxEntries: 2) { query, _ in
+            _ = await counter.bump()
+            return [
+                Lexeme(id: "other", lemma: "замокнуть", gloss: "淋湿"),
+                Lexeme(id: "exact", lemma: query, gloss: "精确匹配")
+            ]
+        }
+
+        let first = try await session.lookup("  Ёлка  ")
+        XCTAssertEqual(first.first?.id, "exact")
+        // Stress + ё/е + whitespace variant should hit session cache without refetch
+        let cachedHit = try await session.lookup("е\u{0301}лка")
+        XCTAssertEqual(cachedHit.first?.id, "exact")
+        let callsAfterHit = await counter.count
+        XCTAssertEqual(callsAfterHit, 1)
+
+        _ = try await session.lookup("книга")
+        _ = try await session.lookup("море")
+        let countAfterEvict = await session.cachedCount
+        XCTAssertEqual(countAfterEvict, 2)
+
+        // Oldest ("елка") was evicted, "книга" and "море" remain cached
+        _ = try await session.lookup("книга")
+        let callsAfterKeptHit = await counter.count
+        XCTAssertEqual(callsAfterKeptHit, 3)
+    }
+
     private func makeAPI(host: String = "fixture") -> APIClient {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [FixtureProtocol.self]

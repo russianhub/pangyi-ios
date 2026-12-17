@@ -512,3 +512,62 @@ public enum LearnerProfileStore {
         defaults.removeObject(forKey: storageKey)
     }
 }
+
+
+// MARK: - X07 Real Study Loop Closing Summary
+
+public struct StudyClosingSummary: Equatable, Sendable {
+    public let remainingDue: Int
+    public let mistakeCount: Int
+    public let masteredCount: Int
+    public let dailyGoalCount: Int
+    public let nextFeatureID: String
+
+    public init(
+        remainingDue: Int,
+        mistakeCount: Int,
+        masteredCount: Int,
+        dailyGoalCount: Int,
+        nextFeatureID: String
+    ) {
+        self.remainingDue = remainingDue
+        self.mistakeCount = mistakeCount
+        self.masteredCount = masteredCount
+        self.dailyGoalCount = dailyGoalCount
+        self.nextFeatureID = nextFeatureID
+    }
+}
+
+public extension StudyLoopEngine {
+    /// 按「到期复习 -> 错题回练 -> 词汇精练/词书 -> 打卡」闭环计算下一步推荐路由
+    static func buildClosingSummary(
+        dueCount: Int,
+        mistakeCount: Int,
+        masteredCount: Int,
+        dailyGoalCount: Int,
+        totalSavedCount: Int
+    ) -> StudyClosingSummary {
+        let due = max(0, dueCount)
+        let mistakes = max(0, mistakeCount)
+        let mastered = max(0, masteredCount)
+        let goal = max(1, dailyGoalCount)
+
+        let nextRoute: String
+        if due > 0 {
+            nextRoute = "review"
+        } else if mistakes > 0 {
+            nextRoute = "mistakes"
+        } else if totalSavedCount == 0 {
+            nextRoute = "wordbooks"
+        } else {
+            nextRoute = "checkIn"
+        }
+        return StudyClosingSummary(
+            remainingDue: due,
+            mistakeCount: mistakes,
+            masteredCount: mastered,
+            dailyGoalCount: goal,
+            nextFeatureID: nextRoute
+        )
+    }
+}

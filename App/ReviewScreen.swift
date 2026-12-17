@@ -148,9 +148,26 @@ struct ReviewScreen: View {
             } else {
                 Section {
                     VStack(spacing: 12) {
+                        let mastered = allItems.filter { $0.reviewState.streak >= 3 }.count
+                        let mistakes = VocabDrillsProgressStore.load().wrongWordIDs.count
+                        let loop = StudyLoopEngine.buildClosingSummary(
+                            dueCount: 0,
+                            mistakeCount: mistakes,
+                            masteredCount: mastered,
+                            dailyGoalCount: StudyPlanGoalStore.loadGoal(),
+                            totalSavedCount: allItems.count
+                        )
                         Text(locale.language.languageCode?.identifier == "ru" ? "На сегодня к повторению: 0" : "今日到期卡片：0 张")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
+                        Text(
+                            locale.language.languageCode?.identifier == "ru"
+                                ? "Освоено: \(loop.masteredCount) · Ошибки: \(loop.mistakeCount) · Цель: \(loop.dailyGoalCount)"
+                                : "已掌握 \(loop.masteredCount) 条 · 待回练错题 \(loop.mistakeCount) 条 · 每日目标 \(loop.dailyGoalCount)"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("review.loopSummary")
                         ContentUnavailableView(
                             allItems.isEmpty ? "review.empty.title" : "review.done.title",
                             systemImage: allItems.isEmpty ? "bookmark" : "checkmark.circle",

@@ -107,4 +107,18 @@ func testVocabPairingRoundAndPairingModePersistence() {
         LearnerProfileStore.reset(defaults: defaults)
         XCTAssertFalse(LearnerProfileStore.load(defaults: defaults).isOnboarded)
     }
+
+    func testStudyClosingSummaryPrioritizesDueThenMistakesThenWordbooksThenCheckIn() {
+        let s1 = StudyLoopEngine.buildClosingSummary(dueCount: 3, mistakeCount: 2, masteredCount: 5, dailyGoalCount: 15, totalSavedCount: 10)
+        XCTAssertEqual(s1.nextFeatureID, "review")
+
+        let s2 = StudyLoopEngine.buildClosingSummary(dueCount: 0, mistakeCount: 2, masteredCount: 5, dailyGoalCount: 15, totalSavedCount: 10)
+        XCTAssertEqual(s2.nextFeatureID, "mistakes")
+
+        let s3 = StudyLoopEngine.buildClosingSummary(dueCount: 0, mistakeCount: 0, masteredCount: 0, dailyGoalCount: 15, totalSavedCount: 0)
+        XCTAssertEqual(s3.nextFeatureID, "wordbooks")
+
+        let s4 = StudyLoopEngine.buildClosingSummary(dueCount: 0, mistakeCount: 0, masteredCount: 8, dailyGoalCount: 15, totalSavedCount: 10)
+        XCTAssertEqual(s4.nextFeatureID, "checkIn")
+    }
 }
