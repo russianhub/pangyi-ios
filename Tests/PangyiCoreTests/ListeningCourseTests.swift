@@ -24,14 +24,14 @@ final class ListeningCourseTests: XCTestCase {
     }
 
     func testDictationEvaluatorHandlesAccentsPunctuationAndStrictVsLenientYo() {
-        let strictPass = DictationEvaluator.evaluate(
+        let strictPass = WordLevelDictationEvaluator.evaluate(
             expected: "Всё будет готово!",
             actual: "  всё   будет готово  ",
             yoPolicy: .strict
         )
         XCTAssertTrue(strictPass.isCorrect)
 
-        let strictFail = DictationEvaluator.evaluate(
+        let strictFail = WordLevelDictationEvaluator.evaluate(
             expected: "зелёный",
             actual: "зеленый",
             yoPolicy: .strict
@@ -39,7 +39,7 @@ final class ListeningCourseTests: XCTestCase {
         XCTAssertFalse(strictFail.isCorrect)
         XCTAssertTrue(strictFail.diff.contains { $0.kind == .missing || $0.kind == .extra })
 
-        let lenientPass = DictationEvaluator.evaluate(
+        let lenientPass = WordLevelDictationEvaluator.evaluate(
             expected: "зелёный",
             actual: "зеле\u{0301}ный",
             yoPolicy: .lenient
@@ -114,7 +114,7 @@ final class ListeningCourseTests: XCTestCase {
     }
 
     func testDictationEvaluatorIgnoresStressYoAndPunctuation() {
-        let report = DictationEvaluator.evaluate(expected: "Ёлка, море́ и дом!", actual: "елка и море")
+        let report = WordLevelDictationEvaluator.evaluate(expected: "Ёлка, море́ и дом!", actual: "елка и море")
         XCTAssertEqual(report.expectedCount, 4)
         XCTAssertEqual(report.matchedCount, 3)
         XCTAssertEqual(report.missedWords, ["дом"])
