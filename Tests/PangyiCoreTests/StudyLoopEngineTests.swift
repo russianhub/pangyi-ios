@@ -86,4 +86,25 @@ func testVocabPairingRoundAndPairingModePersistence() {
         XCTAssertEqual(VocabDrillsProgressStore.load(defaults: defaults).lastModeRaw, "pairing")
         XCTAssertEqual(VocabDrillsProgressStore.load(defaults: defaults).wrongWordIDs, ["w2"])
     }
+
+    func testLearnerProfilePersistenceAndRecommendations() {
+        let suiteName = "pangyi.test.profile.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let initial = LearnerProfileStore.load(defaults: defaults)
+        XCTAssertFalse(initial.isOnboarded)
+        XCTAssertEqual(initial.dailyMinutes, 15)
+
+        let saved = LearnerProfile(level: .elementary, goal: .exam, dailyMinutes: 250, isOnboarded: true)
+        XCTAssertEqual(saved.dailyMinutes, 120)
+        LearnerProfileStore.save(saved, defaults: defaults)
+
+        let loaded = LearnerProfileStore.load(defaults: defaults)
+        XCTAssertEqual(loaded, saved)
+        XCTAssertEqual(loaded.recommendedFeatureIDs(), ["wordbooks", "forms", "mock"])
+
+        LearnerProfileStore.reset(defaults: defaults)
+        XCTAssertFalse(LearnerProfileStore.load(defaults: defaults).isOnboarded)
+    }
 }
