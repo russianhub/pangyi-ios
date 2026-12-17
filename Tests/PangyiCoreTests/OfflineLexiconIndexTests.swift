@@ -92,4 +92,56 @@ final class OfflineLexiconIndexTests: XCTestCase {
         XCTAssertEqual(merged.count, 2)
         XCTAssertEqual(merged.first?.lemma, "привет")
     }
+
+    func testInvertedIndexSupports5000EntriesUnderP95Budget() {
+        var synthetic: [Lexeme] = []
+        synthetic.reserveCapacity(5000)
+        for i in 0..<5000 {
+            let lemma = "словотест\(i)"
+            let form = "словотеста\(i)"
+            synthetic.append(
+                Lexeme(
+                    id: "syn-\(i)",
+                    lemma: lemma,
+                    stress: nil,
+                    gloss: "名词 · 测试词义\(i)",
+                    forms: [WordForm(surface: form, label: "单数二格")]
+                )
+            )
+        }
+        let pack = DownloadedLexiconPackPayload(
+            schemaVersion: 1,
+            packId: "synthetic-5000",
+            version: 1,
+            license: "CC BY-SA 4.0",
+            licenseURL: "https://creativecommons.org/licenses/by-sa/4.0/",
+            attribution: "Synthetic benchmark",
+            entryCount: synthetic.count,
+            entries: synthetic
+        )
+        let index = OfflineLexiconIndex(extraPacks: [pack])
+        XCTAssertGreaterThanOrEqual(index.count, 5000)
+
+        let queries = [
+            "словотест2499",   // O(1) exact lemma
+            "словотеста4123",  // O(1) exact inflected form
+            "测试词义3333",     // O(1) exact Chinese gloss
+            "приввт"           // fuzzy bucket fallback
+        ]
+        var samplesMs: [Double] = []
+        samplesMs.reserveCapacity(40)
+        for _ in 0..<10 {
+            for q in queries {
+                let start = CFAbsoluteTimeGetCurrent()
+                let hits = index.search(q)
+                let elapsedMs = (CFAbsoluteTimeGetCurrent() - start) * 1000.0
+                samplesMs.append(elapsedMs)
+                XCTAssertFalse(hits.isEmpty, "Expected match for '\(q)' in 5000-entry index")
+            }
+        }
+        samplesMs.sort()
+        let p95Index = Int(Double(samplesMs.count - 1) * 0.95)
+        let p95Ms = samplesMs[p95Index]
+        XCTAssertLessThan(p95Ms, 100.0, "Expected 5000-entry P95 search latency < 100ms, got \(p95Ms)ms")
+    }
 }

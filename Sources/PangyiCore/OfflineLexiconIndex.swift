@@ -2,6 +2,8 @@ import Foundation
 
 /// In-memory bidirectional RU⇄ZH offline dictionary index backed by bundled Pangyi datasets
 /// plus a curated A1 core vocabulary table (zero external/commercial dictionary dependencies).
+/// Uses O(1) inverted hash indexes for exact lemma, inflected form, and Chinese gloss matches,
+/// and restricts typo fallback to same-initial, length±1 candidate buckets when primary hits are sparse.
 public struct OfflineLexiconIndex: Sendable {
     private struct Entry: Sendable {
         let lexeme: Lexeme
@@ -11,7 +13,16 @@ public struct OfflineLexiconIndex: Sendable {
         let normalizedGloss: String
     }
 
+    private struct FuzzyBucketKey: Hashable, Sendable {
+        let first: Character
+        let length: Int
+    }
+
     private let entries: [Entry]
+    private let lemmaExactIndex: [String: [Int]]
+    private let formExactIndex: [String: [Int]]
+    private let zhExactIndex: [String: [Int]]
+    private let ruFuzzyBuckets: [FuzzyBucketKey: [Int]]
 
     public var count: Int { entries.count }
 
@@ -97,40 +108,82 @@ public struct OfflineLexiconIndex: Sendable {
             }
         }
 
-        self.entries = collected.map { lexeme in
+        var builtEntries: [Entry] = []
+        builtEntries.reserveCapacity(collected.count)
+        var lemmaMap: [String: [Int]] = [:]
+        var formMap: [String: [Int]] = [:]
+        var zhMap: [String: [Int]] = [:]
+        var fuzzyMap: [FuzzyBucketKey: [Int]] = [:]
+
+        for (idx, lexeme) in collected.enumerated() {
+            let normLemma = Self.key(for: lexeme.lemma)
             let forms = (lexeme.forms ?? []).map { Self.key(for: $0.surface) }
             let parts = lexeme.gloss
                 .components(separatedBy: CharacterSet(charactersIn: "·；;，,、/（）() "))
                 .map { Self.normZh($0) }
                 .filter { !$0.isEmpty }
-            return Entry(
+            let entry = Entry(
                 lexeme: lexeme,
-                normalizedLemma: Self.key(for: lexeme.lemma),
+                normalizedLemma: normLemma,
                 normalizedForms: forms,
                 glossParts: parts,
                 normalizedGloss: Self.normZh(lexeme.gloss)
             )
+            builtEntries.append(entry)
+
+            if !normLemma.isEmpty {
+                lemmaMap[normLemma, default: []].append(idx)
+                if let first = normLemma.first {
+                    let bucket = FuzzyBucketKey(first: first, length: normLemma.count)
+                    fuzzyMap[bucket, default: []].append(idx)
+                }
+            }
+            for form in forms where !form.isEmpty {
+                formMap[form, default: []].append(idx)
+            }
+            for part in parts {
+                zhMap[part, default: []].append(idx)
+            }
         }
+
+        self.entries = builtEntries
+        self.lemmaExactIndex = lemmaMap
+        self.formExactIndex = formMap
+        self.zhExactIndex = zhMap
+        self.ruFuzzyBuckets = fuzzyMap
     }
 
     /// Loads the offline index from raw JSON data (used by both the iOS app bundle and SwiftPM tests).
     public static func fromBundle(
         wordBooksData: Data?,
-        lexiconData: Data?
+        lexiconData: Data?,
+        coreLexiconData: Data? = nil
     ) -> OfflineLexiconIndex {
         let wb = wordBooksData.flatMap { try? WordBookDataset.decode(from: $0) }
         let lex = lexiconData.flatMap { try? LexiconExtensionDataset.decode(from: $0) }
-        return OfflineLexiconIndex(wordBooks: wb, lexicon: lex)
+        var packs: [DownloadedLexiconPackPayload] = []
+        if let coreLexiconData,
+           let decoded = try? DownloadedLexiconPackPayload.decode(from: coreLexiconData) {
+            packs.append(decoded)
+        }
+        return OfflineLexiconIndex(wordBooks: wb, lexicon: lex, extraPacks: packs)
     }
 
-    /// Loads directly from `Bundle.main` resources (`wordbooks.json`, `lexicon.json`).
+    /// Loads directly from `Bundle.main` resources (`wordbooks.json`, `lexicon.json`, optional `core-lexicon.json`)
+    /// plus any SHA256-verified extension packs installed via `LexiconPackStore`.
     public static func loadFromMainBundle() -> OfflineLexiconIndex {
         let wb = Bundle.main.url(forResource: "wordbooks", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
         let lex = Bundle.main.url(forResource: "lexicon", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
+        let coreData = Bundle.main.url(forResource: "core-lexicon", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
         let wbDecoded = wb.flatMap { try? WordBookDataset.decode(from: $0) }
         let lexDecoded = lex.flatMap { try? LexiconExtensionDataset.decode(from: $0) }
-        let downloaded = LexiconPackStore.shared.loadAllInstalledPacks()
-        return OfflineLexiconIndex(wordBooks: wbDecoded, lexicon: lexDecoded, extraPacks: downloaded)
+        var packs: [DownloadedLexiconPackPayload] = []
+        if let coreData,
+           let decoded = try? DownloadedLexiconPackPayload.decode(from: coreData) {
+            packs.append(decoded)
+        }
+        packs.append(contentsOf: LexiconPackStore.shared.loadAllInstalledPacks())
+        return OfflineLexiconIndex(wordBooks: wbDecoded, lexicon: lexDecoded, extraPacks: packs)
     }
 
     public func search(_ rawQuery: String, limit: Int = 20) -> [Lexeme] {
@@ -139,52 +192,79 @@ public struct OfflineLexiconIndex: Sendable {
             .precomposedStringWithCanonicalMapping
         guard !trimmed.isEmpty else { return [] }
 
+        let maxResults = max(1, limit)
         let ruKey = Self.key(for: trimmed)
         let zhKey = Self.normZh(trimmed)
         let isRussianQuery = trimmed.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) }
 
         var scored: [(score: Int, index: Int, lexeme: Lexeme)] = []
-        scored.reserveCapacity(16)
+        scored.reserveCapacity(min(32, maxResults))
+        var seenIndices = Set<Int>()
 
-        for (idx, entry) in entries.enumerated() {
-            let score: Int
-            if isRussianQuery {
-                if entry.normalizedLemma == ruKey {
-                    score = 0
-                } else if entry.normalizedForms.contains(ruKey) {
-                    score = 1
-                } else if entry.normalizedLemma.hasPrefix(ruKey) {
-                    score = 2
-                } else if entry.normalizedForms.contains(where: { $0.hasPrefix(ruKey) }) {
-                    score = 3
-                } else if ruKey.count >= 3 && entry.normalizedLemma.contains(ruKey) {
-                    score = 4
-                } else if ruKey.count >= 4 && Self.editDistanceAtMostOne(ruKey, entry.normalizedLemma) {
-                    score = 5
-                } else {
-                    continue
-                }
-            } else {
-                if entry.glossParts.contains(zhKey) {
-                    score = 0
-                } else if entry.glossParts.contains(where: { $0.hasPrefix(zhKey) }) {
-                    score = 1
-                } else if entry.normalizedGloss.contains(zhKey) {
-                    score = 2
-                } else if entry.normalizedLemma.hasPrefix(ruKey) && !ruKey.isEmpty {
-                    score = 3
-                } else {
-                    continue
+        func appendHit(_ idx: Int, score: Int) {
+            guard seenIndices.insert(idx).inserted else { return }
+            scored.append((score, idx, entries[idx].lexeme))
+        }
+
+        if isRussianQuery {
+            // Fast O(1) exact lemma and exact inflected-form lookup
+            if let exactLemmas = lemmaExactIndex[ruKey] {
+                for idx in exactLemmas { appendHit(idx, score: 0) }
+            }
+            if let exactForms = formExactIndex[ruKey] {
+                for idx in exactForms { appendHit(idx, score: 1) }
+            }
+
+            // Prefix / substring pass only when needed
+            if scored.count < maxResults {
+                for (idx, entry) in entries.enumerated() where !seenIndices.contains(idx) {
+                    if entry.normalizedLemma.hasPrefix(ruKey) {
+                        appendHit(idx, score: 2)
+                    } else if entry.normalizedForms.contains(where: { $0.hasPrefix(ruKey) }) {
+                        appendHit(idx, score: 3)
+                    } else if ruKey.count >= 3 && entry.normalizedLemma.contains(ruKey) {
+                        appendHit(idx, score: 4)
+                    }
                 }
             }
-            scored.append((score, idx, entry.lexeme))
+
+            // Edit-distance typo fallback only when primary matches are sparse, restricted to same-initial length±1 buckets
+            if scored.count < min(5, maxResults), ruKey.count >= 4, let first = ruKey.first {
+                let len = ruKey.count
+                for candidateLen in (len - 1)...(len + 1) where candidateLen >= 3 {
+                    let bucket = FuzzyBucketKey(first: first, length: candidateLen)
+                    guard let bucketIndices = ruFuzzyBuckets[bucket] else { continue }
+                    for idx in bucketIndices where !seenIndices.contains(idx) {
+                        if Self.editDistanceAtMostOne(ruKey, entries[idx].normalizedLemma) {
+                            appendHit(idx, score: 5)
+                        }
+                    }
+                }
+            }
+        } else {
+            // Fast O(1) exact Chinese gloss-part lookup
+            if let exactZh = zhExactIndex[zhKey] {
+                for idx in exactZh { appendHit(idx, score: 0) }
+            }
+
+            if scored.count < maxResults {
+                for (idx, entry) in entries.enumerated() where !seenIndices.contains(idx) {
+                    if entry.glossParts.contains(where: { $0.hasPrefix(zhKey) }) {
+                        appendHit(idx, score: 1)
+                    } else if entry.normalizedGloss.contains(zhKey) {
+                        appendHit(idx, score: 2)
+                    } else if !ruKey.isEmpty && entry.normalizedLemma.hasPrefix(ruKey) {
+                        appendHit(idx, score: 3)
+                    }
+                }
+            }
         }
 
         scored.sort {
             if $0.score != $1.score { return $0.score < $1.score }
             return $0.index < $1.index
         }
-        return Array(scored.prefix(max(1, limit)).map(\.lexeme))
+        return Array(scored.prefix(maxResults).map(\.lexeme))
     }
 
     /// Merges local offline matches with online dictionary entries while keeping stable order and deduplicating.

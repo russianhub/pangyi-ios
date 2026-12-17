@@ -90,3 +90,38 @@ test("open lexicon builder: parses UniMorph TSV and Wiktextract JSONL into SHA25
   assert.equal(built.manifest.packs[0].byteSize, built.byteSize);
   assert.equal(built.manifest.packs[0].entryCount, 3);
 });
+
+test("open lexicon builder: prioritizes core words and caps maxEntries for zhwiktionary bundled core pack", async () => {
+  const { parsePriorityWords, buildPackPayload } = await import("../scripts/build_open_lexicon_pack.mjs");
+  const priority = parsePriorityWords("# exam core\nкни́га\n");
+  const jsonl = [
+    JSON.stringify({ lang: "俄语", word: "редкий", pos: "noun", senses: [{ glosses: ["罕见词"] }] }),
+    JSON.stringify({ lang: "俄語", word: "дом", pos: "noun", forms: [{ form: "дом", tags: ["canonical"] }], senses: [{ glosses: ["房子"] }] }),
+    JSON.stringify({ lang: "俄语", word: "книга", pos: "noun", forms: [{ form: "кни\u0301га", tags: ["canonical"] }], senses: [{ glosses: ["书；书籍"] }] }),
+    JSON.stringify({ lang: "英语", word: "book", pos: "noun", senses: [{ glosses: ["书"] }] }),
+  ].join("\n");
+
+  const { entries, stats } = parseWiktextractJSONL(jsonl, new Map(), {
+    maxEntries: 2,
+    priorityWords: priority,
+  });
+
+  assert.equal(stats.skippedNonRussian, 1);
+  assert.equal(stats.accepted, 2);
+  assert.equal(stats.truncated, 1);
+  assert.equal(stats.priorityMatched, 1);
+  assert.ok(entries.some((e) => e.lemma === "книга"));
+  assert.ok(entries.some((e) => e.lemma === "дом"));
+  assert.ok(!entries.some((e) => e.lemma === "редкий"));
+
+  const core = buildPackPayload({
+    packId: "ru-core-bundled",
+    version: 1,
+    license: "CC BY-SA 4.0",
+    licenseURL: "https://creativecommons.org/licenses/by-sa/4.0/",
+    attribution: "Chinese Wiktionary via Wiktextract / kaikki.org (CC BY-SA 4.0)",
+    entries,
+  });
+  assert.equal(core.packPayload.entryCount, 2);
+  assert.match(core.sha256, /^[0-9a-f]{64}$/);
+});
