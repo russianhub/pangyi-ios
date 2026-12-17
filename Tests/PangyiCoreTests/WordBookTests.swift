@@ -52,7 +52,7 @@ final class WordBookTests: XCTestCase {
         let dataset = try loadDataset()
         XCTAssertEqual(dataset.version, 1)
         XCTAssertEqual(dataset.language, "ru")
-        XCTAssertEqual(dataset.books.count, 3)
+        XCTAssertEqual(dataset.books.count, 5)
         XCTAssertEqual(dataset.books.map(\.id), ["daily", "campus", "travel"])
 
         for book in dataset.books {

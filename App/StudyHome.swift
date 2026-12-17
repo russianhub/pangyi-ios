@@ -240,7 +240,7 @@ struct StudyHome: View {
                     Image(systemName: "books.vertical.fill").font(.title2).foregroundStyle(.indigo)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(ru ? "Мои наборы слов" : "我的词书").font(.headline)
-                        Text(ru ? "A1 · 60 слов · Карточки и тесты" : "A1 · 60 词 · 翻卡记忆与自测")
+                        Text(ru ? "A1–A2 · 100 слов · Карточки и тесты" : "A1–A2 · 100 词 · 翻卡记忆与自测")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 0)
