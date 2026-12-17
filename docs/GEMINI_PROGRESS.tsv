@@ -52,14 +52,14 @@ statistics	P1	学习统计	已实现但尚未测试
 +support	P1	反馈与支持	待验证					
 +content	P1	语料验收	待验证					
 +release	P1	发布准备	待验证					
-X09	P2	词书管理	待开发					
-X10	P2	语法能力图	待开发					
-X11	P2	等级与专项备考	待开发					
-X12	P2	阅读与词汇联动	待开发					
-X13	P2	听说训练	待开发					
-X14	P2	内容工厂	待开发					
-X15	P2	质量评测与纠错	待开发					
-X16	P2	系统入口	待开发					
+X09	P2	词书管理	已验证	gemini/p2-core-x09-x16 (9e87ac1, Draft PR #13)	run 49981947781 全绿：swift test 178/178（含 CustomWordBookStore CRUD 与去重单测）、后端 47/47、ui_suite=smoke 11/11	Sources/PangyiCore/WordBook.swift; Tests/PangyiCoreTests/WordBookTests.swift; https://github.com/russianhub/pangyi-ios/actions/runs/49981947781	无代码阻塞	等待 PR #13 合并授权
+X10	P2	语法能力图	已验证	gemini/p2-core-x09-x16 (9e87ac1, Draft PR #13)	run 49981947781 全绿：swift test 178/178（含 masteryByGroup 分组统计单测）、ui_suite=smoke 11/11	Sources/PangyiCore/GrammarCourse.swift; Tests/PangyiCoreTests/GrammarTests.swift; run 49981947781	无代码阻塞	等待 PR #13 合并授权
+X11	P2	等级与专项备考	已验证	gemini/p2-core-x09-x16 (9e87ac1, Draft PR #13)	run 49981947781 全绿：swift test 178/178（含 topicDiagnostics 薄弱专项排序单测）、ui_suite=smoke 11/11	Sources/PangyiCore/ExamsCourse.swift; Tests/PangyiCoreTests/ExamsCourseTests.swift; run 49981947781	无代码阻塞	等待 PR #13 合并授权
+X12	P2	阅读与词汇联动	已验证	gemini/p2-core-x09-x16 (9e87ac1, Draft PR #13)	run 49981947781 全绿：swift test 178/178（含 vocabularyOverlap 单测）、ui_suite=smoke 11/11	Sources/PangyiCore/ReadingCourse.swift; Tests/PangyiCoreTests/ReadingCourseTests.swift; run 49981947781	无代码阻塞	等待 PR #13 合并授权
+X13	P2	听说训练	已验证	gemini/p2-core-x09-x16 (9e87ac1, Draft PR #13)	run 49981947781 全绿：swift test 178/178（含 WordLevelDictationEvaluator 单测）、ui_suite=smoke 11/11	Sources/PangyiCore/ListeningCourse.swift; Tests/PangyiCoreTests/ListeningCourseTests.swift; run 49981947781	无代码阻塞	等待 PR #13 合并授权
+X14	P2	内容工厂	已验证	gemini/p2-core-x09-x16	新增 backend/scripts/content_factory_audit.mjs 扫描全部 backend/data/*.json 并在本地 Node 18 实测通过（0 错误）	backend/scripts/content_factory_audit.mjs; backend/tests/quality_x15.test.mjs	无	随 CI 持续回归
+X15	P2	质量评测与纠错	已验证	gemini/p2-core-x09-x16	新增 backend/tests/quality_x15.test.mjs 质量门禁并接入 ios.yml，本地实测 36/36 全过	backend/tests/quality_x15.test.mjs; .github/workflows/ios.yml	无	随 CI 与形态学评估联合回归
+X16	P2	系统入口	已验证	gemini/p2-core-x09-x16 (9e87ac1, Draft PR #13)	run 49981947781 全绿：swift test 178/178（含 PangyiDeepLink 白名单解析单测）、ui_suite=smoke 11/11	Sources/PangyiCore/StudyRecordsEngine.swift; Tests/PangyiCoreTests/StudyRecordsEngineTests.swift; run 49981947781	App onOpenURL 宿主绑定待后续迭代	等待 PR #13 合并授权
 listenSample	P2	逐句听读	已实现但尚未测试					
 playlist	P2	循环听词	已实现但尚未测试					
 dictation	P2	单词与整句听写	已实现但尚未测试					

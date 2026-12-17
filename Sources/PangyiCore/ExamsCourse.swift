@@ -243,3 +243,30 @@ public enum MockExamTimerStore {
         defaults.removeObject(forKey: storageKey)
     }
 }
+
+
+// MARK: - X11 Exam Topic Diagnostics
+
+public struct ExamTopicDiagnostic: Identifiable, Equatable, Sendable {
+    public let topic: String
+    public let totalQuestions: Int
+    public let mistakeCount: Int
+
+    public var id: String { topic }
+}
+
+public extension ExamCourse {
+    /// 统计各专项的题量与错题数，按错题数降序返回薄弱专项列表
+    func topicDiagnostics(mistakes: [ExamMistakeRecord]) -> [ExamTopicDiagnostic] {
+        let mistakeByID = Dictionary(grouping: mistakes, by: \.questionID)
+        let grouped = Dictionary(grouping: questions, by: \.topic)
+        return grouped.map { topic, qs in
+            let wrong = qs.reduce(0) { acc, q in acc + (mistakeByID[q.id]?.reduce(0) { $0 + $1.wrongCount } ?? 0) }
+            return ExamTopicDiagnostic(topic: topic, totalQuestions: qs.count, mistakeCount: wrong)
+        }
+        .sorted { lhs, rhs in
+            if lhs.mistakeCount != rhs.mistakeCount { return lhs.mistakeCount > rhs.mistakeCount }
+            return lhs.topic < rhs.topic
+        }
+    }
+}

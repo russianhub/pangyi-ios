@@ -114,4 +114,19 @@ final class StudyRecordsEngineTests: XCTestCase {
         XCTAssertTrue(grid.days.first(where: { $0.dayNumber == 16 })?.isToday == true)
         XCTAssertTrue(grid.days.first(where: { $0.dayNumber == 2 })?.isCheckedIn == false)
     }
+
+    func testPangyiDeepLinkParsesAllowedRoutesAndRejectsInvalidOnes() {
+        let allowed: Set<String> = ["translate", "grammar", "wordbooks"]
+        XCTAssertEqual(
+            PangyiDeepLink.parse(URL(string: "pangyi://tab/review")!, allowedFeatureIDs: allowed),
+            .tab("review")
+        )
+        XCTAssertEqual(
+            PangyiDeepLink.parse(URL(string: "pangyi://feature/grammar")!, allowedFeatureIDs: allowed),
+            .feature("grammar")
+        )
+        XCTAssertNil(PangyiDeepLink.parse(URL(string: "https://example.com/feature/grammar")!, allowedFeatureIDs: allowed))
+        XCTAssertNil(PangyiDeepLink.parse(URL(string: "pangyi://feature/unknown")!, allowedFeatureIDs: allowed))
+        XCTAssertNil(PangyiDeepLink.parse(URL(string: "pangyi://tab/admin")!, allowedFeatureIDs: allowed))
+    }
 }

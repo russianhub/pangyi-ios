@@ -187,4 +187,19 @@ final class ReadingCourseTests: XCTestCase {
         XCTAssertEqual(t["c1"], ReadingClozeAnswer(selectedIndex: 0, isCorrect: false))
         XCTAssertTrue(ReadingClozeProgressStore.load(articleID: "b1-other", defaults: defaults).isEmpty)
     }
+
+    func testReadingArticleVocabularyOverlapNormalizesStressAndYo() {
+        let s = ReadingSentence(id: "s1", ruText: "Ёлка и книга, книга!", stressedRu: "Ёлка и кни́га!", zhText: "云杉和书")
+        let article = ReadingArticle(
+            id: "a1", version: 1, level: .a1,
+            topicRu: "Т", topicZh: "题", titleRu: "З", titleZh: "标",
+            summaryRu: "К", summaryZh: "摘", estimatedMinutes: 2,
+            paragraphs: [ReadingParagraph(index: 0, sentences: [s])],
+            keywords: [], questions: []
+        )
+        let saved = [StudyItem(kind: .word, russianText: "е́лка", chineseMeaning: "云杉")]
+        let overlap = article.vocabularyOverlap(with: saved)
+        XCTAssertEqual(overlap.uniqueWordCount, 3)
+        XCTAssertEqual(overlap.savedWordCount, 1)
+    }
 }

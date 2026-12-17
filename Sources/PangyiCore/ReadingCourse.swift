@@ -784,3 +784,45 @@ public enum GradedReadingLastArticleStore {
         defaults.set(articleID, forKey: storageKey)
     }
 }
+
+
+// MARK: - X12 Reading & Vocabulary Link
+
+public struct ReadingVocabularyOverlap: Equatable, Sendable {
+    public let uniqueWordCount: Int
+    public let savedWordCount: Int
+
+    public var coverageRatio: Double {
+        guard uniqueWordCount > 0 else { return 0 }
+        return Double(savedWordCount) / Double(uniqueWordCount)
+    }
+}
+
+public extension ReadingArticle {
+    func uniqueNormalizedRussianWords() -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for paragraph in paragraphs {
+            for sentence in paragraph.sentences {
+                for tok in RussianTextProcessor.extractRussianWords(from: sentence.ruText) {
+                    let key = RussianTextProcessor.normalizedSearchKey(for: tok.surface)
+                    if !key.isEmpty, seen.insert(key).inserted {
+                        result.append(key)
+                    }
+                }
+            }
+        }
+        return result
+    }
+
+    func vocabularyOverlap(with savedItems: [StudyItem]) -> ReadingVocabularyOverlap {
+        let articleWords = uniqueNormalizedRussianWords()
+        let savedKeys = Set(
+            savedItems
+                .filter { $0.kind == .word }
+                .map { RussianTextProcessor.normalizedSearchKey(for: $0.lemma ?? $0.russianText) }
+        )
+        let hits = articleWords.filter { savedKeys.contains($0) }.count
+        return ReadingVocabularyOverlap(uniqueWordCount: articleWords.count, savedWordCount: hits)
+    }
+}

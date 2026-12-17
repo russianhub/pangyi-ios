@@ -614,3 +614,42 @@ public enum LoopWordTimerStore {
         defaults.set(max(0, minutes), forKey: storageKey)
     }
 }
+
+
+// MARK: - X13 Dictation Word-Level Accuracy Evaluator
+
+public struct DictationAccuracyReport: Equatable, Sendable {
+    public let matchedCount: Int
+    public let expectedCount: Int
+    public let missedWords: [String]
+
+    public var accuracy: Double {
+        guard expectedCount > 0 else { return 0 }
+        return Double(matchedCount) / Double(expectedCount)
+    }
+}
+
+public enum WordLevelDictationEvaluator {
+    /// 容忍重音符、大小写、ё/е 与标点差异，按词级评估俄语听写准确率
+    public static func evaluate(expected: String, actual: String) -> DictationAccuracyReport {
+        let expWords = RussianTextProcessor.extractRussianWords(from: expected)
+            .map { RussianTextProcessor.normalizedSearchKey(for: $0.surface) }
+            .filter { !$0.isEmpty }
+        var actualBag: [String: Int] = [:]
+        for w in RussianTextProcessor.extractRussianWords(from: actual) {
+            let k = RussianTextProcessor.normalizedSearchKey(for: w.surface)
+            if !k.isEmpty { actualBag[k, default: 0] += 1 }
+        }
+        var matched = 0
+        var missed: [String] = []
+        for w in expWords {
+            if let cnt = actualBag[w], cnt > 0 {
+                matched += 1
+                actualBag[w] = cnt - 1
+            } else {
+                missed.append(w)
+            }
+        }
+        return DictationAccuracyReport(matchedCount: matched, expectedCount: expWords.count, missedWords: missed)
+    }
+}
