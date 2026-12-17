@@ -42,6 +42,28 @@ const ACUTE = "\u0301";
 const CYRILLIC_VOWELS = /[аеёиоуыэюяАЕЁИОУЫЭЮЯ]/u;
 const CYRILLIC_WORD = /^[а-яёА-ЯЁ\u0301-]+$/u;
 
+
+const POS_ZH_MAP = {
+  noun: "名词",
+  verb: "动词",
+  adj: "形容词",
+  adv: "副词",
+  pron: "代词",
+  prep: "介词",
+  conj: "连词",
+  num: "数词",
+  intj: "感叹词",
+  name: "专有名词",
+  phrase: "短语",
+  particle: "语气词",
+  proverb: "谚语",
+};
+
+export function localizePOS(pos) {
+  const key = String(pos || "").trim().toLowerCase();
+  return POS_ZH_MAP[key] || String(pos || "").trim();
+}
+
 export function stripAcute(text) {
   return String(text || "").normalize("NFC").replaceAll(ACUTE, "");
 }
@@ -116,6 +138,8 @@ export function parseWiktextractJSONL(jsonlText, uniMorphMap = new Map(), option
     maxExamples = 5,
     maxGlosses = 3,
     priorityWords = new Set(),
+    skipUnknownPos = false,
+    skipFormOf = true,
   } = options;
 
   const candidates = [];
@@ -153,13 +177,26 @@ export function parseWiktextractJSONL(jsonlText, uniMorphMap = new Map(), option
     const lemma = stripAcute(obj.word || "").trim();
     if (!lemma) continue;
 
+    const posRaw = String(obj.pos || "").trim();
+    if (skipUnknownPos && (!posRaw || posRaw.toLowerCase() === "unknown")) {
+      continue;
+    }
+
     const senses = Array.isArray(obj.senses) ? obj.senses : [];
+    if (
+      skipFormOf &&
+      senses.length > 0 &&
+      senses.every((s) => Array.isArray(s.tags) && (s.tags.includes("form-of") || s.tags.includes("alt-of")))
+    ) {
+      continue;
+    }
     const glosses = [];
     const examples = [];
     for (const s of senses) {
       if (Array.isArray(s.glosses)) {
         for (const g of s.glosses) {
-          const cleanG = String(g || "").trim();
+          const rawG = String(g || "").replace(/\r?\n+/g, " ").replace(/\s+/g, " ").trim();
+          const cleanG = rawG.length > 72 ? rawG.slice(0, 72).trim() + "…" : rawG;
           if (cleanG && !glosses.includes(cleanG)) glosses.push(cleanG);
         }
       }
@@ -193,7 +230,7 @@ export function parseWiktextractJSONL(jsonlText, uniMorphMap = new Map(), option
       stressed = obj.word.trim();
     }
 
-    const pos = String(obj.pos || "").trim();
+    const pos = localizePOS(posRaw);
     const glossJoined = glosses.slice(0, maxGlosses).join("；");
     const key = normalizeKey(lemma);
     const dedupKey = `${stressed || key}|${pos}|${glossJoined.slice(0, 24)}`;
@@ -366,10 +403,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const uniMorphMap = parseUniMorphTSV(uniMorphText, maxForms);
   const priorityWords = args["priority-file"] ? parsePriorityWords(readFileSync(args["priority-file"], "utf8")) : new Set();
 
+  const skipUnknownPos = args["skip-unknown-pos"] === "true" || args["skip-unknown-pos"] === "1";
   const { entries, stats } = parseWiktextractJSONL(readFileSync(args.wiktextract, "utf8"), uniMorphMap, {
     maxEntries,
     maxExamples,
     priorityWords,
+    skipUnknownPos,
   });
 
   const license = args.unimorph ? "CC BY-SA 4.0 / CC BY-SA 3.0" : "CC BY-SA 4.0";
