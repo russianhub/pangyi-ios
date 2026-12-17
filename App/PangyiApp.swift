@@ -89,8 +89,9 @@ struct PangyiApp: App {
             set: { routes[key] = $0 }
         )
         return LearningStack(path: path, openTab: { destination in
-            routes[destination] = []
-            tab = destination
+            let target = destination == "dictionary" ? "translate" : destination
+            routes[target] = []
+            tab = target
         }, api: api, store: studyRepository, wordBooks: wordBooks, grammar: grammar, morphology: morphology, listening: listening, reading: reading, speaking: speaking, exams: exams, studyLoop: studyLoop, lexiconExtensions: lexiconExtensions, assist: assist, resources: resources, content: content)
     }
 
@@ -99,18 +100,19 @@ struct PangyiApp: App {
             TabView(selection: $tab) {
                 stack("translate") {
                     StudyHome(store: studyRepository, api: api) { destination in
-                        routes[destination] = []
-                        tab = destination
+                        let target = destination == "dictionary" ? "translate" : destination
+                        routes[target] = []
+                        tab = target
                     }
                 }
                 .tag("translate")
-                .tabItem { Label("tab.translate", systemImage: "character.bubble") }
+                .tabItem { Label("tab.home", systemImage: "house.fill") }
 
-                stack("dictionary") {
-                    DictionaryScreen(api: api, studyRepository: studyRepository)
+                stack("learn") {
+                    LearningDashboardView(store: studyRepository, api: api)
                 }
-                .tag("dictionary")
-                .tabItem { Label("tab.dictionary", systemImage: "book") }
+                .tag("learn")
+                .tabItem { Label("tab.learn", systemImage: "books.vertical.fill") }
 
                 stack("review") {
                     ReviewScreen(api: api, studyRepository: studyRepository)

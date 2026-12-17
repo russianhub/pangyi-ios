@@ -16,8 +16,16 @@ public struct OfflineLexiconIndex: Sendable {
     public var count: Int { entries.count }
 
     public init(wordBooks: WordBookDataset? = nil, lexicon: LexiconExtensionDataset? = nil) {
-        var collected: [Lexeme] = Self.coreA1Lexemes
-        var seenIDs = Set(collected.map { Self.key(for: $0.lemma) + "|" + Self.normZh($0.gloss) })
+        var collected: [Lexeme] = ProDictionaryCatalog.allProfiles.map { $0.toLexeme() }
+        var seenIDs = Set(collected.map { Self.key(for: $0.stress ?? $0.lemma) + "|" + Self.normZh($0.gloss) })
+        for core in Self.coreA1Lexemes {
+            let k = Self.key(for: core.stress ?? core.lemma) + "|" + Self.normZh(core.gloss)
+            if !seenIDs.contains(k),
+               !collected.contains(where: { Self.key(for: $0.lemma) == Self.key(for: core.lemma) }) {
+                seenIDs.insert(k)
+                collected.append(core)
+            }
+        }
 
         if let wordBooks {
             for book in wordBooks.books {
@@ -46,7 +54,7 @@ public struct OfflineLexiconIndex: Sendable {
         if let lexicon {
             for item in lexicon.homographs {
                 for sense in item.senses {
-                    let dedupKey = Self.key(for: item.baseWord) + "|" + Self.normZh(sense.meaningZh)
+                    let dedupKey = sense.stressed + "|" + Self.normZh(sense.meaningZh)
                     guard seenIDs.insert(dedupKey).inserted else { continue }
                     collected.append(
                         Lexeme(
@@ -173,7 +181,7 @@ public struct OfflineLexiconIndex: Sendable {
         var seen = Set<String>()
         var merged: [Lexeme] = []
         for item in local + remote {
-            let k = Self.key(for: item.lemma) + "|" + Self.normZh(item.gloss.prefix(12).description)
+            let k = (item.stress ?? Self.key(for: item.lemma)) + "|" + Self.normZh(item.gloss.prefix(12).description)
             if seen.insert(k).inserted {
                 merged.append(item)
             }
@@ -245,12 +253,6 @@ public struct OfflineLexiconIndex: Sendable {
 
     /// Curated core A1 bidirectional vocabulary (guaranteed offline availability even without network).
     private static let coreA1Lexemes: [Lexeme] = [
-        Lexeme(
-            id: "core-privet", lemma: "привет", stress: "приве́т",
-            gloss: "感叹词 · 你好；嗨（非正式问候）",
-            forms: [WordForm(surface: "приве́тик", label: "昵称/更随意")],
-            examples: ["Приве́т! Как дела́?\n你好！最近怎么样？"]
-        ),
         Lexeme(
             id: "core-zdravstvuyte", lemma: "здравствуйте", stress: "здра́вствуйте",
             gloss: "感叹词 · 您好；你好（正式/礼貌问候）",
