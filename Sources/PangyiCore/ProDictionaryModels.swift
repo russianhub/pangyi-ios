@@ -71,7 +71,7 @@ public struct LexemeCaseRow: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
-public struct LexemeGrammar: Codable, Equatable, Sendable {
+public struct LexemeGrammar: Equatable, Sendable {
     public let summaryTag: String             // 如：阳性 · 非动物 / 未完成体 · 定向运动
     public let gender: String?                // 阳性 / 阴性 / 中性
     public let animacy: String?               // 动物 / 非动物
