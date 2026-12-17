@@ -931,3 +931,54 @@ public enum AdjectiveGenderWrongStore {
         defaults.removeObject(forKey: storageKey)
     }
 }
+
+
+// MARK: - X10 Grammar Mastery Map
+
+public struct GrammarGroupMastery: Identifiable, Equatable, Sendable {
+    public let group: GrammarLessonGroup
+    public let totalLessons: Int
+    public let completedLessons: Int
+    public let correctQuestions: Int
+    public let totalQuestions: Int
+    public let nextRecommendedLessonID: String?
+
+    public var id: String { group.rawValue }
+
+    public var accuracy: Double {
+        guard totalQuestions > 0 else { return 0 }
+        return Double(correctQuestions) / Double(totalQuestions)
+    }
+}
+
+public extension GrammarCourseProgressState {
+    func masteryByGroup(for course: GrammarCourse) -> [GrammarGroupMastery] {
+        GrammarLessonGroup.allCases.map { group in
+            let lessons = course.lessons.filter { $0.group == group }
+            var completed = 0
+            var correctSum = 0
+            var totalQ = 0
+            var nextLesson: String?
+            for lesson in lessons {
+                let p = progress(for: lesson.id)
+                let qCount = lesson.questions.count
+                let cCount = p.correctCount(in: lesson)
+                totalQ += qCount
+                correctSum += cCount
+                if qCount > 0 && cCount == qCount {
+                    completed += 1
+                } else if nextLesson == nil {
+                    nextLesson = lesson.id
+                }
+            }
+            return GrammarGroupMastery(
+                group: group,
+                totalLessons: lessons.count,
+                completedLessons: completed,
+                correctQuestions: correctSum,
+                totalQuestions: totalQ,
+                nextRecommendedLessonID: nextLesson
+            )
+        }
+    }
+}

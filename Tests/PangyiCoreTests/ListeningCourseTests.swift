@@ -112,4 +112,12 @@ final class ListeningCourseTests: XCTestCase {
         XCTAssertEqual(ListeningSpeedStore.loadRate(defaults: defaults), 0.35, accuracy: 0.001)
         XCTAssertEqual(MixedSpeechSpeedStore.loadRate(defaults: defaults), 0.52, accuracy: 0.001)
     }
+
+    func testDictationEvaluatorIgnoresStressYoAndPunctuation() {
+        let report = DictationEvaluator.evaluate(expected: "Ёлка, море́ и дом!", actual: "елка и море")
+        XCTAssertEqual(report.expectedCount, 4)
+        XCTAssertEqual(report.matchedCount, 3)
+        XCTAssertEqual(report.missedWords, ["дом"])
+        XCTAssertEqual(report.accuracy, 0.75, accuracy: 0.001)
+    }
 }

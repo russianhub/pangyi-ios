@@ -471,4 +471,21 @@ func testEnsureFlashcardRoundFocusingLastWordID() throws {
         let focused = state.ensureFlashcardRound(for: book, focusingWordID: targetWord.id, roundSize: .five)
         XCTAssertEqual(focused.currentWord?.id, targetWord.id)
     }
+
+    func testCustomWordBookStoreCRUDAndDeduplication() {
+        let suite = "pangyi.test.customdecks.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let deck = CustomWordBookDeck(id: "d1", title: "  考前高频  ", wordIDs: ["w1", "w2", "w1", ""])
+        XCTAssertEqual(deck.title, "考前高频")
+        XCTAssertEqual(deck.wordIDs, ["w1", "w2"])
+
+        let afterAdd = CustomWordBookStore.upsert(deck, defaults: defaults)
+        XCTAssertEqual(afterAdd.count, 1)
+        XCTAssertEqual(afterAdd.first?.wordIDs, ["w1", "w2"])
+
+        let afterRemove = CustomWordBookStore.remove(id: "d1", defaults: defaults)
+        XCTAssertTrue(afterRemove.isEmpty)
+    }
 }

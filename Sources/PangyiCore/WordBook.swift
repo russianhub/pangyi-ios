@@ -239,3 +239,69 @@ public enum WordBookShelfHelper {
         }
     }
 }
+
+
+// MARK: - X09 Custom WordBook Deck Management
+
+public struct CustomWordBookDeck: Codable, Identifiable, Equatable, Sendable {
+    public let id: String
+    public var title: String
+    public var wordIDs: [String]
+    public let createdAt: Date
+
+    public init(id: String = UUID().uuidString, title: String, wordIDs: [String] = [], createdAt: Date = Date()) {
+        self.id = id
+        self.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        var seen = Set<String>()
+        self.wordIDs = wordIDs.filter { !$0.isEmpty && seen.insert($0).inserted }
+        self.createdAt = createdAt
+    }
+}
+
+public enum CustomWordBookStore {
+    public static let storageKey = "pangyi.wordbooks.customDecks.v1"
+    public static let maxDecks = 20
+
+    public static func load(defaults: UserDefaults = .standard) -> [CustomWordBookDeck] {
+        guard let data = defaults.data(forKey: storageKey),
+              let decks = try? JSONDecoder().decode([CustomWordBookDeck].self, from: data) else {
+            return []
+        }
+        return decks
+    }
+
+    public static func save(_ decks: [CustomWordBookDeck], defaults: UserDefaults = .standard) {
+        let trimmed = Array(decks.prefix(maxDecks))
+        guard let data = try? JSONEncoder().encode(trimmed) else { return }
+        defaults.set(data, forKey: storageKey)
+    }
+
+    @discardableResult
+    public static func upsert(_ deck: CustomWordBookDeck, defaults: UserDefaults = .standard) -> [CustomWordBookDeck] {
+        guard !deck.title.isEmpty else { return load(defaults: defaults) }
+        var decks = load(defaults: defaults)
+        if let idx = decks.firstIndex(where: { $0.id == deck.id }) {
+            decks[idx] = deck
+        } else {
+            decks.insert(deck, at: 0)
+        }
+        save(decks, defaults: defaults)
+        return load(defaults: defaults)
+    }
+
+    @discardableResult
+    public static func remove(id: String, defaults: UserDefaults = .standard) -> [CustomWordBookDeck] {
+        var decks = load(defaults: defaults)
+        decks.removeAll { $0.id == id }
+        save(decks, defaults: defaults)
+        return decks
+    }
+}
+
+public extension WordBookShelfHelper {
+    static func masteryRatio(knownWordIDs: Set<String>, in book: WordBook) -> Double {
+        guard !book.words.isEmpty else { return 0 }
+        let hit = book.words.filter { knownWordIDs.contains($0.id) }.count
+        return Double(hit) / Double(book.words.count)
+    }
+}

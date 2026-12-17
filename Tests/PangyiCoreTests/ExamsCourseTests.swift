@@ -20,4 +20,26 @@ final class ExamsCourseTests: XCTestCase {
         XCTAssertEqual(result.matchedQuestions.map(\.id), ["ex-01"])
         XCTAssertEqual(result.matchedGrammarLessonIDs, ["g-case6"])
     }
+
+    func testExamTopicDiagnosticsSortsWeakestTopicFirst() {
+        let q1 = ExamQuestion(
+            id: "q1", examType: "专四", paperLabelZh: "样卷", paperLabelRu: "Образец", year: 2024,
+            topic: "cases", topicZh: "格", topicRu: "Падежи",
+            promptRu: "Я вижу ___.", promptZh: "我看见___。",
+            options: ["друг", "друга", "другу", "другом"], correctIndex: 1,
+            explanationZh: "四格", explanationRu: "Вин. п.", keywords: ["видеть"]
+        )
+        let q2 = ExamQuestion(
+            id: "q2", examType: "专八", paperLabelZh: "样卷", paperLabelRu: "Образец", year: 2024,
+            topic: "aspect", topicZh: "体", topicRu: "Вид",
+            promptRu: "Он ___ письмо.", promptZh: "他写完了信。",
+            options: ["писал", "написал", "пишет", "напишет"], correctIndex: 1,
+            explanationZh: "完成体", explanationRu: "Сов. вид", keywords: ["написать"]
+        )
+        let course = ExamCourse(version: 1, language: "ru", noticeZh: "", noticeRu: "", questions: [q1, q2])
+        let m = ExamMistakeRecord(questionID: "q2", selectedIndex: 0)
+        let diag = course.topicDiagnostics(mistakes: [m])
+        XCTAssertEqual(diag.first?.topic, "aspect")
+        XCTAssertEqual(diag.first?.mistakeCount, 1)
+    }
 }

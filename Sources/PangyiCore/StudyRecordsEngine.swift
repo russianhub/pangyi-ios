@@ -532,3 +532,31 @@ public extension StudyRecordsEngine {
         }
     }
 }
+
+
+// MARK: - X16 System Entry Deep-Link Router
+
+public enum PangyiDeepLink: Equatable, Sendable {
+    case tab(String)
+    case feature(String)
+
+    public static let supportedTabs: Set<String> = ["study", "dictionary", "review", "profile"]
+
+    /// 严格校验 pangyi://tab/<id> 与 pangyi://feature/<id>，拒绝未知 scheme/host 或未登记功能 ID
+    public static func parse(_ url: URL, allowedFeatureIDs: Set<String>) -> PangyiDeepLink? {
+        guard url.scheme?.lowercased() == "pangyi",
+              let host = url.host?.lowercased() else {
+            return nil
+        }
+        let target = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard !target.isEmpty else { return nil }
+        switch host {
+        case "tab":
+            return supportedTabs.contains(target) ? .tab(target) : nil
+        case "feature":
+            return allowedFeatureIDs.contains(target) ? .feature(target) : nil
+        default:
+            return nil
+        }
+    }
+}

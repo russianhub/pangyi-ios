@@ -408,4 +408,24 @@ func testAdjectiveGenderQuizBuilderReturnsEightValidQuestions() throws {
         _ = AdjectiveGenderWrongStore.recordWrong(questionID: questions[0].id, defaults: defaults)
         XCTAssertEqual(AdjectiveGenderWrongStore.load(defaults: defaults), [questions[0].id])
     }
+
+    func testGrammarMasteryByGroupSummarizesAllGroups() {
+        let q1 = GrammarQuestion(id: "q1", promptZh: "题1", promptRu: "В1", options: ["a", "b", "c"], answerIndex: 0, explanationZh: "解", explanationRu: "О")
+        let lesson = GrammarLesson(
+            id: "l1", group: .basics, titleZh: "入门", titleRu: "Основы",
+            summaryZh: "摘要", summaryRu: "Кратко", keyRuleZh: "规则", keyRuleRu: "Правило",
+            examples: [GrammarExample(ru: "Дом.", zh: "房子。")],
+            questions: [q1]
+        )
+        let course = GrammarCourse(version: 1, language: "ru", lessons: [lesson])
+        var state = GrammarCourseProgressState()
+        let before = state.masteryByGroup(for: course).first { $0.group == .basics }
+        XCTAssertEqual(before?.completedLessons, 0)
+        XCTAssertEqual(before?.nextRecommendedLessonID, "l1")
+
+        _ = state.submitAnswer(for: lesson, optionIndex: 0)
+        let after = state.masteryByGroup(for: course).first { $0.group == .basics }
+        XCTAssertEqual(after?.completedLessons, 1)
+        XCTAssertNil(after?.nextRecommendedLessonID)
+    }
 }
