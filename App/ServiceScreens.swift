@@ -409,6 +409,7 @@ struct DictionaryScreen: View {
     @State private var confirmsTransmission = false
     @State private var favoritedIDs: Set<String> = []
     @State private var lookupSession: DictionaryLookupSession?
+    @State private var offlineIndex: OfflineLexiconIndex?
     @State private var lookupHistory: [LookupHistoryEntry] = []
     @State private var historyLookupSelection: SelectedWordSheetItem?
     @StateObject private var speech = SpeechPlayer()
@@ -425,9 +426,17 @@ struct DictionaryScreen: View {
                         .accessibilityIdentifier("dictionary.input")
                         .onChange(of: query) {
                             cancelLookup()
-                            entries = nil
                             error = nil
                             speech.stop()
+                            let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if trimmed.isEmpty {
+                                entries = nil
+                            } else {
+                                let idx = offlineIndex ?? OfflineLexiconIndex.loadFromMainBundle()
+                                offlineIndex = idx
+                                let local = idx.search(trimmed)
+                                entries = local.isEmpty ? nil : local
+                            }
                         }
                     if !query.isEmpty {
                         Button {
@@ -590,6 +599,9 @@ struct DictionaryScreen: View {
             if lookupSession == nil {
                 lookupSession = DictionaryLookupSession(api: api)
             }
+            if offlineIndex == nil {
+                offlineIndex = OfflineLexiconIndex.loadFromMainBundle()
+            }
             lookupHistory = LookupHistoryStore.load()
             syncFavorites()
         }
@@ -610,11 +622,17 @@ struct DictionaryScreen: View {
     }
 
     private func lookup() {
-        let input = query
+        let input = query.trimmingCharacters(in: .whitespacesAndNewlines)
         cancelLookup()
         error = nil
-        entries = nil
         speech.stop()
+
+        let idx = offlineIndex ?? OfflineLexiconIndex.loadFromMainBundle()
+        offlineIndex = idx
+        let localHits = idx.search(input)
+        entries = localHits
+
+        guard api.isConfigured else { return }
 
         let session = lookupSession ?? DictionaryLookupSession(api: api)
         lookupSession = session
@@ -628,10 +646,11 @@ struct DictionaryScreen: View {
                 }
             }
             do {
-                let response = try await session.lookup(input)
+                let remoteHits = try await session.lookup(input)
                 guard activeRequestID == requestID, !Task.isCancelled else { return }
-                entries = response
-                if let first = response.first {
+                let merged = OfflineLexiconIndex.mergeAndDeduplicate(local: localHits, remote: remoteHits, query: input)
+                entries = merged
+                if let first = merged.first {
                     lookupHistory = LookupHistoryStore.record(lemma: first.lemma, chineseMeaning: first.gloss)
                 }
                 syncFavorites()
@@ -639,7 +658,10 @@ struct DictionaryScreen: View {
                 return
             } catch {
                 guard activeRequestID == requestID, !Task.isCancelled else { return }
-                self.error = error.messageKey
+                // Preserve local offline hits when online lookup fails
+                if localHits.isEmpty {
+                    self.error = error.messageKey
+                }
             }
         }
     }
