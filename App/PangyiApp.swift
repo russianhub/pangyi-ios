@@ -361,6 +361,7 @@ private struct ServiceCheck: View {
     let api: APIClient
     @State private var checking = false
     @State private var results: [APIClient.Route: APIClient.Probe] = [:]
+    @State private var summaryRefresh = 0
 
     var body: some View {
         Button {
@@ -398,6 +399,24 @@ private struct ServiceCheck: View {
                     description(result).foregroundStyle(.secondary)
                 }
             }
+        }
+        if let summary = AnonymousDiagnosticsRecorder.shared.latencySummary(), summary.count > 0 || summaryRefresh >= 0 {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("匿名耗时统计（仅含时长与状态，无原文）")
+                        .font(.caption.weight(.semibold))
+                    Spacer()
+                    Button("清除") {
+                        AnonymousDiagnosticsRecorder.shared.clear()
+                        summaryRefresh += 1
+                    }
+                    .font(.caption)
+                }
+                Text("样本 \(summary.count) · 中位 \(summary.medianMs) ms · P95 \(summary.p95Ms) ms")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.top, 4)
         }
         Text("check.note").font(.footnote).foregroundStyle(.secondary)
     }
