@@ -144,4 +144,17 @@ final class OfflineLexiconIndexTests: XCTestCase {
         let p95Ms = samplesMs[p95Index]
         XCTAssertLessThan(p95Ms, 100.0, "Expected 5000-entry P95 search latency < 100ms, got \(p95Ms)ms")
     }
+
+    func testBundledCoreLexiconLoadsAndSearchesRealOpenEntries() {
+        let index = OfflineLexiconIndex.fromBundle(
+            wordBooksData: loadOfflineFile("App/OfflineData/wordbooks.json"),
+            lexiconData: loadOfflineFile("App/OfflineData/lexicon.json"),
+            coreLexiconData: loadOfflineFile("App/OfflineData/core-lexicon.json")
+        )
+        XCTAssertGreaterThanOrEqual(index.count, 4500)
+        for query in ["завод", "столица", "бензин", "工厂", "首都", "汽油"] {
+            let hits = index.search(query)
+            XCTAssertFalse(hits.isEmpty, "Expected real bundled core-lexicon match for '\(query)'")
+        }
+    }
 }
