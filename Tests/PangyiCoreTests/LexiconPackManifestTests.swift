@@ -82,7 +82,7 @@ final class LexiconPackManifestTests: XCTestCase {
                 { "surface": "библиоте́ки", "label": "N;INAN;FEM;SG;GEN" }
               ],
               "examples": [
-                "Я работаю в библиотеке.\n我在图书馆工作。"
+                "Я работаю в библиотеке.\\n我在图书馆工作。"
               ]
             }
           ]
