@@ -235,11 +235,11 @@ private struct LearningHub: View {
     @State private var availableOnly = false
 
     private var matches: [LearningFeature] {
-        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let queryKey = RussianTextProcessor.normalizedSearchKey(for: search)
         return LearningFeature.all.filter { feature in
-            (!availableOnly || feature.available) && (query.isEmpty ||
-                [feature.title(true), feature.title(false), feature.detail(true), feature.detail(false)]
-                    .contains { $0.localizedCaseInsensitiveContains(query) })
+            (!availableOnly || feature.available) && (queryKey.isEmpty ||
+                [feature.id, feature.title(true), feature.title(false), feature.detail(true), feature.detail(false)]
+                    .contains { RussianTextProcessor.normalizedSearchKey(for: $0).contains(queryKey) })
         }
     }
 
@@ -367,9 +367,10 @@ private struct SavedWords: View {
             if selectedArticleID != "ALL", item.sourceArticleID != selectedArticleID {
                 return false
             }
-            guard !q.isEmpty else { return true }
+            let queryKey = RussianTextProcessor.normalizedSearchKey(for: q)
+            guard !queryKey.isEmpty else { return true }
             return [item.russianText, item.stressedText ?? "", item.chineseMeaning, item.lemma ?? ""]
-                .contains { $0.localizedCaseInsensitiveContains(q) }
+                .contains { RussianTextProcessor.normalizedSearchKey(for: $0).contains(queryKey) }
         }
         switch sortOrder {
         case .defaultOrder:
