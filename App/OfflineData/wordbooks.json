@@ -625,6 +625,422 @@
           "exampleZh": "我们周末乘车去苏兹达尔。"
         }
       ]
+    },
+    {
+      "id": "shopping",
+      "titleZh": "购物与饮食",
+      "titleRu": "Покупки и еда",
+      "level": "A1",
+      "words": [
+        {
+          "id": "shop-01",
+          "lemma": "супермаркет",
+          "stressed": "суперма́ркет",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "超市",
+          "exampleRu": "Мы покупаем продукты в супермаркете.",
+          "exampleZh": "我们在超市买食品。"
+        },
+        {
+          "id": "shop-02",
+          "lemma": "рынок",
+          "stressed": "ры́нок",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "市场",
+          "exampleRu": "На рынке всегда свежие овощи.",
+          "exampleZh": "市场里总有新鲜蔬菜。"
+        },
+        {
+          "id": "shop-03",
+          "lemma": "цена",
+          "stressed": "цена́",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "价格",
+          "exampleRu": "Какая цена у этой куртки?",
+          "exampleZh": "这件夹克多少钱？"
+        },
+        {
+          "id": "shop-04",
+          "lemma": "скидка",
+          "stressed": "ски́дка",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "折扣",
+          "exampleRu": "Сегодня здесь большая скидка.",
+          "exampleZh": "今天这里打很大折扣。"
+        },
+        {
+          "id": "shop-05",
+          "lemma": "чек",
+          "stressed": "чек",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "小票，收据",
+          "exampleRu": "Можно получить чек, пожалуйста?",
+          "exampleZh": "可以给我小票吗？"
+        },
+        {
+          "id": "shop-06",
+          "lemma": "касса",
+          "stressed": "ка́сса",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "收银台",
+          "exampleRu": "Оплата на кассе у входа.",
+          "exampleZh": "请在入口处的收银台付款。"
+        },
+        {
+          "id": "shop-07",
+          "lemma": "пакет",
+          "stressed": "паке́т",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "袋子",
+          "exampleRu": "Вам нужен пакет?",
+          "exampleZh": "您需要袋子吗？"
+        },
+        {
+          "id": "shop-08",
+          "lemma": "булочка",
+          "stressed": "бу́лочка",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "小面包",
+          "exampleRu": "Эта булочка с корицей очень вкусная.",
+          "exampleZh": "这个肉桂小面包很好吃。"
+        },
+        {
+          "id": "shop-09",
+          "lemma": "йогурт",
+          "stressed": "йо́гурт",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "酸奶",
+          "exampleRu": "На завтрак я ем йогурт с ягодами.",
+          "exampleZh": "早餐我吃浆果酸奶。"
+        },
+        {
+          "id": "shop-10",
+          "lemma": "сыр",
+          "stressed": "сыр",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "奶酪",
+          "exampleRu": "Этот сыр очень вкусный.",
+          "exampleZh": "这种奶酪很好吃。"
+        },
+        {
+          "id": "shop-11",
+          "lemma": "овощи",
+          "stressed": "о́вощи",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "蔬菜",
+          "exampleRu": "Полезно есть свежие овощи.",
+          "exampleZh": "多吃新鲜蔬菜有益健康。"
+        },
+        {
+          "id": "shop-12",
+          "lemma": "фрукты",
+          "stressed": "фру́кты",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "水果",
+          "exampleRu": "Я люблю сладкие фрукты.",
+          "exampleZh": "我喜欢甜水果。"
+        },
+        {
+          "id": "shop-13",
+          "lemma": "мясо",
+          "stressed": "мя́со",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "肉",
+          "exampleRu": "На ужин мы готовим мясо.",
+          "exampleZh": "我们晚餐做肉菜。"
+        },
+        {
+          "id": "shop-14",
+          "lemma": "рыба",
+          "stressed": "ры́ба",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "鱼",
+          "exampleRu": "В меню есть жареная рыба.",
+          "exampleZh": "菜单上有煎鱼。"
+        },
+        {
+          "id": "shop-15",
+          "lemma": "суп",
+          "stressed": "суп",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "汤",
+          "exampleRu": "Горячий суп хорош зимой.",
+          "exampleZh": "冬天喝热汤很舒服。"
+        },
+        {
+          "id": "shop-16",
+          "lemma": "чай",
+          "stressed": "чай",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "茶",
+          "exampleRu": "Я обычно пью чёрный чай.",
+          "exampleZh": "我通常喝红茶。"
+        },
+        {
+          "id": "shop-17",
+          "lemma": "сахар",
+          "stressed": "са́хар",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "糖",
+          "exampleRu": "Мне кофе без сахара.",
+          "exampleZh": "请给我无糖咖啡。"
+        },
+        {
+          "id": "shop-18",
+          "lemma": "соль",
+          "stressed": "соль",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "盐",
+          "exampleRu": "Передайте, пожалуйста, соль.",
+          "exampleZh": "请把盐递给我。"
+        },
+        {
+          "id": "shop-19",
+          "lemma": "счёт",
+          "stressed": "счёт",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "账单",
+          "exampleRu": "Принесите, пожалуйста, счёт.",
+          "exampleZh": "请帮我结账。"
+        },
+        {
+          "id": "shop-20",
+          "lemma": "меню",
+          "stressed": "меню́",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "菜单",
+          "exampleRu": "Покажите, пожалуйста, меню.",
+          "exampleZh": "请给我看下菜单。"
+        }
+      ]
+    },
+    {
+      "id": "health",
+      "titleZh": "就医与日常手续",
+      "titleRu": "Здоровье и документы",
+      "level": "A2",
+      "words": [
+        {
+          "id": "hlth-01",
+          "lemma": "врач",
+          "stressed": "врач",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "医生",
+          "exampleRu": "Мне нужно записаться к врачу.",
+          "exampleZh": "我需要预约看医生。"
+        },
+        {
+          "id": "hlth-02",
+          "lemma": "аптека",
+          "stressed": "апте́ка",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "药店",
+          "exampleRu": "Аптека находится на углу улицы.",
+          "exampleZh": "药店在街角。"
+        },
+        {
+          "id": "hlth-03",
+          "lemma": "лекарство",
+          "stressed": "лека́рство",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "药物",
+          "exampleRu": "Принимайте это лекарство два раза в день.",
+          "exampleZh": "这个药每天吃两次。"
+        },
+        {
+          "id": "hlth-04",
+          "lemma": "больница",
+          "stressed": "больни́ца",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "医院",
+          "exampleRu": "Городская больница открыта круглосуточно.",
+          "exampleZh": "市医院全天开放。"
+        },
+        {
+          "id": "hlth-05",
+          "lemma": "поликлиника",
+          "stressed": "поликли́ника",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "门诊部",
+          "exampleRu": "Наша поликлиника рядом с домом.",
+          "exampleZh": "我们的门诊部离家很近。"
+        },
+        {
+          "id": "hlth-06",
+          "lemma": "рецепт",
+          "stressed": "реце́пт",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "处方",
+          "exampleRu": "Для этого лекарства нужен рецепт.",
+          "exampleZh": "这种药需要处方。"
+        },
+        {
+          "id": "hlth-07",
+          "lemma": "температура",
+          "stressed": "температу́ра",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "体温，发烧",
+          "exampleRu": "У него сегодня высокая температура.",
+          "exampleZh": "他今天发高烧。"
+        },
+        {
+          "id": "hlth-08",
+          "lemma": "кашель",
+          "stressed": "ка́шель",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "咳嗽",
+          "exampleRu": "Этот сироп помогает от кашля.",
+          "exampleZh": "这种糖浆止咳。"
+        },
+        {
+          "id": "hlth-09",
+          "lemma": "насморк",
+          "stressed": "на́сморк",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "流鼻涕",
+          "exampleRu": "Осенью часто бывает насморк.",
+          "exampleZh": "秋天很容易流鼻涕。"
+        },
+        {
+          "id": "hlth-10",
+          "lemma": "аллергия",
+          "stressed": "аллерги́я",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "过敏",
+          "exampleRu": "У меня аллергия на орехи.",
+          "exampleZh": "我对坚果过敏。"
+        },
+        {
+          "id": "hlth-11",
+          "lemma": "страховка",
+          "stressed": "страхо́вка",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "保险",
+          "exampleRu": "Медицинская страховка нужна всем студентам.",
+          "exampleZh": "所有留学生都需要医疗保险。"
+        },
+        {
+          "id": "hlth-12",
+          "lemma": "регистрация",
+          "stressed": "регистра́ция",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "居留登记",
+          "exampleRu": "Иностранным студентам нужна регистрация.",
+          "exampleZh": "外国留学生需要办理居留登记。"
+        },
+        {
+          "id": "hlth-13",
+          "lemma": "виза",
+          "stressed": "ви́за",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "签证",
+          "exampleRu": "Срок действия визы скоро заканчивается.",
+          "exampleZh": "签证快要到期了。"
+        },
+        {
+          "id": "hlth-14",
+          "lemma": "анкета",
+          "stressed": "анке́та",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "申请表",
+          "exampleRu": "Заполните эту анкету печатными буквами.",
+          "exampleZh": "请用正楷填写这张表格。"
+        },
+        {
+          "id": "hlth-15",
+          "lemma": "справка",
+          "stressed": "спра́вка",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "证明文件",
+          "exampleRu": "В деканате выдали учебную справку.",
+          "exampleZh": "系办公室开具了在读证明。"
+        },
+        {
+          "id": "hlth-16",
+          "lemma": "договор",
+          "stressed": "догово́р",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "合同",
+          "exampleRu": "Прочитайте договор перед тем, как подписать.",
+          "exampleZh": "签字前请仔细阅读合同。"
+        },
+        {
+          "id": "hlth-17",
+          "lemma": "подпись",
+          "stressed": "по́дпись",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "签名",
+          "exampleRu": "Поставьте подпись внизу страницы.",
+          "exampleZh": "请在页面底部签字。"
+        },
+        {
+          "id": "hlth-18",
+          "lemma": "печать",
+          "stressed": "печа́ть",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "印章",
+          "exampleRu": "На документе должна быть синяя печать.",
+          "exampleZh": "文件上必须盖蓝章。"
+        },
+        {
+          "id": "hlth-19",
+          "lemma": "очередь",
+          "stressed": "о́чередь",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "排队",
+          "exampleRu": "У окна регистрации небольшая очередь.",
+          "exampleZh": "登记窗口排着小队。"
+        },
+        {
+          "id": "hlth-20",
+          "lemma": "помощь",
+          "stressed": "по́мощь",
+          "posZh": "名词",
+          "posRu": "сущ.",
+          "meaningZh": "帮助，急救",
+          "exampleRu": "Спасибо за вашу быструю помощь!",
+          "exampleZh": "谢谢您及时的帮助！"
+        }
+      ]
     }
   ]
 }

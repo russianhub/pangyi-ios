@@ -52,14 +52,14 @@ final class WordBookTests: XCTestCase {
         let dataset = try loadDataset()
         XCTAssertEqual(dataset.version, 1)
         XCTAssertEqual(dataset.language, "ru")
-        XCTAssertEqual(dataset.books.count, 3)
-        XCTAssertEqual(dataset.books.map(\.id), ["daily", "campus", "travel"])
+        XCTAssertEqual(dataset.books.count, 5)
+        XCTAssertEqual(dataset.books.map(\.id), ["daily", "campus", "travel", "shopping", "health"])
 
         for book in dataset.books {
-            XCTAssertEqual(book.level, "A1")
+            XCTAssertTrue(["A1", "A2"].contains(book.level), "Book \(book.id) should be A1 or A2")
             XCTAssertEqual(book.words.count, 20, "Book \(book.id) should have 20 words")
         }
-        XCTAssertEqual(dataset.books.flatMap(\.words).count, 60)
+        XCTAssertEqual(dataset.books.flatMap(\.words).count, 100)
     }
 
     func testDatasetWordIDsAreGloballyUniqueAndNonEmpty() throws {
