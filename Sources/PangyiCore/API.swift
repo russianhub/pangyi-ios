@@ -118,23 +118,40 @@ public struct APIClient: Sendable {
         request.timeoutInterval = path == "translate" ? 25 : 12
         request.httpBody = try JSONEncoder().encode(payload)
 
+        let startedAt = Date()
         let data: Data
         let response: URLResponse
         do {
             (data, response) = try await session.data(for: request)
         } catch let error as URLError {
             if Task.isCancelled || error.code == .cancelled { throw CancellationError() }
-            return .failure(TranslationDiagnostic.classify(urlErrorCode: error.code))
+            let diag = TranslationDiagnostic.classify(urlErrorCode: error.code)
+            let elapsedMs = Int(Date().timeIntervalSince(startedAt) * 1000)
+            AnonymousDiagnosticsRecorder.shared.record(
+                AnonymousRequestDiagnostic(route: path, durationMs: elapsedMs, httpStatus: nil, failureCategory: diag.category)
+            )
+            return .failure(diag)
         }
         try Task.checkCancellation()
+        let elapsedMs = Int(Date().timeIntervalSince(startedAt) * 1000)
         guard let http = response as? HTTPURLResponse else {
+            AnonymousDiagnosticsRecorder.shared.record(
+                AnonymousRequestDiagnostic(route: path, durationMs: elapsedMs, httpStatus: nil, failureCategory: .api)
+            )
             return .failure(TranslationDiagnostic(category: .api, serviceError: .invalidResponse))
         }
         if (200...299).contains(http.statusCode) {
+            AnonymousDiagnosticsRecorder.shared.record(
+                AnonymousRequestDiagnostic(route: path, durationMs: elapsedMs, httpStatus: http.statusCode, failureCategory: nil)
+            )
             return .success(data)
         }
         let serverCode = (try? JSONDecoder().decode([String: String].self, from: data))?["error"]
-        return .failure(TranslationDiagnostic.classify(httpStatus: http.statusCode, serverErrorCode: serverCode))
+        let diag = TranslationDiagnostic.classify(httpStatus: http.statusCode, serverErrorCode: serverCode)
+        AnonymousDiagnosticsRecorder.shared.record(
+            AnonymousRequestDiagnostic(route: path, durationMs: elapsedMs, httpStatus: http.statusCode, failureCategory: diag.category)
+        )
+        return .failure(diag)
     }
 
     public func grammar() async throws -> GrammarCourse {

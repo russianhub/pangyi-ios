@@ -16,8 +16,8 @@ G10	P0	集成验收	待验证	gemini/integration-174 (a7af390, Draft PR #10)	a7a
 X01	P1	首页第一屏	待开发					
 X02	P1	个性化与首次使用	待开发					
 X03	P1	搜索、路由与返回	待开发					
-X04	P1	翻译工作台	待开发					
-X05	P1	真机超时诊断交付	待开发					
+X04	P1	翻译工作台	已实现但尚未测试	gemini/p1-ux-diag	新增 TranslationInputCheck.evaluate(empty/valid/tooLong 300标量检查) 与单测（待 CI 编译与 UI 接入）	Sources/PangyiCore/Translation.swift; Tests/PangyiCoreTests/ServiceTests.swift	待接回 ServiceScreens 展示超长选段引导与 CI 验证	X05
+X05	P1	真机超时诊断交付	已实现但尚未测试	gemini/p1-ux-diag	新增 AnonymousRequestDiagnostic(零用户原文)、DiagnosticLatencySummary(min/median/p95/max)、AnonymousDiagnosticsRecorder(上限50条) 并接入 APIClient.postDataDetailed，补充单测并修正 misplaced testMakeSecureSessionConfiguration	Sources/PangyiCore/Translation.swift; Sources/PangyiCore/API.swift; Tests/PangyiCoreTests/ServiceTests.swift	待 CI 运行验证及真机 Wi-Fi/蜂窝网实测	X01
 X06	P1	词典生产化	待开发					
 X07	P1	真实学习闭环	待开发					
 X08	P1	全局体验标准	待开发					
