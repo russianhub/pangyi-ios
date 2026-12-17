@@ -3,9 +3,41 @@ import Foundation
 import FoundationNetworking
 #endif
 
-public enum ServiceError: Error, Equatable, Sendable {
+public enum ServiceError: Error, Equatable, CaseIterable, Sendable {
     case unconfigured, offline, timeout, quota, unavailable, invalidInput
     case authorization, invalidResponse
+
+    /// 是否适合向用户提供“立即重试”按钮
+    public var isRetryable: Bool {
+        switch self {
+        case .offline, .timeout, .unavailable, .invalidResponse:
+            return true
+        case .unconfigured, .quota, .invalidInput, .authorization:
+            return false
+        }
+    }
+
+    /// X08 统一双语用户提示（不暴露底层技术码，明确告知原因与下一步）
+    public func userMessage(ru: Bool) -> String {
+        switch self {
+        case .unconfigured:
+            return ru ? "Онлайн-сервис ещё не настроен." : "在线服务尚未配置，请先在设置中检查服务地址。"
+        case .offline:
+            return ru ? "Нет подключения к сети. Проверьте Wi‑Fi или сотовую связь." : "当前无网络连接，请检查 Wi‑Fi 或蜂窝网络后重试。"
+        case .timeout:
+            return ru ? "Превышено время ожидания ответа. Попробуйте ещё раз." : "请求超时，原输入已保留，请稍后重试。"
+        case .quota:
+            return ru ? "Дневной лимит онлайн-запросов исчерпан. Повторите позже." : "今日在线额度已达上限，请稍后再试，离线练习仍可正常使用。"
+        case .unavailable:
+            return ru ? "Сервис временно недоступен. Попробуйте через минуту." : "在线服务暂时不可用，请稍后重试。"
+        case .invalidInput:
+            return ru ? "Проверьте введённый текст и длину запроса." : "请检查输入内容是否为空或超出字数限制。"
+        case .authorization:
+            return ru ? "Не удалось пройти проверку доступа к сервису." : "服务鉴权未通过，请稍后重试或联系支持。"
+        case .invalidResponse:
+            return ru ? "Получен некорректный ответ сервера. Попробуйте ещё раз." : "服务端返回格式异常，请稍后重试。"
+        }
+    }
 }
 
 public struct APIClient: Sendable {

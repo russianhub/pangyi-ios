@@ -158,6 +158,17 @@ final class ServiceTests: XCTestCase {
         XCTAssertEqual(callsAfterKeptHit, 3)
     }
 
+    func testServiceErrorUserMessagesAndRetryabilityCoverAllCases() {
+        for err in ServiceError.allCases {
+            XCTAssertFalse(err.userMessage(ru: false).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            XCTAssertFalse(err.userMessage(ru: true).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+        XCTAssertTrue(ServiceError.timeout.isRetryable)
+        XCTAssertTrue(ServiceError.offline.isRetryable)
+        XCTAssertFalse(ServiceError.quota.isRetryable)
+        XCTAssertFalse(ServiceError.invalidInput.isRetryable)
+    }
+
     private func makeAPI(host: String = "fixture") -> APIClient {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [FixtureProtocol.self]

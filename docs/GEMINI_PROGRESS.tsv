@@ -20,7 +20,7 @@ X04	P1	翻译工作台	已验证	main (6a252ee, PR #11)	已合入 main (6a252ee)
 X05	P1	真机超时诊断交付	已验证	main (6a252ee, PR #11)	已合入 main (6a252ee)；0765a69 在 run 49943690478 无签名构建通过、swift test 167/167 全过	Sources/PangyiCore/Translation.swift; Sources/PangyiCore/API.swift; App/PangyiApp.swift; Tests/PangyiCoreTests/ServiceTests.swift; run 49943690478	真机 Wi-Fi/蜂窝网实测受限于无真机环境	真机环境补测分段耗时
 X06	P1	词典生产化	已实现但尚未测试	gemini/ci-split-x03	DictionaryLookupSession 升级为 LRU/FIFO 逐出、归一化缓存键（兼容重音/ё/空白）及精确词元优先排序 rankEntries，补齐单测	Sources/PangyiCore/Dictionary.swift; Tests/PangyiCoreTests/ServiceTests.swift	待下午获得令牌后推 CI 实测 swift test	推送并触发 ui_suite=smoke
 X07	P1	真实学习闭环	已实现但尚未测试	gemini/ci-split-x03	新增 StudyClosingSummary/buildClosingSummary（到期->错题->词书->打卡闭环路由）及单测，接入 ReviewScreen 完成态摘要	Sources/PangyiCore/StudyLoopEngine.swift; App/ReviewScreen.swift; Tests/PangyiCoreTests/StudyLoopEngineTests.swift	待下午获得令牌后推 CI 实测 swift test 与 UI	推送并触发 ui_suite=smoke
-X08	P1	全局体验标准	待开发					
+X08	P1	全局体验标准	已实现但尚未测试	gemini/ci-split-x03	新增 ServiceError.userMessage(ru:) 与 isRetryable 统一双语错误规范及单测；新增 x08_ux_audit.test.mjs（80/80 双语键一致性、零 hashValue、零 http://、隐私与 Release 剔除回归守卫）本地通过	Sources/PangyiCore/API.swift; Tests/PangyiCoreTests/ServiceTests.swift; backend/tests/x08_ux_audit.test.mjs	待下午 CI 跑 swift test 及多设备大字号/深浅色人工复核	推送后触发 ui_suite=smoke
 R01	P1	新装与升级。全新启动、从主干老数据覆盖升级、语言切换、四栏返回、深链接、冷启动恢复。保留用户数据，不要求卸载。	待验证					
 R02	P1	自动化。对 62 个 ID 建路由枚举测试，核心旅程跑 XCUITest。覆盖空数据、有数据、重复进入、删除后、取消和错误恢复。冒烟测试不依赖真实公网。保留失败附件和失败前首个错误，禁止跳测刷绿。	待验证					
 R03	P1	设备。最低可得 iOS 17 环境、当前可用新版模拟器、小屏、大屏和至少一台签名真机。检查键盘遮挡、横竖屏、深浅色、最大字号、中文俄文、弱网和音频中断。缺少设备逐项标待验证。	待验证					
