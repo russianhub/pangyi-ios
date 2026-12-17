@@ -52,14 +52,14 @@ statistics	P1	学习统计	已实现但尚未测试
 +support	P1	反馈与支持	待验证					
 +content	P1	语料验收	待验证					
 +release	P1	发布准备	待验证					
-X09	P2	词书管理	待开发					
-X10	P2	语法能力图	待开发					
-X11	P2	等级与专项备考	待开发					
-X12	P2	阅读与词汇联动	待开发					
-X13	P2	听说训练	待开发					
-X14	P2	内容工厂	待开发					
-X15	P2	质量评测与纠错	待开发					
-X16	P2	系统入口	待开发					
+X09	P2	词书管理	已实现但尚未测试	gemini/p2-core-x09-x16	新增 CustomWordBookDeck/CustomWordBookStore（本地自定义词表 CRUD 与去重）及 masteryRatio 与单测	Sources/PangyiCore/WordBook.swift; Tests/PangyiCoreTests/WordBookTests.swift	待下午 CI 跑 swift test 验证	推送后验证单测并接入词书管理 UI
+X10	P2	语法能力图	已实现但尚未测试	gemini/p2-core-x09-x16	新增 GrammarGroupMastery 与 GrammarCourseProgressState.masteryByGroup(for:) 分组掌握度与推荐课目及单测	Sources/PangyiCore/GrammarCourse.swift; Tests/PangyiCoreTests/GrammarTests.swift	待下午 CI 跑 swift test 验证	推送后验证单测并接入语法能力图 UI
+X11	P2	等级与专项备考	已实现但尚未测试	gemini/p2-core-x09-x16	新增 ExamTopicDiagnostic 与 ExamCourse.topicDiagnostics(mistakes:) 薄弱专项统计及单测	Sources/PangyiCore/ExamsCourse.swift; Tests/PangyiCoreTests/ExamsCourseTests.swift	待下午 CI 跑 swift test 验证	推送后验证单测并接入备考诊断 UI
+X12	P2	阅读与词汇联动	已实现但尚未测试	gemini/p2-core-x09-x16	新增 ReadingVocabularyOverlap 与 ReadingArticle.vocabularyOverlap(with:)（兼容重音与 ё/е）及单测	Sources/PangyiCore/ReadingCourse.swift; Tests/PangyiCoreTests/ReadingCourseTests.swift	待下午 CI 跑 swift test 验证	推送后验证单测并接入阅读生词覆盖率提示
+X13	P2	听说训练	已实现但尚未测试	gemini/p2-core-x09-x16	新增 DictationAccuracyReport 与 DictationEvaluator.evaluate（容忍重音/ё/标点的词级听写评测）及单测	Sources/PangyiCore/ListeningCourse.swift; Tests/PangyiCoreTests/ListeningCourseTests.swift	待下午 CI 跑 swift test 验证	推送后验证单测并接入听写评分界面
+X14	P2	内容工厂	已验证	gemini/p2-core-x09-x16	新增 backend/scripts/content_factory_audit.mjs 扫描全部 backend/data/*.json 并在本地 Node 18 实测通过（0 错误）	backend/scripts/content_factory_audit.mjs; backend/tests/quality_x15.test.mjs	无	随 CI 持续回归
+X15	P2	质量评测与纠错	已验证	gemini/p2-core-x09-x16	新增 backend/tests/quality_x15.test.mjs 质量门禁并接入 ios.yml，本地实测 36/36 全过	backend/tests/quality_x15.test.mjs; .github/workflows/ios.yml	无	随 CI 与形态学评估联合回归
+X16	P2	系统入口	已实现但尚未测试	gemini/p2-core-x09-x16	新增 PangyiDeepLink.parse(_:allowedFeatureIDs:) 严格白名单深链接解析器及单测	Sources/PangyiCore/StudyRecordsEngine.swift; Tests/PangyiCoreTests/StudyRecordsEngineTests.swift	待下午 CI 跑 swift test 验证及 App onOpenURL 接入	推送后验证单测并接入 onOpenURL
 listenSample	P2	逐句听读	已实现但尚未测试					
 playlist	P2	循环听词	已实现但尚未测试					
 dictation	P2	单词与整句听写	已实现但尚未测试					
