@@ -13,7 +13,7 @@ G10	P0	集成验收	已验证	main (931ea93, PR #10)	负责人已批准并合并
 +network	P0	网络诊断	待验证					
 +budget	P0	费用上限	待验证					
 +privacy	P0	隐私治理	待验证					
-X01	P1	首页第一屏	待开发					
+X01	P1	首页第一屏	已实现但尚未测试	gemini/ci-split-x03	continueCard 新增无最近功能记录时的今日待复习直达入口，并补齐 home.favorites/home.due 无障碍标识	App/StudyHome.swift	待 macos-15 编译及小屏/最大字号截图复核	随 gemini/ci-split-x03 触发 CI 验证
 X02	P1	个性化与首次使用	待开发					
 X03	P1	搜索、路由与返回	已实现但尚未测试	gemini/ci-split-x03	新增 RussianTextProcessor.normalizedSearchKey(for:) 及单测并接入 App/LearningHub.swift 两处搜索过滤；拆分 ios.yml UI 测试套件（all/smoke/entries）	Sources/PangyiCore/RussianTextProcessor.swift; App/LearningHub.swift; Tests/PangyiCoreTests/RussianTextProcessorTests.swift; .github/workflows/ios.yml	待下午获得 GitHub 令牌后推送并触发 macos-15 CI 实测	推送分支并触发 ui_suite=smoke
 X04	P1	翻译工作台	已验证	main (6a252ee, PR #11)	已合入 main (6a252ee)；0765a69 在 run 49943690478 无签名构建通过、swift test 167/167 全过	Sources/PangyiCore/Translation.swift; App/ServiceScreens.swift; Tests/PangyiCoreTests/ServiceTests.swift; run 49943690478	剩余 4 条 UI 用例待 ui_suite=smoke 补跑确认	随 gemini/ci-split-x03 补跑核心 UI
