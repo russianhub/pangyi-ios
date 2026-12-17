@@ -1051,6 +1051,33 @@ struct ProDictionaryDetailView: View {
                                 .padding(.top, 2)
                         }
                     }
+
+                    // 8. Legal External Dictionary Links (HTTPS only, opens externally, zero scraping)
+                    sectionCard(id: "external", title: ru ? "Внешние словари" : "外部权威词典（外链）") {
+                        ForEach(ExternalDictionarySource.allCases) { source in
+                            if let url = source.url(for: entry.lemma) {
+                                Link(destination: url) {
+                                    HStack {
+                                        Text(source.title(ru: ru))
+                                            .font(.subheadline.weight(.medium))
+                                            .foregroundStyle(.primary)
+                                        Text(source.licenseLabel)
+                                            .font(.caption2)
+                                            .padding(.horizontal, 6).padding(.vertical, 2)
+                                            .background(Color.secondary.opacity(0.14), in: Capsule())
+                                            .foregroundStyle(.secondary)
+                                        Spacer()
+                                        Image(systemName: "arrow.up.right.square")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                        Text(ru ? "Открывается во внешнем браузере и не влияет на оффлайн-поиск." : "点击将在浏览器打开开放词典页面，不影响离线查词。")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)

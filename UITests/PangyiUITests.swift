@@ -221,13 +221,13 @@ final class PangyiUITests: XCTestCase {
         app.launch()
 
         let tabs = app.tabBars
-        XCTAssertTrue(tabs.buttons["翻译"].waitForExistence(timeout: 10))
+        XCTAssertTrue(tabs.buttons["首页"].waitForExistence(timeout: 10))
         openTranslatorFromHome(app)
         let submit = app.buttons["translation.submit"]
         XCTAssertTrue(submit.waitForExistence(timeout: 5))
         XCTAssertFalse(submit.isEnabled)
-        tabs.buttons["词典"].tap()
-        XCTAssertTrue(app.staticTexts["开发服务尚未接入"].exists)
+        tabs.buttons["学习"].tap()
+        XCTAssertTrue(app.buttons["learn.wordbooks"].waitForExistence(timeout: 5))
         tabs.buttons["复习"].tap()
         XCTAssertTrue(app.staticTexts["暂无复习卡片"].waitForExistence(timeout: 5))
         tabs.buttons["我的"].tap()
