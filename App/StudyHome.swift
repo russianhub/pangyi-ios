@@ -16,7 +16,11 @@ struct StressedRussianText: View {
     }
 
     var body: some View {
-        Text(Self.attributed(text, accentColor: accentColor))
+        if AppPreferencesStore.load().showStressHighlights {
+            Text(Self.attributed(text, accentColor: accentColor))
+        } else {
+            Text(RussianTextProcessor.stripAcuteAccents(from: text))
+        }
     }
 
     static func attributed(_ raw: String, accentColor: Color) -> AttributedString {

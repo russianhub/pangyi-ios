@@ -18,16 +18,39 @@ public struct LexiconPackStore: Sendable {
     private static let sqliteMagicHeader = Data("SQLite format 3\0".utf8)
 
     private let directoryURL: URL
+    private let bundledDirectoryURL: URL?
 
-    public init(directoryURL: URL? = nil) {
+    public init(directoryURL: URL? = nil, bundledDirectoryURL: URL? = nil) {
         if let directoryURL {
             self.directoryURL = directoryURL
+            self.bundledDirectoryURL = bundledDirectoryURL
         } else {
             let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
                 ?? FileManager.default.temporaryDirectory
             self.directoryURL = appSupport
                 .appendingPathComponent("Pangyi", isDirectory: true)
                 .appendingPathComponent("LexiconPacks", isDirectory: true)
+            self.bundledDirectoryURL = bundledDirectoryURL ?? Bundle.main.resourceURL?.appendingPathComponent("BundledLexiconPacks", isDirectory: true)
+        }
+    }
+
+    private func candidateFiles(in dir: URL?) -> [URL] {
+        guard let dir,
+              let files = try? FileManager.default.contentsOfDirectory(
+                at: dir,
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles]
+              ) else {
+            return []
+        }
+        return files.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    public func isBundledPack(id: String) -> Bool {
+        let safeID = Self.sanitizedFilename(id)
+        return candidateFiles(in: bundledDirectoryURL).contains {
+            $0.deletingPathExtension().lastPathComponent == safeID
+                || $0.deletingPathExtension().lastPathComponent == id
         }
     }
 
@@ -107,58 +130,49 @@ public struct LexiconPackStore: Sendable {
         return payload
     }
 
-    /// Lists all installed JSON and SQLite packs (SQLite packs carry metadata & entryCount with empty in-memory entries).
+    /// Lists all installed JSON and SQLite packs (both pre-bundled in app IPA and user-downloaded).
     public func loadAllInstalledPacks() -> [DownloadedLexiconPackPayload] {
-        guard let files = try? FileManager.default.contentsOfDirectory(
-            at: directoryURL,
-            includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles]
-        ) else {
-            return []
-        }
-        var packs: [DownloadedLexiconPackPayload] = []
-        for file in files {
+        // User-installed packs override bundled packs with the same packId.
+        var byID: [String: DownloadedLexiconPackPayload] = [:]
+        let orderedFiles = candidateFiles(in: bundledDirectoryURL) + candidateFiles(in: directoryURL)
+        for file in orderedFiles {
             let ext = file.pathExtension.lowercased()
             if ext == "json" {
                 if let data = try? Data(contentsOf: file),
                    let pack = try? DownloadedLexiconPackPayload.decode(from: data) {
-                    packs.append(pack)
+                    byID[pack.packId] = pack
                 }
             } else if ext == "sqlite" || ext == "sqlite3" || ext == "db" {
                 if let store = SQLiteLexiconStore(databaseURL: file),
                    let meta = store.metadata() {
                     let packId = file.deletingPathExtension().lastPathComponent
-                    packs.append(
-                        DownloadedLexiconPackPayload(
-                            schemaVersion: 1,
-                            packId: packId,
-                            version: 1,
-                            license: meta.license.isEmpty ? "CC BY-SA 4.0" : meta.license,
-                            licenseURL: "https://creativecommons.org/licenses/by-sa/4.0/",
-                            attribution: meta.attribution,
-                            entryCount: meta.entryCount,
-                            entries: []
-                        )
+                    byID[packId] = DownloadedLexiconPackPayload(
+                        schemaVersion: 1,
+                        packId: packId,
+                        version: 2,
+                        license: meta.license.isEmpty ? "CC BY-SA 4.0" : meta.license,
+                        licenseURL: "https://creativecommons.org/licenses/by-sa/4.0/",
+                        attribution: meta.attribution,
+                        entryCount: meta.entryCount,
+                        entries: []
                     )
                 }
             }
         }
-        return packs.sorted { $0.packId < $1.packId }
+        return byID.values.sorted { $0.packId < $1.packId }
     }
 
-    /// Opens all installed read-only SQLite lexicon databases for zero-overhead on-disk lookup.
+    /// Opens all pre-bundled and user-installed read-only SQLite lexicon databases for zero-overhead on-disk lookup.
     public func loadAllInstalledSQLiteStores() -> [SQLiteLexiconStore] {
-        guard let files = try? FileManager.default.contentsOfDirectory(
-            at: directoryURL,
-            includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles]
-        ) else {
-            return []
+        var urlByID: [String: URL] = [:]
+        let orderedFiles = candidateFiles(in: bundledDirectoryURL) + candidateFiles(in: directoryURL)
+        for file in orderedFiles where ["sqlite", "sqlite3", "db"].contains(file.pathExtension.lowercased()) {
+            let packId = file.deletingPathExtension().lastPathComponent
+            urlByID[packId] = file
         }
-        return files
-            .filter { ["sqlite", "sqlite3", "db"].contains($0.pathExtension.lowercased()) }
-            .sorted { $0.lastPathComponent < $1.lastPathComponent }
-            .compactMap { SQLiteLexiconStore(databaseURL: $0) }
+        return urlByID.keys.sorted().compactMap { key in
+            urlByID[key].flatMap { SQLiteLexiconStore(databaseURL: $0) }
+        }
     }
 
     public func removePack(id: String) {

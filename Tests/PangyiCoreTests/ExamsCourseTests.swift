@@ -190,4 +190,39 @@ final class ExamsCourseTests: XCTestCase {
         let prev = DailyStudySpotlight.wordOfDay(offset: -1)
         XCTAssertNotEqual(first.id, prev.id)
     }
+
+    func testEbbinghausReviewEngineAndAppPreferences() {
+        XCTAssertEqual(EbbinghausReviewEngine.forgettingCurveWithoutReview.count, 7)
+        XCTAssertEqual(EbbinghausReviewEngine.retentionCurveWithReview.count, 7)
+        XCTAssertGreaterThanOrEqual(EbbinghausReviewEngine.starterDecks.count, 3)
+
+        let snapEmpty = EbbinghausReviewEngine.buildSnapshot(
+            allItems: [],
+            dueItems: [],
+            reviewedTodayCount: 5,
+            streakDays: 3,
+            dailyGoalCount: 15
+        )
+        XCTAssertEqual(snapEmpty.dueCount, 0)
+        XCTAssertEqual(snapEmpty.reviewedTodayCount, 5)
+        XCTAssertGreaterThanOrEqual(snapEmpty.recommendedCount, 6)
+        XCTAssertEqual(snapEmpty.streakDays, 3)
+
+        let blitz = EbbinghausReviewEngine.buildBlitzQuestions(from: [], count: 8)
+        XCTAssertEqual(blitz.count, 8)
+        XCTAssertTrue(blitz.allSatisfy { $0.options.count == 4 && $0.options.contains($0.correctOption) })
+
+        let suite = UserDefaults(suiteName: "PangyiPrefsTest-\(UUID().uuidString)")!
+        var prefs = AppPreferences.default
+        prefs.theme = .dark
+        prefs.speechRate = 0.80
+        prefs.dailyReviewGoal = 25
+        prefs.ebbinghausIntensity = .sprint
+        AppPreferencesStore.save(prefs, defaults: suite)
+        let loaded = AppPreferencesStore.load(defaults: suite)
+        XCTAssertEqual(loaded.theme, .dark)
+        XCTAssertEqual(loaded.speechRate, 0.80, accuracy: 0.001)
+        XCTAssertEqual(loaded.dailyReviewGoal, 25)
+        XCTAssertEqual(loaded.ebbinghausIntensity, .sprint)
+    }
 }

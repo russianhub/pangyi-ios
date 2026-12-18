@@ -887,6 +887,8 @@ final class SpeechPlayer: ObservableObject {
         stop()
         let utterance = AVSpeechUtterance(string: russian)
         utterance.voice = voice
+        let prefRate = Float(AppPreferencesStore.load().speechRate)
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * prefRate
         synthesizer.speak(utterance)
         return true
     }
