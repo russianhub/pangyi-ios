@@ -27,6 +27,7 @@ struct TranslationScreen: View {
     @FocusState private var editing: Bool
     @State private var canRetry = false
     @State private var selectedWord: SelectedWordSheetItem?
+    @State private var showingStressAnnotator = false
     @State private var copiedResult = false
     @State private var isSentenceFavorited = false
     @State private var sessionHistory: [SessionHistoryEntry] = []
@@ -135,6 +136,22 @@ struct TranslationScreen: View {
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("tab.translate")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showingStressAnnotator = true
+                } label: {
+                    Label(ru ? "Ударения" : "全文注音", systemImage: "sparkles")
+                        .font(.caption.weight(.bold))
+                }
+            }
+        }
+        .sheet(isPresented: $showingStressAnnotator) {
+            RussianStressAnnotatorSheet(
+                ru: ru,
+                initialText: source == .russian ? trimmedInput : (result?.translated ?? "")
+            )
+        }
         .sheet(item: $selectedWord, onDismiss: { speech.stop() }) { item in
             WordLookupSheet(
                 token: item.token,
@@ -893,5 +910,234 @@ extension Error {
         case .invalidResponse: "service.response"
         default: "service.unavailable"
         }
+    }
+}
+
+
+// MARK: - ✨ 离线俄语全文重音标注与词形分析器（毫秒级离线注音 + 逐词词形释义）
+
+struct RussianStressAnnotatorSheet: View {
+    let ru: Bool
+    let initialText: String
+
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var speech = BilingualSpeechEngine()
+
+    @State private var inputText: String
+    @State private var result: RussianStressAnnotationResult?
+    @State private var selectedToken: AnnotatedRussianToken?
+    @State private var copiedBanner = false
+    @State private var offlineIndex: OfflineLexiconIndex?
+
+    private let sampleTexts: [(label: String, text: String)] = [
+        ("日常问候", "Привет! Как дела? Сегодня хорошая погода, я иду в университет учиться русскому языку."),
+        ("贝加尔湖", "Озеро Байкал находится в Сибири. Это самое глубокое озеро на планете и чудо природы."),
+        ("莫斯科", "Москва — столица России. В центре города находится Красная площадь и старинный Кремль.")
+    ]
+
+    init(ru: Bool, initialText: String) {
+        self.ru = ru
+        self.initialText = initialText
+        let seed = initialText.trimmingCharacters(in: .whitespacesAndNewlines)
+        _inputText = State(initialValue: seed.isEmpty ? "Привет! Я изучаю русский язык каждый день." : seed)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    // 示例快捷填充条
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(sampleTexts, id: \.label) { sample in
+                                Button {
+                                    inputText = sample.text
+                                    runAnnotation()
+                                } label: {
+                                    Text(sample.label)
+                                        .font(.caption.weight(.semibold))
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 6)
+                                        .background(Color("PangyiAccent").opacity(0.12), in: Capsule())
+                                        .foregroundStyle(Color("PangyiAccent"))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    // 文本输入区
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(ru ? "Вставьте русский текст" : "粘贴或输入任意俄语段落（离线毫秒级标重音）")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        TextEditor(text: $inputText)
+                            .frame(minHeight: 96)
+                            .padding(8)
+                            .background(Color(uiColor: .tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                        Button {
+                            runAnnotation()
+                        } label: {
+                            Label(ru ? "Расставить ударения офлайн" : "一键离线标注全篇重音与词形", systemImage: "wand.and.stars")
+                                .font(.subheadline.weight(.bold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 11)
+                                .background(
+                                    LinearGradient(
+                                        colors: [Color(red: 0.13, green: 0.42, blue: 0.88), Color(red: 0.05, green: 0.60, blue: 0.62)],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    ),
+                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                )
+                                .foregroundStyle(.white)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(14)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+
+                    // 标注结果展示卡
+                    if let res = result {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack {
+                                Label(
+                                    ru ? "Ударения: \(res.annotatedWordCount)/\(res.totalRussianWords)" : "已识别词形 \(res.matchedWordCount)/\(res.totalRussianWords) 词（\(res.coveragePercent)%）",
+                                    systemImage: "checkmark.seal.fill"
+                                )
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.teal)
+                                Spacer()
+                                Button {
+                                    _ = speech.speakRussian(res.annotatedText, lineID: "annotator-full", ru: ru)
+                                } label: {
+                                    Image(systemName: "speaker.wave.2.fill")
+                                        .font(.caption)
+                                        .padding(7)
+                                        .background(Color("PangyiAccent").opacity(0.14), in: Circle())
+                                        .foregroundStyle(Color("PangyiAccent"))
+                                }
+                                .buttonStyle(.plain)
+
+                                Button {
+                                    UIPasteboard.general.string = res.annotatedText
+                                    withAnimation(.snappy) { copiedBanner = true }
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                        withAnimation(.snappy) { copiedBanner = false }
+                                    }
+                                } label: {
+                                    Label(copiedBanner ? (ru ? "Скопировано" : "已复制") : (ru ? "Копировать" : "复制"), systemImage: "doc.on.doc")
+                                        .font(.caption.weight(.semibold))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                                        .foregroundStyle(Color("PangyiAccent"))
+                                }
+                                .buttonStyle(.plain)
+                            }
+
+                            StressedRussianText(res.annotatedText)
+                                .font(.title3.weight(.medium))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .textSelection(.enabled)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .stroke(Color("PangyiAccent").opacity(0.24), lineWidth: 1.2)
+                        )
+
+                        // 逐词词形解析胶囊流
+                        let wordTokens = res.tokens.filter(\.isRussianWord)
+                        if !wordTokens.isEmpty {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text(ru ? "Разбор слов (нажмите для перевода)" : "逐词词形与释义（点击任意词查看详情）")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.secondary)
+
+                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], spacing: 8) {
+                                    ForEach(wordTokens) { tok in
+                                        let isPicked = selectedToken?.id == tok.id
+                                        Button {
+                                            withAnimation(.snappy) { selectedToken = tok }
+                                            _ = speech.speakRussian(tok.annotated, lineID: tok.id, ru: ru)
+                                        } label: {
+                                            VStack(spacing: 2) {
+                                                StressedRussianText(tok.annotated)
+                                                    .font(.subheadline.weight(.bold))
+                                                    .lineLimit(1)
+                                                Text(tok.matchedLexeme?.gloss ?? (ru ? "—" : "未收录"))
+                                                    .font(.caption2)
+                                                    .foregroundStyle(.secondary)
+                                                    .lineLimit(1)
+                                            }
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 7)
+                                            .frame(maxWidth: .infinity)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                    .fill(isPicked ? Color("PangyiAccent").opacity(0.16) : Color(uiColor: .secondarySystemGroupedBackground))
+                                            )
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                    .stroke(isPicked ? Color("PangyiAccent") : Color.primary.opacity(0.06), lineWidth: 1)
+                                            )
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }
+
+                        if let picked = selectedToken, let lex = picked.matchedLexeme {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    StressedRussianText(lex.stress ?? lex.lemma)
+                                        .font(.headline.weight(.bold))
+                                    Spacer()
+                                    Text(ru ? "Лемма: \(lex.lemma)" : "原形：\(lex.lemma)")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                }
+                                Text(lex.gloss)
+                                    .font(.subheadline)
+                            }
+                            .padding(14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color("PangyiAccent").opacity(0.09), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle(ru ? "Ударения и морфология" : "俄语全文注音与词形分析")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(ru ? "Готово" : "完成") {
+                        speech.stop()
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear {
+                if offlineIndex == nil {
+                    offlineIndex = OfflineLexiconIndex.loadFromMainBundle()
+                }
+                runAnnotation()
+            }
+            .onDisappear { speech.stop() }
+        }
+    }
+
+    private func runAnnotation() {
+        let idx = offlineIndex ?? OfflineLexiconIndex.loadFromMainBundle()
+        offlineIndex = idx
+        result = RussianStressAnnotator.annotate(inputText, using: idx)
+        selectedToken = nil
     }
 }
