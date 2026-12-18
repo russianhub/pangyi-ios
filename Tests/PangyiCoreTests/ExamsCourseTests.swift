@@ -125,4 +125,13 @@ final class ExamsCourseTests: XCTestCase {
             XCTAssertTrue(scenario.turns.allSatisfy { !$0.russianStressed.isEmpty && !$0.chinese.isEmpty })
         }
     }
+
+    func testAlphabetMilestoneMapCoversAll33LettersUniquely() {
+        XCTAssertEqual(AlphabetMilestoneMap.stages.count, 5)
+        let flat = AlphabetMilestoneMap.stages.flatMap(\.letters)
+        XCTAssertEqual(flat.count, 33)
+        XCTAssertEqual(AlphabetMilestoneMap.allCoveredLetters.count, 33)
+        let stage1 = AlphabetMilestoneMap.stages[0]
+        XCTAssertEqual(AlphabetMilestoneMap.masteredCount(in: stage1, masteredUppercases: ["А", "Я"]), 2)
+    }
 }
