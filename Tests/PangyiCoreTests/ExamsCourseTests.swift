@@ -134,4 +134,23 @@ final class ExamsCourseTests: XCTestCase {
         let stage1 = AlphabetMilestoneMap.stages[0]
         XCTAssertEqual(AlphabetMilestoneMap.masteredCount(in: stage1, masteredUppercases: ["А", "Я"]), 2)
     }
+
+    func testRussianSpeechScoringEngineEvaluatesExactCloseAndMissedWords() {
+        let exact = RussianSpeechScoringEngine.evaluate(
+            targetStressed: "Здра́вствуйте! Вот мой па́спорт и биле́т.",
+            spokenTranscript: "Здравствуйте вот мой паспорт и билет"
+        )
+        XCTAssertEqual(exact.scorePercent, 100)
+        XCTAssertEqual(exact.starRating, 5)
+        XCTAssertEqual(exact.matchedWordCount, 6)
+
+        let partial = RussianSpeechScoringEngine.evaluate(
+            targetStressed: "Чёрный чай с лимо́ном, без са́хара.",
+            spokenTranscript: "черный чай с лимонам"
+        )
+        XCTAssertGreaterThanOrEqual(partial.scorePercent, 55)
+        XCTAssertLessThan(partial.scorePercent, 100)
+        XCTAssertTrue(partial.wordEvaluations.contains(where: { $0.status == .close }))
+        XCTAssertTrue(partial.wordEvaluations.contains(where: { $0.status == .missed }))
+    }
 }

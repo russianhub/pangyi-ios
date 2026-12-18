@@ -1348,12 +1348,16 @@ private struct InflectionSprintDrillSheet: View {
 
         return Button {
             guard pickedOption == nil else { return }
-            pickedOption = idx
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                pickedOption = idx
+            }
             answeredCount += 1
             if isCorrect {
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
                 scoreCount += 1
                 comboCount += 1
             } else {
+                UINotificationFeedbackGenerator().notificationOccurred(.error)
                 comboCount = 0
                 if !wrongIDs.contains(item.id) { wrongIDs.append(item.id) }
             }
