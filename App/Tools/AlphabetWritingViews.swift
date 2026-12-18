@@ -185,47 +185,35 @@ struct PhonicsPracticeView: View {
 struct RussianTypingView: View {
     let ru: Bool
     @StateObject private var speech = BilingualSpeechEngine()
-    @State private var level = "A1"
-    @State private var index = 0
-    @State private var typed = ""
-    @State private var completedCount = 0
-    @State private var totalCharsCompleted = 0
+
+    @State private var selectedStageIndex: Int = 0
+    @State private var promptIndex: Int = 0
+    @State private var typed: String = ""
+    @State private var completedCount: Int = 0
+    @State private var comboCount: Int = 0
+    @State private var totalCharsCompleted: Int = 0
     @State private var startedAt: Date? = nil
     @State private var bestCPM: Int = RussianToolsEngine.loadBestTypingCPM()
     @State private var recentSpeeds: [TypingSpeedRecord] = TypingRecentSpeedsStore.load()
+    @State private var showFingerZones: Bool = true
+    @State private var autoAdvanceOnMatch: Bool = true
 
-    private let levels = ["A1", "A2", "短句"]
+    // 60s speed sprint challenge timer
+    @State private var sprintActive: Bool = false
+    @State private var sprintRemaining: Int = 60
+    @State private var sprintFinishedBanner: Bool = false
+    private let sprintTimer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-    private var prompts: [(ru: String, zh: String)] {
-        switch level {
-        case "A2":
-            return [
-                ("университет", "大学"),
-                ("библиотека", "图书馆"),
-                ("расписание", "时刻表"),
-                ("впечатление", "印象"),
-                ("путешествие", "旅行"),
-                ("обязательно", "一定，务必")
-            ]
-        case "短句":
-            return RussianToolsEngine.typingShortSentences
-        default:
-            return [
-                ("привет", "你好"),
-                ("спасибо", "谢谢"),
-                ("хорошо", "好的"),
-                ("книга", "书"),
-                ("город", "城市"),
-                ("чай", "茶")
-            ]
-        }
+    private var stages: [RussianTypingStage] { RussianTypingCurriculum.stages }
+
+    private var currentStage: RussianTypingStage {
+        stages[selectedStageIndex % max(stages.count, 1)]
     }
 
-    private let keyboardRows = [
-        ["й", "ц", "у", "к", "е", "н", "г", "ш", "щ", "з", "х"],
-        ["ф", "ы", "в", "а", "п", "р", "о", "л", "д", "ж", "э"],
-        ["я", "ч", "с", "м", "и", "т", "ь", "б", "ю"]
-    ]
+    private var currentPrompt: RussianTypingPrompt {
+        let list = currentStage.prompts
+        return list[promptIndex % max(list.count, 1)]
+    }
 
     private var charsPerMinute: Int {
         guard let startedAt, totalCharsCompleted > 0 else { return 0 }
@@ -235,134 +223,458 @@ struct RussianTypingView: View {
         )
     }
 
+    private var wpm: Int {
+        RussianTypingCurriculum.tier(forCPM: charsPerMinute).wpm
+    }
+
     var body: some View {
-        let safeIndex = index % max(prompts.count, 1)
-        let target = prompts[safeIndex]
-        let eval = RussianToolsEngine.evaluateTyping(target: target.ru, typed: typed)
+        let target = currentPrompt
+        let eval = RussianToolsEngine.evaluateTyping(target: target.russian, typed: typed)
+        let nextKey = RussianTypingCurriculum.nextExpectedKey(target: target.russian, typed: typed)
 
-        List {
-            Section {
-                Picker(ru ? "Уровень" : "难度", selection: $level) {
-                    ForEach(levels, id: \.self) { lv in
-                        Text(lv).tag(lv)
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                stagePickerStrip
+                hudMetricsCard(eval: eval)
+                if sprintFinishedBanner {
+                    sprintSummaryBanner
                 }
-                .pickerStyle(.segmented)
-                .onChange(of: level) { _, _ in
-                    index = 0
-                    typed = ""
-                }
+                promptPracticeCard(target: target, eval: eval)
+                fingerGuideKeyboardCard(nextKey: nextKey)
+                recentHistoryCard
             }
-
-            Section(ru ? "Задание \(safeIndex + 1)/\(prompts.count) · \(charsPerMinute) зн/мин (рекорд: \(bestCPM))" : "第 \(safeIndex + 1)/\(prompts.count) 题 · \(charsPerMinute) 字/分 · 本机最佳 \(bestCPM) 字/分") {
-                HStack {
-                    Text(target.ru).font(.title.bold())
-                    Spacer()
-                    Button {
-                        _ = speech.speakRussian(target.ru, ru: ru)
-                    } label: {
-                        Image(systemName: "speaker.wave.2")
-                    }
-                    .buttonStyle(.borderless)
-                }
-                Text(target.zh).font(.subheadline).foregroundStyle(.secondary)
-
-                TextField(ru ? "Наберите слово (клавиатура ЙЦУКЕН)" : "使用俄语键盘或下方键位输入", text: $typed)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .onChange(of: typed) { _, newValue in
-                        if startedAt == nil && !newValue.isEmpty { startedAt = Date() }
-                    }
-
-                HStack {
-                    if eval.isComplete {
-                        Label(ru ? "Совпало! 100%" : "输入完全正确！", systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
-                    } else if !typed.isEmpty {
-                        Text(ru ? "Точность: \(eval.accuracyPercent)% (\(eval.matchedPrefixCount)/\(eval.totalTargetCount))" : "实时准确率：\(eval.accuracyPercent)%（前缀匹配 \(eval.matchedPrefixCount)/\(eval.totalTargetCount)）")
-                            .font(.caption)
-                            .foregroundStyle(eval.accuracyPercent >= 80 ? .blue : .orange)
-                    }
-                    Spacer()
-                    Button(ru ? "Следующее" : "下一词") {
-                        if eval.isComplete {
-                            completedCount += 1
-                            totalCharsCompleted += target.ru.count
-                            if let startedAt {
-                                let cpm = RussianToolsEngine.computeCharactersPerMinute(
-                                    charCount: totalCharsCompleted,
-                                    elapsedSeconds: Date().timeIntervalSince(startedAt)
-                                )
-                                bestCPM = RussianToolsEngine.updateBestTypingCPM(cpm)
-                                recentSpeeds = TypingRecentSpeedsStore.record(cpm: cpm)
-                            }
-                        }
-                        typed = ""
-                        index = (safeIndex + 1) % prompts.count
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-            }
-
-            Section(ru ? "Раскладка ЙЦУКЕН (можно нажимать)" : "标准俄语 ЙЦУКЕН 键位参考（可点击输入）") {
-                VStack(spacing: 6) {
-                    ForEach(keyboardRows, id: \.self) { row in
-                        HStack(spacing: 4) {
-                            ForEach(row, id: \.self) { key in
-                                Button(key) { typed.append(key) }
-                                    .font(.caption.monospaced())
-                                    .frame(maxWidth: .infinity, minHeight: 32)
-                                    .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
-                                    .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    HStack {
-                        Button(ru ? "Пробел" : "空格") { typed.append(" ") }.buttonStyle(.bordered)
-                        Button(ru ? "Удалить" : "退格") { if !typed.isEmpty { typed.removeLast() } }.buttonStyle(.bordered)
-                    }
-                }
-                .padding(.vertical, 4)
-            }
-
-            Section(ru ? "Последние 10 замеров скорости (знаков/мин)" : "最近 10 次打字速度（字/分 · 仅本机）") {
-                if recentSpeeds.isEmpty {
-                    Text(ru ? "Записей набора пока нет." : "还没有打字记录")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(Array(recentSpeeds.enumerated()), id: \.element.id) { idx, rec in
-                        HStack {
-                            Text(ru ? "Попытка #\(idx + 1)" : "第 \(idx + 1) 次（最新在前）")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Text("\(rec.cpm) " + (ru ? "зн/мин" : "字/分"))
-                                .font(.subheadline.bold().monospacedDigit())
-                                .foregroundStyle(.primary)
-                        }
-                    }
-                }
-                if bestCPM > 0 {
-                    HStack {
-                        Text(ru ? "Лучшая скорость" : "历史最佳速度")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text("\(bestCPM) " + (ru ? "зн/мин" : "字/分"))
-                            .font(.subheadline.bold().monospacedDigit())
-                            .foregroundStyle(Color("PangyiAccent"))
-                    }
-                }
-            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
         }
-        .navigationTitle(ru ? "Набор текста" : "俄语打字")
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle(ru ? "Набор текста · ЙЦУКЕН" : "俄语打字闯关 · ЙЦУКЕН")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.typing")
         .onAppear {
             bestCPM = RussianToolsEngine.loadBestTypingCPM()
             recentSpeeds = TypingRecentSpeedsStore.load()
         }
+        .onReceive(sprintTimer) { _ in
+            guard sprintActive else { return }
+            if sprintRemaining > 1 {
+                sprintRemaining -= 1
+            } else {
+                sprintRemaining = 0
+                sprintActive = false
+                sprintFinishedBanner = true
+                recordCurrentSpeedIfPossible()
+            }
+        }
+    }
+
+    // MARK: - Subviews
+
+    private var stagePickerStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(stages.enumerated()), id: \.element.id) { idx, stage in
+                    let active = idx == selectedStageIndex
+                    Button {
+                        selectedStageIndex = idx
+                        promptIndex = 0
+                        typed = ""
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(stage.title(ru: ru))
+                                .font(.caption.weight(.bold))
+                            Text(stage.badge(ru: ru))
+                                .font(.caption2)
+                                .opacity(0.85)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(
+                            active ? Color("PangyiAccent") : Color(uiColor: .secondarySystemGroupedBackground),
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        )
+                        .foregroundStyle(active ? .white : .primary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    private func hudMetricsCard(eval: RussianToolsEngine.TypingEvaluation) -> some View {
+        let tier = RussianTypingCurriculum.tier(forCPM: max(charsPerMinute, bestCPM))
+        return VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                metricTile(
+                    title: ru ? "Скорость" : "实时字/分",
+                    value: "\(charsPerMinute)",
+                    sub: "\(wpm) WPM",
+                    tint: Color("PangyiAccent")
+                )
+                metricTile(
+                    title: ru ? "Точность" : "准确率",
+                    value: "\(typed.isEmpty ? 100 : eval.accuracyPercent)%",
+                    sub: ru ? "Серия \(comboCount)" : "🔥 连击 \(comboCount)",
+                    tint: eval.accuracyPercent >= 85 || typed.isEmpty ? .green : .orange
+                )
+                metricTile(
+                    title: ru ? "Рекорд" : "本机最佳",
+                    value: "\(bestCPM)",
+                    sub: tier.title(ru: ru),
+                    tint: .purple
+                )
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    if sprintActive {
+                        sprintActive = false
+                    } else {
+                        sprintRemaining = 60
+                        sprintActive = true
+                        sprintFinishedBanner = false
+                        totalCharsCompleted = 0
+                        completedCount = 0
+                        comboCount = 0
+                        startedAt = Date()
+                        typed = ""
+                    }
+                } label: {
+                    Label(
+                        sprintActive
+                            ? (ru ? "Спринт: \(sprintRemaining)с (стоп)" : "60秒冲刺中 · 剩余 \(sprintRemaining)s")
+                            : (ru ? "60с спринт" : "开启 60 秒极速冲刺"),
+                        systemImage: sprintActive ? "timer" : "bolt.fill"
+                    )
+                    .font(.caption.weight(.bold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(
+                        (sprintActive ? Color.red : Color.orange).opacity(0.14),
+                        in: Capsule()
+                    )
+                    .foregroundStyle(sprintActive ? .red : .orange)
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+
+                Toggle(isOn: $showFingerZones) {
+                    Text(ru ? "Пальцы" : "指法色区")
+                        .font(.caption.weight(.semibold))
+                }
+                .toggleStyle(.button)
+                .tint(Color("PangyiAccent"))
+                .controlSize(.mini)
+            }
+        }
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func metricTile(title: String, value: String, sub: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.title3.bold().monospacedDigit())
+                .foregroundStyle(tint)
+            Text(sub)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private var sprintSummaryBanner: some View {
+        let tier = RussianTypingCurriculum.tier(forCPM: charsPerMinute)
+        return HStack(spacing: 12) {
+            Image(systemName: tier.symbol)
+                .font(.title2)
+                .foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ru ? "60с спринт завершён!" : "60 秒极速冲刺完成！")
+                    .font(.subheadline.bold())
+                Text(ru ? "Итог: \(charsPerMinute) зн/мин (\(tier.wpm) WPM) · \(completedCount) слов" : "本次成绩：\(charsPerMinute) 字/分（\(tier.wpm) WPM）· 完成 \(completedCount) 题 · \(tier.title(ru: false))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding(12)
+        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func promptPracticeCard(target: RussianTypingPrompt, eval: RussianToolsEngine.TypingEvaluation) -> some View {
+        let safeIdx = promptIndex % max(currentStage.prompts.count, 1)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(ru ? "Задание \(safeIdx + 1)/\(currentStage.prompts.count)" : "第 \(safeIdx + 1)/\(currentStage.prompts.count) 题 · \(currentStage.badge(ru: false))")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    _ = speech.speakRussian(target.russian, ru: ru)
+                } label: {
+                    Label(ru ? "Озвучить" : "朗读", systemImage: "speaker.wave.2.fill")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Color("PangyiAccent").opacity(0.12), in: Capsule())
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+                .buttonStyle(.plain)
+            }
+
+            // Live character-by-character visual diff
+            highlightedTargetText(target: target.russian, typed: typed)
+                .font(.system(size: target.russian.count > 24 ? 20 : 28, weight: .bold, design: .rounded))
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 8) {
+                Text(target.stressed)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color("PangyiAccent"))
+                Text("·")
+                    .foregroundStyle(.secondary)
+                Text(target.chinese)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            if let hint = target.hint {
+                Text("💡 " + hint)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            TextField(ru ? "Введите текст (клавиатура ЙЦУКЕН)" : "可用系统俄语键盘或点击下方键位输入", text: $typed)
+                .textFieldStyle(.roundedBorder)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .onChange(of: typed) { _, newValue in
+                    if startedAt == nil && !newValue.isEmpty {
+                        startedAt = Date()
+                    }
+                    let check = RussianToolsEngine.evaluateTyping(target: target.russian, typed: newValue)
+                    if check.isComplete && autoAdvanceOnMatch {
+                        advanceAfterCompletion(target: target)
+                    }
+                }
+
+            HStack {
+                if eval.isComplete {
+                    Label(ru ? "Совпало! 100%" : "完全正确！", systemImage: "checkmark.circle.fill")
+                        .font(.caption.bold())
+                        .foregroundStyle(.green)
+                } else if !typed.isEmpty {
+                    Text(ru ? "Совпадение: \(eval.matchedPrefixCount)/\(eval.totalTargetCount)" : "已匹配 \(eval.matchedPrefixCount)/\(eval.totalTargetCount) 字符")
+                        .font(.caption)
+                        .foregroundStyle(eval.accuracyPercent >= 80 ? .blue : .orange)
+                } else {
+                    Text(currentStage.subtitle(ru: ru))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer()
+                Button(ru ? "Дальше" : "下一题") {
+                    if eval.isComplete {
+                        advanceAfterCompletion(target: target)
+                    } else {
+                        comboCount = 0
+                        typed = ""
+                        promptIndex = (safeIdx + 1) % currentStage.prompts.count
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+            }
+        }
+        .padding(14)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func highlightedTargetText(target: String, typed: String) -> Text {
+        let tChars = Array(target)
+        let uChars = Array(typed)
+        var result = Text("")
+        for i in 0..<tChars.count {
+            let ch = String(tChars[i])
+            if i < uChars.count {
+                let matched = String(uChars[i]).lowercased() == ch.lowercased()
+                result = result + Text(ch)
+                    .foregroundColor(matched ? .green : .red)
+                    .underline(!matched, color: .red)
+            } else if i == uChars.count {
+                result = result + Text(ch)
+                    .foregroundColor(Color("PangyiAccent"))
+                    .underline(true, color: Color("PangyiAccent"))
+            } else {
+                result = result + Text(ch).foregroundColor(.primary)
+            }
+        }
+        return result
+    }
+
+    private func fingerGuideKeyboardCard(nextKey: String?) -> some View {
+        let nextFinger = nextKey.map { RussianTypingCurriculum.finger(for: $0) }
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                if let nextKey, let nextFinger {
+                    let displayKey = nextKey == " " ? (ru ? "ПРОБЕЛ" : "空格") : nextKey.uppercased()
+                    Label(
+                        ru ? "Следующая: «\(displayKey)» · \(nextFinger.label(ru: true))" : "下一个键：「\(displayKey)」· \(nextFinger.label(ru: false))",
+                        systemImage: "hand.point.up.left.fill"
+                    )
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(fingerColor(nextFinger))
+                } else {
+                    Label(ru ? "Раскладка ЙЦУКЕН" : "标准俄语 ЙЦУКЕН 虚拟键盘（支持指法高亮）", systemImage: "keyboard")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+
+            VStack(spacing: 5) {
+                ForEach(RussianTypingCurriculum.keyboardRows, id: \.self) { row in
+                    HStack(spacing: 3) {
+                        ForEach(row, id: \.self) { key in
+                            keyButton(key: key, isNext: nextKey == key)
+                        }
+                    }
+                }
+                HStack(spacing: 8) {
+                    let isSpaceNext = nextKey == " "
+                    Button {
+                        typed.append(" ")
+                    } label: {
+                        Text(ru ? "Пробел" : "空格 (Space)")
+                            .font(.caption.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 34)
+                            .background(
+                                isSpaceNext ? Color("PangyiAccent") : Color.secondary.opacity(0.14),
+                                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            )
+                            .foregroundStyle(isSpaceNext ? .white : .primary)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        if !typed.isEmpty { typed.removeLast() }
+                    } label: {
+                        Label(ru ? "Удалить" : "退格", systemImage: "delete.left")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 34)
+                            .background(Color.secondary.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func keyButton(key: String, isNext: Bool) -> some View {
+        let finger = RussianTypingCurriculum.finger(for: key)
+        let bg: Color = {
+            if isNext { return Color("PangyiAccent") }
+            if showFingerZones { return fingerColor(finger).opacity(0.15) }
+            return Color.secondary.opacity(0.12)
+        }()
+        return Button {
+            typed.append(key)
+        } label: {
+            Text(key)
+                .font(.system(size: 13, weight: isNext ? .bold : .medium, design: .monospaced))
+                .frame(maxWidth: .infinity, minHeight: 34)
+                .background(bg, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(isNext ? Color("PangyiAccent") : Color.clear, lineWidth: 1.5)
+                )
+                .foregroundStyle(isNext ? .white : .primary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func fingerColor(_ finger: RussianKeyFinger) -> Color {
+        switch finger {
+        case .leftPinky, .rightPinky: return .pink
+        case .leftRing, .rightRing: return .orange
+        case .leftMiddle, .rightMiddle: return .teal
+        case .leftIndex: return .blue
+        case .rightIndex: return .indigo
+        case .thumb: return Color("PangyiAccent")
+        }
+    }
+
+    private var recentHistoryCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(ru ? "Последние замеры (зн/мин)" : "最近打字记录（字/分 · 仅本机）")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if bestCPM > 0 {
+                    Text(ru ? "Рекорд: \(bestCPM)" : "最佳 \(bestCPM) 字/分")
+                        .font(.caption.bold().monospacedDigit())
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+            }
+            if recentSpeeds.isEmpty {
+                Text(ru ? "Записей набора пока нет." : "完成任意一题后，速度记录会自动保存在本机。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Array(recentSpeeds.prefix(10).enumerated()), id: \.element.id) { idx, rec in
+                            VStack(spacing: 2) {
+                                Text("#\(idx + 1)")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                Text("\(rec.cpm)")
+                                    .font(.subheadline.bold().monospacedDigit())
+                                    .foregroundStyle(.primary)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func advanceAfterCompletion(target: RussianTypingPrompt) {
+        completedCount += 1
+        comboCount += 1
+        totalCharsCompleted += target.russian.count
+        _ = speech.speakRussian(target.russian, ru: ru)
+        recordCurrentSpeedIfPossible()
+        typed = ""
+        promptIndex = (promptIndex + 1) % max(currentStage.prompts.count, 1)
+    }
+
+    private func recordCurrentSpeedIfPossible() {
+        guard let startedAt, totalCharsCompleted > 0 else { return }
+        let cpm = RussianToolsEngine.computeCharactersPerMinute(
+            charCount: totalCharsCompleted,
+            elapsedSeconds: Date().timeIntervalSince(startedAt)
+        )
+        bestCPM = RussianToolsEngine.updateBestTypingCPM(cpm)
+        recentSpeeds = TypingRecentSpeedsStore.record(cpm: cpm)
     }
 }
 

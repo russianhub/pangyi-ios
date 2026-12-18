@@ -80,4 +80,31 @@ final class ExamsCourseTests: XCTestCase {
         XCTAssertTrue(res.annotatedText.contains("спаси\u{0301}бо"))
         XCTAssertTrue(res.annotatedText.contains("РОССИ\u{0301}Я"))
     }
+
+    func testRussianTypingCurriculumStagesFingersAndTiers() {
+        XCTAssertEqual(RussianTypingCurriculum.stages.count, 5)
+        XCTAssertTrue(RussianTypingCurriculum.stages.allSatisfy { !$0.prompts.isEmpty })
+        XCTAssertEqual(RussianTypingCurriculum.finger(for: "ф"), .leftPinky)
+        XCTAssertEqual(RussianTypingCurriculum.finger(for: "а"), .leftIndex)
+        XCTAssertEqual(RussianTypingCurriculum.finger(for: "о"), .rightIndex)
+        XCTAssertEqual(RussianTypingCurriculum.finger(for: " "), .thumb)
+        XCTAssertEqual(RussianTypingCurriculum.nextExpectedKey(target: "привет", typed: "при"), "в")
+        XCTAssertNil(RussianTypingCurriculum.nextExpectedKey(target: "привет", typed: "привет"))
+        XCTAssertEqual(RussianTypingCurriculum.tier(forCPM: 150).wpm, 30)
+    }
+
+    func testBilingualReadingLibraryCoversA1ToB2AndAnnotatesOffline() {
+        XCTAssertEqual(BilingualReadingLibrary.allArticles.count, 8)
+        for level in BilingualReadingLevel.allCases {
+            XCTAssertEqual(BilingualReadingLibrary.articles(for: level).count, 2)
+        }
+        let index = OfflineLexiconIndex()
+        for article in BilingualReadingLibrary.allArticles {
+            XCTAssertGreaterThanOrEqual(article.sentences.count, 5)
+            XCTAssertGreaterThanOrEqual(article.keyVocab.count, 4)
+            XCTAssertTrue(article.quiz.options.indices.contains(article.quiz.correctIndex))
+            let annotated = RussianStressAnnotator.annotate(article.fullRussianText, using: index)
+            XCTAssertGreaterThan(annotated.totalRussianWords, 20)
+        }
+    }
 }
