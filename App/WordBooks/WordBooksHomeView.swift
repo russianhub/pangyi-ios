@@ -1152,153 +1152,25 @@ struct WordSpellingPracticeView: View {
         return words[min(index, words.count - 1)]
     }
 
+    private var borderColor: Color {
+        if feedback == true { return .green }
+        if feedback == false { return .red }
+        return Color("PangyiAccent").opacity(0.35)
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 if let word = currentWord {
                     VStack(spacing: 18) {
-                        HStack {
-                            Text(ru ? "Слово \(index + 1) из \(words.count)" : "第 \(index + 1) / \(words.count) 词")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Text(ru ? "Верно: \(correctCount)/\(completedCount)" : "拼对 \(correctCount)/\(completedCount)")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(.green)
-                        }
-
-                        // 提示卡片（中文释义 + 发音）
-                        VStack(spacing: 10) {
-                            Text(ru ? word.posRu : word.posZh)
-                                .font(.caption2.weight(.bold))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 4)
-                                .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
-                                .foregroundStyle(Color("PangyiAccent"))
-
-                            Text(word.meaningZh)
-                                .font(.title2.weight(.bold))
-                                .multilineTextAlignment(.center)
-
-                            Button {
-                                _ = speech.speakRussian(word.lemma, lineID: word.id, ru: ru)
-                            } label: {
-                                Label(ru ? "Прослушать слово" : "听俄语发音", systemImage: "speaker.wave.2.fill")
-                                    .font(.subheadline.weight(.semibold))
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 8)
-                                    .background(Color("PangyiAccent").opacity(0.12), in: Capsule())
-                                    .foregroundStyle(Color("PangyiAccent"))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .padding(18)
-                        .frame(maxWidth: .infinity)
-                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-
-                        // 拼写输入栏（支持俄语键盘或点击下方西里尔字母块）
-                        HStack(spacing: 8) {
-                            TextField(
-                                ru ? "Введите или выберите буквы…" : "直接输入俄语或点击下方字母块拼词…",
-                                text: $typedInput
-                            )
-                            .font(.title3.weight(.bold))
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .multilineTextAlignment(.center)
-
-                            if !typedInput.isEmpty {
-                                Button {
-                                    typedInput = ""
-                                    for i in letterTiles.indices { letterTiles[i].used = false }
-                                } label: {
-                                    Image(systemName: "delete.left.fill")
-                                        .foregroundStyle(.secondary)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(14)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(Color(.secondarySystemGroupedBackground))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(
-                                    feedback == true ? Color.green : (feedback == false ? Color.red : Color("PangyiAccent").opacity(0.35)),
-                                    lineWidth: 1.8
-                                )
-                        )
-
-                        // 零门槛西里尔字母拼图区（没装俄语键盘也能顺畅默写！）
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
-                            ForEach(letterTiles.indices, id: \.self) { i in
-                                let tile = letterTiles[i]
-                                Button {
-                                    guard !tile.used, feedback == nil else { return }
-                                    letterTiles[i].used = true
-                                    typedInput += tile.char
-                                } label: {
-                                    Text(tile.char)
-                                        .font(.title3.weight(.bold))
-                                        .frame(maxWidth: .infinity)
-                                        .frame(height: 44)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                                .fill(tile.used ? Color(.tertiarySystemGroupedBackground) : Color(.secondarySystemGroupedBackground))
-                                        )
-                                        .foregroundStyle(tile.used ? .secondary.opacity(0.35) : .primary)
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(tile.used || feedback != nil)
-                            }
-                        }
-
+                        headerRow
+                        promptCard(word: word)
+                        inputFieldRow
+                        tilesGrid
                         if let isRight = feedback {
-                            VStack(spacing: 6) {
-                                Label(
-                                    isRight ? (ru ? "Отлично! Верно" : "拼写完全正确！") : (ru ? "Правильное написание:" : "正确拼写："),
-                                    systemImage: isRight ? "checkmark.circle.fill" : "xmark.circle.fill"
-                                )
-                                .font(.subheadline.weight(.bold))
-                                .foregroundStyle(isRight ? .green : .red)
-
-                                StressedRussianText(word.stressed)
-                                    .font(.title2.weight(.bold))
-                            }
-                            .padding(14)
-                            .frame(maxWidth: .infinity)
-                            .background((isRight ? Color.green : Color.red).opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            feedbackCard(word: word, isRight: isRight)
                         }
-
-                        // 操作按钮
-                        if feedback == nil {
-                            Button {
-                                checkAnswer(for: word)
-                            } label: {
-                                Text(ru ? "Проверить" : "提交检查")
-                                    .font(.headline.weight(.bold))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 13)
-                                    .background(Color("PangyiAccent"), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                                    .foregroundStyle(.white)
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(typedInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        } else {
-                            Button {
-                                nextWord()
-                            } label: {
-                                Text(ru ? "Следующее слово" : "下一词")
-                                    .font(.headline.weight(.bold))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 13)
-                                    .background(Color.green, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                                    .foregroundStyle(.white)
-                            }
-                            .buttonStyle(.plain)
-                        }
+                        actionButton(word: word)
                     }
                     .padding(18)
                 }
@@ -1316,6 +1188,153 @@ struct WordSpellingPracticeView: View {
             }
             .onAppear { prepareCurrentWord() }
             .onDisappear { speech.stop() }
+        }
+    }
+
+    private var headerRow: some View {
+        HStack {
+            Text(ru ? "Слово \(index + 1) из \(words.count)" : "第 \(index + 1) / \(words.count) 词")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text(ru ? "Верно: \(correctCount)/\(completedCount)" : "拼对 \(correctCount)/\(completedCount)")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.green)
+        }
+    }
+
+    private func promptCard(word: WordEntry) -> some View {
+        VStack(spacing: 10) {
+            Text(ru ? word.posRu : word.posZh)
+                .font(.caption2.weight(.bold))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                .foregroundStyle(Color("PangyiAccent"))
+
+            Text(word.meaningZh)
+                .font(.title2.weight(.bold))
+                .multilineTextAlignment(.center)
+
+            Button {
+                _ = speech.speakRussian(word.lemma, lineID: word.id, ru: ru)
+            } label: {
+                Label(ru ? "Прослушать слово" : "听俄语发音", systemImage: "speaker.wave.2.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color("PangyiAccent").opacity(0.12), in: Capsule())
+                    .foregroundStyle(Color("PangyiAccent"))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private var inputFieldRow: some View {
+        HStack(spacing: 8) {
+            TextField(
+                ru ? "Введите или выберите буквы…" : "直接输入俄语或点击下方字母块拼词…",
+                text: $typedInput
+            )
+            .font(.title3.weight(.bold))
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .multilineTextAlignment(.center)
+
+            if !typedInput.isEmpty {
+                Button {
+                    typedInput = ""
+                    for i in letterTiles.indices { letterTiles[i].used = false }
+                } label: {
+                    Image(systemName: "delete.left.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color(.secondarySystemGroupedBackground))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(borderColor, lineWidth: 1.8)
+        )
+    }
+
+    private var tilesGrid: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
+            ForEach(letterTiles.indices, id: \.self) { i in
+                let tile = letterTiles[i]
+                let bg = tile.used ? Color(.tertiarySystemGroupedBackground) : Color(.secondarySystemGroupedBackground)
+                let fg: Color = tile.used ? .secondary.opacity(0.35) : .primary
+                Button {
+                    guard !tile.used, feedback == nil else { return }
+                    letterTiles[i].used = true
+                    typedInput += tile.char
+                } label: {
+                    Text(tile.char)
+                        .font(.title3.weight(.bold))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(bg))
+                        .foregroundStyle(fg)
+                }
+                .buttonStyle(.plain)
+                .disabled(tile.used || feedback != nil)
+            }
+        }
+    }
+
+    private func feedbackCard(word: WordEntry, isRight: Bool) -> some View {
+        let tint: Color = isRight ? .green : .red
+        return VStack(spacing: 6) {
+            Label(
+                isRight ? (ru ? "Отлично! Верно" : "拼写完全正确！") : (ru ? "Правильное написание:" : "正确拼写："),
+                systemImage: isRight ? "checkmark.circle.fill" : "xmark.circle.fill"
+            )
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(tint)
+
+            StressedRussianText(word.stressed)
+                .font(.title2.weight(.bold))
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity)
+        .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    @ViewBuilder
+    private func actionButton(word: WordEntry) -> some View {
+        if feedback == nil {
+            Button {
+                checkAnswer(for: word)
+            } label: {
+                Text(ru ? "Проверить" : "提交检查")
+                    .font(.headline.weight(.bold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 13)
+                    .background(Color("PangyiAccent"), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    .foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
+            .disabled(typedInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        } else {
+            Button {
+                nextWord()
+            } label: {
+                Text(ru ? "Следующее слово" : "下一词")
+                    .font(.headline.weight(.bold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 13)
+                    .background(Color.green, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    .foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
         }
     }
 
