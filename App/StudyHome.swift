@@ -96,6 +96,7 @@ struct StudyHome: View {
     @State private var history: [LookupHistoryEntry] = []
     @State private var favoritedIDs: Set<String> = []
     @StateObject private var speech = SpeechPlayer()
+    @State private var dailyWordOffset = 0
 
     private var ru: Bool { locale.language.languageCode?.identifier == "ru" }
     private var large: Bool { size.isAccessibilitySize }
@@ -567,6 +568,7 @@ struct StudyHome: View {
             LazyVStack(spacing: 16) {
                 quickHeroShortcuts
                 flagshipSpotlightCarousel
+                dailyWordCard
                 challenge
                 continueCard
                 practice
@@ -606,6 +608,137 @@ struct StudyHome: View {
         }
         .foregroundStyle(.white)
         .padding(.bottom, 4)
+    }
+
+
+    private var dailyWordCard: some View {
+        let item = DailyStudySpotlight.wordOfDay(offset: dailyWordOffset)
+        let favID = "daily:\(item.id)"
+        let isSaved = favoritedIDs.contains(favID) || store.contains(id: favID)
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Label(ru ? "Слово дня" : "今日一词 · 离线精讲", systemImage: "sun.max.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Color("PangyiAccent"))
+                Text(item.level)
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color("PangyiAccent"), in: Capsule())
+                Text(item.posTag)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color(.tertiarySystemGroupedBackground), in: Capsule())
+                Spacer()
+                Button {
+                    #if canImport(UIKit)
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    #endif
+                    withAnimation(.snappy(duration: 0.22)) {
+                        dailyWordOffset += 1
+                    }
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                        .background(Color(.tertiarySystemGroupedBackground), in: Circle())
+                }
+                .accessibilityLabel(ru ? "Другое слово" : "换一词")
+            }
+
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    StressedRussianText(item.russianStressed)
+                        .font(.title3.weight(.bold))
+                    Text(ru ? "\(item.meaningZh) · \(item.meaningRu)" : item.meaningZh)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.primary.opacity(0.9))
+                }
+                Spacer(minLength: 8)
+                HStack(spacing: 8) {
+                    Button {
+                        #if canImport(UIKit)
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        #endif
+                        _ = speech.play(item.plainRussian)
+                    } label: {
+                        Image(systemName: "speaker.wave.2.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                            .background(Color("PangyiAccent"), in: Circle())
+                    }
+                    .accessibilityLabel(ru ? "Озвучить слово" : "朗读今日一词")
+
+                    Button {
+                        let candidate = StudyItem(
+                            id: favID,
+                            kind: .word,
+                            russianText: item.plainRussian,
+                            stressedText: item.russianStressed,
+                            chineseMeaning: item.meaningZh
+                        )
+                        if store.toggleFavorite(candidate) {
+                            #if canImport(UIKit)
+                            UINotificationFeedbackGenerator().notificationOccurred(.success)
+                            #endif
+                            favoritedIDs.insert(favID)
+                        } else {
+                            #if canImport(UIKit)
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            #endif
+                            favoritedIDs.remove(favID)
+                        }
+                        refresh()
+                    } label: {
+                        Image(systemName: isSaved ? "bookmark.fill" : "bookmark")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(isSaved ? .white : Color("PangyiAccent"))
+                            .frame(width: 34, height: 34)
+                            .background(
+                                isSaved ? Color("PangyiAccent") : Color("PangyiAccent").opacity(0.14),
+                                in: Circle()
+                            )
+                    }
+                    .accessibilityLabel(ru ? "Сохранить слово" : "收藏到生词本")
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 3) {
+                StressedRussianText(item.exampleRuStressed)
+                    .font(.caption.weight(.semibold))
+                Text(item.exampleZh)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: "lightbulb.fill")
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+                    .padding(.top, 2)
+                Text(item.memoryTipZh)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.06), lineWidth: 0.8)
+        )
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.22 : 0.04), radius: 8, y: 3)
     }
 
     private var flagshipSpotlightCarousel: some View {

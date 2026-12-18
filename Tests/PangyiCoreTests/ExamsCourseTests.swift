@@ -176,4 +176,18 @@ final class ExamsCourseTests: XCTestCase {
         XCTAssertEqual(RussianGrammarCheatSheet.recommendedCategory(for: "形容词阴性四格变化"), .adjectives)
         XCTAssertEqual(RussianGrammarCheatSheet.recommendedCategory(for: "名词复数第二格"), .nounCases)
     }
+
+    func testDailyStudySpotlightRotationAndAccentStripping() {
+        XCTAssertGreaterThanOrEqual(DailyStudySpotlight.words.count, 20)
+        let first = DailyStudySpotlight.wordOfDay(offset: 0)
+        let next = DailyStudySpotlight.wordOfDay(offset: 1)
+        XCTAssertNotEqual(first.id, next.id)
+        XCTAssertFalse(first.plainRussian.contains("\u{0301}"))
+        XCTAssertFalse(first.plainExample.contains("\u{0301}"))
+        XCTAssertFalse(first.memoryTipZh.isEmpty)
+
+        // Wrap-around with negative offset
+        let prev = DailyStudySpotlight.wordOfDay(offset: -1)
+        XCTAssertNotEqual(first.id, prev.id)
+    }
 }

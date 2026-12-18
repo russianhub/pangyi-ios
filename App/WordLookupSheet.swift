@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 import PangyiCore
 
 public struct WordLookupSheet: View {
@@ -294,6 +297,9 @@ public struct WordLookupSheet: View {
     }
 
     private func toggleWordFavorite() {
+        #if canImport(UIKit)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
         let item = buildCandidateItem()
         isFavorited = studyRepository.toggleFavorite(item)
     }
