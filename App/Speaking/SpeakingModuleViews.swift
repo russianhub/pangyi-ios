@@ -203,6 +203,40 @@ struct SpeakingScenarioView: View {
     var body: some View {
         List {
             Section {
+                NavigationLink {
+                    OfflineSpeakingRoleplayHubView(ru: ru, store: store)
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "mic.badge.plus")
+                            .font(.title2.bold())
+                            .foregroundStyle(.white)
+                            .frame(width: 46, height: 46)
+                            .background(
+                                LinearGradient(colors: [.mint, .teal], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            )
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                Text(ru ? "Ролевые диалоги и теневой повтор" : "情景口语跟读与角色扮演")
+                                    .font(.headline)
+                                Text("6 场景")
+                                    .font(.caption2.bold())
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.teal.opacity(0.16), in: Capsule())
+                                    .foregroundStyle(.teal)
+                            }
+                            Text(ru ? "Аэропорт, метро, кафе, отель, вуз · озвучка · самооценка" : "机场/地铁/餐厅/酒店/大学/购物 · 离线示范 · 角色扮演跟读自评")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                .accessibilityIdentifier("speaking.offlineRoleplayHub")
+            }
+
+            Section {
                 Label {
                     Text(ru ? "Выберите ситуацию: прослушайте реплику собеседника и выберите единственный верный ответ из трёх." : "选择生活场景：听懂对方俄语提问后，从 3 个答句中选出唯一恰当的回应，并查看解析。")
                         .font(.footnote)
@@ -1257,5 +1291,308 @@ struct SimultaneousRehearsalView: View {
                 diagnostic = TranslationDiagnostic(category: .unknown, serviceError: .unavailable)
             }
         }
+    }
+}
+
+
+// MARK: - 🎙️ 离线俄语情景口语跟读与角色扮演闯关（6 大真实场景）
+
+struct OfflineSpeakingRoleplayHubView: View {
+    let ru: Bool
+    var store: StudyRepository? = nil
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                heroCard
+                ForEach(SpeakingRoleplayLibrary.allScenarios) { scenario in
+                    NavigationLink {
+                        OfflineSpeakingRoleplayDetailView(scenario: scenario, ru: ru, store: store)
+                    } label: {
+                        scenarioRowCard(scenario)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle(ru ? "Ролевые диалоги" : "情景口语跟读闯关")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var heroCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(ru ? "Погружение в живой русский (100% офлайн)" : "真实场景开口实战 · 离线跟读自评")
+                .font(.headline.bold())
+                .foregroundStyle(.white)
+            Text(ru ? "Слушайте реплику собеседника, повторяйте свою фразу вслух и оценивайте произношение." : "先听对方俄语原声，再切换到「角色扮演模式」隐藏提示开口跟读，每句附发音技巧并可一键收词书。")
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.9))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(
+            LinearGradient(colors: [.teal, Color("PangyiAccent")], startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+        )
+    }
+
+    private func scenarioRowCard(_ scenario: SpeakingRoleplayScenario) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: scenario.icon)
+                .font(.title3.bold())
+                .foregroundStyle(.teal)
+                .frame(width: 44, height: 44)
+                .background(Color.teal.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(scenario.title(ru: ru))
+                        .font(.subheadline.bold())
+                        .foregroundStyle(.primary)
+                    Text(scenario.levelBadge)
+                        .font(.caption2.bold())
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+                Text(scenario.summaryZh)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.caption.bold())
+                .foregroundStyle(.secondary)
+        }
+        .padding(14)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
+struct OfflineSpeakingRoleplayDetailView: View {
+    let scenario: SpeakingRoleplayScenario
+    let ru: Bool
+    var store: StudyRepository? = nil
+
+    @StateObject private var speech = BilingualSpeechEngine()
+    @State private var roleplayHideMyLines: Bool = false
+    @State private var revealedTurnIDs: Set<String> = []
+    @State private var turnRatings: [String: Int] = [:]
+    @State private var slowSpeed: Bool = false
+    @State private var savedBanner: String? = nil
+
+    private var rate: Float {
+        let base = AVSpeechUtteranceDefaultSpeechRate
+        return slowSpeed ? max(0.34, base * 0.75) : base
+    }
+
+    private var userTurns: [RoleplayDialogueTurn] {
+        scenario.turns.filter(\.isUserTurn)
+    }
+
+    private var averageScoreText: String {
+        let vals = userTurns.compactMap { turnRatings[$0.id] }
+        guard !vals.isEmpty else { return "—" }
+        let avg = Double(vals.reduce(0, +)) / Double(vals.count)
+        return String(format: "%.1f / 5.0", avg)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                controlHeaderCard
+                if let savedBanner {
+                    Text("✓ " + (ru ? "Сохранено: " : "已加入生词本：") + savedBanner)
+                        .font(.caption.bold())
+                        .foregroundStyle(.green)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                ForEach(scenario.turns) { turn in
+                    dialogueTurnCard(turn)
+                }
+                summaryFooterCard
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle(scenario.title(ru: ru))
+        .navigationBarTitleDisplayMode(.inline)
+        .onDisappear { speech.stop() }
+    }
+
+    private var controlHeaderCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(scenario.summaryZh)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                Toggle(isOn: $roleplayHideMyLines) {
+                    Label(ru ? "Скрыть мои реплики" : "角色扮演盲说模式", systemImage: "eye.slash")
+                        .font(.caption.bold())
+                }
+                .toggleStyle(.button)
+                .tint(.teal)
+                .controlSize(.small)
+
+                Toggle(isOn: $slowSpeed) {
+                    Label(ru ? "0.75× медленно" : "0.75× 慢速精听", systemImage: "tortoise.fill")
+                        .font(.caption.bold())
+                }
+                .toggleStyle(.button)
+                .tint(.orange)
+                .controlSize(.small)
+
+                Spacer()
+            }
+        }
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func dialogueTurnCard(_ turn: RoleplayDialogueTurn) -> some View {
+        let hidden = turn.isUserTurn && roleplayHideMyLines && !revealedTurnIDs.contains(turn.id)
+        let cardTint: Color = turn.isUserTurn ? Color("PangyiAccent").opacity(0.08) : Color(uiColor: .secondarySystemGroupedBackground)
+        return VStack(alignment: .leading, spacing: 8) {
+            turnHeaderRow(turn: turn)
+            if hidden {
+                Button {
+                    revealedTurnIDs.insert(turn.id)
+                } label: {
+                    Text(ru ? "Попробуйте сказать вслух, затем нажмите для проверки" : "先看着中文尝试开口说俄语，点击核对标准台词与重音")
+                        .font(.caption.bold())
+                        .foregroundStyle(Color("PangyiAccent"))
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color("PangyiAccent").opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            } else {
+                Text(turn.russianStressed)
+                    .font(.body.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Text(turn.chinese)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+
+            Text("🎯 " + turn.pronTipZh)
+                .font(.caption)
+                .foregroundStyle(.teal)
+
+            if turn.isUserTurn {
+                turnSelfScoreRow(turn: turn)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(cardTint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func turnHeaderRow(turn: RoleplayDialogueTurn) -> some View {
+        HStack {
+            Text(ru ? turn.speakerRu : turn.speakerZh)
+                .font(.caption.bold())
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background((turn.isUserTurn ? Color("PangyiAccent") : Color.secondary).opacity(0.15), in: Capsule())
+                .foregroundStyle(turn.isUserTurn ? Color("PangyiAccent") : .secondary)
+            Spacer()
+            Button {
+                _ = speech.speakRussian(turn.russianStressed, lineID: turn.id, rate: rate, ru: ru)
+            } label: {
+                Label(ru ? "Слушать" : "示范发音", systemImage: "speaker.wave.2.fill")
+                    .font(.caption.bold())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color("PangyiAccent").opacity(0.12), in: Capsule())
+                    .foregroundStyle(Color("PangyiAccent"))
+            }
+            .buttonStyle(.plain)
+
+            if store != nil {
+                Button {
+                    saveSentence(turn)
+                } label: {
+                    Image(systemName: "bookmark.fill")
+                        .font(.caption)
+                        .padding(6)
+                        .background(Color.secondary.opacity(0.12), in: Circle())
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func turnSelfScoreRow(turn: RoleplayDialogueTurn) -> some View {
+        let current = turnRatings[turn.id] ?? 0
+        return HStack(spacing: 6) {
+            Text(ru ? "Самооценка:" : "跟读自评：")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            ForEach(1...5, id: \.self) { star in
+                Button {
+                    turnRatings[turn.id] = star
+                } label: {
+                    Image(systemName: star <= current ? "star.fill" : "star")
+                        .font(.caption)
+                        .foregroundStyle(star <= current ? .orange : .secondary)
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer()
+            if current >= 4 {
+                Text(ru ? "Отлично!" : "通关 ✓")
+                    .font(.caption2.bold())
+                    .foregroundStyle(.green)
+            }
+        }
+        .padding(.top, 2)
+    }
+
+    private var summaryFooterCard: some View {
+        let ratedCount = userTurns.filter { turnRatings[$0.id] != nil }.count
+        return HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ru ? "Прогресс диалога" : "本场景跟读通关进度")
+                    .font(.caption.bold())
+                Text(ru ? "Оценено реплик: \(ratedCount)/\(userTurns.count) · Средний балл: \(averageScoreText)" : "已自评 \(ratedCount)/\(userTurns.count) 句 · 平均分 \(averageScoreText)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if ratedCount == userTurns.count && !userTurns.isEmpty {
+                Label(ru ? "Пройдено" : "场景已通关", systemImage: "checkmark.seal.fill")
+                    .font(.caption.bold())
+                    .foregroundStyle(.green)
+            }
+        }
+        .padding(14)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func saveSentence(_ turn: RoleplayDialogueTurn) {
+        guard let store else { return }
+        let plain = RussianTextProcessor.stripAcuteAccents(from: turn.russianStressed)
+        let item = StudyItem(
+            kind: .sentence,
+            russianText: plain,
+            stressedText: turn.russianStressed,
+            lemma: nil,
+            chineseMeaning: turn.chinese,
+            contextSentence: scenario.titleZh,
+            sourceArticleID: scenario.id,
+            sourceArticleTitle: scenario.titleZh
+        )
+        _ = store.toggleFavorite(item)
+        savedBanner = turn.chinese
     }
 }

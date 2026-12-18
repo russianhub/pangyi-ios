@@ -1899,13 +1899,13 @@ struct OfflineBilingualReaderDetailView: View {
     }
 
     private func tokenChipButton(tok: AnnotatedRussianToken, sentenceText: String) -> some View {
-        let chipBG: Color = (tok.matchedGloss != nil ? Color("PangyiAccent") : Color.secondary).opacity(0.10)
+        let chipBG: Color = (tok.matchedLexeme?.gloss != nil ? Color("PangyiAccent") : Color.secondary).opacity(0.10)
         return Button {
             inspectedWord = BilingualTappedWord(
                 surface: tok.original,
                 stressed: tok.annotated,
-                lemma: tok.matchedLemma,
-                gloss: tok.matchedGloss,
+                lemma: tok.matchedLexeme?.lemma,
+                gloss: tok.matchedLexeme?.gloss,
                 sentence: sentenceText
             )
         } label: {

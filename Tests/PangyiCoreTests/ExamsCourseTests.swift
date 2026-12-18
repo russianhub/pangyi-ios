@@ -107,4 +107,22 @@ final class ExamsCourseTests: XCTestCase {
             XCTAssertGreaterThan(annotated.totalRussianWords, 20)
         }
     }
+
+    func testRussianInflectionDrillEngineCoversAllFourCategories() {
+        XCTAssertEqual(RussianInflectionDrillEngine.allDrills.count, 32)
+        for cat in InflectionDrillCategory.allCases {
+            let items = RussianInflectionDrillEngine.drills(for: cat)
+            XCTAssertEqual(items.count, 8)
+            XCTAssertTrue(items.allSatisfy { $0.options.indices.contains($0.correctIndex) })
+        }
+    }
+
+    func testSpeakingRoleplayLibraryCoversSixOfflineScenarios() {
+        XCTAssertEqual(SpeakingRoleplayLibrary.allScenarios.count, 6)
+        for scenario in SpeakingRoleplayLibrary.allScenarios {
+            XCTAssertGreaterThanOrEqual(scenario.turns.count, 5)
+            XCTAssertTrue(scenario.turns.contains(where: { $0.isUserTurn }))
+            XCTAssertTrue(scenario.turns.allSatisfy { !$0.russianStressed.isEmpty && !$0.chinese.isEmpty })
+        }
+    }
 }

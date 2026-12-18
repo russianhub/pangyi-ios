@@ -118,6 +118,7 @@ struct MorphologyHomeView: View {
     @State private var speechErrorMessage: String? = nil
     @State private var lastSpokenForm: String? = nil
     @State private var showingCaseQuiz = false
+    @State private var showingInflectionSprint = false
     @State private var showingVerbMotionQuiz = false
     @State private var showingNumeralQuiz = false
     @Environment(\.colorScheme) private var colorScheme
@@ -151,6 +152,37 @@ struct MorphologyHomeView: View {
         ScrollView {
             VStack(spacing: 16) {
                 headerBanner
+                Button {
+                    showingInflectionSprint = true
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "bolt.circle.fill")
+                            .font(.title2.bold())
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(
+                                LinearGradient(colors: [.purple, Color("PangyiAccent")], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            )
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(ru ? "Тренажёр падежей и спряжений (32)" : "变格变位极速刷题闯关（32 题专项）")
+                                .font(.subheadline.bold())
+                                .foregroundStyle(.primary)
+                            Text(ru ? "6 падежей · прилагательные · спряжение · виды глагола" : "名词六格 · 形容词配合 · 人称变位 · 动词体 · 即时规则精讲")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption.bold())
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(12)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("morphology.inflectionSprint")
+
                 HStack(spacing: 10) {
                     Button {
                         showingCaseQuiz = true
@@ -206,6 +238,9 @@ struct MorphologyHomeView: View {
         .background(backgroundCanvas.ignoresSafeArea())
         .navigationTitle(ru ? "Ударение и формы" : "重音与词形")
         .accessibilityIdentifier("screen.forms")
+        .sheet(isPresented: $showingInflectionSprint) {
+            InflectionSprintDrillSheet(ru: ru)
+        }
         .sheet(isPresented: $showingCaseQuiz) {
             CaseDeclensionQuizSheet(ru: ru, paradigms: course.paradigms)
         }
@@ -1138,5 +1173,254 @@ private struct NumeralNounQuizSheet: View {
         picked = nil
         score = 0
         finished = false
+    }
+}
+
+
+// MARK: - 🎯 俄语变格/变位交互式刷题闯关（32 题专项）
+
+private struct InflectionSprintDrillSheet: View {
+    let ru: Bool
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var speech = BilingualSpeechEngine()
+
+    @State private var selectedCategory: InflectionDrillCategory? = nil
+    @State private var currentIndex: Int = 0
+    @State private var pickedOption: Int? = nil
+    @State private var scoreCount: Int = 0
+    @State private var answeredCount: Int = 0
+    @State private var comboCount: Int = 0
+    @State private var wrongIDs: [String] = []
+    @State private var reviewingWrongOnly: Bool = false
+
+    private var activeDrills: [InflectionDrillItem] {
+        let base = RussianInflectionDrillEngine.drills(for: selectedCategory)
+        if reviewingWrongOnly {
+            let set = Set(wrongIDs)
+            let filtered = base.filter { set.contains($0.id) }
+            return filtered.isEmpty ? base : filtered
+        }
+        return base
+    }
+
+    private var currentItem: InflectionDrillItem {
+        let list = activeDrills
+        return list[currentIndex % max(list.count, 1)]
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    categoryChipsBar
+                    scoreHudBar
+                    questionCard(item: currentItem)
+                    optionsList(item: currentItem)
+                    if pickedOption != nil {
+                        ruleExplanationCard(item: currentItem)
+                    }
+                    bottomActionRow
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle(ru ? "Тренажёр форм (32)" : "变格变位刷题闯关")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(ru ? "Готово" : "完成") { dismiss() }
+                }
+            }
+            .onDisappear { speech.stop() }
+        }
+    }
+
+    private var categoryChipsBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                categoryChip(title: ru ? "Все (32)" : "全部专项 (32)", category: nil)
+                ForEach(InflectionDrillCategory.allCases) { cat in
+                    categoryChip(title: cat.title(ru: ru), category: cat)
+                }
+            }
+        }
+    }
+
+    private func categoryChip(title: String, category: InflectionDrillCategory?) -> some View {
+        let active = selectedCategory == category && !reviewingWrongOnly
+        return Button {
+            selectedCategory = category
+            reviewingWrongOnly = false
+            currentIndex = 0
+            pickedOption = nil
+        } label: {
+            Text(title)
+                .font(.caption.bold())
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(
+                    active ? Color("PangyiAccent") : Color(uiColor: .secondarySystemGroupedBackground),
+                    in: Capsule()
+                )
+                .foregroundStyle(active ? .white : .primary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var scoreHudBar: some View {
+        let accuracy = answeredCount > 0 ? Int((Double(scoreCount) / Double(answeredCount) * 100).rounded()) : 100
+        return HStack(spacing: 10) {
+            hudBadge(label: ru ? "Прогресс" : "进度", value: "\(min(currentIndex + 1, activeDrills.count))/\(activeDrills.count)", tint: .blue)
+            hudBadge(label: ru ? "Точность" : "正确率", value: "\(accuracy)%", tint: accuracy >= 80 ? .green : .orange)
+            hudBadge(label: ru ? "Серия" : "连击", value: "🔥 \(comboCount)", tint: .purple)
+        }
+    }
+
+    private func hudBadge(label: String, value: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption2).foregroundStyle(.secondary)
+            Text(value).font(.subheadline.bold().monospacedDigit()).foregroundStyle(tint)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func questionCard(item: InflectionDrillItem) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(item.category.title(ru: ru))
+                    .font(.caption2.bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                    .foregroundStyle(Color("PangyiAccent"))
+                Text(item.targetHintZh)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    _ = speech.speakRussian(item.completeSentenceRu, ru: ru)
+                } label: {
+                    Image(systemName: "speaker.wave.2.fill")
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+                .buttonStyle(.plain)
+            }
+
+            Text(item.promptRu)
+                .font(.title3.bold())
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(item.promptZh)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func optionsList(item: InflectionDrillItem) -> some View {
+        VStack(spacing: 10) {
+            ForEach(Array(item.options.enumerated()), id: \.offset) { idx, opt in
+                optionRow(idx: idx, text: opt, item: item)
+            }
+        }
+    }
+
+    private func optionRow(idx: Int, text: String, item: InflectionDrillItem) -> some View {
+        let isPicked = pickedOption == idx
+        let isCorrect = idx == item.correctIndex
+        let bg: Color = {
+            guard pickedOption != nil else { return Color(uiColor: .secondarySystemGroupedBackground) }
+            if isCorrect { return Color.green.opacity(0.18) }
+            if isPicked { return Color.red.opacity(0.18) }
+            return Color(uiColor: .secondarySystemGroupedBackground)
+        }()
+        let border: Color = {
+            guard pickedOption != nil else { return .clear }
+            if isCorrect { return .green }
+            if isPicked { return .red }
+            return .clear
+        }()
+
+        return Button {
+            guard pickedOption == nil else { return }
+            pickedOption = idx
+            answeredCount += 1
+            if isCorrect {
+                scoreCount += 1
+                comboCount += 1
+            } else {
+                comboCount = 0
+                if !wrongIDs.contains(item.id) { wrongIDs.append(item.id) }
+            }
+            _ = speech.speakRussian(item.completeSentenceRu, ru: ru)
+        } label: {
+            HStack {
+                Text(text)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Spacer()
+                if pickedOption != nil && isCorrect {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                } else if isPicked && !isCorrect {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
+                }
+            }
+            .padding(14)
+            .background(bg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(border, lineWidth: 1.5)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func ruleExplanationCard(item: InflectionDrillItem) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(ru ? "Полная фраза и правило" : "完整重音句与变格/变位规则", systemImage: "lightbulb.fill")
+                .font(.caption.bold())
+                .foregroundStyle(.orange)
+            Text(item.completeSentenceRu)
+                .font(.subheadline.bold())
+            Text(item.ruleZh)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private var bottomActionRow: some View {
+        HStack(spacing: 10) {
+            if !wrongIDs.isEmpty {
+                Button {
+                    reviewingWrongOnly.toggle()
+                    currentIndex = 0
+                    pickedOption = nil
+                } label: {
+                    Label(
+                        reviewingWrongOnly ? (ru ? "Все задания" : "返回全题") : (ru ? "Ошибки (\(wrongIDs.count))" : "专攻错题 (\(wrongIDs.count))"),
+                        systemImage: "arrow.counterclockwise"
+                    )
+                    .font(.caption.bold())
+                }
+                .buttonStyle(.bordered)
+            }
+            Spacer()
+            Button {
+                pickedOption = nil
+                currentIndex = (currentIndex + 1) % max(activeDrills.count, 1)
+            } label: {
+                Label(ru ? "Следующее" : "下一题", systemImage: "arrow.right")
+                    .font(.subheadline.bold())
+            }
+            .buttonStyle(.borderedProminent)
+        }
     }
 }
