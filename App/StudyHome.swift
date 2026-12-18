@@ -566,6 +566,7 @@ struct StudyHome: View {
         ScrollView {
             LazyVStack(spacing: 16) {
                 quickHeroShortcuts
+                flagshipSpotlightCarousel
                 challenge
                 continueCard
                 practice
@@ -605,6 +606,103 @@ struct StudyHome: View {
         }
         .foregroundStyle(.white)
         .padding(.bottom, 4)
+    }
+
+    private var flagshipSpotlightCarousel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label(ru ? "Флагманские тренажёры" : "✨ 旁译旗舰训练营 · 一键直达", systemImage: "sparkles")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white.opacity(0.92))
+                Spacer()
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    flagshipCard(
+                        route: .feature("articles"),
+                        icon: "waveform.and.magnifyingglass",
+                        title: ru ? "Билингва-ридер" : "双语精读点读机",
+                        subtitle: ru ? "A1–B2 · ударения офлайн" : "A1–B2 离线重音点读",
+                        colors: [.blue, .indigo]
+                    )
+                    flagshipCard(
+                        route: .feature("typing"),
+                        icon: "keyboard.fill",
+                        title: ru ? "Спринт ЙЦУКЕН" : "俄语打字闯关",
+                        subtitle: ru ? "5 этапов · 60с рекорд" : "33 键指法 · 60秒冲刺",
+                        colors: [.orange, .pink]
+                    )
+                    flagshipCard(
+                        route: .feature("morphology"),
+                        icon: "bolt.circle.fill",
+                        title: ru ? "Падежи и глаголы" : "变格变位刷题",
+                        subtitle: ru ? "32 задания · правила" : "32 题六格/变位/动词体",
+                        colors: [.purple, .blue]
+                    )
+                    flagshipCard(
+                        route: .feature("scenario"),
+                        icon: "mic.badge.plus",
+                        title: ru ? "Ролевые диалоги" : "情景口语角色扮演",
+                        subtitle: ru ? "6 сцен · теневой повтор" : "6 大场景离线盲说跟读",
+                        colors: [.teal, .mint]
+                    )
+                    flagshipCard(
+                        route: .feature("mock"),
+                        icon: "doc.richtext.fill",
+                        title: ru ? "Экзамены и PDF" : "高考俄语 2010–2026",
+                        subtitle: ru ? "62 теста · A4 PDF" : "62 套卷 · 旁译水印 PDF",
+                        colors: [.red, .orange]
+                    )
+                    flagshipCard(
+                        route: .feature("alphabet"),
+                        icon: "pencil.tip.crop.circle",
+                        title: ru ? "33 буквы · прописи" : "33 字母手写临摹",
+                        subtitle: ru ? "5 этапов · холст" : "5 关地图 · 描红画板",
+                        colors: [.indigo, .purple]
+                    )
+                }
+                .padding(.vertical, 2)
+            }
+        }
+    }
+
+    private func flagshipCard(
+        route: LearningRoute,
+        icon: String,
+        title: String,
+        subtitle: String,
+        colors: [Color]
+    ) -> some View {
+        NavigationLink(value: route) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.title3.bold())
+                    .foregroundStyle(.white)
+                    .frame(width: 38, height: 38)
+                    .background(
+                        LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.caption.bold())
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(
+                Color(uiColor: .secondarySystemGroupedBackground),
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            )
+            .shadow(color: .black.opacity(0.06), radius: 5, y: 2)
+        }
+        .buttonStyle(.plain)
     }
 
     private func activateSearch() {

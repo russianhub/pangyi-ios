@@ -46,6 +46,8 @@ struct AlphabetHomeView: View {
     @State private var selectedLetter: RussianLetter?
     @State private var isShowingQuiz = false
     @State private var isShowingListeningDrill = false
+    @State private var isShowingTracingStudio = false
+    @State private var tracingSeedLetter: RussianLetter? = nil
     @State private var savedWrongIDs: [String] = AlphabetListeningMistakesStore.load()
 
     private let gridColumns = [
@@ -87,6 +89,40 @@ struct AlphabetHomeView: View {
         ScrollView {
             VStack(spacing: 18) {
                 heroBanner
+
+                HStack(spacing: 10) {
+                    Button {
+                        tracingSeedLetter = continueLetter ?? sortedLetters.first
+                        isShowingTracingStudio = true
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "pencil.tip.crop.circle.badge.plus")
+                                .font(.title2.bold())
+                                .foregroundStyle(.white)
+                                .frame(width: 42, height: 42)
+                                .background(
+                                    LinearGradient(colors: [.orange, .pink], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                )
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(ru ? "Карта 33 букв и прописи" : "33 字母闯关地图 · 互动手写临摹画板")
+                                    .font(.subheadline.bold())
+                                    .foregroundStyle(.primary)
+                                Text(ru ? "5 этапов · печатный и прописной режим · холст" : "5 关零基础路线 · 印刷体/手写体双轨描红 · 实时发音")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.bold())
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(12)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("alphabet.tracingStudio")
+                }
 
                 if !savedWrongLetters.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
@@ -154,6 +190,14 @@ struct AlphabetHomeView: View {
                 speechPlayer: speechPlayer,
                 masteredIDs: $masteredIDs,
                 lastViewedLetterID: $lastViewedLetterID
+            )
+        }
+        .sheet(isPresented: $isShowingTracingStudio) {
+            AlphabetTracingStudioSheet(
+                ru: ru,
+                letters: sortedLetters,
+                initialLetter: tracingSeedLetter ?? sortedLetters.first,
+                masteredIDs: $masteredIDs
             )
         }
         .fullScreenCover(isPresented: $isShowingQuiz) {
@@ -661,5 +705,379 @@ private struct AlphabetListeningDrillSheet: View {
             }
             .onDisappear { speechPlayer.stop() }
         }
+    }
+}
+
+
+// MARK: - ✍️ 33 字母 5 关闯关地图 + 互动手写临摹画板
+
+private struct TracingStroke: Identifiable {
+    let id = UUID()
+    var points: [CGPoint]
+}
+
+private struct AlphabetTracingStudioSheet: View {
+    let ru: Bool
+    let letters: [RussianLetter]
+    let initialLetter: RussianLetter?
+    @Binding var masteredIDs: Set<String>
+
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var speech = BilingualSpeechEngine()
+
+    @State private var selectedStageIndex: Int = 0
+    @State private var activeLetterUppercase: String
+    @State private var useCursiveGuide: Bool = true
+    @State private var showLowercase: Bool = false
+    @State private var guideOpacity: Double = 0.22
+    @State private var strokes: [TracingStroke] = []
+    @State private var currentStrokePoints: [CGPoint] = []
+
+    init(ru: Bool, letters: [RussianLetter], initialLetter: RussianLetter?, masteredIDs: Binding<Set<String>>) {
+        self.ru = ru
+        self.letters = letters
+        self.initialLetter = initialLetter
+        self._masteredIDs = masteredIDs
+        self._activeLetterUppercase = State(initialValue: initialLetter?.uppercase ?? "А")
+    }
+
+    private var lettersByUppercase: [String: RussianLetter] {
+        Dictionary(uniqueKeysWithValues: letters.map { ($0.uppercase, $0) })
+    }
+
+    private var currentStage: AlphabetMilestoneStage {
+        AlphabetMilestoneMap.stages[selectedStageIndex % AlphabetMilestoneMap.stages.count]
+    }
+
+    private var currentLetter: RussianLetter? {
+        lettersByUppercase[activeLetterUppercase] ?? letters.first
+    }
+
+    private var guideGlyph: String {
+        guard let letter = currentLetter else { return activeLetterUppercase }
+        return showLowercase ? letter.lowercase : letter.uppercase
+    }
+
+    private var masteredUppercases: Set<String> {
+        Set(letters.filter { masteredIDs.contains($0.id) }.map(\.uppercase))
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    stageSelectorBar
+                    stageLettersStrip
+                    if let letter = currentLetter {
+                        letterInfoCard(letter)
+                    }
+                    tracingCanvasCard
+                    canvasToolbarRow
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle(ru ? "Карта 33 букв и прописи" : "33 字母闯关 · 手写临摹")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(ru ? "Готово" : "完成") { dismiss() }
+                }
+            }
+            .onDisappear { speech.stop() }
+        }
+    }
+
+    private var stageSelectorBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(AlphabetMilestoneMap.stages.enumerated()), id: \.element.id) { idx, stage in
+                    stageChip(idx: idx, stage: stage)
+                }
+            }
+        }
+    }
+
+    private func stageChip(idx: Int, stage: AlphabetMilestoneStage) -> some View {
+        let active = idx == selectedStageIndex
+        let done = AlphabetMilestoneMap.masteredCount(in: stage, masteredUppercases: masteredUppercases)
+        return Button {
+            selectedStageIndex = idx
+            if let first = stage.letters.first {
+                activeLetterUppercase = first
+                clearCanvas()
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(stage.title(ru: ru))
+                    .font(.caption.bold())
+                Text("\(done)/\(stage.letters.count)")
+                    .font(.caption2.monospacedDigit())
+                    .opacity(0.85)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(
+                active ? Color("PangyiAccent") : Color(uiColor: .secondarySystemGroupedBackground),
+                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            )
+            .foregroundStyle(active ? .white : .primary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var stageLettersStrip: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(currentStage.subtitle(ru: ru))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(currentStage.letters, id: \.self) { ch in
+                        letterPill(ch)
+                    }
+                }
+            }
+
+            Text("💡 " + currentStage.tipZh)
+                .font(.caption2)
+                .foregroundStyle(.orange)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func letterPill(_ ch: String) -> some View {
+        let isSelected = activeLetterUppercase == ch
+        let isMastered = masteredUppercases.contains(ch)
+        let bg: Color = isSelected ? Color("PangyiAccent") : (isMastered ? Color.green.opacity(0.16) : Color.secondary.opacity(0.12))
+        return Button {
+            activeLetterUppercase = ch
+            clearCanvas()
+            if let l = lettersByUppercase[ch] {
+                _ = speech.speakRussian(l.audioText, ru: ru)
+            }
+        } label: {
+            VStack(spacing: 1) {
+                Text(ch)
+                    .font(.headline.bold())
+                if isMastered {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 9))
+                        .foregroundStyle(isSelected ? .white : .green)
+                }
+            }
+            .frame(width: 44, height: 46)
+            .background(bg, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .foregroundStyle(isSelected ? .white : .primary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func letterInfoCard(_ letter: RussianLetter) -> some View {
+        let isMastered = masteredIDs.contains(letter.id)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(letter.displayPair)
+                    .font(.title.bold())
+                    .foregroundStyle(Color("PangyiAccent"))
+                Text(letter.ipa)
+                    .font(.subheadline.monospaced())
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    _ = speech.speakRussian(letter.audioText, ru: ru)
+                } label: {
+                    Label(ru ? "Звук" : "发音", systemImage: "speaker.wave.2.fill")
+                        .font(.caption.bold())
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    if isMastered {
+                        masteredIDs.remove(letter.id)
+                    } else {
+                        masteredIDs.insert(letter.id)
+                    }
+                    UserDefaults.standard.set(Array(masteredIDs), forKey: "pangyi.alphabet.masteredIDs.v1")
+                } label: {
+                    Label(
+                        isMastered ? (ru ? "Выучено" : "已掌握") : (ru ? "Отметить" : "标为掌握"),
+                        systemImage: isMastered ? "checkmark.seal.fill" : "checkmark.seal"
+                    )
+                    .font(.caption.bold())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background((isMastered ? Color.green : Color.secondary).opacity(0.14), in: Capsule())
+                    .foregroundStyle(isMastered ? .green : .secondary)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Text(ru ? letter.pronunciationRu : letter.pronunciationZh)
+                .font(.caption)
+                .foregroundStyle(.primary)
+
+            if let ex = letter.examples.first {
+                HStack(spacing: 6) {
+                    Text(ru ? "Пример:" : "例词：")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Text(ex.stressedWord)
+                        .font(.caption.bold())
+                    Text("· " + (ru ? ex.meaningRu : ex.meaningZh))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private var tracingCanvasCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(ru ? "Холст для прописи (рисуйте пальцем)" : "互动描红画板（手指直接临摹书写）")
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text(ru ? "Штрихов: \(strokes.count)" : "已写 \(strokes.count) 笔")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+
+            ZStack {
+                notebookGridBackground
+
+                Text(guideGlyph)
+                    .font(useCursiveGuide
+                          ? .system(size: 168, weight: .regular, design: .serif).italic()
+                          : .system(size: 168, weight: .bold, design: .rounded))
+                    .foregroundStyle(Color("PangyiAccent").opacity(guideOpacity))
+                    .allowsHitTesting(false)
+
+                Canvas { context, _ in
+                    for stroke in strokes {
+                        drawPath(points: stroke.points, in: &context)
+                    }
+                    if !currentStrokePoints.isEmpty {
+                        drawPath(points: currentStrokePoints, in: &context)
+                    }
+                }
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            currentStrokePoints.append(value.location)
+                        }
+                        .onEnded { _ in
+                            if !currentStrokePoints.isEmpty {
+                                strokes.append(TracingStroke(points: currentStrokePoints))
+                                currentStrokePoints = []
+                            }
+                        }
+                )
+            }
+            .frame(height: 240)
+            .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color("PangyiAccent").opacity(0.25), lineWidth: 1.5)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private var notebookGridBackground: some View {
+        Canvas { context, size in
+            let lineColor = Color.secondary.opacity(0.18)
+            for frac in [0.25, 0.5, 0.75] {
+                var p = Path()
+                let y = size.height * frac
+                p.move(to: CGPoint(x: 0, y: y))
+                p.addLine(to: CGPoint(x: size.width, y: y))
+                context.stroke(p, with: .color(lineColor), style: StrokeStyle(lineWidth: 1, dash: frac == 0.5 ? [5, 4] : []))
+            }
+            var slant = Path()
+            let step: CGFloat = 56
+            var x: CGFloat = -40
+            while x < size.width + 60 {
+                slant.move(to: CGPoint(x: x + 42, y: 0))
+                slant.addLine(to: CGPoint(x: x, y: size.height))
+                x += step
+            }
+            context.stroke(slant, with: .color(Color.secondary.opacity(0.08)), lineWidth: 1)
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func drawPath(points: [CGPoint], in context: inout GraphicsContext) {
+        guard let first = points.first else { return }
+        var path = Path()
+        path.move(to: first)
+        for pt in points.dropFirst() {
+            path.addLine(to: pt)
+        }
+        context.stroke(
+            path,
+            with: .color(Color("PangyiAccent")),
+            style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round)
+        )
+    }
+
+    private var canvasToolbarRow: some View {
+        HStack(spacing: 8) {
+            Toggle(isOn: $useCursiveGuide) {
+                Text(useCursiveGuide ? (ru ? "Пропись" : "手写体") : (ru ? "Печать" : "印刷体"))
+                    .font(.caption.bold())
+            }
+            .toggleStyle(.button)
+            .tint(Color("PangyiAccent"))
+            .controlSize(.small)
+
+            Toggle(isOn: $showLowercase) {
+                Text(showLowercase ? (ru ? "Строчная" : "小写") : (ru ? "Заглавная" : "大写"))
+                    .font(.caption.bold())
+            }
+            .toggleStyle(.button)
+            .tint(.indigo)
+            .controlSize(.small)
+
+            Spacer()
+
+            Button {
+                if !strokes.isEmpty { strokes.removeLast() }
+            } label: {
+                Label(ru ? "Отмена" : "撤销", systemImage: "arrow.uturn.backward")
+                    .font(.caption.bold())
+            }
+            .buttonStyle(.bordered)
+            .disabled(strokes.isEmpty)
+
+            Button {
+                clearCanvas()
+            } label: {
+                Label(ru ? "Очистить" : "清空", systemImage: "trash")
+                    .font(.caption.bold())
+            }
+            .buttonStyle(.bordered)
+            .tint(.red)
+            .disabled(strokes.isEmpty)
+        }
+    }
+
+    private func clearCanvas() {
+        strokes = []
+        currentStrokePoints = []
     }
 }
