@@ -1832,79 +1832,91 @@ struct OfflineBilingualReaderDetailView: View {
         let annotated = annotatedResult(for: sentence.russian)
         let displayText = showStressMarks ? annotated.annotatedText : sentence.russian
         let tokens = annotated.tokens.filter(\.isRussianWord)
+        let cardBG: Color = isActive ? Color("PangyiAccent").opacity(0.08) : Color(uiColor: .secondarySystemGroupedBackground)
+        let borderColor: Color = isActive ? Color("PangyiAccent").opacity(0.45) : .clear
 
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 10) {
-                Button {
-                    playSingleSentence(at: index)
-                } label: {
-                    Image(systemName: isActive ? "speaker.wave.3.fill" : "play.circle.fill")
-                        .font(.title3)
-                        .foregroundStyle(isActive ? Color("PangyiAccent") : .secondary)
-                }
-                .buttonStyle(.plain)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(displayText)
-                        .font(.body.weight(isActive ? .semibold : .regular))
-                        .foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .onTapGesture {
-                            playSingleSentence(at: index)
-                        }
-
-                    if showTranslation {
-                        Text(sentence.chinese)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    if let note = sentence.noteZh {
-                        Text("📌 " + note)
-                            .font(.caption)
-                            .foregroundStyle(Color("PangyiAccent"))
-                    }
-                }
-            }
-
-            // Tappable word chips for instant offline dictionary lookup + save
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(tokens) { tok in
-                        Button {
-                            inspectedWord = BilingualTappedWord(
-                                surface: tok.original,
-                                stressed: tok.annotated,
-                                lemma: tok.matchedLemma,
-                                gloss: tok.matchedGloss,
-                                sentence: sentence.russian
-                            )
-                        } label: {
-                            Text(showStressMarks ? tok.annotated : tok.original)
-                                .font(.caption2.weight(.medium))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(
-                                    (tok.matchedGloss != nil ? Color("PangyiAccent") : Color.secondary).opacity(0.10),
-                                    in: Capsule()
-                                )
-                                .foregroundStyle(.primary)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
+            sentenceMainRow(index: index, sentence: sentence, displayText: displayText, isActive: isActive)
+            sentenceTokenStrip(tokens: tokens, sentenceText: sentence.russian)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            isActive ? Color("PangyiAccent").opacity(0.08) : Color(uiColor: .secondarySystemGroupedBackground),
-            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-        )
+        .background(cardBG, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(isActive ? Color("PangyiAccent").opacity(0.45) : Color.clear, lineWidth: 1.5)
+                .strokeBorder(borderColor, lineWidth: 1.5)
         )
+    }
+
+    private func sentenceMainRow(
+        index: Int,
+        sentence: BilingualReadingSentence,
+        displayText: String,
+        isActive: Bool
+    ) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Button {
+                playSingleSentence(at: index)
+            } label: {
+                Image(systemName: isActive ? "speaker.wave.3.fill" : "play.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(isActive ? Color("PangyiAccent") : .secondary)
+            }
+            .buttonStyle(.plain)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(displayText)
+                    .font(.body.weight(isActive ? .semibold : .regular))
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onTapGesture {
+                        playSingleSentence(at: index)
+                    }
+
+                if showTranslation {
+                    Text(sentence.chinese)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                if let note = sentence.noteZh {
+                    Text("📌 " + note)
+                        .font(.caption)
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+            }
+        }
+    }
+
+    private func sentenceTokenStrip(tokens: [AnnotatedRussianToken], sentenceText: String) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(tokens) { tok in
+                    tokenChipButton(tok: tok, sentenceText: sentenceText)
+                }
+            }
+        }
+    }
+
+    private func tokenChipButton(tok: AnnotatedRussianToken, sentenceText: String) -> some View {
+        let chipBG: Color = (tok.matchedGloss != nil ? Color("PangyiAccent") : Color.secondary).opacity(0.10)
+        return Button {
+            inspectedWord = BilingualTappedWord(
+                surface: tok.original,
+                stressed: tok.annotated,
+                lemma: tok.matchedLemma,
+                gloss: tok.matchedGloss,
+                sentence: sentenceText
+            )
+        } label: {
+            Text(showStressMarks ? tok.annotated : tok.original)
+                .font(.caption2.weight(.medium))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(chipBG, in: Capsule())
+                .foregroundStyle(.primary)
+        }
+        .buttonStyle(.plain)
     }
 
     private var keyVocabSection: some View {
