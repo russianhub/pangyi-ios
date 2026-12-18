@@ -151,6 +151,8 @@ struct WordBooksHomeView: View {
     @State private var pendingRemovalBook: WordBook?
     @State private var activeFlashcardBook: WordBook?
     @State private var activeQuizDestination: WordBook?
+    @State private var activeWalkmanBook: WordBook?
+    @State private var activeSpellingBook: WordBook?
 
     private let warmButtonColor = Color(red: 0.80, green: 0.27, blue: 0.13)
 
@@ -203,6 +205,12 @@ struct WordBooksHomeView: View {
         .navigationTitle(ru ? "Мои словари" : "我的词书")
         .navigationBarTitleDisplayMode(.large)
         .accessibilityIdentifier("screen.wordbooks")
+        .sheet(item: $activeWalkmanBook) { book in
+            WordAudioWalkmanView(ru: ru, book: book)
+        }
+        .sheet(item: $activeSpellingBook) { book in
+            WordSpellingPracticeView(ru: ru, book: book)
+        }
         .navigationDestination(item: $activeFlashcardBook) { book in
             WordFlashcardView(
                 ru: ru,
@@ -340,6 +348,47 @@ struct WordBooksHomeView: View {
                         startStudyButton(book: book, resuming: hasInProgressRound)
                         startQuizButton(book: book)
                     }
+                }
+
+                // 旗舰多模式背词：随身听磨耳朵 + 俄语拼写默写
+                HStack(spacing: 10) {
+                    Button {
+                        session.selectActiveBook(book.id)
+                        activeWalkmanBook = book
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "headphones")
+                            Text(ru ? "Аудиоплеер" : "随身听磨耳朵")
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                        }
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Color(red: 0.04, green: 0.56, blue: 0.54))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(Color(red: 0.04, green: 0.56, blue: 0.54).opacity(colorScheme == .dark ? 0.22 : 0.12), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(book.words.isEmpty)
+
+                    Button {
+                        session.selectActiveBook(book.id)
+                        activeSpellingBook = book
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "keyboard")
+                            Text(ru ? "Диктант" : "拼写默写")
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                        }
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Color(red: 0.49, green: 0.28, blue: 0.86))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(Color(red: 0.49, green: 0.28, blue: 0.86).opacity(colorScheme == .dark ? 0.22 : 0.12), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(book.words.isEmpty)
                 }
 
                 if let lastID = bookProgress.lastWordID,
@@ -851,5 +900,471 @@ struct WordBooksHomeView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("wordbooks.book.\(book.id)")
+    }
+}
+
+
+// MARK: - 🎧 随身听磨耳朵模式（循环听词 + 重音高光 + 例句跟读）
+
+struct WordAudioWalkmanView: View {
+    let ru: Bool
+    let book: WordBook
+
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var speech = BilingualSpeechEngine()
+
+    @State private var currentIndex = 0
+    @State private var isPlaying = false
+    @State private var repeatCount = 2
+    @State private var playExample = true
+    @State private var loopTask: Task<Void, Never>?
+
+    private var words: [WordEntry] { book.words }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 20) {
+                if words.isEmpty {
+                    ContentUnavailableView(
+                        ru ? "Нет слов" : "当前词书为空",
+                        systemImage: "headphones"
+                    )
+                } else {
+                    let word = words[min(currentIndex, words.count - 1)]
+
+                    // 顶部进度与计数
+                    VStack(spacing: 6) {
+                        HStack {
+                            Text(book.localizedTitle(ru: ru))
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text("\(currentIndex + 1) / \(words.count)")
+                                .font(.caption.weight(.bold).monospacedDigit())
+                                .foregroundStyle(Color("PangyiAccent"))
+                        }
+                        ProgressView(value: Double(currentIndex + 1), total: Double(max(1, words.count)))
+                            .tint(Color("PangyiAccent"))
+                    }
+
+                    // 极光大歌词词卡
+                    VStack(spacing: 14) {
+                        Text(ru ? word.posRu : word.posZh)
+                            .font(.caption.weight(.bold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 4)
+                            .background(Color.white.opacity(0.18), in: Capsule())
+                            .foregroundStyle(.white)
+
+                        StressedRussianText(word.stressed, accentColor: Color(red: 1.0, green: 0.84, blue: 0.36))
+                            .font(.system(size: 36, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+
+                        Text(word.meaningZh)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.95))
+                            .multilineTextAlignment(.center)
+
+                        if !word.exampleRu.isEmpty {
+                            VStack(spacing: 4) {
+                                StressedRussianText(word.exampleRu, accentColor: Color(red: 1.0, green: 0.84, blue: 0.36))
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.white.opacity(0.92))
+                                    .multilineTextAlignment(.center)
+                                Text(word.exampleZh)
+                                    .font(.caption)
+                                    .foregroundStyle(.white.opacity(0.78))
+                                    .multilineTextAlignment(.center)
+                            }
+                            .padding(12)
+                            .frame(maxWidth: .infinity)
+                            .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                    }
+                    .padding(22)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        LinearGradient(
+                            colors: [Color(red: 0.10, green: 0.30, blue: 0.68), Color(red: 0.04, green: 0.54, blue: 0.56)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        in: RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    )
+                    .shadow(color: Color("PangyiAccent").opacity(0.24), radius: 16, y: 8)
+
+                    // 播控参数
+                    HStack(spacing: 12) {
+                        HStack(spacing: 6) {
+                            Text(ru ? "Повтор:" : "每词读")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            ForEach([1, 2, 3], id: \.self) { count in
+                                Button {
+                                    repeatCount = count
+                                } label: {
+                                    Text("\(count)×")
+                                        .font(.caption.weight(.bold))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(Capsule().fill(repeatCount == count ? Color("PangyiAccent") : Color(.tertiarySystemGroupedBackground)))
+                                        .foregroundStyle(repeatCount == count ? .white : .primary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        Spacer()
+                        Toggle(ru ? "Пример" : "朗读例句", isOn: $playExample)
+                            .labelsHidden()
+                        Text(ru ? "Пример" : "读例句")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(12)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                    // 主播放控制栏
+                    HStack(spacing: 32) {
+                        Button {
+                            stepWord(delta: -1)
+                        } label: {
+                            Image(systemName: "backward.fill")
+                                .font(.title2)
+                                .foregroundStyle(.primary)
+                                .frame(width: 52, height: 52)
+                                .background(Color(.secondarySystemGroupedBackground), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            if isPlaying {
+                                stopLoop()
+                            } else {
+                                startLoop()
+                            }
+                        } label: {
+                            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                .font(.title)
+                                .foregroundStyle(.white)
+                                .frame(width: 72, height: 72)
+                                .background(Color("PangyiAccent"), in: Circle())
+                                .shadow(color: Color("PangyiAccent").opacity(0.32), radius: 10, y: 4)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            stepWord(delta: 1)
+                        } label: {
+                            Image(systemName: "forward.fill")
+                                .font(.title2)
+                                .foregroundStyle(.primary)
+                                .frame(width: 52, height: 52)
+                                .background(Color(.secondarySystemGroupedBackground), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Spacer()
+                }
+            }
+            .padding(20)
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle(ru ? "Аудиоплеер слов" : "随身听磨耳朵")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(ru ? "Готово" : "完成") {
+                        stopLoop()
+                        dismiss()
+                    }
+                }
+            }
+            .onDisappear { stopLoop() }
+        }
+    }
+
+    private func stepWord(delta: Int) {
+        guard !words.isEmpty else { return }
+        let wasPlaying = isPlaying
+        stopLoop()
+        currentIndex = (currentIndex + delta + words.count) % words.count
+        if wasPlaying {
+            startLoop()
+        } else {
+            let w = words[currentIndex]
+            _ = speech.speakRussian(w.lemma, lineID: w.id, ru: ru)
+        }
+    }
+
+    private func startLoop() {
+        guard !words.isEmpty else { return }
+        isPlaying = true
+        loopTask?.cancel()
+        loopTask = Task { @MainActor in
+            while !Task.isCancelled && isPlaying {
+                let w = words[min(currentIndex, words.count - 1)]
+                for _ in 0..<repeatCount {
+                    if Task.isCancelled || !isPlaying { break }
+                    _ = speech.speakRussian(w.lemma, lineID: w.id, ru: ru)
+                    try? await Task.sleep(nanoseconds: 1_900_000_000)
+                }
+                if playExample && !w.exampleRu.isEmpty && !Task.isCancelled && isPlaying {
+                    _ = speech.speakRussian(w.exampleRu, lineID: "\(w.id)-ex", ru: ru)
+                    try? await Task.sleep(nanoseconds: 3_400_000_000)
+                }
+                if Task.isCancelled || !isPlaying { break }
+                withAnimation(.snappy) {
+                    currentIndex = (currentIndex + 1) % words.count
+                }
+            }
+        }
+    }
+
+    private func stopLoop() {
+        isPlaying = false
+        loopTask?.cancel()
+        loopTask = nil
+        speech.stop()
+    }
+}
+
+// MARK: - ⌨️ 俄语拼写默写模式（零门槛西里尔字母块 + 键盘双输入）
+
+struct WordSpellingPracticeView: View {
+    let ru: Bool
+    let book: WordBook
+
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var speech = BilingualSpeechEngine()
+
+    @State private var index = 0
+    @State private var typedInput = ""
+    @State private var letterTiles: [(id: Int, char: String, used: Bool)] = []
+    @State private var feedback: Bool? = nil
+    @State private var correctCount = 0
+    @State private var completedCount = 0
+
+    private var words: [WordEntry] { book.words }
+
+    private var currentWord: WordEntry? {
+        guard !words.isEmpty else { return nil }
+        return words[min(index, words.count - 1)]
+    }
+
+    private var borderColor: Color {
+        if feedback == true { return .green }
+        if feedback == false { return .red }
+        return Color("PangyiAccent").opacity(0.35)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                if let word = currentWord {
+                    VStack(spacing: 18) {
+                        headerRow
+                        promptCard(word: word)
+                        inputFieldRow
+                        tilesGrid
+                        if let isRight = feedback {
+                            feedbackCard(word: word, isRight: isRight)
+                        }
+                        actionButton(word: word)
+                    }
+                    .padding(18)
+                }
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle(ru ? "Диктант слов" : "俄语拼写默写")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(ru ? "Готово" : "完成") {
+                        speech.stop()
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear { prepareCurrentWord() }
+            .onDisappear { speech.stop() }
+        }
+    }
+
+    private var headerRow: some View {
+        HStack {
+            Text(ru ? "Слово \(index + 1) из \(words.count)" : "第 \(index + 1) / \(words.count) 词")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text(ru ? "Верно: \(correctCount)/\(completedCount)" : "拼对 \(correctCount)/\(completedCount)")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.green)
+        }
+    }
+
+    private func promptCard(word: WordEntry) -> some View {
+        VStack(spacing: 10) {
+            Text(ru ? word.posRu : word.posZh)
+                .font(.caption2.weight(.bold))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                .foregroundStyle(Color("PangyiAccent"))
+
+            Text(word.meaningZh)
+                .font(.title2.weight(.bold))
+                .multilineTextAlignment(.center)
+
+            Button {
+                _ = speech.speakRussian(word.lemma, lineID: word.id, ru: ru)
+            } label: {
+                Label(ru ? "Прослушать слово" : "听俄语发音", systemImage: "speaker.wave.2.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color("PangyiAccent").opacity(0.12), in: Capsule())
+                    .foregroundStyle(Color("PangyiAccent"))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private var inputFieldRow: some View {
+        HStack(spacing: 8) {
+            TextField(
+                ru ? "Введите или выберите буквы…" : "直接输入俄语或点击下方字母块拼词…",
+                text: $typedInput
+            )
+            .font(.title3.weight(.bold))
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .multilineTextAlignment(.center)
+
+            if !typedInput.isEmpty {
+                Button {
+                    typedInput = ""
+                    for i in letterTiles.indices { letterTiles[i].used = false }
+                } label: {
+                    Image(systemName: "delete.left.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color(.secondarySystemGroupedBackground))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(borderColor, lineWidth: 1.8)
+        )
+    }
+
+    private var tilesGrid: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
+            ForEach(letterTiles.indices, id: \.self) { i in
+                let tile = letterTiles[i]
+                let bg = tile.used ? Color(.tertiarySystemGroupedBackground) : Color(.secondarySystemGroupedBackground)
+                let fg: Color = tile.used ? .secondary.opacity(0.35) : .primary
+                Button {
+                    guard !tile.used, feedback == nil else { return }
+                    letterTiles[i].used = true
+                    typedInput += tile.char
+                } label: {
+                    Text(tile.char)
+                        .font(.title3.weight(.bold))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(bg))
+                        .foregroundStyle(fg)
+                }
+                .buttonStyle(.plain)
+                .disabled(tile.used || feedback != nil)
+            }
+        }
+    }
+
+    private func feedbackCard(word: WordEntry, isRight: Bool) -> some View {
+        let tint: Color = isRight ? .green : .red
+        return VStack(spacing: 6) {
+            Label(
+                isRight ? (ru ? "Отлично! Верно" : "拼写完全正确！") : (ru ? "Правильное написание:" : "正确拼写："),
+                systemImage: isRight ? "checkmark.circle.fill" : "xmark.circle.fill"
+            )
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(tint)
+
+            StressedRussianText(word.stressed)
+                .font(.title2.weight(.bold))
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity)
+        .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    @ViewBuilder
+    private func actionButton(word: WordEntry) -> some View {
+        if feedback == nil {
+            Button {
+                checkAnswer(for: word)
+            } label: {
+                Text(ru ? "Проверить" : "提交检查")
+                    .font(.headline.weight(.bold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 13)
+                    .background(Color("PangyiAccent"), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    .foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
+            .disabled(typedInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        } else {
+            Button {
+                nextWord()
+            } label: {
+                Text(ru ? "Следующее слово" : "下一词")
+                    .font(.headline.weight(.bold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 13)
+                    .background(Color.green, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    .foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func prepareCurrentWord() {
+        typedInput = ""
+        feedback = nil
+        guard let word = currentWord else { return }
+        let clean = RussianTextProcessor.normalizeRussianWord(word.lemma)
+        var chars = clean.map { String($0) }
+        let distractors = ["а", "о", "е", "и", "т", "н", "р", "с", "к", "м"]
+        for d in distractors where chars.count < min(12, clean.count + 3) {
+            if !chars.contains(d) { chars.append(d) }
+        }
+        chars.shuffle()
+        letterTiles = chars.enumerated().map { (id: $0.offset, char: $0.element, used: false) }
+        _ = speech.speakRussian(word.lemma, lineID: word.id, ru: ru)
+    }
+
+    private func checkAnswer(for word: WordEntry) {
+        let userNorm = RussianTextProcessor.foldYoToYe(RussianTextProcessor.normalizeRussianWord(typedInput))
+        let targetNorm = RussianTextProcessor.foldYoToYe(RussianTextProcessor.normalizeRussianWord(word.lemma))
+        let ok = userNorm == targetNorm
+        completedCount += 1
+        if ok { correctCount += 1 }
+        withAnimation(.snappy) { feedback = ok }
+    }
+
+    private func nextWord() {
+        guard !words.isEmpty else { return }
+        index = (index + 1) % words.count
+        prepareCurrentWord()
     }
 }

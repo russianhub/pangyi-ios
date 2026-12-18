@@ -69,4 +69,15 @@ final class ExamsCourseTests: XCTestCase {
         XCTAssertEqual(torfl.count, 6)
         XCTAssertTrue(torfl.allSatisfy { $0.officialPDFURL?.hasPrefix("https://") == true })
     }
+
+    func testRussianStressAnnotatorPreservesCaseAndAnnotatesFromIndex() {
+        let index = OfflineLexiconIndex()
+        let res = RussianStressAnnotator.annotate("Здравствуйте, спасибо! РОССИЯ", using: index)
+        XCTAssertEqual(res.totalRussianWords, 3)
+        XCTAssertEqual(res.matchedWordCount, 3)
+        XCTAssertEqual(res.annotatedWordCount, 3)
+        XCTAssertTrue(res.annotatedText.contains("Здра\u{0301}вствуйте"))
+        XCTAssertTrue(res.annotatedText.contains("спаси\u{0301}бо"))
+        XCTAssertTrue(res.annotatedText.contains("РОССИ\u{0301}Я"))
+    }
 }
