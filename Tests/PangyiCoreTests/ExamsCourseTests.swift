@@ -42,4 +42,31 @@ final class ExamsCourseTests: XCTestCase {
         XCTAssertEqual(diag.first?.topic, "aspect")
         XCTAssertEqual(diag.first?.mistakeCount, 2)
     }
+
+    func testExamPaperCatalogCoversGaokao2010To2026AndAllCategories() {
+        let papers = ExamPaperCatalog.allPapers
+        XCTAssertGreaterThanOrEqual(papers.count, 56)
+
+        // Every year 2010...2026 has both National and Shanghai Gaokao archives
+        for year in 2010...2026 {
+            let yrPapers = ExamPaperCatalog.filter(category: .gaokao, year: year)
+            XCTAssertTrue(yrPapers.contains(where: { $0.province == "全国卷" }), "Missing National Gaokao \(year)")
+            XCTAssertTrue(yrPapers.contains(where: { $0.province == "上海市" }), "Missing Shanghai Gaokao \(year)")
+        }
+
+        // 2020 pandemic delay date is accurately marked
+        let national2020 = papers.first(where: { $0.id == "gaokao-national-2020" })
+        XCTAssertNotNil(national2020)
+        XCTAssertTrue(national2020?.examDateText.contains("7月8日") == true)
+
+        // Regional filter returns both Heilongjiang mock and National Gaokao applicable to Heilongjiang
+        let hlj = ExamPaperCatalog.filter(province: "黑龙江省")
+        XCTAssertTrue(hlj.contains(where: { $0.category == .provincialMock }))
+        XCTAssertTrue(hlj.contains(where: { $0.category == .gaokao }))
+
+        // SPbU TORFL A1-C2 official public demos all use HTTPS
+        let torfl = ExamPaperCatalog.filter(category: .torfl)
+        XCTAssertEqual(torfl.count, 6)
+        XCTAssertTrue(torfl.allSatisfy { $0.officialPDFURL?.hasPrefix("https://") == true })
+    }
 }

@@ -2,6 +2,8 @@ import SwiftUI
 import PhotosUI
 import Vision
 import UIKit
+import PDFKit
+import UniformTypeIdentifiers
 import PangyiCore
 
 @MainActor
@@ -200,318 +202,1254 @@ private struct ExamQuestionCard: View {
     }
 }
 
-// MARK: - 1. mock (模拟考试)
+// MARK: - 1. mock (旗舰模拟考试中心 · 含高考俄语 2010–2026 & 原卷直览)
 
 struct MockExamView: View {
     let ru: Bool
     let api: APIClient
     @ObservedObject var session: ExamsSession
 
-    @StateObject private var speech = BilingualSpeechEngine()
-    @State private var selectedExamType = "专四"
-    @State private var answers: [String: Int] = [:]
-    @State private var timedMode = false
-    @State private var remainingSeconds: Int = MockExamTimerStore.load() ?? 1800
-    @State private var sessionStart = Date()
-    @State private var showingSubmitSheet = false
-    @State private var submittedElapsed = "00:00"
-    @State private var savedMistakesConfirmed = false
+    let initialCategory: ExamPaperCategory?
+    let screenIdentifier: String
+    let customTitle: String?
 
-    private let examTypes = ["专四", "专八", "等级考试"]
+    @State private var selectedCategory: ExamPaperCategory?
+    @State private var selectedYear: Int? = nil
+    @State private var selectedProvince: String? = nil
+    @State private var searchText: String = ""
+    @State private var activeExamPaper: ExamPaper?
+    @State private var activeReaderPaper: ExamPaper?
+    @State private var importedIDs: Set<String> = ExamLocalPDFStore.importedPaperIDs()
+    @Environment(\.colorScheme) private var colorScheme
 
-    private var filteredQuestions: [ExamQuestion] {
-        (session.course?.questions ?? []).filter { $0.examType == selectedExamType }
+    init(
+        ru: Bool,
+        api: APIClient,
+        session: ExamsSession,
+        initialCategory: ExamPaperCategory? = nil,
+        screenIdentifier: String = "screen.mock",
+        customTitle: String? = nil
+    ) {
+        self.ru = ru
+        self.api = api
+        self.session = session
+        self.initialCategory = initialCategory
+        self.screenIdentifier = screenIdentifier
+        self.customTitle = customTitle
+        _selectedCategory = State(initialValue: initialCategory)
     }
 
-    private var correctCount: Int {
-        filteredQuestions.filter { answers[$0.id] == $0.correctIndex }.count
+    private var filteredPapers: [ExamPaper] {
+        ExamPaperCatalog.filter(
+            category: selectedCategory,
+            year: selectedYear,
+            province: selectedProvince,
+            searchText: searchText
+        )
     }
 
-    private var answeredCount: Int {
-        filteredQuestions.filter { answers[$0.id] != nil }.count
-    }
-
-    private func formattedElapsed(now: Date) -> String {
-        let total = max(0, Int(now.timeIntervalSince(sessionStart)))
-        return String(format: "%02d:%02d", total / 60, total % 60)
+    private var gaokaoPaperCount: Int {
+        ExamPaperCatalog.allPapers.filter { $0.category == .gaokao }.count
     }
 
     var body: some View {
-        let totalCount = session.course?.questions.count ?? 36
-        List {
-            Section {
-                Text(ru ? "Авторский пример Pangyi: \(totalCount) оригинальных заданий по форматам ТР-4, ТР-8 и ТРКИ." : "旁译原创示例：覆盖专四、专八、等级考试题型名称的 \(totalCount) 道原创模拟题，答错自动进入本机错题回练。")
-                    .font(.footnote)
+        ScrollView {
+            LazyVStack(spacing: 14) {
+                flagshipHeroBanner
+                categoryBar
+                filterStripCard
+                searchBoxRow
+
+                HStack {
+                    Text(
+                        ru
+                            ? "Найдено вариантов: \(filteredPapers.count)"
+                            : "共筛选出 \(filteredPapers.count) 套试卷"
+                    )
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
-
-                Picker(ru ? "Экзамен" : "考试类型", selection: $selectedExamType) {
-                    ForEach(examTypes, id: \.self) { t in
-                        Text(t).tag(t)
+                    Spacer()
+                    if selectedCategory != nil || selectedYear != nil || selectedProvince != nil || !searchText.isEmpty {
+                        Button(ru ? "Сбросить фильтры" : "重置筛选") {
+                            withAnimation(.snappy) {
+                                selectedCategory = nil
+                                selectedYear = nil
+                                selectedProvince = nil
+                                searchText = ""
+                            }
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color("PangyiAccent"))
                     }
                 }
-                .pickerStyle(.segmented)
-                .onChange(of: selectedExamType) { _, _ in
-                    answers.removeAll()
-                    sessionStart = Date()
-                }
+                .padding(.horizontal, 4)
 
-                Toggle(ru ? "Таймер экзамена" : "开启模拟计时", isOn: $timedMode)
-                    .font(.subheadline)
-                    .onChange(of: timedMode) { _, active in
-                        if active { sessionStart = Date() }
+                if filteredPapers.isEmpty {
+                    emptyFilterState
+                } else {
+                    ForEach(filteredPapers) { paper in
+                        ExamPaperCardView(
+                            paper: paper,
+                            ru: ru,
+                            questionCount: ExamPaperCatalog.resolvedQuestions(for: paper, in: session.course).count,
+                            hasLocalPDF: importedIDs.contains(paper.id),
+                            onStartExam: { activeExamPaper = paper },
+                            onViewOriginal: { activeReaderPaper = paper }
+                        )
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+        }
+        .background(Color(.systemGroupedBackground))
+        .navigationTitle(customTitle ?? (ru ? "Экзамены и Гаокао" : "模拟考试 · 高考专区"))
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier(screenIdentifier)
+        .fullScreenCover(item: $activeExamPaper) { paper in
+            InteractivePaperExamView(
+                paper: paper,
+                questions: ExamPaperCatalog.resolvedQuestions(for: paper, in: session.course),
+                ru: ru,
+                session: session
+            )
+        }
+        .sheet(item: $activeReaderPaper, onDismiss: {
+            importedIDs = ExamLocalPDFStore.importedPaperIDs()
+        }) { paper in
+            OriginalPaperReaderView(
+                paper: paper,
+                questions: ExamPaperCatalog.resolvedQuestions(for: paper, in: session.course),
+                ru: ru,
+                onStartExam: {
+                    activeReaderPaper = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                        activeExamPaper = paper
+                    }
+                }
+            )
+        }
+        .onAppear {
+            session.loadIfNeeded(using: api)
+            importedIDs = ExamLocalPDFStore.importedPaperIDs()
+        }
+    }
+
+    private var flagshipHeroBanner: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "graduationcap.fill")
+                            .font(.caption.weight(.bold))
+                        Text(ru ? "Флагманский экзаменационный центр" : "高考俄语 2010–2026 · 全省市模考大厅")
+                            .font(.caption.weight(.bold))
+                    }
+                    .foregroundStyle(.white.opacity(0.92))
+
+                    Text(ru ? "Гаокао, провинции, ТРКИ и авторские тесты" : "在线计时机考 · 原卷高清直览")
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(.white)
+                }
+                Spacer()
+                Button {
+                    withAnimation(.snappy) {
+                        selectedCategory = (selectedCategory == .gaokao) ? nil : .gaokao
+                    }
+                } label: {
+                    Text(selectedCategory == .gaokao ? (ru ? "Все" : "全部试卷") : (ru ? "Гаокао" : "直达高考"))
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Color.white.opacity(0.22), in: Capsule())
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+            }
+
+            HStack(spacing: 10) {
+                heroStatPill(value: "\(ExamPaperCatalog.allPapers.count)", label: ru ? "Вариантов" : "套完整试卷")
+                heroStatPill(value: "2010–26", label: ru ? "Гаокао (\(gaokaoPaperCount))" : "高考17年全覆盖")
+                heroStatPill(value: "\(session.course?.questions.count ?? 72)", label: ru ? "Офлайн-заданий" : "离线精选真考点")
+            }
+        }
+        .padding(16)
+        .background(
+            LinearGradient(
+                colors: [
+                    Color(red: 0.11, green: 0.34, blue: 0.78),
+                    Color(red: 0.06, green: 0.56, blue: 0.62)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+        )
+        .shadow(color: Color("PangyiAccent").opacity(colorScheme == .dark ? 0.25 : 0.18), radius: 14, y: 6)
+    }
+
+    private func heroStatPill(value: String, label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value)
+                .font(.subheadline.weight(.bold).monospacedDigit())
+                .foregroundStyle(.white)
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(.white.opacity(0.84))
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private var categoryBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                categoryChip(nil, title: ru ? "Все" : "全部", icon: "square.grid.2x2.fill")
+                ForEach(ExamPaperCategory.allCases) { cat in
+                    categoryChip(cat, title: cat.title(ru: ru), icon: cat.systemImage)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    private func categoryChip(_ cat: ExamPaperCategory?, title: String, icon: String) -> some View {
+        let active = selectedCategory == cat
+        return Button {
+            withAnimation(.snappy) { selectedCategory = cat }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.caption2.weight(.semibold))
+                Text(title)
+                    .font(.caption.weight(.semibold))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(
+                Capsule().fill(active ? Color("PangyiAccent") : Color(.secondarySystemGroupedBackground))
+            )
+            .foregroundStyle(active ? .white : .primary)
+            .overlay(
+                Capsule().stroke(active ? Color.clear : Color.primary.opacity(0.08), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var filterStripCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // 年份时间轴（2026 -> 2010）
+            HStack(spacing: 6) {
+                Image(systemName: "calendar")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color("PangyiAccent"))
+                Text(ru ? "Год" : "年份")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        filterMiniPill(title: ru ? "Все" : "全部", active: selectedYear == nil) {
+                            selectedYear = nil
+                        }
+                        ForEach(ExamPaperCatalog.availableYears, id: \.self) { yr in
+                            filterMiniPill(title: "\(yr)", active: selectedYear == yr) {
+                                selectedYear = (selectedYear == yr) ? nil : yr
+                            }
+                        }
+                    }
+                }
+            }
+
+            Divider()
+
+            // 省份/城市筛选
+            HStack(spacing: 6) {
+                Image(systemName: "mappin.and.ellipse")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color("PangyiAccent"))
+                Text(ru ? "Регион" : "省市")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        filterMiniPill(title: ru ? "Все" : "全部", active: selectedProvince == nil) {
+                            selectedProvince = nil
+                        }
+                        ForEach(ExamPaperCatalog.availableProvinces, id: \.self) { prov in
+                            filterMiniPill(title: prov, active: selectedProvince == prov) {
+                                selectedProvince = (selectedProvince == prov) ? nil : prov
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func filterMiniPill(title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(.snappy) { action() }
+        } label: {
+            Text(title)
+                .font(.caption2.weight(active ? .bold : .medium))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(
+                    Capsule().fill(active ? Color("PangyiAccent").opacity(0.18) : Color(.tertiarySystemGroupedBackground))
+                )
+                .foregroundStyle(active ? Color("PangyiAccent") : .primary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var searchBoxRow: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+            TextField(
+                ru ? "Поиск по году, провинции или экзамену…" : "搜索年份、省份、城市（如 2024 / 黑龙江 / 上海 / 考研）",
+                text: $searchText
+            )
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            if !searchText.isEmpty {
+                Button { searchText = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private var emptyFilterState: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "doc.text.magnifyingglass")
+                .font(.largeTitle)
+                .foregroundStyle(.secondary)
+            Text(ru ? "Нет подходящих вариантов" : "当前筛选条件下暂无匹配试卷")
+                .font(.subheadline.weight(.semibold))
+            Button(ru ? "Показать все" : "显示全部试卷") {
+                selectedCategory = nil
+                selectedYear = nil
+                selectedProvince = nil
+                searchText = ""
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 36)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}
+
+// MARK: - 试卷卡片组件
+
+private struct ExamPaperCardView: View {
+    let paper: ExamPaper
+    let ru: Bool
+    let questionCount: Int
+    let hasLocalPDF: Bool
+    let onStartExam: () -> Void
+    let onViewOriginal: () -> Void
+
+    private var sourceColor: Color {
+        switch paper.sourceKind {
+        case .pangyiOriginal: return Color(red: 0.49, green: 0.28, blue: 0.86)
+        case .officialPublicDemo: return Color(red: 0.04, green: 0.58, blue: 0.56)
+        case .officialArchive: return Color(red: 0.15, green: 0.44, blue: 0.88)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            // 顶部元数据标签行
+            HStack(spacing: 6) {
+                Text("\(paper.year)")
+                    .font(.caption2.weight(.bold).monospacedDigit())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                    .foregroundStyle(Color("PangyiAccent"))
+
+                Text(paper.regionDisplay)
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color.orange.opacity(0.14), in: Capsule())
+                    .foregroundStyle(.orange)
+
+                Spacer()
+
+                Text(hasLocalPDF ? (ru ? "PDF привязан" : "已绑原卷PDF") : paper.sourceKind.badge(ru: ru))
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background((hasLocalPDF ? Color.green : sourceColor).opacity(0.14), in: Capsule())
+                    .foregroundStyle(hasLocalPDF ? .green : sourceColor)
+            }
+
+            // 标题与考试时间
+            VStack(alignment: .leading, spacing: 4) {
+                Text(paper.title(ru: ru))
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Label(paper.examDateText, systemImage: "clock.badge.checkmark")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            // 考试规格与计分提示
+            HStack(spacing: 12) {
+                Label("\(paper.durationMinutes) \(ru ? "мин" : "分钟")", systemImage: "timer")
+                Label("\(ru ? "Макс." : "满分") \(paper.totalScore)", systemImage: "star.circle")
+                Label("\(questionCount) \(ru ? "вопр." : "道机考题")", systemImage: "list.bullet.clipboard")
+            }
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(.secondary)
+
+            Text(paper.scoringRuleNote)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            // 双模式按钮：软件内答题 vs 直接观看原卷
+            HStack(spacing: 10) {
+                Button(action: onStartExam) {
+                    Label(ru ? "Решать в приложении" : "进入机考答题", systemImage: "pencil.and.list.clipboard")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(
+                            LinearGradient(
+                                colors: [Color(red: 0.13, green: 0.42, blue: 0.88), Color(red: 0.05, green: 0.60, blue: 0.62)],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            ),
+                            in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        )
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+
+                Button(action: onViewOriginal) {
+                    Label(ru ? "Смотреть бланк" : "直接观看原卷", systemImage: "doc.text.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(
+                            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                .fill(Color("PangyiAccent").opacity(0.11))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                .stroke(Color("PangyiAccent").opacity(0.28), lineWidth: 1)
+                        )
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .shadow(color: Color.black.opacity(0.04), radius: 8, y: 3)
+    }
+}
+
+// MARK: - 沉浸式在线机考视图（倒计时 + 答题卡抽屉 + 即时判分诊断）
+
+struct InteractivePaperExamView: View {
+    let paper: ExamPaper
+    let questions: [ExamQuestion]
+    let ru: Bool
+    @ObservedObject var session: ExamsSession
+
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var speech = BilingualSpeechEngine()
+
+    @State private var currentIndex: Int = 0
+    @State private var answers: [String: Int] = [:]
+    @State private var flaggedIDs: Set<String> = []
+    @State private var startDate = Date()
+    @State private var showingAnswerSheet = false
+    @State private var isSubmitted = false
+    @State private var submittedElapsed = "00:00"
+    @State private var showWrongOnly = false
+    @State private var savedMistakesConfirmed = false
+
+    private var answeredCount: Int {
+        questions.filter { answers[$0.id] != nil }.count
+    }
+
+    private var correctCount: Int {
+        questions.filter { answers[$0.id] == $0.correctIndex }.count
+    }
+
+    private func remainingText(now: Date) -> String {
+        let total = paper.durationMinutes * 60
+        let elapsed = max(0, Int(now.timeIntervalSince(startDate)))
+        let rem = max(0, total - elapsed)
+        return String(format: "%02d:%02d", rem / 60, rem % 60)
+    }
+
+    private func elapsedText(now: Date) -> String {
+        let elapsed = max(0, Int(now.timeIntervalSince(startDate)))
+        return String(format: "%02d:%02d", elapsed / 60, elapsed % 60)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if isSubmitted {
+                    resultReportView
+                } else if questions.isEmpty {
+                    ContentUnavailableView(
+                        ru ? "Задания загружаются" : "题库加载中",
+                        systemImage: "doc.text",
+                        description: Text(ru ? "Попробуйте ещё раз через секунду." : "请返回重试。")
+                    )
+                } else {
+                    activeExamBody
+                }
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle(paper.regionDisplay + " · \(paper.year)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(ru ? "Выйти" : "退出") {
+                        speech.stop()
+                        dismiss()
+                    }
+                }
+                if !isSubmitted {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            showingAnswerSheet = true
+                        } label: {
+                            Label(ru ? "Бланк" : "答题卡", systemImage: "square.grid.3x3.fill")
+                        }
+                    }
+                }
+            }
+            .sheet(isPresented: $showingAnswerSheet) {
+                answerSheetDrawer
+            }
+            .onDisappear { speech.stop() }
+        }
+    }
+
+    private var activeExamBody: some View {
+        let q = questions[min(currentIndex, questions.count - 1)]
+        let progress = questions.isEmpty ? 0 : Double(answeredCount) / Double(questions.count)
+
+        return VStack(spacing: 0) {
+            // 顶部实时倒计时与进度条
+            VStack(spacing: 8) {
+                HStack {
+                    TimelineView(.periodic(from: startDate, by: 1)) { ctx in
+                        Label(remainingText(now: ctx.date), systemImage: "timer")
+                            .font(.subheadline.weight(.bold).monospacedDigit())
+                            .foregroundStyle(.orange)
+                    }
+                    Spacer()
+                    Text("\(currentIndex + 1) / \(questions.count)")
+                        .font(.subheadline.weight(.bold).monospacedDigit())
+                        .foregroundStyle(Color("PangyiAccent"))
+                    Spacer()
+                    Text(ru ? "Отвечено: \(answeredCount)" : "已答 \(answeredCount)/\(questions.count)")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                ProgressView(value: progress)
+                    .tint(Color("PangyiAccent"))
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(Color(.secondarySystemGroupedBackground))
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    // 题号 + 考点 + 标记按钮
+                    HStack {
+                        Text("第 \(currentIndex + 1) 题 · \(q.topicLabel(ru: ru))")
+                            .font(.caption.weight(.bold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                            .foregroundStyle(Color("PangyiAccent"))
+
+                        Spacer()
+
+                        Button {
+                            _ = speech.speakRussian(q.promptRu, lineID: q.id, ru: ru)
+                        } label: {
+                            Image(systemName: "speaker.wave.2.fill")
+                                .font(.subheadline)
+                                .foregroundStyle(Color("PangyiAccent"))
+                                .padding(8)
+                                .background(Color("PangyiAccent").opacity(0.12), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            if flaggedIDs.contains(q.id) {
+                                flaggedIDs.remove(q.id)
+                            } else {
+                                flaggedIDs.insert(q.id)
+                            }
+                        } label: {
+                            Label(
+                                flaggedIDs.contains(q.id) ? (ru ? "Отмечено" : "已标存疑") : (ru ? "Отметить" : "标记存疑"),
+                                systemImage: flaggedIDs.contains(q.id) ? "flag.fill" : "flag"
+                            )
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule().fill(flaggedIDs.contains(q.id) ? Color.orange.opacity(0.18) : Color(.tertiarySystemGroupedBackground))
+                            )
+                            .foregroundStyle(flaggedIDs.contains(q.id) ? .orange : .secondary)
+                        }
+                        .buttonStyle(.plain)
                     }
 
-                if timedMode {
-                    TimelineView(.periodic(from: sessionStart, by: 1)) { context in
+                    // 题干卡片（重音高亮）
+                    VStack(alignment: .leading, spacing: 8) {
+                        StressedRussianText(q.promptRu)
+                            .font(.title3.weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(q.promptZh)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+
+                    // 四个选项卡片
+                    VStack(spacing: 10) {
+                        ForEach(Array(q.options.enumerated()), id: \.offset) { idx, opt in
+                            let selected = answers[q.id] == idx
+                            let letter = ["A", "B", "C", "D"][min(idx, 3)]
+                            Button {
+                                answers[q.id] = idx
+                                session.recordAnswer(questionID: q.id, isCorrect: idx == q.correctIndex)
+                                MockExamDraftStore.save(answers)
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Text(letter)
+                                        .font(.subheadline.weight(.bold))
+                                        .frame(width: 30, height: 30)
+                                        .background(
+                                            Circle().fill(selected ? Color("PangyiAccent") : Color(.tertiarySystemGroupedBackground))
+                                        )
+                                        .foregroundStyle(selected ? .white : .primary)
+
+                                    StressedRussianText(opt)
+                                        .font(.body.weight(selected ? .semibold : .regular))
+                                        .foregroundStyle(.primary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                                    if selected {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(Color("PangyiAccent"))
+                                    }
+                                }
+                                .padding(14)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                        .fill(selected ? Color("PangyiAccent").opacity(0.11) : Color(.secondarySystemGroupedBackground))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                        .stroke(selected ? Color("PangyiAccent") : Color.primary.opacity(0.06), lineWidth: selected ? 1.5 : 1)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(16)
+            }
+
+            // 底部翻题与交卷栏
+            HStack(spacing: 12) {
+                Button {
+                    withAnimation(.snappy) { currentIndex = max(0, currentIndex - 1) }
+                } label: {
+                    Label(ru ? "Назад" : "上一题", systemImage: "chevron.left")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .disabled(currentIndex == 0)
+                .buttonStyle(.plain)
+
+                if currentIndex < questions.count - 1 {
+                    Button {
+                        withAnimation(.snappy) { currentIndex = min(questions.count - 1, currentIndex + 1) }
+                    } label: {
                         HStack {
-                            Label(ru ? "Время: \(formattedElapsed(now: context.date))" : "已用时：\(formattedElapsed(now: context.date))", systemImage: "timer")
-                                .font(.subheadline.monospacedDigit())
-                                .foregroundStyle(.orange)
-                            Spacer()
-                            Text(ru ? "Отвечено: \(answeredCount)/\(filteredQuestions.count)" : "已答 \(answeredCount)/\(filteredQuestions.count)")
+                            Text(ru ? "Далее" : "下一题")
+                            Image(systemName: "chevron.right")
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color("PangyiAccent"), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Button {
+                    submittedElapsed = elapsedText(now: Date())
+                    MockExamDraftStore.clear()
+                    MockExamTimerStore.clear()
+                    withAnimation(.snappy) { isSubmitted = true }
+                } label: {
+                    Label(ru ? "Сдать" : "交卷", systemImage: "checkmark.seal.fill")
+                        .font(.subheadline.weight(.bold))
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 12)
+                        .background(Color.green, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("mock.submitExam")
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(Color(.secondarySystemGroupedBackground))
+        }
+    }
+
+    private var answerSheetDrawer: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5), spacing: 12) {
+                    ForEach(Array(questions.enumerated()), id: \.element.id) { idx, q in
+                        let isAnswered = answers[q.id] != nil
+                        let isFlagged = flaggedIDs.contains(q.id)
+                        let isCurrent = idx == currentIndex
+                        Button {
+                            currentIndex = idx
+                            showingAnswerSheet = false
+                        } label: {
+                            ZStack(alignment: .topTrailing) {
+                                Text("\(idx + 1)")
+                                    .font(.headline.monospacedDigit())
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 48)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                            .fill(isAnswered ? Color("PangyiAccent") : Color(.secondarySystemGroupedBackground))
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                            .stroke(isCurrent ? Color.orange : Color.clear, lineWidth: 2)
+                                    )
+                                    .foregroundStyle(isAnswered ? .white : .primary)
+
+                                if isFlagged {
+                                    Image(systemName: "flag.fill")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(.orange)
+                                        .padding(4)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(16)
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle(ru ? "Бланк ответов" : "答题卡（点击跳题）")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(ru ? "Закрыть" : "关闭") { showingAnswerSheet = false }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private var resultReportView: some View {
+        let rate = questions.isEmpty ? 0 : Int((Double(correctCount) / Double(questions.count)) * 100)
+        let wrongList = questions.filter { answers[$0.id] != $0.correctIndex }
+        let displayed = showWrongOnly ? wrongList : questions
+
+        return ScrollView {
+            VStack(spacing: 16) {
+                // 成绩诊断头卡
+                VStack(spacing: 12) {
+                    Text(paper.title(ru: ru))
+                        .font(.headline.weight(.bold))
+                        .multilineTextAlignment(.center)
+                    HStack(spacing: 24) {
+                        VStack(spacing: 4) {
+                            Text("\(rate)%")
+                                .font(.system(size: 36, weight: .heavy, design: .rounded))
+                                .foregroundStyle(rate >= 80 ? .green : (rate >= 60 ? .orange : .red))
+                            Text(ru ? "Точность" : "正确率")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        VStack(spacing: 4) {
+                            Text("\(correctCount)/\(questions.count)")
+                                .font(.title2.weight(.bold).monospacedDigit())
+                            Text(ru ? "Верных" : "答对题数")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        VStack(spacing: 4) {
+                            Text(submittedElapsed)
+                                .font(.title2.weight(.bold).monospacedDigit())
+                            Text(ru ? "Время" : "用时")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
-                }
 
-                if !filteredQuestions.isEmpty {
-                    let rate = answeredCount > 0 ? Int((Double(correctCount) / Double(answeredCount)) * 100) : 0
-                    HStack {
-                        Text(ru ? "Результат: \(correctCount)/\(filteredQuestions.count) (\(rate)%)" : "当前得分：\(correctCount) / \(filteredQuestions.count)（正确率 \(rate)%）")
-                            .font(.subheadline.weight(.semibold))
-                        Spacer()
-                        Button(ru ? "Сбросить" : "重新作答") {
-                            answers.removeAll()
-                            sessionStart = Date()
-                            savedMistakesConfirmed = false
-                        }
-                        .font(.caption)
-                    }
-                    Button {
-                        submittedElapsed = formattedElapsed(now: Date())
-                        savedMistakesConfirmed = false
-                        MockExamDraftStore.clear()
-                        MockExamTimerStore.clear()
-                        remainingSeconds = 1800
-                        showingSubmitSheet = true
-                    } label: {
-                        Label(ru ? "Сдать работу и посмотреть итоги" : "交卷并查看错题汇总", systemImage: "checkmark.seal.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(answeredCount == 0)
-                    .accessibilityIdentifier("mock.submitExam")
-                }
-            }
-
-            if session.isLoading && session.course == nil {
-                Section {
-                    HStack {
-                        ProgressView()
-                        Text(ru ? "Загружаем задания…" : "正在加载题库…")
-                        Spacer()
-                        Button(ru ? "Отмена" : "取消") { session.cancelLoad() }
-                    }
-                }
-            } else if session.loadError != nil && session.course == nil {
-                Section {
-                    Button(ru ? "Повторить" : "重新加载") { session.reload(using: api) }
-                        .buttonStyle(.borderedProminent)
-                }
-            } else {
-                ForEach(filteredQuestions) { q in
-                    Section {
-                        ExamQuestionCard(
-                            question: q,
-                            ru: ru,
-                            selectedIndex: answers[q.id],
-                            onSpeak: { _ = speech.speakRussian($0, lineID: q.id, ru: ru) }
-                        ) { idx in
-                            answers[q.id] = idx
-                            session.recordAnswer(questionID: q.id, isCorrect: idx == q.correctIndex)
-                        }
-                    }
-                }
-            }
-        }
-        .navigationTitle(ru ? "Пробные экзамены" : "模拟考试")
-        .navigationBarTitleDisplayMode(.inline)
-        .accessibilityIdentifier("screen.mock")
-        .onChange(of: answers) { _, newAnswers in
-            MockExamDraftStore.save(newAnswers)
-        }
-        .onChange(of: remainingSeconds) { _, secs in
-            if secs <= 0 {
-                answers.removeAll()
-                MockExamDraftStore.clear()
-                MockExamTimerStore.clear()
-            } else {
-                MockExamTimerStore.save(seconds: secs)
-            }
-        }
-        .onDisappear {
-            if timedMode && remainingSeconds > 0 {
-                MockExamTimerStore.save(seconds: remainingSeconds)
-            }
-        }
-        .sheet(isPresented: $showingSubmitSheet) {
-            let wrongList = filteredQuestions.filter { q in
-                guard let picked = answers[q.id] else { return false }
-                return picked != q.correctIndex
-            }
-            NavigationStack {
-                List {
-                    Section(ru ? "Итоги экзамена" : "交卷成绩单") {
-                        LabeledContent(ru ? "Верно" : "答对题数", value: "\(correctCount) / \(filteredQuestions.count)")
-                        LabeledContent(ru ? "Время" : "本次用时", value: submittedElapsed)
-                        LabeledContent(ru ? "Ошибок" : "错题数量", value: "\(wrongList.count)")
-                    }
                     if !wrongList.isEmpty {
-                        Section {
-                            Button {
-                                for q in wrongList {
-                                    session.recordAnswer(questionID: q.id, isCorrect: false)
-                                }
-                                savedMistakesConfirmed = true
-                            } label: {
-                                Label(
-                                    savedMistakesConfirmed
-                                        ? (ru ? "Ошибки сохранены в тетрадь" : "已一键记入错题本")
-                                        : (ru ? "Добавить ошибки в тетрадь (\(wrongList.count))" : "一键将 \(wrongList.count) 道错题记入错题本"),
-                                    systemImage: savedMistakesConfirmed ? "checkmark.circle.fill" : "tray.and.arrow.down.fill"
-                                )
-                                .frame(maxWidth: .infinity)
+                        Button {
+                            for q in wrongList {
+                                session.recordAnswer(questionID: q.id, isCorrect: false)
                             }
-                            .buttonStyle(.borderedProminent)
+                            savedMistakesConfirmed = true
+                        } label: {
+                            Label(
+                                savedMistakesConfirmed
+                                    ? (ru ? "Ошибки сохранены" : "已将 \(wrongList.count) 道错题存入错题本")
+                                    : (ru ? "Сохранить ошибки (\(wrongList.count))" : "一键将 \(wrongList.count) 道错题记入错题本"),
+                                systemImage: savedMistakesConfirmed ? "checkmark.circle.fill" : "tray.and.arrow.down.fill"
+                            )
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
                         }
-                        Section(ru ? "Список ошибок" : "错题列表") {
-                            ForEach(wrongList) { q in
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(q.promptRu).font(.subheadline.weight(.semibold))
-                                    Text((ru ? "Верный ответ: " : "正确答案：") + q.options[q.correctIndex])
-                                        .font(.caption.weight(.bold))
-                                        .foregroundStyle(.green)
-                                    Text(ru ? q.explanationRu : q.explanationZh)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .padding(.vertical, 2)
-                            }
-                        }
+                        .buttonStyle(.borderedProminent)
                     }
                 }
-                .navigationTitle(ru ? "Результаты" : "模拟考试交卷页")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(ru ? "Готово" : "关闭") { showingSubmitSheet = false }
+                .padding(18)
+                .frame(maxWidth: .infinity)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+                Picker("", selection: $showWrongOnly) {
+                    Text(ru ? "Все (\(questions.count))" : "全部解析 (\(questions.count))").tag(false)
+                    Text(ru ? "Только ошибки (\(wrongList.count))" : "仅看错题 (\(wrongList.count))").tag(true)
+                }
+                .pickerStyle(.segmented)
+
+                ForEach(Array(displayed.enumerated()), id: \.element.id) { idx, q in
+                    let picked = answers[q.id]
+                    let isRight = picked == q.correctIndex
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("\(idx + 1). \(q.topicLabel(ru: ru))")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(Color("PangyiAccent"))
+                            Spacer()
+                            Label(
+                                isRight ? (ru ? "Верно" : "答对") : (ru ? "Ошибка" : "答错"),
+                                systemImage: isRight ? "checkmark.circle.fill" : "xmark.circle.fill"
+                            )
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(isRight ? .green : .red)
+                        }
+                        StressedRussianText(q.promptRu)
+                            .font(.body.weight(.semibold))
+                        if let picked, picked != q.correctIndex {
+                            Text((ru ? "Ваш ответ: " : "你的选择：") + q.options[picked])
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.red)
+                        }
+                        Text((ru ? "Правильный ответ: " : "正确答案：") + q.options[q.correctIndex])
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.green)
+                        Text(q.explanation(ru: ru))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
             }
+            .padding(16)
         }
-        .onAppear { session.loadIfNeeded(using: api) }
-        .onDisappear { speech.stop() }
     }
 }
 
-// MARK: - 2. pastPapers (历年试题 - 原创模拟卷示例)
+// MARK: - 原卷直览模式（纸质排版原卷 + 一键显隐答案 + 本地 PDF 导入与 PDFKit 高清阅读）
+
+struct OriginalPaperReaderView: View {
+    let paper: ExamPaper
+    let questions: [ExamQuestion]
+    let ru: Bool
+    let onStartExam: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var showAnswers = false
+    @State private var viewMode: Int = 0 // 0 = 排版原卷, 1 = 本地导入PDF
+    @State private var localPDFURL: URL?
+    @State private var showingPDFImporter = false
+    @State private var importErrorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                if localPDFURL != nil {
+                    Picker("", selection: $viewMode) {
+                        Text(ru ? "Бланк (вёрстка)" : "高清排版原卷").tag(0)
+                        Text(ru ? "Импортированный PDF" : "本地导入原卷 PDF").tag(1)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color(.secondarySystemGroupedBackground))
+                }
+
+                if viewMode == 1, let pdfURL = localPDFURL {
+                    PDFKitPaperView(url: pdfURL)
+                        .ignoresSafeArea(edges: .bottom)
+                } else {
+                    formattedPaperScrollView
+                }
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle(ru ? "Оригинал экзамена" : "原卷直览")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(ru ? "Закрыть" : "关闭") { dismiss() }
+                }
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if viewMode == 0 {
+                        Button {
+                            withAnimation(.snappy) { showAnswers.toggle() }
+                        } label: {
+                            Label(
+                                showAnswers ? (ru ? "Скрыть ответы" : "隐藏答案") : (ru ? "Показать ответы" : "显示答案"),
+                                systemImage: showAnswers ? "eye.slash.fill" : "eye.fill"
+                            )
+                            .font(.caption.weight(.semibold))
+                        }
+                    }
+                    Button {
+                        showingPDFImporter = true
+                    } label: {
+                        Image(systemName: "doc.badge.plus")
+                    }
+                }
+            }
+            .fileImporter(
+                isPresented: $showingPDFImporter,
+                allowedContentTypes: [.pdf],
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    guard let picked = urls.first else { return }
+                    do {
+                        let saved = try ExamLocalPDFStore.savePDF(from: picked, for: paper.id)
+                        localPDFURL = saved
+                        viewMode = 1
+                        importErrorMessage = nil
+                    } catch {
+                        importErrorMessage = error.localizedDescription
+                    }
+                case .failure(let err):
+                    importErrorMessage = err.localizedDescription
+                }
+            }
+            .onAppear {
+                localPDFURL = ExamLocalPDFStore.localPDFURL(for: paper.id)
+            }
+        }
+    }
+
+    private var formattedPaperScrollView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                // 仿纸质真题卷头
+                VStack(spacing: 8) {
+                    Text(paper.sourceKind.badge(ru: ru))
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                        .foregroundStyle(Color("PangyiAccent"))
+
+                    Text(paper.title(ru: ru))
+                        .font(.title3.weight(.heavy))
+                        .multilineTextAlignment(.center)
+
+                    Text("\(paper.regionDisplay) · \(paper.examDateText)")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+
+                    HStack(spacing: 16) {
+                        Text("考试时间：\(paper.durationMinutes) 分钟")
+                        Text("满分：\(paper.totalScore) 分")
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+
+                    // 模拟装订线
+                    HStack {
+                        Rectangle().fill(Color.secondary.opacity(0.35)).frame(height: 1)
+                        Text("密 封 线 · \(paper.year)")
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.secondary)
+                        Rectangle().fill(Color.secondary.opacity(0.35)).frame(height: 1)
+                    }
+                    .padding(.top, 4)
+
+                    Text(paper.scoringRuleNote)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if !paper.applicableProvinces.isEmpty {
+                        Text("适用地区：" + paper.applicableProvinces.joined(separator: "、"))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(18)
+                .frame(maxWidth: .infinity)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+
+                // 快捷操作条：开始机考 / 导入本地原卷 PDF / 打开官方样卷
+                VStack(spacing: 10) {
+                    HStack(spacing: 10) {
+                        Button(action: onStartExam) {
+                            Label(ru ? "Перейти к тесту" : "切换为软件内答题", systemImage: "play.fill")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                        }
+                        .buttonStyle(.borderedProminent)
+
+                        Button {
+                            showingPDFImporter = true
+                        } label: {
+                            Label(
+                                localPDFURL == nil ? (ru ? "Привязать PDF" : "导入本地原卷PDF") : (ru ? "Заменить PDF" : "更换原卷PDF"),
+                                systemImage: "arrow.down.doc.fill"
+                            )
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+
+                    if let officialStr = paper.officialPDFURL, let officialURL = URL(string: officialStr) {
+                        Link(destination: officialURL) {
+                            Label(ru ? "Открыть официальный PDF СПбГУ" : "前往圣彼得堡大学 (SPbU) 官方原卷 PDF 页面", systemImage: "safari.fill")
+                                .font(.caption.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 9)
+                                .background(Color.teal.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .foregroundStyle(.teal)
+                        }
+                    }
+
+                    if let err = importErrorMessage {
+                        Text(err).font(.caption).foregroundStyle(.red)
+                    }
+                }
+
+                // 试卷结构总览
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(ru ? "Структура экзамена" : "试卷结构与分值分布")
+                        .font(.headline.weight(.bold))
+                    ForEach(paper.sections) { sec in
+                        HStack(alignment: .top, spacing: 10) {
+                            Text(sec.partLabel)
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color("PangyiAccent").opacity(0.12), in: Capsule())
+                                .foregroundStyle(Color("PangyiAccent"))
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack {
+                                    Text(ru ? sec.titleRu : sec.titleZh)
+                                        .font(.subheadline.weight(.semibold))
+                                    Spacer()
+                                    Text("\(sec.score) 分 · \(sec.questionCount) 题")
+                                        .font(.caption.weight(.semibold).monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
+                                Text(sec.detailZh)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        if sec.id != paper.sections.last?.id { Divider() }
+                    }
+                }
+                .padding(16)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+
+                // 完整客观题原卷排版预览
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        Text(ru ? "Задания варианта (\(questions.count))" : "核心试题原卷预览（\(questions.count) 题）")
+                            .font(.headline.weight(.bold))
+                        Spacer()
+                        Text(showAnswers ? (ru ? "С ответами" : "已展开解析") : (ru ? "Чистый бланк" : "纯净原卷"))
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(showAnswers ? .green : .secondary)
+                    }
+
+                    ForEach(Array(questions.enumerated()), id: \.element.id) { idx, q in
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(alignment: .top, spacing: 6) {
+                                Text("\(idx + 1).")
+                                    .font(.subheadline.weight(.bold).monospacedDigit())
+                                    .foregroundStyle(Color("PangyiAccent"))
+                                VStack(alignment: .leading, spacing: 4) {
+                                    StressedRussianText(q.promptRu)
+                                        .font(.body.weight(.semibold))
+                                    Text(q.promptZh)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+
+                            VStack(alignment: .leading, spacing: 4) {
+                                ForEach(Array(q.options.enumerated()), id: \.offset) { oIdx, opt in
+                                    let letter = ["A", "B", "C", "D"][min(oIdx, 3)]
+                                    let isCorrect = showAnswers && oIdx == q.correctIndex
+                                    HStack(spacing: 6) {
+                                        Text("\(letter).")
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(isCorrect ? .green : .secondary)
+                                        StressedRussianText(opt)
+                                            .font(.subheadline.weight(isCorrect ? .bold : .regular))
+                                            .foregroundStyle(isCorrect ? .green : .primary)
+                                        if isCorrect {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .font(.caption)
+                                                .foregroundStyle(.green)
+                                        }
+                                    }
+                                    .padding(.leading, 18)
+                                }
+                            }
+
+                            if showAnswers {
+                                Text("【解析】" + q.explanation(ru: ru))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .padding(10)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(Color.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .padding(.leading, 18)
+                            }
+                        }
+                        if idx < questions.count - 1 { Divider() }
+                    }
+                }
+                .padding(16)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+
+                // 写作题与高分范文
+                if let essayZh = paper.essayPromptZh {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(ru ? "Письмо (Сочинение)" : "写作题与高分范文")
+                            .font(.headline.weight(.bold))
+                        Text(essayZh)
+                            .font(.subheadline)
+                        if let essayRu = paper.essayPromptRu {
+                            Text(essayRu)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        if showAnswers, let sample = paper.essaySampleRu {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(ru ? "Образец сочинения:" : "参考高分范文：")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.green)
+                                Text(sample)
+                                    .font(.subheadline)
+                                    .padding(12)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(Color.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
+                        } else if paper.essaySampleRu != nil {
+                            Text(ru ? "Нажмите «Показать ответы» вверху, чтобы увидеть образец сочинения." : "点击右上角「显示答案」可查看参考高分范文。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(16)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
+            }
+            .padding(16)
+        }
+    }
+}
+
+private struct PDFKitPaperView: UIViewRepresentable {
+    let url: URL
+
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.autoScales = true
+        view.displayMode = .singlePageContinuous
+        view.displayDirection = .vertical
+        view.document = PDFDocument(url: url)
+        return view
+    }
+
+    func updateUIView(_ uiView: PDFView, context: Context) {
+        if uiView.document?.documentURL != url {
+            uiView.document = PDFDocument(url: url)
+        }
+    }
+}
+
+// MARK: - 2. pastPapers (高考俄语 2010–2026 & 历年省市真题档案库)
 
 struct PastPapersView: View {
     let ru: Bool
     let api: APIClient
     @ObservedObject var session: ExamsSession
 
-    @State private var selectedYear: Int? = PastPapersFilterStore.loadYear()
-    @State private var selectedExamType: String? = PastPapersFilterStore.loadExamType()
-    @State private var answers: [String: Int] = [:]
-
-    private let examTypes = ["专四", "专八", "等级考试"]
-
-    private var years: [Int] {
-        Array(Set((session.course?.questions ?? []).map(\.year))).sorted(by: >)
-    }
-
-    private var filtered: [ExamQuestion] {
-        let all = session.course?.questions ?? []
-        return all.filter { q in
-            if let selectedYear, q.year != selectedYear { return false }
-            if let selectedExamType, q.examType != selectedExamType { return false }
-            return true
-        }
-    }
-
     var body: some View {
-        List {
-            Section {
-                Text(ru ? "Авторские примерные варианты Pangyi по годам (без копирования защищённых материалов)." : "旁译原创示例模拟卷：按年份与题型浏览原创试题，不含受版权保护的真题原卷。")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        yearChip(nil, title: ru ? "Все годы" : "全部年份")
-                        ForEach(years, id: \.self) { yr in
-                            yearChip(yr, title: "\(yr)")
-                        }
-                    }
-                }
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        examTypeChip(nil, title: ru ? "Все типы" : "全部题型")
-                        ForEach(examTypes, id: \.self) { t in
-                            examTypeChip(t, title: t)
-                        }
-                    }
-                }
-            }
-
-            ForEach(filtered) { q in
-                Section(q.paperLabel(ru: ru)) {
-                    ExamQuestionCard(question: q, ru: ru, selectedIndex: answers[q.id]) { idx in
-                        answers[q.id] = idx
-                        session.recordAnswer(questionID: q.id, isCorrect: idx == q.correctIndex)
-                    }
-                }
-            }
-        }
-        .navigationTitle(ru ? "Задания по годам" : "历年试题")
-        .navigationBarTitleDisplayMode(.inline)
-        .accessibilityIdentifier("screen.pastPapers")
-        .onAppear { session.loadIfNeeded(using: api) }
-    }
-
-    private func yearChip(_ year: Int?, title: String) -> some View {
-        let active = selectedYear == year
-        return Button {
-            selectedYear = year
-            PastPapersFilterStore.saveYear(year)
-        } label: {
-            Text(title)
-                .font(.caption.weight(.medium))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(active ? Color("PangyiAccent") : Color.secondary.opacity(0.12)))
-                .foregroundStyle(active ? .white : .primary)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func examTypeChip(_ examType: String?, title: String) -> some View {
-        let active = selectedExamType == examType
-        return Button {
-            selectedExamType = examType
-            PastPapersFilterStore.saveExamType(examType)
-        } label: {
-            Text(title)
-                .font(.caption.weight(.medium))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(active ? Color("PangyiAccent") : Color.secondary.opacity(0.12)))
-                .foregroundStyle(active ? .white : .primary)
-        }
-        .buttonStyle(.plain)
+        MockExamView(
+            ru: ru,
+            api: api,
+            session: session,
+            initialCategory: .gaokao,
+            screenIdentifier: "screen.pastPapers",
+            customTitle: ru ? "Гаокао 2010–2026" : "高考俄语 2010–2026"
+        )
     }
 }
 
