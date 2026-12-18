@@ -267,7 +267,7 @@ public enum ExamPaperCatalog {
                 scoringRuleNote: "100% 庞译原创全真仿真卷 · 覆盖高考核心六格、动词体、运动动词与构型",
                 difficultyLabel: "高考标准",
                 sections: standardGaokaoSections,
-                questionIDs: ["gk-01", "gk-02", "gk-03", "gk-04", "gk-05", "gk-06", "gk-07", "gk-08", "gk-09", "gk-10", "gk-11", "gk-12"],
+                questionIDs: ["gk-37", "gk-38", "gk-39", "gk-40", "gk-41", "gk-55", "gk-56", "gk-57", "gk-58", "gk-59", "gk-01", "gk-02", "gk-03", "gk-04", "gk-05", "gk-73", "gk-74", "gk-75", "gk-76", "gk-77"],
                 fallbackExamTypes: ["高考俄语", "专四"],
                 essayPromptZh: sampleGaokaoEssays[0].zh,
                 essayPromptRu: sampleGaokaoEssays[0].ru,
@@ -289,7 +289,7 @@ public enum ExamPaperCatalog {
                 scoringRuleNote: "100% 庞译原创 · 强化形动词、副动词、复合句关联词与高频易错格",
                 difficultyLabel: "高三冲刺",
                 sections: standardGaokaoSections,
-                questionIDs: ["gk-13", "gk-14", "gk-15", "gk-16", "gk-17", "gk-18", "gk-19", "gk-20", "gk-21", "gk-22", "gk-23", "gk-24"],
+                questionIDs: ["gk-42", "gk-43", "gk-44", "gk-45", "gk-46", "gk-60", "gk-61", "gk-62", "gk-63", "gk-64", "gk-13", "gk-14", "gk-15", "gk-16", "gk-17", "gk-78", "gk-79", "gk-80", "gk-81", "gk-82"],
                 fallbackExamTypes: ["高考俄语", "专四"],
                 essayPromptZh: sampleGaokaoEssays[1].zh,
                 essayPromptRu: sampleGaokaoEssays[1].ru,
@@ -431,11 +431,11 @@ public enum ExamPaperCatalog {
                 ? "2020年7月8日 15:00–17:00（疫情顺延）"
                 : "\(year)年6月8日 15:00–17:00"
             let essay = sampleGaokaoEssays[idx % sampleGaokaoEssays.count]
-            let startIdx = (idx * 6) % 24
-            let qIDs = (0..<12).map { offset in
-                let num = ((startIdx + offset) % 36) + 1
-                return String(format: "gk-%02d", num)
-            }
+            let listenIDs = (0..<4).map { String(format: "gk-%02d", 37 + ((idx * 3 + $0) % 18)) }
+            let readIDs = (0..<4).map { String(format: "gk-%02d", 55 + ((idx * 3 + $0) % 18)) }
+            let gramIDs = (0..<5).map { String(format: "gk-%02d", 1 + ((idx * 5 + $0) % 32)) }
+            let clozeIDs = (0..<5).map { String(format: "gk-%02d", 73 + ((idx * 3 + $0) % 18)) }
+            let qIDs = listenIDs + readIDs + gramIDs + clozeIDs
             papers.append(ExamPaper(
                 id: "gaokao-national-\(year)",
                 titleZh: "\(year)年普通高等学校招生全国统一考试 · 俄语（全国卷）",
@@ -466,11 +466,11 @@ public enum ExamPaperCatalog {
             let dateStr = (year == 2020)
                 ? "2020年1月春考 / 7月8日秋考"
                 : "\(year)年1月春考 / 6月8日秋考"
-            let startIdx = ((idx * 5) + 3) % 24
-            let qIDs = (0..<10).map { offset in
-                let num = ((startIdx + offset) % 36) + 1
-                return String(format: "gk-%02d", num)
-            }
+            let listenIDs = (0..<4).map { String(format: "gk-%02d", 37 + ((idx * 4 + 2 + $0) % 18)) }
+            let readIDs = (0..<4).map { String(format: "gk-%02d", 55 + ((idx * 4 + 2 + $0) % 18)) }
+            let gramIDs = (0..<4).map { String(format: "gk-%02d", 1 + ((idx * 4 + 3 + $0) % 32)) }
+            let clozeIDs = (0..<4).map { String(format: "gk-%02d", 73 + ((idx * 4 + 1 + $0) % 18)) }
+            let qIDs = listenIDs + readIDs + gramIDs + clozeIDs
             papers.append(ExamPaper(
                 id: "gaokao-shanghai-\(year)",
                 titleZh: "\(year)年上海市普通高校招生统一考试 · 俄语（上海卷）",
@@ -516,10 +516,11 @@ public enum ExamPaperCatalog {
         ]
 
         for item in regionalMocks {
-            let qIDs = (0..<10).map { offset in
-                let num = ((item.offset + offset) % 36) + 1
-                return String(format: "gk-%02d", num)
-            }
+            let listenIDs = (0..<4).map { String(format: "gk-%02d", 37 + ((item.offset + $0) % 18)) }
+            let readIDs = (0..<4).map { String(format: "gk-%02d", 55 + ((item.offset + $0) % 18)) }
+            let gramIDs = (0..<4).map { String(format: "gk-%02d", 1 + ((item.offset + $0) % 32)) }
+            let clozeIDs = (0..<4).map { String(format: "gk-%02d", 73 + ((item.offset + $0) % 18)) }
+            let qIDs = listenIDs + readIDs + gramIDs + clozeIDs
             papers.append(ExamPaper(
                 id: item.id,
                 titleZh: item.title,
@@ -625,7 +626,7 @@ public enum ExamPaperCatalog {
         let direct = paper.questionIDs.compactMap { byID[$0] }
         if !direct.isEmpty { return direct }
         let byType = all.filter { paper.fallbackExamTypes.contains($0.examType) }
-        if !byType.isEmpty { return Array(byType.prefix(12)) }
+        if !byType.isEmpty { return Array(byType.prefix(16)) }
         return Array(all.prefix(12))
     }
 }

@@ -370,7 +370,7 @@ struct MockExamView: View {
             HStack(spacing: 10) {
                 heroStatPill(value: "\(ExamPaperCatalog.allPapers.count)", label: ru ? "Вариантов" : "套完整试卷")
                 heroStatPill(value: "2010–26", label: ru ? "Гаокао (\(gaokaoPaperCount))" : "高考17年全覆盖")
-                heroStatPill(value: "\(session.course?.questions.count ?? 72)", label: ru ? "Офлайн-заданий" : "离线精选真考点")
+                heroStatPill(value: "\(session.course?.questions.count ?? 144)", label: ru ? "Офлайн-заданий" : "离线精选真考点")
             }
         }
         .padding(16)
@@ -828,10 +828,43 @@ struct InteractivePaperExamView: View {
                         .buttonStyle(.plain)
                     }
 
+                    // 听力模拟播放条（当题目属于听力情景时展示）
+                    if q.topic == "listening" {
+                        HStack(spacing: 12) {
+                            Button {
+                                _ = speech.speakRussian(q.promptRu, lineID: q.id, ru: ru)
+                            } label: {
+                                Image(systemName: "play.circle.fill")
+                                    .font(.system(size: 36))
+                                    .foregroundStyle(Color("PangyiAccent"))
+                            }
+                            .buttonStyle(.plain)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(ru ? "Аудирование · Прослушать диалог" : "听力原音模拟 · 点击播报俄语对话")
+                                    .font(.subheadline.weight(.bold))
+                                Text(ru ? "Офлайн-синтез русской речи с ударениями" : "离线俄语朗读引擎 · 听完直接选出正确答案")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button {
+                                speech.stop()
+                            } label: {
+                                Image(systemName: "stop.circle")
+                                    .font(.title3)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(12)
+                        .background(Color("PangyiAccent").opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+
                     // 题干卡片（重音高亮）
                     VStack(alignment: .leading, spacing: 8) {
                         StressedRussianText(q.promptRu)
-                            .font(.title3.weight(.semibold))
+                            .font(q.topic == "reading" ? .body.weight(.medium) : .title3.weight(.semibold))
                             .fixedSize(horizontal: false, vertical: true)
                         Text(q.promptZh)
                             .font(.subheadline)
@@ -1113,6 +1146,7 @@ struct OriginalPaperReaderView: View {
     @State private var localPDFURL: URL?
     @State private var showingPDFImporter = false
     @State private var importErrorMessage: String?
+    @State private var exportedPDFURL: URL?
 
     var body: some View {
         NavigationStack {
@@ -1264,6 +1298,41 @@ struct OriginalPaperReaderView: View {
                             .padding(.vertical, 10)
                         }
                         .buttonStyle(.bordered)
+                    }
+
+                    HStack(spacing: 10) {
+                        Button {
+                            exportedPDFURL = ExamPaperPDFExporter.exportA4PDF(
+                                paper: paper,
+                                questions: questions,
+                                includeAnswers: showAnswers,
+                                ru: ru
+                            )
+                        } label: {
+                            Label(
+                                showAnswers
+                                    ? (ru ? "Сформировать A4 PDF (с ответами)" : "生成 A4 打印版 PDF（含答案）")
+                                    : (ru ? "Сформировать A4 PDF (бланк)" : "生成 A4 打印版 PDF（纯净卷）"),
+                                systemImage: "printer.fill"
+                            )
+                            .font(.caption.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 9)
+                            .background(Color("PangyiAccent").opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .foregroundStyle(Color("PangyiAccent"))
+                        }
+                        .buttonStyle(.plain)
+
+                        if let exportURL = exportedPDFURL {
+                            ShareLink(item: exportURL) {
+                                Label(ru ? "Поделиться / Печать" : "分享 / 打印", systemImage: "square.and.arrow.up")
+                                    .font(.caption.weight(.bold))
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 9)
+                                    .background(Color.green, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    .foregroundStyle(.white)
+                            }
+                        }
                     }
 
                     if let officialStr = paper.officialPDFURL, let officialURL = URL(string: officialStr) {
@@ -1430,6 +1499,141 @@ private struct PDFKitPaperView: UIViewRepresentable {
     func updateUIView(_ uiView: PDFView, context: Context) {
         if uiView.document?.documentURL != url {
             uiView.document = PDFDocument(url: url)
+        }
+    }
+}
+
+/// 离线原生 A4 试卷 PDF 生成器（支持 AirPrint 打印、隔空投送、GoodNotes/Notability 手写刷题）
+private enum ExamPaperPDFExporter {
+    static func exportA4PDF(
+        paper: ExamPaper,
+        questions: [ExamQuestion],
+        includeAnswers: Bool,
+        ru: Bool
+    ) -> URL? {
+        let pageRect = CGRect(x: 0, y: 0, width: 595.2, height: 841.8) // Standard A4 at 72 DPI
+        let margin: CGFloat = 44
+        let contentWidth = pageRect.width - margin * 2
+        let renderer = UIGraphicsPDFRenderer(bounds: pageRect)
+
+        let titleAttrs: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: 16, weight: .bold),
+            .foregroundColor: UIColor.label
+        ]
+        let subtitleAttrs: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: 10.5, weight: .medium),
+            .foregroundColor: UIColor.secondaryLabel
+        ]
+        let sectionAttrs: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: 12.5, weight: .bold),
+            .foregroundColor: UIColor(red: 0.10, green: 0.36, blue: 0.78, alpha: 1.0)
+        ]
+        let bodyAttrs: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: 11, weight: .regular),
+            .foregroundColor: UIColor.label
+        ]
+        let boldBodyAttrs: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: 11, weight: .semibold),
+            .foregroundColor: UIColor.label
+        ]
+        let answerAttrs: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: 10, weight: .medium),
+            .foregroundColor: UIColor(red: 0.08, green: 0.52, blue: 0.24, alpha: 1.0)
+        ]
+
+        let data = renderer.pdfData { ctx in
+            var y: CGFloat = margin
+            var pageNumber = 1
+
+            func beginNewPage() {
+                ctx.beginPage()
+                y = margin
+                let footer = "Pangyi 庞译俄语 · \(paper.regionDisplay) · \(paper.year) — 第 \(pageNumber) 页" as NSString
+                footer.draw(
+                    in: CGRect(x: margin, y: pageRect.height - 28, width: contentWidth, height: 16),
+                    withAttributes: subtitleAttrs
+                )
+                pageNumber += 1
+            }
+
+            func ensureSpace(_ needed: CGFloat) {
+                if y + needed > pageRect.height - 46 {
+                    beginNewPage()
+                }
+            }
+
+            func drawText(_ text: String, attrs: [NSAttributedString.Key: Any], indent: CGFloat = 0, spacingAfter: CGFloat = 6) {
+                let ns = text as NSString
+                let maxW = contentWidth - indent
+                let bounds = ns.boundingRect(
+                    with: CGSize(width: maxW, height: .greatestFiniteMagnitude),
+                    options: [.usesLineFragmentOrigin, .usesFontLeading],
+                    attributes: attrs,
+                    context: nil
+                )
+                ensureSpace(bounds.height + spacingAfter)
+                ns.draw(in: CGRect(x: margin + indent, y: y, width: maxW, height: ceil(bounds.height) + 2), withAttributes: attrs)
+                y += ceil(bounds.height) + spacingAfter
+            }
+
+            beginNewPage()
+
+            // Header
+            drawText(paper.title(ru: ru), attrs: titleAttrs, spacingAfter: 6)
+            drawText(
+                "\(paper.regionDisplay)  |  \(paper.examDateText)  |  \(paper.durationMinutes) 分钟  |  满分 \(paper.totalScore) 分",
+                attrs: subtitleAttrs,
+                spacingAfter: 6
+            )
+            drawText("------------------------------------ 密 封 线 · \(paper.year) ------------------------------------", attrs: subtitleAttrs, spacingAfter: 8)
+            drawText(paper.scoringRuleNote, attrs: subtitleAttrs, spacingAfter: 12)
+
+            // Sections overview
+            drawText(ru ? "Структура экзамена" : "一、试卷结构与分值分布", attrs: sectionAttrs, spacingAfter: 6)
+            for sec in paper.sections {
+                drawText("\(sec.partLabel) \(ru ? sec.titleRu : sec.titleZh)（\(sec.score) 分 / \(sec.questionCount) 题）：\(sec.detailZh)", attrs: bodyAttrs, indent: 8, spacingAfter: 4)
+            }
+            y += 8
+
+            // Questions
+            drawText(ru ? "Задания варианта (\(questions.count))" : "二、全真试题（共 \(questions.count) 题）", attrs: sectionAttrs, spacingAfter: 8)
+            for (idx, q) in questions.enumerated() {
+                drawText("\(idx + 1). [\(q.topicLabel(ru: ru))] \(q.promptRu)", attrs: boldBodyAttrs, spacingAfter: 3)
+                drawText(q.promptZh, attrs: subtitleAttrs, indent: 14, spacingAfter: 4)
+                for (oIdx, opt) in q.options.enumerated() {
+                    let letter = ["A", "B", "C", "D"][min(oIdx, 3)]
+                    drawText("\(letter). \(opt)", attrs: bodyAttrs, indent: 20, spacingAfter: 2)
+                }
+                if includeAnswers {
+                    let ansLetter = ["A", "B", "C", "D"][min(q.correctIndex, 3)]
+                    drawText("【参考答案】\(ansLetter). \(q.options[q.correctIndex]) — \(q.explanation(ru: ru))", attrs: answerAttrs, indent: 14, spacingAfter: 6)
+                }
+                y += 4
+            }
+
+            // Essay section
+            if let essayZh = paper.essayPromptZh {
+                y += 6
+                drawText(ru ? "Письмо (Сочинение)" : "三、写作", attrs: sectionAttrs, spacingAfter: 6)
+                drawText(essayZh, attrs: bodyAttrs, indent: 8, spacingAfter: 4)
+                if let essayRu = paper.essayPromptRu {
+                    drawText(essayRu, attrs: subtitleAttrs, indent: 8, spacingAfter: 6)
+                }
+                if includeAnswers, let sample = paper.essaySampleRu {
+                    drawText("【参考高分范文】
+\(sample)", attrs: answerAttrs, indent: 8, spacingAfter: 6)
+                }
+            }
+        }
+
+        let safeID = paper.id.replacingOccurrences(of: "/", with: "_")
+        let suffix = includeAnswers ? "with-answers" : "clean"
+        let outURL = FileManager.default.temporaryDirectory.appendingPathComponent("Pangyi-\(safeID)-\(suffix).pdf")
+        do {
+            try data.write(to: outURL, options: .atomic)
+            return outURL
+        } catch {
+            return nil
         }
     }
 }
