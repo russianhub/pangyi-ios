@@ -1545,10 +1545,48 @@ private enum ExamPaperPDFExporter {
             var y: CGFloat = margin
             var pageNumber = 1
 
+            func drawBrandWatermark() {
+                let cg = ctx.cgContext
+                let watermarkText = "旁译俄语 · Pangyi" as NSString
+                let watermarkAttrs: [NSAttributedString.Key: Any] = [
+                    .font: UIFont.systemFont(ofSize: 34, weight: .bold),
+                    .foregroundColor: UIColor(red: 0.12, green: 0.36, blue: 0.72, alpha: 0.055)
+                ]
+                let textSize = watermarkText.size(withAttributes: watermarkAttrs)
+                let positions: [CGPoint] = [
+                    CGPoint(x: pageRect.width * 0.50, y: pageRect.height * 0.24),
+                    CGPoint(x: pageRect.width * 0.50, y: pageRect.height * 0.52),
+                    CGPoint(x: pageRect.width * 0.50, y: pageRect.height * 0.80)
+                ]
+                for pt in positions {
+                    cg.saveGState()
+                    cg.translateBy(x: pt.x, y: pt.y)
+                    cg.rotate(by: -26.0 * .pi / 180.0)
+                    watermarkText.draw(
+                        at: CGPoint(x: -textSize.width / 2.0, y: -textSize.height / 2.0),
+                        withAttributes: watermarkAttrs
+                    )
+                    cg.restoreGState()
+                }
+
+                // 顶部右侧精致品牌角标
+                let cornerStamp = "旁译俄语 · Pangyi" as NSString
+                let cornerAttrs: [NSAttributedString.Key: Any] = [
+                    .font: UIFont.systemFont(ofSize: 9.5, weight: .semibold),
+                    .foregroundColor: UIColor(red: 0.12, green: 0.36, blue: 0.72, alpha: 0.55)
+                ]
+                let cornerSize = cornerStamp.size(withAttributes: cornerAttrs)
+                cornerStamp.draw(
+                    at: CGPoint(x: pageRect.width - margin - cornerSize.width, y: 18),
+                    withAttributes: cornerAttrs
+                )
+            }
+
             func beginNewPage() {
                 ctx.beginPage()
+                drawBrandWatermark()
                 y = margin
-                let footer = "Pangyi 庞译俄语 · \(paper.regionDisplay) · \(paper.year) — 第 \(pageNumber) 页" as NSString
+                let footer = "旁译俄语 · Pangyi  |  \(paper.regionDisplay) · \(paper.year) — 第 \(pageNumber) 页" as NSString
                 footer.draw(
                     in: CGRect(x: margin, y: pageRect.height - 28, width: contentWidth, height: 16),
                     withAttributes: subtitleAttrs
