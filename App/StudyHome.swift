@@ -698,9 +698,13 @@ struct StudyHome: View {
             .padding(.vertical, 10)
             .background(
                 Color(uiColor: .secondarySystemGroupedBackground),
-                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                in: RoundedRectangle(cornerRadius: 15, style: .continuous)
             )
-            .shadow(color: .black.opacity(0.06), radius: 5, y: 2)
+            .overlay(
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .stroke(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.055), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0.22 : 0.05), radius: 6, y: 2)
         }
         .buttonStyle(.plain)
     }

@@ -1379,9 +1379,12 @@ struct OfflineSpeakingRoleplayDetailView: View {
     var store: StudyRepository? = nil
 
     @StateObject private var speech = BilingualSpeechEngine()
+    @StateObject private var recognizer = OnDeviceSpeechRecognizer()
     @State private var roleplayHideMyLines: Bool = false
     @State private var revealedTurnIDs: Set<String> = []
     @State private var turnRatings: [String: Int] = [:]
+    @State private var turnScores: [String: RussianSpeechScoreResult] = [:]
+    @State private var activeRecordingTurnID: String? = nil
     @State private var slowSpeed: Bool = false
     @State private var savedBanner: String? = nil
 
@@ -1424,7 +1427,10 @@ struct OfflineSpeakingRoleplayDetailView: View {
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(scenario.title(ru: ru))
         .navigationBarTitleDisplayMode(.inline)
-        .onDisappear { speech.stop() }
+        .onDisappear {
+            speech.stop()
+            recognizer.stop()
+        }
     }
 
     private var controlHeaderCard: some View {
@@ -1488,6 +1494,7 @@ struct OfflineSpeakingRoleplayDetailView: View {
                 .foregroundStyle(.teal)
 
             if turn.isUserTurn {
+                liveSpeechScoringPanel(turn: turn)
                 turnSelfScoreRow(turn: turn)
             }
         }
@@ -1529,6 +1536,118 @@ struct OfflineSpeakingRoleplayDetailView: View {
                 }
                 .buttonStyle(.plain)
             }
+        }
+    }
+
+    private func liveSpeechScoringPanel(turn: RoleplayDialogueTurn) -> some View {
+        let isRecordingThis = recognizer.isRecording && activeRecordingTurnID == turn.id
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Button {
+                    toggleSpeechScoring(for: turn)
+                } label: {
+                    Label(
+                        isRecordingThis
+                            ? (ru ? "Стоп и оценить" : "停止并打分")
+                            : (ru ? "Оценить речь (ru-RU)" : "语音跟读实时打分"),
+                        systemImage: isRecordingThis ? "stop.circle.fill" : "mic.fill"
+                    )
+                    .font(.caption.bold())
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(
+                        (isRecordingThis ? Color.red : Color.teal).opacity(0.16),
+                        in: Capsule()
+                    )
+                    .foregroundStyle(isRecordingThis ? .red : .teal)
+                }
+                .buttonStyle(.plain)
+
+                if isRecordingThis {
+                    Text(ru ? "Слушаю…" : "正在离线识别俄语…")
+                        .font(.caption2.bold())
+                        .foregroundStyle(.red)
+                }
+                Spacer()
+            }
+
+            if isRecordingThis && !recognizer.transcript.isEmpty {
+                Text("🎙️ " + recognizer.transcript)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+
+            if let err = recognizer.statusError, activeRecordingTurnID == turn.id {
+                Text(err)
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+            }
+
+            if let result = turnScores[turn.id] {
+                speechScoreResultCard(result)
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private func speechScoreResultCard(_ result: RussianSpeechScoreResult) -> some View {
+        let scoreTint: Color = result.scorePercent >= 80 ? .green : (result.scorePercent >= 60 ? .orange : .red)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("\(result.scorePercent) 分 · \(result.tierTitle(ru: ru))")
+                    .font(.caption.bold())
+                    .foregroundStyle(scoreTint)
+                Spacer()
+                Text("\(result.matchedWordCount)/\(result.totalWordCount) 词命中")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(result.wordEvaluations) { w in
+                        let wTint: Color = w.status == .exact ? .green : (w.status == .close ? .orange : .red)
+                        Text(w.targetDisplay)
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(wTint.opacity(0.16), in: Capsule())
+                            .foregroundStyle(wTint)
+                    }
+                }
+            }
+
+            Text(result.coachingTipZh)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(scoreTint.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func toggleSpeechScoring(for turn: RoleplayDialogueTurn) {
+        if recognizer.isRecording && activeRecordingTurnID == turn.id {
+            let captured = recognizer.transcript
+            recognizer.stop()
+            let evaluated = RussianSpeechScoringEngine.evaluate(
+                targetStressed: turn.russianStressed,
+                spokenTranscript: captured
+            )
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                turnScores[turn.id] = evaluated
+                turnRatings[turn.id] = evaluated.starRating
+            }
+            let feedback = UINotificationFeedbackGenerator()
+            feedback.notificationOccurred(evaluated.scorePercent >= 75 ? .success : .warning)
+        } else {
+            speech.stop()
+            activeRecordingTurnID = turn.id
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            recognizer.start(localeIdentifier: "ru-RU", ru: ru)
         }
     }
 
