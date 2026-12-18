@@ -153,4 +153,27 @@ final class ExamsCourseTests: XCTestCase {
         XCTAssertTrue(partial.wordEvaluations.contains(where: { $0.status == .close }))
         XCTAssertTrue(partial.wordEvaluations.contains(where: { $0.status == .missed }))
     }
+
+    func testRussianGrammarCheatSheetSearchAndRecommendation() {
+        XCTAssertGreaterThanOrEqual(RussianGrammarCheatSheet.cards.count, 12)
+        for cat in GrammarCheatCategory.allCases {
+            XCTAssertFalse(
+                RussianGrammarCheatSheet.filteredCards(category: cat).isEmpty,
+                "Category \(cat.rawValue) should contain cards"
+            )
+        }
+
+        let prepHits = RussianGrammarCheatSheet.filteredCards(query: "благодаря")
+        XCTAssertTrue(prepHits.contains { $0.category == .prepositions })
+
+        let caseHits = RussianGrammarCheatSheet.filteredCards(query: "四格")
+        XCTAssertTrue(caseHits.contains { $0.id == "noun-accusative" })
+
+        XCTAssertEqual(RussianGrammarCheatSheet.recommendedCategory(for: "运动动词 идти/ходить 辨析"), .motionVerbs)
+        XCTAssertEqual(RussianGrammarCheatSheet.recommendedCategory(for: "前置词 в/на 方向与位置"), .prepositions)
+        XCTAssertEqual(RussianGrammarCheatSheet.recommendedCategory(for: "完成体动词将来时"), .verbConjugation)
+        XCTAssertEqual(RussianGrammarCheatSheet.recommendedCategory(for: "主动形动词后缀"), .participles)
+        XCTAssertEqual(RussianGrammarCheatSheet.recommendedCategory(for: "形容词阴性四格变化"), .adjectives)
+        XCTAssertEqual(RussianGrammarCheatSheet.recommendedCategory(for: "名词复数第二格"), .nounCases)
+    }
 }

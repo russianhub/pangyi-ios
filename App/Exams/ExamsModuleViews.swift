@@ -1807,6 +1807,7 @@ struct MistakesReviewView: View {
     @State private var answers: [String: Int] = [:]
     @State private var selectedExamType = "ALL"
     @State private var todayOnly = false
+    @State private var cheatSheetCategory: GrammarCheatCategory?
 
     private let filterTypes = ["ALL", "专四", "专八", "等级考试"]
 
@@ -1856,7 +1857,14 @@ struct MistakesReviewView: View {
                         ) { idx in
                             answers[q.id] = idx
                             if idx == q.correctIndex {
+                                #if canImport(UIKit)
+                                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                #endif
                                 session.markMistakeMastered(questionID: q.id)
+                            } else {
+                                #if canImport(UIKit)
+                                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                                #endif
                             }
                         }
                         if let store, !q.promptRu.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -1876,6 +1884,24 @@ struct MistakesReviewView: View {
                             }
                             .buttonStyle(.bordered)
                         }
+                        let recommendedCat = RussianGrammarCheatSheet.recommendedCategory(
+                            for: "\(q.topic) \(q.promptZh) \(q.explanationZh) \(q.promptRu)"
+                        )
+                        Button {
+                            #if canImport(UIKit)
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            #endif
+                            cheatSheetCategory = recommendedCat
+                        } label: {
+                            Label(
+                                ru ? "Справочник: \(recommendedCat.titleRu)" : "⚡ 速查对应语法：\(recommendedCat.titleZh)",
+                                systemImage: "text.book.closed.fill"
+                            )
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.indigo)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.indigo)
                         if let grammarSession, let lesson = matchedGrammarLesson(for: q) {
                             NavigationLink {
                                 GrammarCourseView(
@@ -1903,6 +1929,9 @@ struct MistakesReviewView: View {
         .navigationTitle(ru ? "Работа над ошибками" : "错题回练")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("screen.mistakes")
+        .sheet(item: $cheatSheetCategory) { cat in
+            GrammarCheatSheetSheet(ru: ru, initialCategory: cat)
+        }
         .onAppear { session.loadIfNeeded(using: api) }
         .onDisappear { speech.stop() }
     }

@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 import PangyiCore
 
 struct WordFlashcardView: View {
@@ -394,6 +397,9 @@ struct WordFlashcardView: View {
 
     private func handleKnown() {
         guard round.isRevealed else { return }
+        #if canImport(UIKit)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        #endif
         withAnimation(.snappy(duration: 0.25)) {
             if let word = round.markKnown() {
                 session.markWordKnown(bookID: book.id, wordID: word.id)
@@ -403,6 +409,9 @@ struct WordFlashcardView: View {
 
     private func handleAgain() {
         guard round.isRevealed else { return }
+        #if canImport(UIKit)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
         withAnimation(.snappy(duration: 0.25)) {
             if let word = round.markAgain() {
                 session.markWordAgain(bookID: book.id, wordID: word.id)

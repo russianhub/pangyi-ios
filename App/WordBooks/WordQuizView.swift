@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 import PangyiCore
 
 struct WordQuizView: View {
@@ -307,6 +310,9 @@ struct WordQuizView: View {
                     guard !isAnswered else { return }
                     withAnimation(.snappy(duration: 0.25)) {
                         if let submitted = quizSession.submitChoice(optionID: option.id) {
+                            #if canImport(UIKit)
+                            UINotificationFeedbackGenerator().notificationOccurred(submitted.isCorrect ? .success : .warning)
+                            #endif
                             session.recordQuizOutcome(
                                 bookID: book.id,
                                 wordID: submitted.question.targetWord.id,
@@ -526,6 +532,9 @@ struct WordQuizView: View {
         guard !spellingInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         withAnimation(.snappy(duration: 0.25)) {
             if let submitted = quizSession.submitSpelling(spellingInput) {
+                #if canImport(UIKit)
+                UINotificationFeedbackGenerator().notificationOccurred(submitted.isCorrect ? .success : .warning)
+                #endif
                 session.recordQuizOutcome(
                     bookID: book.id,
                     wordID: submitted.question.targetWord.id,
