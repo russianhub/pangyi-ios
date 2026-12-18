@@ -126,8 +126,8 @@ public enum RussianStressAnnotator {
         // 3. Exact match inside forms dictionary
         if let formHit = hits.first(where: { lex in
             guard let forms = lex.forms else { return false }
-            return forms.values.contains { val in
-                RussianTextProcessor.foldYoToYe(RussianTextProcessor.normalizeRussianWord(val)) == token.foldYoKey
+            return forms.contains { form in
+                RussianTextProcessor.foldYoToYe(RussianTextProcessor.normalizeRussianWord(form.surface)) == token.foldYoKey
             }
         }) {
             return formHit
@@ -146,7 +146,8 @@ public enum RussianStressAnnotator {
             }
         }
         if let forms = lexeme.forms {
-            for val in forms.values {
+            for form in forms {
+                let val = form.surface
                 if RussianTextProcessor.foldYoToYe(RussianTextProcessor.normalizeRussianWord(val)) == token.foldYoKey,
                    (val.unicodeScalars.contains(acute) || val.lowercased().contains("ё")) {
                     return val
