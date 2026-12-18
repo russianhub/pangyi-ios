@@ -23,17 +23,18 @@ public struct OfflineLexiconIndex: Sendable {
     private let formExactIndex: [String: [Int]]
     private let zhExactIndex: [String: [Int]]
     private let ruFuzzyBuckets: [FuzzyBucketKey: [Int]]
-    private let sqliteStore: SQLiteLexiconStore?
+    private let sqliteStores: [SQLiteLexiconStore]
     private let sqliteEntryCount: Int
 
-    /// Total indexed entries across in-memory L1 datasets and any attached L2 SQLite store.
+    /// Total indexed entries across in-memory L1 datasets and any attached L2 SQLite stores.
     public var count: Int { entries.count + sqliteEntryCount }
 
     public init(
         wordBooks: WordBookDataset? = nil,
         lexicon: LexiconExtensionDataset? = nil,
         extraPacks: [DownloadedLexiconPackPayload] = [],
-        sqliteStore: SQLiteLexiconStore? = nil
+        sqliteStore: SQLiteLexiconStore? = nil,
+        sqliteStores: [SQLiteLexiconStore] = []
     ) {
         var collected: [Lexeme] = ProDictionaryCatalog.allProfiles.map { $0.toLexeme() }
         var seenIDs = Set(collected.map { Self.key(for: $0.stress ?? $0.lemma) + "|" + Self.normZh($0.gloss) })
@@ -159,8 +160,11 @@ public struct OfflineLexiconIndex: Sendable {
         self.formExactIndex = formMap
         self.zhExactIndex = zhMap
         self.ruFuzzyBuckets = fuzzyMap
-        self.sqliteStore = sqliteStore
-        self.sqliteEntryCount = sqliteStore?.metadata()?.entryCount ?? 0
+        var allStores: [SQLiteLexiconStore] = []
+        if let sqliteStore { allStores.append(sqliteStore) }
+        allStores.append(contentsOf: sqliteStores)
+        self.sqliteStores = allStores
+        self.sqliteEntryCount = allStores.reduce(0) { $0 + ($1.metadata()?.entryCount ?? 0) }
     }
 
     /// Loads the offline index from raw JSON data (used by both the iOS app bundle and SwiftPM tests).
@@ -195,11 +199,13 @@ public struct OfflineLexiconIndex: Sendable {
         packs.append(contentsOf: LexiconPackStore.shared.loadAllInstalledPacks())
         let bundledSQLite = Bundle.main.url(forResource: "core-lexicon", withExtension: "sqlite")
             .flatMap { SQLiteLexiconStore(databaseURL: $0) }
+        let installedSQLite = LexiconPackStore.shared.loadAllInstalledSQLiteStores()
         return OfflineLexiconIndex(
             wordBooks: wbDecoded,
             lexicon: lexDecoded,
             extraPacks: packs,
-            sqliteStore: bundledSQLite
+            sqliteStore: bundledSQLite,
+            sqliteStores: installedSQLite
         )
     }
 
@@ -282,13 +288,15 @@ public struct OfflineLexiconIndex: Sendable {
             return $0.index < $1.index
         }
         var results = Array(scored.prefix(maxResults).map(\.lexeme))
-        if let sqliteStore, results.count < maxResults {
+        if !sqliteStores.isEmpty, results.count < maxResults {
             var seen = Set(results.map { ($0.stress ?? Self.key(for: $0.lemma)) + "|" + Self.normZh(String($0.gloss.prefix(12))) })
-            let extra = sqliteStore.search(trimmed, limit: maxResults)
-            for item in extra where results.count < maxResults {
-                let k = (item.stress ?? Self.key(for: item.lemma)) + "|" + Self.normZh(String(item.gloss.prefix(12)))
-                if seen.insert(k).inserted {
-                    results.append(item)
+            for store in sqliteStores where results.count < maxResults {
+                let extra = store.search(trimmed, limit: maxResults)
+                for item in extra where results.count < maxResults {
+                    let k = (item.stress ?? Self.key(for: item.lemma)) + "|" + Self.normZh(String(item.gloss.prefix(12)))
+                    if seen.insert(k).inserted {
+                        results.append(item)
+                    }
                 }
             }
         }

@@ -198,6 +198,8 @@ def build_sqlite_database(
     skip_unknown_pos: bool = False,
     skip_form_of: bool = True,
     convert_t2s: bool = False,
+    ru_fallback_paths: Optional[List[str]] = None,
+    ru_fallback_max: int = 0,
 ) -> dict:
     converter = None
     if convert_t2s:
@@ -252,6 +254,7 @@ def build_sqlite_database(
     )
 
     seen_keys: Set[str] = set()
+    covered_lemmas: Set[str] = set()
     stats = {
         "totalLines": 0,
         "accepted": 0,
@@ -265,6 +268,7 @@ def build_sqlite_database(
         "withForms": 0,
         "totalFormRows": 0,
         "withExamples": 0,
+        "ruFallbackAdded": 0,
         "ftsEnabled": False,
     }
 
@@ -348,6 +352,7 @@ def build_sqlite_database(
                 if dedup_key in seen_keys:
                     continue
                 seen_keys.add(dedup_key)
+                covered_lemmas.add(norm_lemma)
 
                 stats["accepted"] += 1
                 entry_id = f"sq-{stats['accepted']}-{norm_lemma}"
@@ -389,6 +394,89 @@ def build_sqlite_database(
                         form_batch,
                     )
                     form_batch.clear()
+
+
+    # Optional L2 Russian-Wiktionary fallback pass to expand coverage beyond 200,000+ headwords
+    if ru_fallback_paths and ru_fallback_max > 0:
+        for ru_path in ru_fallback_paths:
+            if not ru_path or not os.path.exists(ru_path):
+                continue
+            if stats["ruFallbackAdded"] >= ru_fallback_max:
+                break
+            opener = gzip.open if ru_path.endswith(".gz") else open
+            with opener(ru_path, "rt", encoding="utf-8") as f:
+                for raw in f:
+                    if stats["ruFallbackAdded"] >= ru_fallback_max:
+                        break
+                    line = raw.strip()
+                    if not line:
+                        continue
+                    try:
+                        obj = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    lang = str(obj.get("lang_code") or obj.get("lang") or "").lower()
+                    if lang not in ("ru", "russian"):
+                        continue
+                    lemma = strip_acute(obj.get("word") or "").strip()
+                    norm_lemma = normalize_key(lemma)
+                    if not lemma or not norm_lemma or norm_lemma in covered_lemmas:
+                        continue
+                    if not CYRILLIC_WORD_RE.match(lemma):
+                        continue
+                    senses = obj.get("senses") if isinstance(obj.get("senses"), list) else []
+                    if not senses or all(
+                        isinstance(s.get("tags"), list) and ("form-of" in s["tags"] or "alt-of" in s["tags"])
+                        for s in senses
+                    ):
+                        continue
+                    ru_glosses: List[str] = []
+                    for s in senses:
+                        for g in (s.get("glosses") or []):
+                            cg, _ = clean_gloss(str(g), max_len=80)
+                            if cg and cg not in ru_glosses:
+                                ru_glosses.append(cg)
+                            if len(ru_glosses) >= 2:
+                                break
+                        if len(ru_glosses) >= 2:
+                            break
+                    if not ru_glosses:
+                        continue
+                    stressed = extract_canonical_stress(obj) or ru_stress_map.get(norm_lemma)
+                    pos = localize_pos(str(obj.get("pos") or ""))
+                    gloss_joined = "；".join(ru_glosses)
+                    full_gloss = f"{pos} · 俄解：{gloss_joined}" if pos else f"俄解：{gloss_joined}"
+                    covered_lemmas.add(norm_lemma)
+                    stats["accepted"] += 1
+                    stats["ruFallbackAdded"] += 1
+                    entry_id = f"sq-ru-{stats['accepted']}-{norm_lemma}"
+                    if stressed:
+                        stats["withStress"] += 1
+                    morph_forms = unimorph_map.get(norm_lemma) or []
+                    if morph_forms:
+                        stats["withForms"] += 1
+                        for surface, label in morph_forms:
+                            form_batch.append((normalize_key(surface), entry_id, surface, label))
+                            stats["totalFormRows"] += 1
+                    entry_batch.append(
+                        (
+                            entry_id,
+                            lemma,
+                            norm_lemma,
+                            stressed,
+                            pos,
+                            full_gloss,
+                            full_gloss.lower(),
+                            None,
+                            "ruwiktionary",
+                        )
+                    )
+                    if len(entry_batch) >= 2000:
+                        cur.executemany("INSERT INTO entries VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);", entry_batch)
+                        entry_batch.clear()
+                    if len(form_batch) >= 5000:
+                        cur.executemany("INSERT INTO forms VALUES (?, ?, ?, ?);", form_batch)
+                        form_batch.clear()
 
     if entry_batch:
         cur.executemany("INSERT INTO entries VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);", entry_batch)
@@ -459,6 +547,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--max-examples", type=int, default=2)
     parser.add_argument("--skip-unknown-pos", action="store_true")
     parser.add_argument("--t2s", action="store_true", help="Convert Traditional Chinese glosses to Simplified Chinese via OpenCC.")
+    parser.add_argument("--ru-fallback-jsonl", action="append", default=[], help="Optional ruwiktionary JSONL(.gz) for additional Russian-defined headwords beyond zhwiktionary.")
+    parser.add_argument("--ru-fallback-max", type=int, default=0, help="Max additional Russian-defined headwords to append from ru-fallback-jsonl.")
     args = parser.parse_args(argv)
 
     stats = build_sqlite_database(
@@ -470,6 +560,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         max_examples=args.max_examples,
         skip_unknown_pos=args.skip_unknown_pos,
         convert_t2s=args.t2s,
+        ru_fallback_paths=args.ru_fallback_jsonl,
+        ru_fallback_max=args.ru_fallback_max,
     )
     print(json.dumps(stats, ensure_ascii=False, indent=2))
     return 0

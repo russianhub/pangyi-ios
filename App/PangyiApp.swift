@@ -620,7 +620,7 @@ private struct OfflineLexiconManagerView: View {
 
     @State private var bundledCount = 0
     @State private var installedPacks: [DownloadedLexiconPackPayload] = []
-    @State private var manifestURLText = ""
+    @State private var manifestURLText = "https://github.com/russianhub/pangyi-ios/releases/download/lexicon-v2/manifest.json"
     @State private var remotePacks: [LexiconPackEntry] = []
     @State private var isLoadingManifest = false
     @State private var downloadingPackID: String?
