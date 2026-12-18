@@ -1620,8 +1620,7 @@ private enum ExamPaperPDFExporter {
                     drawText(essayRu, attrs: subtitleAttrs, indent: 8, spacingAfter: 6)
                 }
                 if includeAnswers, let sample = paper.essaySampleRu {
-                    drawText("【参考高分范文】
-\(sample)", attrs: answerAttrs, indent: 8, spacingAfter: 6)
+                    drawText("【参考高分范文】\n\(sample)", attrs: answerAttrs, indent: 8, spacingAfter: 6)
                 }
             }
         }
