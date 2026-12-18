@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 import PangyiCore
 
 @MainActor
@@ -804,6 +805,44 @@ struct GradedArticlesView: View {
 
     var body: some View {
         List {
+            Section {
+                NavigationLink {
+                    OfflineBilingualReaderHubView(ru: ru, store: store)
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "waveform.and.magnifyingglass")
+                            .font(.title2.bold())
+                            .foregroundStyle(.white)
+                            .frame(width: 46, height: 46)
+                            .background(
+                                LinearGradient(
+                                    colors: [Color("PangyiAccent"), Color.indigo],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            )
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                Text(ru ? "Билингва-ридер (офлайн)" : "分级双语精读点读机")
+                                    .font(.headline)
+                                Text("A1–B2")
+                                    .font(.caption2.bold())
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                                    .foregroundStyle(Color("PangyiAccent"))
+                            }
+                            Text(ru ? "8 текстов · ударения офлайн · озвучка по фразам · словарь по тапу" : "8 篇原创精读 · 离线重音标注 · 逐句点读跟读 · 点词一键收词书")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                .accessibilityIdentifier("articles.offlineBilingualReader")
+            }
+
             if let continueItem = continueSummary {
                 Section(ru ? "Продолжить чтение" : "继续阅读") {
                     NavigationLink {
@@ -1445,5 +1484,666 @@ private struct NewsArticleDetailSheet: View {
             }
             .onDisappear { speech.stop() }
         }
+    }
+}
+
+
+// MARK: - 📖 分级俄语双语精读点读机（离线重音标注 · 逐句点读跟读 · 点词收词书）
+
+struct OfflineBilingualReaderHubView: View {
+    let ru: Bool
+    let store: StudyRepository
+
+    @State private var selectedLevel: BilingualReadingLevel? = nil
+
+    private var filteredArticles: [BilingualReadingArticle] {
+        BilingualReadingLibrary.articles(for: selectedLevel)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                heroHeader
+                levelFilterBar
+                ForEach(filteredArticles) { article in
+                    NavigationLink {
+                        OfflineBilingualReaderDetailView(article: article, ru: ru, store: store)
+                    } label: {
+                        articleCard(article)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle(ru ? "Билингва-ридер" : "双语精读点读机")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var heroHeader: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(ru ? "Интенсивное чтение с озвучкой и ударениями" : "离线重音 · 逐句点读 · 生词秒收")
+                .font(.headline.bold())
+                .foregroundStyle(.white)
+            Text(ru ? "Нажимайте на любое предложение для озвучки или на любое слово для мгновенного разбора офлайн." : "无需联网：点任意句子立即朗读，点任意俄语单词查词元释义并一键加入生词本。")
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.9))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(
+            LinearGradient(
+                colors: [Color("PangyiAccent"), Color.indigo],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+        )
+    }
+
+    private var levelFilterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                filterChip(title: ru ? "Все (8)" : "全部 (8)", level: nil)
+                ForEach(BilingualReadingLevel.allCases) { level in
+                    filterChip(title: level.title(ru: ru), level: level)
+                }
+            }
+        }
+    }
+
+    private func filterChip(title: String, level: BilingualReadingLevel?) -> some View {
+        let active = selectedLevel == level
+        return Button {
+            selectedLevel = level
+        } label: {
+            Text(title)
+                .font(.caption.weight(.bold))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(
+                    active ? Color("PangyiAccent") : Color(uiColor: .secondarySystemGroupedBackground),
+                    in: Capsule()
+                )
+                .foregroundStyle(active ? .white : .primary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func articleCard(_ article: BilingualReadingArticle) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(article.level.rawValue)
+                    .font(.caption2.bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(levelTint(article.level).opacity(0.16), in: Capsule())
+                    .foregroundStyle(levelTint(article.level))
+                Text(article.category(ru: ru))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Label(ru ? "\(article.estimatedMinutes) мин" : "约 \(article.estimatedMinutes) 分钟", systemImage: "clock")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            Text(article.titleRu)
+                .font(.headline.bold())
+                .foregroundStyle(.primary)
+            Text(article.titleZh)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color("PangyiAccent"))
+            Text(article.summaryZh)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+            HStack(spacing: 12) {
+                Label(ru ? "\(article.sentences.count) фраз" : "\(article.sentences.count) 句点读", systemImage: "speaker.wave.2")
+                Label(ru ? "\(article.keyVocab.count) слов" : "\(article.keyVocab.count) 核心词", systemImage: "bookmark")
+                Label(ru ? "Тест" : "含精读测验", systemImage: "checkmark.seal")
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func levelTint(_ level: BilingualReadingLevel) -> Color {
+        switch level {
+        case .a1: return .green
+        case .a2: return .blue
+        case .b1: return .purple
+        case .b2: return .orange
+        }
+    }
+}
+
+private struct BilingualTappedWord: Identifiable {
+    let id = UUID()
+    let surface: String
+    let stressed: String
+    let lemma: String?
+    let gloss: String?
+    let sentence: String
+}
+
+struct OfflineBilingualReaderDetailView: View {
+    let article: BilingualReadingArticle
+    let ru: Bool
+    let store: StudyRepository
+
+    @StateObject private var speech = BilingualSpeechEngine()
+    @State private var showStressMarks: Bool = true
+    @State private var showTranslation: Bool = true
+    @State private var speechRateMultiplier: Double = 0.85
+    @State private var activeSentenceIndex: Int? = nil
+    @State private var isAutoPlaying: Bool = false
+    @State private var loopCurrentSentence: Bool = false
+    @State private var autoPlayTask: Task<Void, Never>? = nil
+
+    @State private var offlineIndex: OfflineLexiconIndex? = nil
+    @State private var inspectedWord: BilingualTappedWord? = nil
+    @State private var savedToastWord: String? = nil
+    @State private var pickedQuizOption: Int? = nil
+
+    private var actualSpeechRate: Float {
+        let base = AVSpeechUtteranceDefaultSpeechRate
+        return max(0.32, min(0.62, base * Float(speechRateMultiplier)))
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                articleHeaderCard
+                audioControlBar
+                if let toast = savedToastWord {
+                    savedWordToast(toast)
+                }
+                sentencesListSection
+                keyVocabSection
+                culturalTipCard
+                comprehensionQuizCard
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle(article.level.rawValue + " · " + article.category(ru: ru))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    showStressMarks.toggle()
+                } label: {
+                    Text(showStressMarks ? (ru ? "Удар. ✓" : "重音 ✓") : (ru ? "Удар." : "重音"))
+                        .font(.caption.bold())
+                }
+                Button {
+                    showTranslation.toggle()
+                } label: {
+                    Text(showTranslation ? (ru ? "Перев. ✓" : "译文 ✓") : (ru ? "Перев." : "译文"))
+                        .font(.caption.bold())
+                }
+            }
+        }
+        .task {
+            if offlineIndex == nil {
+                offlineIndex = OfflineLexiconIndex.loadFromMainBundle()
+            }
+        }
+        .onDisappear {
+            stopAutoPlay()
+            speech.stop()
+        }
+        .sheet(item: $inspectedWord) { item in
+            wordInspectorSheet(item)
+                .presentationDetents([.medium])
+        }
+    }
+
+    // MARK: - Sections
+
+    private var articleHeaderCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(article.titleRu)
+                .font(.title3.bold())
+            Text(article.titleZh)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color("PangyiAccent"))
+            Text(article.summaryZh)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private var audioControlBar: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                Button {
+                    if isAutoPlaying {
+                        stopAutoPlay()
+                        speech.stop()
+                    } else {
+                        startAutoPlay(from: activeSentenceIndex ?? 0)
+                    }
+                } label: {
+                    Label(
+                        isAutoPlaying ? (ru ? "Пауза" : "暂停连播") : (ru ? "Слушать всё" : "全文连播"),
+                        systemImage: isAutoPlaying ? "pause.fill" : "play.fill"
+                    )
+                    .font(.subheadline.bold())
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Color("PangyiAccent"), in: Capsule())
+                    .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    let prev = max(0, (activeSentenceIndex ?? 0) - 1)
+                    playSingleSentence(at: prev)
+                } label: {
+                    Image(systemName: "backward.end.fill")
+                        .padding(8)
+                        .background(Color.secondary.opacity(0.12), in: Circle())
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    let next = min(article.sentences.count - 1, (activeSentenceIndex ?? -1) + 1)
+                    playSingleSentence(at: next)
+                } label: {
+                    Image(systemName: "forward.end.fill")
+                        .padding(8)
+                        .background(Color.secondary.opacity(0.12), in: Circle())
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+
+                Button {
+                    loopCurrentSentence.toggle()
+                } label: {
+                    Label(ru ? "Повтор" : "单句复读", systemImage: "repeat.1")
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            (loopCurrentSentence ? Color.orange : Color.secondary).opacity(0.14),
+                            in: Capsule()
+                        )
+                        .foregroundStyle(loopCurrentSentence ? .orange : .secondary)
+                }
+                .buttonStyle(.plain)
+            }
+
+            HStack(spacing: 8) {
+                Text(ru ? "Скорость:" : "点读语速：")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                ForEach([0.7, 0.85, 1.0], id: \.self) { mult in
+                    let active = abs(speechRateMultiplier - mult) < 0.01
+                    Button(String(format: "%.2g×", mult)) {
+                        speechRateMultiplier = mult
+                    }
+                    .font(.caption.bold().monospacedDigit())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(active ? Color("PangyiAccent").opacity(0.18) : Color.secondary.opacity(0.1), in: Capsule())
+                    .foregroundStyle(active ? Color("PangyiAccent") : .primary)
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+            }
+        }
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func savedWordToast(_ word: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+            Text(ru ? "Сохранено в словарь: \(word)" : "已加入生词本：\(word)")
+                .font(.caption.bold())
+            Spacer()
+        }
+        .padding(10)
+        .background(Color.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private var sentencesListSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(article.sentences.enumerated()), id: \.element.id) { idx, sentence in
+                sentenceCard(index: idx, sentence: sentence)
+            }
+        }
+    }
+
+    private func sentenceCard(index: Int, sentence: BilingualReadingSentence) -> some View {
+        let isActive = activeSentenceIndex == index
+        let annotated = annotatedResult(for: sentence.russian)
+        let displayText = showStressMarks ? annotated.annotatedText : sentence.russian
+        let tokens = annotated.tokens.filter(\.isRussianWord)
+        let cardBG: Color = isActive ? Color("PangyiAccent").opacity(0.08) : Color(uiColor: .secondarySystemGroupedBackground)
+        let borderColor: Color = isActive ? Color("PangyiAccent").opacity(0.45) : .clear
+
+        return VStack(alignment: .leading, spacing: 10) {
+            sentenceMainRow(index: index, sentence: sentence, displayText: displayText, isActive: isActive)
+            sentenceTokenStrip(tokens: tokens, sentenceText: sentence.russian)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(cardBG, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(borderColor, lineWidth: 1.5)
+        )
+    }
+
+    private func sentenceMainRow(
+        index: Int,
+        sentence: BilingualReadingSentence,
+        displayText: String,
+        isActive: Bool
+    ) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Button {
+                playSingleSentence(at: index)
+            } label: {
+                Image(systemName: isActive ? "speaker.wave.3.fill" : "play.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(isActive ? Color("PangyiAccent") : .secondary)
+            }
+            .buttonStyle(.plain)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(displayText)
+                    .font(.body.weight(isActive ? .semibold : .regular))
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onTapGesture {
+                        playSingleSentence(at: index)
+                    }
+
+                if showTranslation {
+                    Text(sentence.chinese)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                if let note = sentence.noteZh {
+                    Text("📌 " + note)
+                        .font(.caption)
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+            }
+        }
+    }
+
+    private func sentenceTokenStrip(tokens: [AnnotatedRussianToken], sentenceText: String) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(tokens) { tok in
+                    tokenChipButton(tok: tok, sentenceText: sentenceText)
+                }
+            }
+        }
+    }
+
+    private func tokenChipButton(tok: AnnotatedRussianToken, sentenceText: String) -> some View {
+        let chipBG: Color = (tok.matchedLexeme?.gloss != nil ? Color("PangyiAccent") : Color.secondary).opacity(0.10)
+        return Button {
+            inspectedWord = BilingualTappedWord(
+                surface: tok.original,
+                stressed: tok.annotated,
+                lemma: tok.matchedLexeme?.lemma,
+                gloss: tok.matchedLexeme?.gloss,
+                sentence: sentenceText
+            )
+        } label: {
+            Text(showStressMarks ? tok.annotated : tok.original)
+                .font(.caption2.weight(.medium))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(chipBG, in: Capsule())
+                .foregroundStyle(.primary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var keyVocabSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(ru ? "Ключевые слова статьи" : "本篇核心高频词（一键收词书）")
+                .font(.headline)
+            ForEach(article.keyVocab) { vocab in
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(vocab.stressed)
+                                .font(.subheadline.bold())
+                            Text(vocab.posZh)
+                                .font(.caption2)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.secondary.opacity(0.12), in: Capsule())
+                                .foregroundStyle(.secondary)
+                        }
+                        Text(vocab.glossZh)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button {
+                        _ = speech.speakRussian(vocab.lemma, rate: actualSpeechRate, ru: ru)
+                    } label: {
+                        Image(systemName: "speaker.wave.2")
+                            .padding(7)
+                            .background(Color.secondary.opacity(0.12), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        saveWordToBook(russian: vocab.lemma, stressed: vocab.stressed, lemma: vocab.lemma, gloss: vocab.glossZh, sentence: article.titleRu)
+                    } label: {
+                        Label(ru ? "В словарь" : "收词书", systemImage: "plus.circle.fill")
+                            .font(.caption.bold())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                            .foregroundStyle(Color("PangyiAccent"))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(10)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+        }
+    }
+
+    private var culturalTipCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(ru ? "Культурная заметка" : "俄罗斯文化与语言贴士", systemImage: "sparkles")
+                .font(.subheadline.bold())
+                .foregroundStyle(.orange)
+            Text(article.culturalTipZh)
+                .font(.caption)
+                .foregroundStyle(.primary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private var comprehensionQuizCard: some View {
+        let quiz = article.quiz
+        return VStack(alignment: .leading, spacing: 10) {
+            Label(ru ? "Проверка понимания" : "精读理解小测", systemImage: "checkmark.seal.fill")
+                .font(.headline)
+                .foregroundStyle(Color("PangyiAccent"))
+            Text(ru ? quiz.questionRu : quiz.questionZh)
+                .font(.subheadline.weight(.semibold))
+            ForEach(Array(quiz.options.enumerated()), id: \.offset) { idx, option in
+                let isPicked = pickedQuizOption == idx
+                let isCorrect = idx == quiz.correctIndex
+                let bg: Color = {
+                    guard pickedQuizOption != nil else { return Color.secondary.opacity(0.10) }
+                    if isCorrect { return Color.green.opacity(0.18) }
+                    if isPicked { return Color.red.opacity(0.18) }
+                    return Color.secondary.opacity(0.08)
+                }()
+                Button {
+                    pickedQuizOption = idx
+                } label: {
+                    HStack {
+                        Text(option)
+                            .font(.subheadline)
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        if pickedQuizOption != nil && isCorrect {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                        } else if isPicked && !isCorrect {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
+                        }
+                    }
+                    .padding(11)
+                    .background(bg, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+            if pickedQuizOption != nil {
+                Text("💡 " + quiz.explanationZh)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func wordInspectorSheet(_ item: BilingualTappedWord) -> some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(item.stressed)
+                            .font(.title2.bold())
+                        if let lemma = item.lemma, lemma.lowercased() != item.surface.lowercased() {
+                            Text(ru ? "Начальная форма: \(lemma)" : "词典原形：\(lemma)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    Button {
+                        _ = speech.speakRussian(item.surface, rate: actualSpeechRate, ru: ru)
+                    } label: {
+                        Image(systemName: "speaker.wave.2.fill")
+                            .font(.title3)
+                            .padding(10)
+                            .background(Color("PangyiAccent").opacity(0.14), in: Circle())
+                            .foregroundStyle(Color("PangyiAccent"))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Text(item.gloss ?? (ru ? "Перевод не найден в базовом индексе" : "离线基础释义暂未收录该变形，可保存至生词本"))
+                    .font(.body)
+                    .foregroundStyle(.primary)
+
+                Text(item.sentence)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                Button {
+                    saveWordToBook(
+                        russian: item.lemma ?? item.surface,
+                        stressed: item.stressed,
+                        lemma: item.lemma ?? item.surface,
+                        gloss: item.gloss ?? item.surface,
+                        sentence: item.sentence
+                    )
+                    inspectedWord = nil
+                } label: {
+                    Label(ru ? "Добавить в словарь" : "一键加入生词本", systemImage: "bookmark.fill")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                }
+                .buttonStyle(.borderedProminent)
+
+                Spacer()
+            }
+            .padding(20)
+            .navigationTitle(ru ? "Разбор слова" : "离线点词释义")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    // MARK: - Helpers
+
+    private static let fallbackLexicon = OfflineLexiconIndex()
+
+    private func annotatedResult(for text: String) -> RussianStressAnnotationResult {
+        RussianStressAnnotator.annotate(text, using: offlineIndex ?? Self.fallbackLexicon)
+    }
+
+    private func playSingleSentence(at index: Int) {
+        stopAutoPlay()
+        guard article.sentences.indices.contains(index) else { return }
+        activeSentenceIndex = index
+        let sentence = article.sentences[index]
+        _ = speech.speakRussian(sentence.russian, lineID: sentence.id, rate: actualSpeechRate, ru: ru)
+    }
+
+    private func startAutoPlay(from startIndex: Int) {
+        stopAutoPlay()
+        isAutoPlaying = true
+        autoPlayTask = Task { @MainActor in
+            var idx = max(0, min(startIndex, article.sentences.count - 1))
+            while !Task.isCancelled && isAutoPlaying && idx < article.sentences.count {
+                activeSentenceIndex = idx
+                let sentence = article.sentences[idx]
+                _ = speech.speakRussian(sentence.russian, lineID: sentence.id, rate: actualSpeechRate, ru: ru)
+                let estSeconds = max(2.2, Double(sentence.russian.count) * 0.085 / max(speechRateMultiplier, 0.5))
+                try? await Task.sleep(nanoseconds: UInt64(estSeconds * 1_000_000_000))
+                if !loopCurrentSentence {
+                    idx += 1
+                }
+            }
+            isAutoPlaying = false
+        }
+    }
+
+    private func stopAutoPlay() {
+        isAutoPlaying = false
+        autoPlayTask?.cancel()
+        autoPlayTask = nil
+    }
+
+    private func saveWordToBook(russian: String, stressed: String, lemma: String, gloss: String, sentence: String) {
+        let item = StudyItem(
+            kind: .word,
+            russianText: russian,
+            stressedText: stressed,
+            lemma: lemma,
+            chineseMeaning: gloss,
+            contextSentence: sentence,
+            sourceArticleID: article.id,
+            sourceArticleTitle: article.titleZh
+        )
+        _ = store.toggleFavorite(item)
+        savedToastWord = stressed
     }
 }
