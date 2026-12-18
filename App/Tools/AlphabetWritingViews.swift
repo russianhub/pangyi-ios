@@ -301,7 +301,7 @@ struct RussianTypingView: View {
         }
     }
 
-    private func hudMetricsCard(eval: RussianToolsEngine.TypingEvaluation) -> some View {
+    private func hudMetricsCard(eval: TypingEvaluation) -> some View {
         let tier = RussianTypingCurriculum.tier(forCPM: max(charsPerMinute, bestCPM))
         return VStack(spacing: 10) {
             HStack(spacing: 8) {
@@ -409,7 +409,7 @@ struct RussianTypingView: View {
         .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
-    private func promptPracticeCard(target: RussianTypingPrompt, eval: RussianToolsEngine.TypingEvaluation) -> some View {
+    private func promptPracticeCard(target: RussianTypingPrompt, eval: TypingEvaluation) -> some View {
         let safeIdx = promptIndex % max(currentStage.prompts.count, 1)
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
