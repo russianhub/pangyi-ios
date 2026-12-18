@@ -660,6 +660,13 @@ struct StudyHome: View {
                         subtitle: ru ? "5 этапов · холст" : "5 关地图 · 描红画板",
                         colors: [.indigo, .purple]
                     )
+                    flagshipCard(
+                        route: .feature("grammar"),
+                        icon: "text.book.closed.fill",
+                        title: ru ? "Справочник 6 падежей" : "语法速查宝典",
+                        subtitle: ru ? "Падежи · предлоги · вид" : "6 格/前置词/动词秒搜",
+                        colors: [.cyan, .blue]
+                    )
                 }
                 .padding(.vertical, 2)
             }

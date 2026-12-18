@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 import PangyiCore
 
 @MainActor
@@ -103,6 +106,7 @@ struct GrammarHomeView: View {
     @State private var didAutoResume = false
     @State private var showingPrepQuiz = false
     @State private var showingAdjGenderQuiz = false
+    @State private var showingCheatSheet = false
     @FocusState private var isSearchFocused: Bool
 
     private let warmButtonColor = Color(red: 0.80, green: 0.27, blue: 0.13)
@@ -202,6 +206,53 @@ struct GrammarHomeView: View {
                     continueLearningBanner
                     if !searchFirst {
                         Button {
+                            #if canImport(UIKit)
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            #endif
+                            showingCheatSheet = true
+                        } label: {
+                            HStack(spacing: 12) {
+                                ZStack {
+                                    Circle()
+                                        .fill(Color.white.opacity(0.22))
+                                        .frame(width: 42, height: 42)
+                                    Image(systemName: "text.book.closed.fill")
+                                        .font(.title3.weight(.bold))
+                                        .foregroundStyle(.white)
+                                }
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(ru ? "Экспресс-справочник грамматики" : "⚡ 离线语法速查宝典 · 一秒秒搜")
+                                        .font(.subheadline.weight(.bold))
+                                        .foregroundStyle(.white)
+                                    Text(ru ? "6 падежей · предлоги · глаголы движения · причастия" : "名词六格 · 形容词代词 · 前置词 · 动词变位 · 运动动词 · 形动词")
+                                        .font(.caption)
+                                        .foregroundStyle(.white.opacity(0.88))
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.white.opacity(0.85))
+                            }
+                            .padding(14)
+                            .background(
+                                LinearGradient(
+                                    colors: [Color.blue, Color.indigo],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8)
+                            )
+                            .shadow(color: Color.indigo.opacity(colorScheme == .dark ? 0.35 : 0.18), radius: 8, y: 4)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("grammar.cheatSheet")
+
+                        Button {
                             showingPrepQuiz = true
                         } label: {
                             Label(ru ? "Мини-тест: предлоги и падежи (8)" : "前置词与格小测（8 题 · 错题可重练）", systemImage: "checklist")
@@ -244,6 +295,9 @@ struct GrammarHomeView: View {
         }
         .sheet(isPresented: $showingAdjGenderQuiz) {
             AdjectiveGenderQuizSheet(ru: ru, lessons: course.lessons)
+        }
+        .sheet(isPresented: $showingCheatSheet) {
+            GrammarCheatSheetSheet(ru: ru)
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -829,5 +883,247 @@ private struct AdjectiveGenderQuizSheet: View {
         picked = nil
         score = 0
         finished = false
+    }
+}
+
+
+// MARK: - 离线俄语语法速查宝典 (Grammar Cheat Sheet)
+
+struct GrammarCheatSheetSheet: View {
+    let ru: Bool
+    let initialCategory: GrammarCheatCategory?
+
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var speech = BilingualSpeechEngine()
+    @State private var selectedCategory: GrammarCheatCategory?
+    @State private var query = ""
+
+    init(ru: Bool, initialCategory: GrammarCheatCategory? = nil) {
+        self.ru = ru
+        self.initialCategory = initialCategory
+        self._selectedCategory = State(initialValue: initialCategory)
+    }
+
+    private var cards: [GrammarCheatCard] {
+        RussianGrammarCheatSheet.filteredCards(category: selectedCategory, query: query)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                searchHeader
+                categoryStrip
+                ScrollView {
+                    LazyVStack(spacing: 14) {
+                        if cards.isEmpty {
+                            ContentUnavailableView(
+                                ru ? "Правила не найдены" : "未找到匹配的语法卡片",
+                                systemImage: "magnifyingglass",
+                                description: Text(ru ? "Попробуйте запрос: падеж, предлог, идти, вид" : "可尝试搜索：四格、前置词、в、运动动词、完成体、形动词")
+                            )
+                            .padding(.top, 36)
+                        } else {
+                            ForEach(cards) { card in
+                                GrammarCheatCardView(
+                                    card: card,
+                                    ru: ru,
+                                    isSpeaking: speech.activeLineID == card.id,
+                                    onSpeak: {
+                                        #if canImport(UIKit)
+                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                        #endif
+                                        _ = speech.speakRussian(card.exampleRuStressed, lineID: card.id, ru: ru)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                }
+                .background(Color(.systemGroupedBackground))
+            }
+            .navigationTitle(ru ? "Справочник грамматики" : "语法速查宝典")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(ru ? "Готово" : "完成") {
+                        speech.stop()
+                        dismiss()
+                    }
+                }
+            }
+            .onDisappear { speech.stop() }
+        }
+    }
+
+    private var searchHeader: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+            TextField(
+                ru ? "Поиск: падеж, с, по, идти, вид..." : "秒搜：四格 / 前置词 / с / идти / 完成体...",
+                text: $query
+            )
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+    }
+
+    private var categoryStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                categoryPill(title: ru ? "Все" : "全部", icon: "sparkles", isSelected: selectedCategory == nil) {
+                    selectCategory(nil)
+                }
+                ForEach(GrammarCheatCategory.allCases) { cat in
+                    categoryPill(
+                        title: ru ? cat.titleRu : cat.titleZh,
+                        icon: cat.iconName,
+                        isSelected: selectedCategory == cat
+                    ) {
+                        selectCategory(cat)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 10)
+        }
+    }
+
+    private func selectCategory(_ cat: GrammarCheatCategory?) {
+        #if canImport(UIKit)
+        UISelectionFeedbackGenerator().selectionChanged()
+        #endif
+        withAnimation(.snappy(duration: 0.2)) {
+            selectedCategory = cat
+        }
+    }
+
+    private func categoryPill(title: String, icon: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .foregroundStyle(isSelected ? .white : .primary)
+                .background(
+                    isSelected ? Color("PangyiAccent") : Color(.secondarySystemGroupedBackground),
+                    in: Capsule()
+                )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct GrammarCheatCardView: View {
+    let card: GrammarCheatCard
+    let ru: Bool
+    let isSpeaking: Bool
+    let onSpeak: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(alignment: .center, spacing: 8) {
+                Text(card.badge)
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(Color("PangyiAccent"))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                Spacer()
+                Text(ru ? card.category.titleRu : card.category.titleZh)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(ru ? card.titleRu : card.titleZh)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                Text(ru ? card.summaryRu : card.summaryZh)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            VStack(spacing: 6) {
+                ForEach(card.rows) { row in
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(row.label)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 112, alignment: .leading)
+                        Text(row.value)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.primary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+            }
+
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    StressedRussianText(card.exampleRuStressed)
+                        .font(.subheadline.weight(.semibold))
+                    Text(card.exampleZh)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                Button(action: onSpeak) {
+                    Image(systemName: isSpeaking ? "speaker.wave.3.fill" : "speaker.wave.2.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
+                        .background(Color("PangyiAccent"), in: Circle())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(10)
+            .background(Color("PangyiAccent").opacity(colorScheme == .dark ? 0.14 : 0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: "lightbulb.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .padding(.top, 1)
+                Text(card.examTipZh)
+                    .font(.caption)
+                    .foregroundStyle(.primary.opacity(0.88))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.orange.opacity(colorScheme == .dark ? 0.14 : 0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.06), lineWidth: 0.7)
+        )
     }
 }
