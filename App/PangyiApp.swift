@@ -197,6 +197,7 @@ struct SettingsScreen: View {
     @ObservedObject var appPrefs: AppPreferencesObservable
     @StateObject private var previewSpeech = SpeechPlayer()
     @State private var confirmsClear = false
+    @State private var lexiconTotalCount = 0
     @State private var lookupHistoryCount = LookupHistoryStore.load().count
     @State private var simultaneousHistoryCount = SimultaneousHistoryStore.load().count
     @State private var voiceConversationCount = VoiceConversationHistoryStore.load().count
@@ -208,7 +209,7 @@ struct SettingsScreen: View {
         let mastered = savedItems.filter { $0.reviewState.streak >= 3 }.count
         let streak = StudyRecordsEngine.currentStreak(dates: StudyRecordsEngine.loadCheckInDates())
         let rank = EbbinghausReviewEngine.memoryRank(masteredCount: mastered, streakDays: streak)
-        let lexiconTotal = OfflineLexiconIndex.shared.totalEntryCount
+        let lexiconTotal = lexiconTotalCount
 
         Form {
             Section {
@@ -477,7 +478,24 @@ struct SettingsScreen: View {
         }
     }
 
+    private func profileStatPill(title: String, value: String, tint: Color) -> some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.subheadline.weight(.bold).monospacedDigit())
+                .foregroundStyle(tint)
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 7)
+        .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
     private func refreshLocalCounts() {
+        if lexiconTotalCount == 0 {
+            lexiconTotalCount = OfflineLexiconIndex.loadFromMainBundle().count
+        }
         lookupHistoryCount = LookupHistoryStore.load().count
         simultaneousHistoryCount = SimultaneousHistoryStore.load().count
         voiceConversationCount = VoiceConversationHistoryStore.load().count
@@ -564,19 +582,6 @@ private final class TranslationTimeoutFixture: URLProtocol {
     }
     override func stopLoading() {}
 
-    private func profileStatPill(title: String, value: String, tint: Color) -> some View {
-        VStack(spacing: 2) {
-            Text(value)
-                .font(.subheadline.weight(.bold).monospacedDigit())
-                .foregroundStyle(tint)
-            Text(title)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 7)
-        .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-    }
 }
 #endif
 
