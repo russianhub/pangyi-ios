@@ -11,9 +11,11 @@ public enum LexiconPackStoreError: Error, Equatable, Sendable {
 }
 
 /// Manages on-disk storage, SHA256 integrity verification, atomic replacement,
-/// and safe removal of on-demand open-licensed lexicon packs.
+/// and safe removal of on-demand open-licensed lexicon packs (`.json` and `.sqlite`).
 public struct LexiconPackStore: Sendable {
     public static let shared = LexiconPackStore()
+
+    private static let sqliteMagicHeader = Data("SQLite format 3\0".utf8)
 
     private let directoryURL: URL
 
@@ -38,7 +40,12 @@ public struct LexiconPackStore: Sendable {
         #endif
     }
 
-    /// Verifies manifest metadata, byte size, SHA256 digest, and JSON payload schema
+    public static func isSQLiteManifestEntry(_ entry: LexiconPackEntry) -> Bool {
+        let lower = entry.downloadURL.lowercased()
+        return lower.hasSuffix(".sqlite") || lower.hasSuffix(".sqlite3") || lower.hasSuffix(".db")
+    }
+
+    /// Verifies manifest metadata, byte size, SHA256 digest, and payload schema (`.json` or `.sqlite`)
     /// before atomically writing the pack to disk. Never overwrites existing valid packs on failure.
     @discardableResult
     public func install(data: Data, manifestEntry: LexiconPackEntry) throws -> DownloadedLexiconPackPayload {
@@ -54,20 +61,53 @@ public struct LexiconPackStore: Sendable {
                 throw LexiconPackStoreError.sha256Mismatch
             }
         }
+
+        try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+        let safeID = Self.sanitizedFilename(manifestEntry.id)
+
+        if Self.isSQLiteManifestEntry(manifestEntry) {
+            guard data.count >= Self.sqliteMagicHeader.count,
+                  data.prefix(Self.sqliteMagicHeader.count) == Self.sqliteMagicHeader else {
+                throw LexiconPackStoreError.invalidPayload
+            }
+            let stagingURL = directoryURL.appendingPathComponent(".\(safeID)-\(UUID().uuidString).tmp.sqlite")
+            defer { try? FileManager.default.removeItem(at: stagingURL) }
+            try data.write(to: stagingURL, options: .atomic)
+            guard let store = SQLiteLexiconStore(databaseURL: stagingURL),
+                  let meta = store.metadata(),
+                  meta.entryCount > 0 else {
+                throw LexiconPackStoreError.invalidPayload
+            }
+            let targetURL = directoryURL.appendingPathComponent("\(safeID).sqlite")
+            if FileManager.default.fileExists(atPath: targetURL.path) {
+                _ = try FileManager.default.replaceItemAt(targetURL, withItemAt: stagingURL)
+            } else {
+                try FileManager.default.moveItem(at: stagingURL, to: targetURL)
+            }
+            return DownloadedLexiconPackPayload(
+                schemaVersion: 1,
+                packId: manifestEntry.id,
+                version: manifestEntry.version,
+                license: meta.license.isEmpty ? manifestEntry.license : meta.license,
+                licenseURL: manifestEntry.licenseURL,
+                attribution: meta.attribution.isEmpty ? manifestEntry.attribution : meta.attribution,
+                entryCount: meta.entryCount,
+                entries: []
+            )
+        }
+
         let payload: DownloadedLexiconPackPayload
         do {
             payload = try DownloadedLexiconPackPayload.decode(from: data)
         } catch {
             throw LexiconPackStoreError.invalidPayload
         }
-
-        try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-        let safeID = Self.sanitizedFilename(manifestEntry.id)
         let targetURL = directoryURL.appendingPathComponent("\(safeID).json")
         try data.write(to: targetURL, options: .atomic)
         return payload
     }
 
+    /// Lists all installed JSON and SQLite packs (SQLite packs carry metadata & entryCount with empty in-memory entries).
     public func loadAllInstalledPacks() -> [DownloadedLexiconPackPayload] {
         guard let files = try? FileManager.default.contentsOfDirectory(
             at: directoryURL,
@@ -77,19 +117,56 @@ public struct LexiconPackStore: Sendable {
             return []
         }
         var packs: [DownloadedLexiconPackPayload] = []
-        for file in files where file.pathExtension.lowercased() == "json" {
-            if let data = try? Data(contentsOf: file),
-               let pack = try? DownloadedLexiconPackPayload.decode(from: data) {
-                packs.append(pack)
+        for file in files {
+            let ext = file.pathExtension.lowercased()
+            if ext == "json" {
+                if let data = try? Data(contentsOf: file),
+                   let pack = try? DownloadedLexiconPackPayload.decode(from: data) {
+                    packs.append(pack)
+                }
+            } else if ext == "sqlite" || ext == "sqlite3" || ext == "db" {
+                if let store = SQLiteLexiconStore(databaseURL: file),
+                   let meta = store.metadata() {
+                    let packId = file.deletingPathExtension().lastPathComponent
+                    packs.append(
+                        DownloadedLexiconPackPayload(
+                            schemaVersion: 1,
+                            packId: packId,
+                            version: 1,
+                            license: meta.license.isEmpty ? "CC BY-SA 4.0" : meta.license,
+                            licenseURL: "https://creativecommons.org/licenses/by-sa/4.0/",
+                            attribution: meta.attribution,
+                            entryCount: meta.entryCount,
+                            entries: []
+                        )
+                    )
+                }
             }
         }
         return packs.sorted { $0.packId < $1.packId }
     }
 
+    /// Opens all installed read-only SQLite lexicon databases for zero-overhead on-disk lookup.
+    public func loadAllInstalledSQLiteStores() -> [SQLiteLexiconStore] {
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: directoryURL,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+        return files
+            .filter { ["sqlite", "sqlite3", "db"].contains($0.pathExtension.lowercased()) }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            .compactMap { SQLiteLexiconStore(databaseURL: $0) }
+    }
+
     public func removePack(id: String) {
         let safeID = Self.sanitizedFilename(id)
-        let targetURL = directoryURL.appendingPathComponent("\(safeID).json")
-        try? FileManager.default.removeItem(at: targetURL)
+        for ext in ["json", "sqlite", "sqlite3", "db"] {
+            let targetURL = directoryURL.appendingPathComponent("\(safeID).\(ext)")
+            try? FileManager.default.removeItem(at: targetURL)
+        }
     }
 
     private static func sanitizedFilename(_ id: String) -> String {
