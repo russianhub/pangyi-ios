@@ -149,7 +149,7 @@ struct TranslationScreen: View {
         .sheet(isPresented: $showingStressAnnotator) {
             RussianStressAnnotatorSheet(
                 ru: ru,
-                initialText: source == .russian ? trimmedInput : (result?.translated ?? "")
+                initialText: source == .russian ? trimmedInput : (result?.translation ?? "")
             )
         }
         .sheet(item: $selectedWord, onDismiss: { speech.stop() }) { item in
