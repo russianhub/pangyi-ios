@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 import PangyiCore
 
 struct AlphabetDetailView: View {
@@ -371,6 +374,9 @@ struct AlphabetDetailView: View {
     }
 
     private func toggleMastered() {
+        #if canImport(UIKit)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        #endif
         if masteredIDs.contains(currentLetter.id) {
             masteredIDs.remove(currentLetter.id)
         } else {

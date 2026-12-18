@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 import PangyiCore
 
 struct GrammarLessonView: View {
@@ -207,7 +210,11 @@ struct GrammarLessonView: View {
                     Button {
                         guard !isAnswered else { return }
                         withAnimation(.snappy(duration: 0.25)) {
-                            _ = session.submitAnswer(for: lesson, optionIndex: index)
+                            if let outcome = session.submitAnswer(for: lesson, optionIndex: index) {
+                                    #if canImport(UIKit)
+                                    UINotificationFeedbackGenerator().notificationOccurred(outcome.isCorrect ? .success : .warning)
+                                    #endif
+                                }
                         }
                     } label: {
                         HStack(spacing: 10) {

@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 import PangyiCore
 
 struct ReviewScreen: View {
@@ -266,6 +269,13 @@ struct ReviewScreen: View {
     }
 
     private func rateCurrent(remembered: Bool) {
+        #if canImport(UIKit)
+        if remembered {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        } else {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
+        #endif
         guard let current = dueItems.first else { return }
         speech.stop()
         let now = Date()
