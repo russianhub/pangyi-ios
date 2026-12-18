@@ -19,6 +19,7 @@ Produces a compact, read-only SQLite 3 database with:
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -53,7 +54,8 @@ POS_ZH_MAP = {
 }
 
 # Residue patterns from legacy imported dictionary entries in Wiktionary
-RESIDUE_BRACKETS_RE = re.compile(r"〔[^〕]{1,12}〕")
+RESIDUE_WIKI_EXAMPLE_RE = re.compile(r"\s*#::.*$")
+RESIDUE_BRACKETS_RE = re.compile(r"〔[^〕]{1,12}〕|〈[^〉]{1,12}〉")
 RESIDUE_INFLECT_TAIL_RE = re.compile(r"[,，]\s*-[а-яёА-ЯЁ\u0301]+(?:\s*或\s*-[а-яёА-ЯЁ\u0301]+)*")
 MULTISPACE_RE = re.compile(r"\s+")
 DUP_PUNCT_RE = re.compile(r"([，,；;。\.])\1+")
@@ -81,6 +83,8 @@ def is_valid_stressed_russian(stressed: str) -> bool:
 
 def localize_pos(pos: str) -> str:
     raw = (pos or "").strip()
+    if raw.lower() == "unknown":
+        return ""
     return POS_ZH_MAP.get(raw.lower(), raw)
 
 
@@ -89,7 +93,8 @@ def clean_gloss(raw: str, max_len: int = 96) -> Tuple[str, bool]:
     original = (raw or "").replace("\r", " ").replace("\n", " ").strip()
     if not original:
         return "", False
-    cleaned = RESIDUE_BRACKETS_RE.sub(" ", original)
+    cleaned = RESIDUE_WIKI_EXAMPLE_RE.sub("", original)
+    cleaned = RESIDUE_BRACKETS_RE.sub(" ", cleaned)
     cleaned = RESIDUE_INFLECT_TAIL_RE.sub("", cleaned)
     cleaned = MULTISPACE_RE.sub(" ", cleaned)
     cleaned = DUP_PUNCT_RE.sub(r"\1", cleaned)
@@ -111,6 +116,14 @@ def extract_canonical_stress(obj: dict) -> Optional[str]:
                 cand = form.strip()
                 if ACUTE in cand and is_valid_stressed_russian(cand):
                     return cand
+    if isinstance(forms, list):
+        for fm in forms:
+            tags = fm.get("tags") or []
+            form = fm.get("form")
+            if "nominative" in tags and "singular" in tags and isinstance(form, str):
+                cand = form.strip()
+                if ACUTE in cand and is_valid_stressed_russian(cand):
+                    return cand
     word = obj.get("word")
     if isinstance(word, str) and ACUTE in word and is_valid_stressed_russian(word.strip()):
         return word.strip()
@@ -127,7 +140,8 @@ def load_ruwiktionary_stress_map(paths: List[str]) -> Dict[str, str]:
     for path in paths:
         if not path or not os.path.exists(path):
             continue
-        with open(path, "r", encoding="utf-8") as f:
+        opener = gzip.open if path.endswith(".gz") else open
+        with opener(path, "rt", encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
                 if not line:
@@ -183,7 +197,15 @@ def build_sqlite_database(
     max_glosses: int = 3,
     skip_unknown_pos: bool = False,
     skip_form_of: bool = True,
+    convert_t2s: bool = False,
 ) -> dict:
+    converter = None
+    if convert_t2s:
+        try:
+            import opencc  # type: ignore
+            converter = opencc.OpenCC("t2s")
+        except ImportError:
+            converter = None
     ru_stress_map = load_ruwiktionary_stress_map(ru_stress_paths or [])
     unimorph_map = load_unimorph_tsv(unimorph_path, max_forms_per_lemma=max_forms_per_lemma)
 
@@ -297,6 +319,8 @@ def build_sqlite_database(
                     if isinstance(s.get("glosses"), list):
                         for g in s["glosses"]:
                             cg, was_cleaned = clean_gloss(str(g))
+                            if converter and cg:
+                                cg = converter.convert(cg)
                             if was_cleaned:
                                 stats["glossCleaned"] += 1
                             if cg and cg not in glosses:
@@ -434,6 +458,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--max-forms", type=int, default=16)
     parser.add_argument("--max-examples", type=int, default=2)
     parser.add_argument("--skip-unknown-pos", action="store_true")
+    parser.add_argument("--t2s", action="store_true", help="Convert Traditional Chinese glosses to Simplified Chinese via OpenCC.")
     args = parser.parse_args(argv)
 
     stats = build_sqlite_database(
@@ -444,6 +469,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         max_forms_per_lemma=args.max_forms,
         max_examples=args.max_examples,
         skip_unknown_pos=args.skip_unknown_pos,
+        convert_t2s=args.t2s,
     )
     print(json.dumps(stats, ensure_ascii=False, indent=2))
     return 0
