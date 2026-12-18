@@ -23,10 +23,18 @@ public struct OfflineLexiconIndex: Sendable {
     private let formExactIndex: [String: [Int]]
     private let zhExactIndex: [String: [Int]]
     private let ruFuzzyBuckets: [FuzzyBucketKey: [Int]]
+    private let sqliteStore: SQLiteLexiconStore?
+    private let sqliteEntryCount: Int
 
-    public var count: Int { entries.count }
+    /// Total indexed entries across in-memory L1 datasets and any attached L2 SQLite store.
+    public var count: Int { entries.count + sqliteEntryCount }
 
-    public init(wordBooks: WordBookDataset? = nil, lexicon: LexiconExtensionDataset? = nil, extraPacks: [DownloadedLexiconPackPayload] = []) {
+    public init(
+        wordBooks: WordBookDataset? = nil,
+        lexicon: LexiconExtensionDataset? = nil,
+        extraPacks: [DownloadedLexiconPackPayload] = [],
+        sqliteStore: SQLiteLexiconStore? = nil
+    ) {
         var collected: [Lexeme] = ProDictionaryCatalog.allProfiles.map { $0.toLexeme() }
         var seenIDs = Set(collected.map { Self.key(for: $0.stress ?? $0.lemma) + "|" + Self.normZh($0.gloss) })
         for core in Self.coreA1Lexemes {
@@ -151,6 +159,8 @@ public struct OfflineLexiconIndex: Sendable {
         self.formExactIndex = formMap
         self.zhExactIndex = zhMap
         self.ruFuzzyBuckets = fuzzyMap
+        self.sqliteStore = sqliteStore
+        self.sqliteEntryCount = sqliteStore?.metadata()?.entryCount ?? 0
     }
 
     /// Loads the offline index from raw JSON data (used by both the iOS app bundle and SwiftPM tests).
@@ -183,7 +193,14 @@ public struct OfflineLexiconIndex: Sendable {
             packs.append(decoded)
         }
         packs.append(contentsOf: LexiconPackStore.shared.loadAllInstalledPacks())
-        return OfflineLexiconIndex(wordBooks: wbDecoded, lexicon: lexDecoded, extraPacks: packs)
+        let bundledSQLite = Bundle.main.url(forResource: "core-lexicon", withExtension: "sqlite")
+            .flatMap { SQLiteLexiconStore(databaseURL: $0) }
+        return OfflineLexiconIndex(
+            wordBooks: wbDecoded,
+            lexicon: lexDecoded,
+            extraPacks: packs,
+            sqliteStore: bundledSQLite
+        )
     }
 
     public func search(_ rawQuery: String, limit: Int = 20) -> [Lexeme] {
@@ -264,7 +281,18 @@ public struct OfflineLexiconIndex: Sendable {
             if $0.score != $1.score { return $0.score < $1.score }
             return $0.index < $1.index
         }
-        return Array(scored.prefix(maxResults).map(\.lexeme))
+        var results = Array(scored.prefix(maxResults).map(\.lexeme))
+        if let sqliteStore, results.count < maxResults {
+            var seen = Set(results.map { ($0.stress ?? Self.key(for: $0.lemma)) + "|" + Self.normZh(String($0.gloss.prefix(12))) })
+            let extra = sqliteStore.search(trimmed, limit: maxResults)
+            for item in extra where results.count < maxResults {
+                let k = (item.stress ?? Self.key(for: item.lemma)) + "|" + Self.normZh(String(item.gloss.prefix(12)))
+                if seen.insert(k).inserted {
+                    results.append(item)
+                }
+            }
+        }
+        return results
     }
 
     /// Merges local offline matches with online dictionary entries while keeping stable order and deduplicating.
