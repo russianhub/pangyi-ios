@@ -2,6 +2,73 @@ import SwiftUI
 import UIKit
 import PangyiCore
 
+// MARK: - Signature Russian Stress Highlighting & POS Parsing
+
+/// Renders Russian text with the stressed vowel (vowel + combining acute `\u{0301}`)
+/// highlighted in warm crimson-coral for instant visual legibility.
+struct StressedRussianText: View {
+    let text: String
+    let accentColor: Color
+
+    init(_ text: String, accentColor: Color = Color(red: 0.86, green: 0.22, blue: 0.24)) {
+        self.text = text
+        self.accentColor = accentColor
+    }
+
+    var body: some View {
+        Text(Self.attributed(text, accentColor: accentColor))
+    }
+
+    static func attributed(_ raw: String, accentColor: Color) -> AttributedString {
+        let acuteScalar: Unicode.Scalar = "\u{0301}"
+        guard raw.unicodeScalars.contains(acuteScalar) else {
+            return AttributedString(raw)
+        }
+        var result = AttributedString()
+        for ch in raw {
+            var segment = AttributedString(String(ch))
+            if ch.unicodeScalars.contains(acuteScalar) {
+                segment.foregroundColor = accentColor
+            }
+            result.append(segment)
+        }
+        return result
+    }
+}
+
+private struct ParsedLexemeGloss {
+    let pos: String?
+    let body: String
+
+    static func parse(_ raw: String) -> ParsedLexemeGloss {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let range = trimmed.range(of: " · ") {
+            let left = String(trimmed[..<range.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let right = String(trimmed[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !left.isEmpty, left.count <= 8, !right.isEmpty {
+                return ParsedLexemeGloss(pos: left, body: right)
+            }
+        }
+        return ParsedLexemeGloss(pos: nil, body: trimmed)
+    }
+
+    static func posTint(for pos: String) -> Color {
+        switch pos {
+        case let s where s.contains("名"): return Color(red: 0.15, green: 0.44, blue: 0.88)
+        case let s where s.contains("动"): return Color(red: 0.49, green: 0.28, blue: 0.86)
+        case let s where s.contains("形"): return Color(red: 0.04, green: 0.58, blue: 0.56)
+        case let s where s.contains("副"): return Color(red: 0.88, green: 0.46, blue: 0.10)
+        case let s where s.contains("感"): return Color(red: 0.86, green: 0.24, blue: 0.44)
+        case let s where s.contains("介"), let s where s.contains("连"), let s where s.contains("代"):
+            return Color(red: 0.30, green: 0.36, blue: 0.82)
+        default:
+            return Color("PangyiAccent")
+        }
+    }
+}
+
+// MARK: - StudyHome (with Zero-Jump Inline Search)
+
 struct StudyHome: View {
     let store: StudyRepository
     let api: APIClient
@@ -14,13 +81,29 @@ struct StudyHome: View {
     @State private var saved = 0
     @State private var due = 0
     @State private var lastFeatureID: String? = StudyRecordsEngine.loadLastOpenedFeature()
-    @State private var showingSearch = false
+
+    // Inline Zero-Jump Search State
+    @State private var isSearchActive = false
+    @FocusState private var searchFocused: Bool
+    @State private var query = ""
+    @State private var results: [Lexeme] = []
+    @State private var selectedEntry: Lexeme?
+    @State private var isEditingQuery = true
+    @State private var offlineIndex: OfflineLexiconIndex?
+    @State private var lookupSession: DictionaryLookupSession?
+    @State private var onlineTask: Task<Void, Never>?
+    @State private var isSupplementing = false
+    @State private var history: [LookupHistoryEntry] = []
+    @State private var favoritedIDs: Set<String> = []
+    @StateObject private var speech = SpeechPlayer()
 
     private var ru: Bool { locale.language.languageCode?.identifier == "ru" }
     private var large: Bool { size.isAccessibilitySize }
     private var columns: [GridItem] {
         Array(repeating: GridItem(.flexible(), spacing: 8), count: large ? 1 : (ru || size > .xLarge ? 2 : 4))
     }
+
+    private static let starterQueries = ["привет", "замок", "идти", "столица", "你好", "大学", "朋友", "谢谢"]
 
     private static let pinnedFeatureIDs: Set<String> = [
         "translate", "listenSample", "readingSample",
@@ -41,17 +124,448 @@ struct StudyHome: View {
 
     private var heroGradient: LinearGradient {
         LinearGradient(
-            colors: [Color(red: 0.16, green: 0.38, blue: 0.89),
-                     Color(red: 0, green: 0.60, blue: 0.64)],
-            startPoint: .leading,
-            endPoint: .trailing
+            colors: colorScheme == .dark
+                ? [Color(red: 0.11, green: 0.24, blue: 0.62), Color(red: 0.03, green: 0.36, blue: 0.44)]
+                : [Color(red: 0.14, green: 0.35, blue: 0.88), Color(red: 0.02, green: 0.58, blue: 0.64)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
         )
     }
 
     var body: some View {
+        VStack(spacing: 0) {
+            // Pinned Zero-Jump Search Bar (lives directly in StudyHome — never opens a modal!)
+            inlineSearchBar
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 10)
+                .background {
+                    if isSearchActive {
+                        Color(uiColor: .systemGroupedBackground)
+                            .ignoresSafeArea(edges: .top)
+                    } else {
+                        heroGradient
+                            .ignoresSafeArea(edges: .top)
+                    }
+                }
+
+            if isSearchActive {
+                inlineSearchWorkspace
+                    .transition(.opacity)
+            } else {
+                homeFeed
+                    .transition(.opacity)
+            }
+        }
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .navigationTitle(ru ? "Главная" : "旁译")
+        .toolbar(.hidden, for: .navigationBar)
+        .onChange(of: searchFocused) { _, focused in
+            if focused {
+                activateSearch()
+                isEditingQuery = true
+            }
+        }
+        .onChange(of: query) { _, newValue in
+            performSearch(newValue)
+            if selectedEntry != nil && searchFocused {
+                isEditingQuery = true
+            }
+        }
+        .onAppear {
+            refresh()
+            ensureIndexLoaded()
+        }
+        .onChange(of: phase) {
+            if phase == .active { refresh() }
+        }
+        .onDisappear {
+            onlineTask?.cancel()
+            speech.stop()
+        }
+    }
+
+    // MARK: - Inline Search Bar
+
+    private var inlineSearchBar: some View {
+        HStack(spacing: 10) {
+            if isSearchActive && selectedEntry != nil && !isEditingQuery {
+                Button {
+                    withAnimation(.spring(response: 0.26, dampingFraction: 0.88)) {
+                        selectedEntry = nil
+                        isEditingQuery = true
+                    }
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color("PangyiAccent"))
+                        .frame(width: 34, height: 34)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: Circle())
+                }
+                .accessibilityIdentifier("homeSearch.backToList")
+            }
+
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(isSearchActive ? Color("PangyiAccent") : (colorScheme == .dark ? .secondary : Color(red: 0.24, green: 0.36, blue: 0.56)))
+
+                TextField(
+                    ru ? "Поиск по словарю (RU / ZH)" : "查单词，输入俄语、变格或中文",
+                    text: $query
+                )
+                .focused($searchFocused)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .font(.body)
+                .foregroundStyle(.primary)
+                .accessibilityIdentifier("home.lookup")
+                .onTapGesture {
+                    activateSearch()
+                    searchFocused = true
+                }
+
+                if !query.isEmpty {
+                    Button {
+                        query = ""
+                        results = []
+                        selectedEntry = nil
+                        isEditingQuery = true
+                        onlineTask?.cancel()
+                        searchFocused = true
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 17))
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityIdentifier("homeSearch.clear")
+                } else if !isSearchActive {
+                    Text("RU ⇄ ZH")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Color("PangyiAccent").opacity(0.12), in: Capsule())
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .background(
+                colorScheme == .dark
+                    ? Color(uiColor: .secondarySystemGroupedBackground)
+                    : Color.white.opacity(isSearchActive ? 1.0 : 0.96),
+                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(
+                        isSearchActive
+                            ? Color("PangyiAccent").opacity(0.45)
+                            : Color.white.opacity(colorScheme == .dark ? 0.14 : 0.6),
+                        lineWidth: isSearchActive ? 1.5 : 1
+                    )
+            )
+            .shadow(color: .black.opacity(isSearchActive ? 0.05 : 0.10), radius: isSearchActive ? 6 : 12, y: 4)
+
+            if isSearchActive {
+                Button(ru ? "Отмена" : "取消") {
+                    deactivateSearch()
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color("PangyiAccent"))
+                .accessibilityIdentifier("homeSearch.dismiss")
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.28, dampingFraction: 0.88), value: isSearchActive)
+    }
+
+    // MARK: - Inline Search Workspace
+
+    @ViewBuilder
+    private var inlineSearchWorkspace: some View {
+        if let entry = selectedEntry, !isEditingQuery {
+            ProDictionaryDetailView(
+                entry: entry,
+                profile: ProDictionaryCatalog.profile(for: entry),
+                store: store,
+                ru: ru,
+                speech: speech,
+                isFavorited: favoritedIDs.contains(StudyItem.fromLexeme(entry).id),
+                onToggleFavorite: { toggleFavorite(entry) },
+                onLookupWord: { word in
+                    query = word
+                    performSearch(word)
+                    if let hit = (offlineIndex ?? OfflineLexiconIndex.loadFromMainBundle()).search(word).first {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            selectedEntry = hit
+                            isEditingQuery = false
+                            searchFocused = false
+                        }
+                        history = LookupHistoryStore.record(lemma: hit.lemma, chineseMeaning: hit.gloss)
+                    } else {
+                        selectedEntry = nil
+                        isEditingQuery = true
+                    }
+                }
+            )
+        } else {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        searchEmptyState
+                    } else if results.isEmpty && !isSupplementing {
+                        searchNoMatchesCard
+                    } else {
+                        searchResultsHeader
+                        ForEach(results) { entry in
+                            searchResultCard(entry)
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 6)
+                .padding(.bottom, 32)
+                .frame(maxWidth: 680)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+    }
+
+    private var searchEmptyState: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            // Offline engine status badge
+            HStack(spacing: 8) {
+                Image(systemName: "bolt.shield.fill")
+                    .foregroundStyle(.teal)
+                let count = offlineIndex?.count ?? 0
+                Text(ru
+                     ? "Оффлайн-словарь готов · \(count) слов"
+                     : "本地离线引擎就绪 · 已索引 \(count) 词")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text(ru ? "Мгновенный поиск" : "毫秒级响应")
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color.teal.opacity(0.14), in: Capsule())
+                    .foregroundStyle(.teal)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            // Quick starter chips
+            VStack(alignment: .leading, spacing: 10) {
+                Text(ru ? "Попробуйте поискать" : "高频试查")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.secondary)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Self.starterQueries, id: \.self) { chip in
+                            Button {
+                                query = chip
+                                performSearch(chip)
+                                searchFocused = false
+                            } label: {
+                                Text(chip)
+                                    .font(.subheadline.weight(.medium))
+                                    .padding(.horizontal, 13)
+                                    .padding(.vertical, 8)
+                                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+                                    .overlay(
+                                        Capsule().stroke(Color.primary.opacity(0.06), lineWidth: 1)
+                                    )
+                                    .foregroundStyle(.primary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+
+            // Recent history
+            if !history.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Label(ru ? "Недавние запросы" : "最近查询", systemImage: "clock.arrow.circlepath")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button(ru ? "Очистить" : "清空") {
+                            LookupHistoryStore.clear()
+                            history = []
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    }
+
+                    VStack(spacing: 0) {
+                        ForEach(Array(history.prefix(12).enumerated()), id: \.element.id) { idx, item in
+                            Button {
+                                query = item.lemma
+                                performSearch(item.lemma)
+                                searchFocused = false
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "magnifyingglass")
+                                        .font(.caption)
+                                        .foregroundStyle(.tertiary)
+                                    Text(item.lemma)
+                                        .font(.body.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                    Spacer()
+                                    Text(ParsedLexemeGloss.parse(item.chineseMeaning).body)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 12)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            if idx < min(history.count, 12) - 1 {
+                                Divider().padding(.leading, 38)
+                            }
+                        }
+                    }
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private var searchNoMatchesCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "text.magnifyingglass")
+                    .font(.title3)
+                    .foregroundStyle(Color("PangyiAccent"))
+                Text(ru ? "Совпадений не найдено" : "未在本地词库找到完全匹配")
+                    .font(.headline)
+            }
+            Text(ru
+                 ? "Проверьте написание, попробуйте начальную форму или скачайте полный оффлайн-словарь (210K) в Настройках."
+                 : "可检查拼写、尝试输入俄语原形，或前往「我的 → 离线词库包管理」下载 21 万词全量 SQLite 词库。")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private var searchResultsHeader: some View {
+        HStack(spacing: 8) {
+            Text(ru ? "Найдено: \(results.count)" : "匹配词条 · \(results.count) 条")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.secondary)
+            if isSupplementing {
+                ProgressView().controlSize(.mini)
+            }
+            Spacer()
+            Text(ru ? "Нажмите для подробного разбора" : "点击查看详释与变格")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private func searchResultCard(_ entry: Lexeme) -> some View {
+        let parsed = ParsedLexemeGloss.parse(entry.gloss)
+        let hasProProfile = ProDictionaryCatalog.profile(for: entry) != nil
+
+        return HStack(alignment: .center, spacing: 12) {
+            Button {
+                withAnimation(.spring(response: 0.26, dampingFraction: 0.88)) {
+                    selectedEntry = entry
+                    isEditingQuery = false
+                    searchFocused = false
+                }
+                history = LookupHistoryStore.record(lemma: entry.lemma, chineseMeaning: entry.gloss)
+            } label: {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        StressedRussianText(entry.stress ?? entry.lemma)
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(.primary)
+
+                        if let pos = parsed.pos {
+                            let tint = ParsedLexemeGloss.posTint(for: pos)
+                            Text(pos)
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(tint.opacity(colorScheme == .dark ? 0.24 : 0.12), in: Capsule())
+                                .foregroundStyle(tint)
+                        }
+
+                        if hasProProfile {
+                            Text(ru ? "PRO" : "精编")
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(
+                                    LinearGradient(
+                                        colors: [Color(red: 0.16, green: 0.38, blue: 0.89), Color(red: 0, green: 0.60, blue: 0.64)],
+                                        startPoint: .leading, endPoint: .trailing
+                                    ),
+                                    in: Capsule()
+                                )
+                                .foregroundStyle(.white)
+                        }
+                    }
+
+                    Text(parsed.body)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineSpacing(2)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("homeSearch.result.\(entry.lemma)")
+
+            Button {
+                _ = speech.play(entry.lemma)
+            } label: {
+                Image(systemName: "speaker.wave.2.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Color("PangyiAccent"))
+                    .frame(width: 36, height: 36)
+                    .background(Color("PangyiAccent").opacity(colorScheme == .dark ? 0.20 : 0.10), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("speech.play")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .background(
+            Color(uiColor: .secondarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.16 : 0.03), radius: 6, y: 2)
+    }
+
+    // MARK: - Home Feed
+
+    private var homeFeed: some View {
         ScrollView {
             LazyVStack(spacing: 16) {
-                header
+                quickHeroShortcuts
                 challenge
                 continueCard
                 practice
@@ -63,77 +577,115 @@ struct StudyHome: View {
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 16)
-            .padding(.top, 10)
+            .padding(.top, 8)
             .padding(.bottom, 36)
             .frame(maxWidth: 680)
             .frame(maxWidth: .infinity)
         }
         .clipped()
-        .safeAreaInset(edge: .top, spacing: 0) {
-            Color.clear
-                .frame(height: 0)
-                .background(heroGradient.ignoresSafeArea(edges: .top))
-        }
         .background {
             let base = Color(uiColor: .systemGroupedBackground)
             ZStack(alignment: .top) {
                 base
                 heroGradient
-                    .overlay(LinearGradient(stops: [.init(color: .clear, location: 0.58),
-                                                   .init(color: base, location: 1)],
+                    .overlay(LinearGradient(stops: [.init(color: .clear, location: 0.55),
+                                                    .init(color: base, location: 1)],
                                             startPoint: .top, endPoint: .bottom))
-                    .frame(height: large ? 840 : (ru || size > .xLarge ? 560 : 430))
+                    .frame(height: large ? 760 : (ru || size > .xLarge ? 480 : 350))
             }.ignoresSafeArea()
         }
-        .navigationTitle(ru ? "Главная" : "旁译")
-        .toolbar(.hidden, for: .navigationBar)
-        .fullScreenCover(isPresented: $showingSearch) {
-            HomeSearchSheet(api: api, store: store, ru: ru)
+    }
+
+    private var quickHeroShortcuts: some View {
+        LazyVGrid(columns: columns, spacing: 14) {
+            shortcut(.feature("translate"), "character.bubble.fill", ru ? "Перевод" : "翻译", "home.translate")
+            shortcut(.feature("listenSample"), "headphones", ru ? "Аудио" : "听读", "home.listen")
+            shortcut(.feature("readingSample"), "book.fill", ru ? "Чтение" : "阅读", "home.read")
+            shortcut(.hub, "square.grid.2x2.fill", ru ? "Все разделы" : "全部功能", "learning.open")
         }
-        .onAppear(perform: refresh)
-        .onChange(of: phase) { if phase == .active { refresh() } }
+        .foregroundStyle(.white)
+        .padding(.bottom, 4)
+    }
+
+    private func activateSearch() {
+        ensureIndexLoaded()
+        history = LookupHistoryStore.load()
+        favoritedIDs = Set(store.allItems().map(\.id))
+        if !isSearchActive {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.88)) {
+                isSearchActive = true
+            }
+        }
+    }
+
+    private func deactivateSearch() {
+        onlineTask?.cancel()
+        speech.stop()
+        searchFocused = false
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.90)) {
+            isSearchActive = false
+            selectedEntry = nil
+            isEditingQuery = true
+            query = ""
+            results = []
+        }
+    }
+
+    private func ensureIndexLoaded() {
+        if offlineIndex == nil {
+            offlineIndex = OfflineLexiconIndex.loadFromMainBundle()
+        }
+        if lookupSession == nil {
+            lookupSession = DictionaryLookupSession(api: api)
+        }
+    }
+
+    private func toggleFavorite(_ entry: Lexeme) {
+        let candidate = StudyItem.fromLexeme(entry)
+        if store.toggleFavorite(candidate) {
+            favoritedIDs.insert(candidate.id)
+        } else {
+            favoritedIDs.remove(candidate.id)
+        }
+        refresh()
+    }
+
+    private func performSearch(_ raw: String) {
+        onlineTask?.cancel()
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            results = []
+            isSupplementing = false
+            return
+        }
+        ensureIndexLoaded()
+        let localHits = (offlineIndex ?? OfflineLexiconIndex.loadFromMainBundle()).search(trimmed)
+        results = localHits
+
+        guard api.isConfigured else { return }
+        let session = lookupSession ?? DictionaryLookupSession(api: api)
+        lookupSession = session
+        isSupplementing = true
+        onlineTask = Task {
+            try? await Task.sleep(nanoseconds: 220_000_000)
+            guard !Task.isCancelled else { return }
+            do {
+                let remoteHits = try await session.lookup(trimmed)
+                guard !Task.isCancelled else { return }
+                results = OfflineLexiconIndex.mergeAndDeduplicate(local: localHits, remote: remoteHits, query: trimmed)
+            } catch {
+                // Keep local hits cleanly on network failure/cancellation
+            }
+            if !Task.isCancelled {
+                isSupplementing = false
+            }
+        }
     }
 
     private func refresh() {
         saved = store.allItems().count
         due = store.dueItems().count
         lastFeatureID = StudyRecordsEngine.loadLastOpenedFeature()
-    }
-
-    private var header: some View {
-        VStack(spacing: 18) {
-            Button {
-                showingSearch = true
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").fontWeight(.semibold)
-                    Text(ru ? "Поиск по словарю (RU / ZH)" : "查单词，输入俄语或中文")
-                    Spacer(minLength: 0)
-                    Image(systemName: "arrow.right").font(.subheadline)
-                }
-                .foregroundStyle(colorScheme == .dark ? Color.primary : Color(red: 0.22, green: 0.32, blue: 0.47))
-                .padding(.horizontal, 16).padding(.vertical, 13)
-                .background(
-                    colorScheme == .dark
-                        ? Color(uiColor: .secondarySystemGroupedBackground).opacity(0.95)
-                        : Color.white.opacity(0.96),
-                    in: RoundedRectangle(cornerRadius: 17)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 17)
-                        .stroke(Color.white.opacity(colorScheme == .dark ? 0.14 : 0), lineWidth: 1)
-                )
-            }
-            .accessibilityIdentifier("home.lookup")
-
-            LazyVGrid(columns: columns, spacing: 16) {
-                shortcut(.feature("translate"), "character.bubble.fill", ru ? "Перевод" : "翻译", "home.translate")
-                shortcut(.feature("listenSample"), "headphones", ru ? "Аудио" : "听读", "home.listen")
-                shortcut(.feature("readingSample"), "book.fill", ru ? "Чтение" : "阅读", "home.read")
-                shortcut(.hub, "square.grid.2x2.fill", ru ? "Все разделы" : "全部功能", "learning.open")
-            }
-            .foregroundStyle(.white)
-        }.padding(.bottom, 4)
     }
 
     private func shortcut(_ route: LearningRoute, _ icon: String, _ title: String, _ id: String,
@@ -147,12 +699,15 @@ struct StudyHome: View {
                         Image(systemName: icon)
                     }
                 }
-                .font(.system(size: color == nil ? 28 : 22, weight: .semibold))
+                .font(.system(size: color == nil ? 26 : 21, weight: .semibold))
                 .foregroundStyle(color ?? .white)
-                .frame(width: 46, height: color == nil ? 34 : 46)
-                .background((color ?? .clear).opacity(colorScheme == .dark ? 0.22 : 0.13), in: RoundedRectangle(cornerRadius: 15))
+                .frame(width: 48, height: color == nil ? 38 : 48)
+                .background(
+                    (color == nil ? Color.white.opacity(0.16) : color!.opacity(colorScheme == .dark ? 0.22 : 0.12)),
+                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                )
                 Text(title)
-                    .font(color == nil ? .subheadline.weight(.semibold) : .caption.weight(.semibold))
+                    .font(color == nil ? .caption.weight(.semibold) : .caption.weight(.semibold))
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .frame(minHeight: color == nil ? 0 : 16)
@@ -169,7 +724,8 @@ struct StudyHome: View {
                 ForEach(features) { feature in
                     if feature.id == "dictionary" {
                         Button {
-                            showingSearch = true
+                            activateSearch()
+                            searchFocused = true
                         } label: {
                             featureTile(feature, color: group.homeTint)
                         }
@@ -191,8 +747,8 @@ struct StudyHome: View {
             Image(systemName: feature.icon)
                 .font(.system(size: 21, weight: .semibold))
                 .foregroundStyle(color)
-                .frame(width: 46, height: 46)
-                .background(color.opacity(colorScheme == .dark ? 0.22 : 0.13), in: RoundedRectangle(cornerRadius: 15))
+                .frame(width: 48, height: 48)
+                .background(color.opacity(colorScheme == .dark ? 0.22 : 0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             Text(feature.title(ru))
                 .font(.caption.weight(.semibold))
                 .lineLimit(2)
@@ -212,16 +768,17 @@ struct StudyHome: View {
                         .foregroundStyle(colorScheme == .dark ? Color(red: 1.0, green: 0.78, blue: 0.52) : Color(red: 0.65, green: 0.23, blue: 0.08))
                     Text(ru ? "Где ударение?" : "重音落在哪？")
                         .font(.title2.bold())
-                    Text("замок").font(.system(.title3, design: .rounded, weight: .medium))
+                    Text("за́мок / замо́к").font(.system(.subheadline, design: .rounded, weight: .semibold))
+                        .foregroundStyle(.secondary)
                     Label(ru ? "Начать" : "开始挑战", systemImage: "play.fill")
                         .font(.subheadline.bold()).foregroundStyle(.white)
-                        .padding(.horizontal, 17).frame(minHeight: 42)
+                        .padding(.horizontal, 17).frame(minHeight: 40)
                         .background(Color(red: 0.83, green: 0.23, blue: 0.09), in: Capsule())
                 }.padding(.leading, 18).padding(.vertical, 17).layoutPriority(1)
                 Spacer(minLength: 0)
                 if !large {
                     Image("StudyFox").resizable().scaledToFit()
-                        .frame(maxWidth: 180).accessibilityHidden(true)
+                        .frame(maxWidth: 170).accessibilityHidden(true)
                 }
             }
             .foregroundStyle(colorScheme == .dark ? Color.white : Color(red: 0.28, green: 0.15, blue: 0.12))
@@ -229,15 +786,16 @@ struct StudyHome: View {
                 LinearGradient(
                     colors: colorScheme == .dark
                         ? [Color(red: 0.34, green: 0.20, blue: 0.13), Color(red: 0.24, green: 0.15, blue: 0.11)]
-                        : [Color(red: 1, green: 0.96, blue: 0.85), Color(red: 1, green: 0.81, blue: 0.54)],
+                        : [Color(red: 1, green: 0.96, blue: 0.87), Color(red: 1, green: 0.84, blue: 0.62)],
                     startPoint: .topLeading, endPoint: .bottomTrailing
                 ),
-                in: RoundedRectangle(cornerRadius: 23)
+                in: RoundedRectangle(cornerRadius: 23, style: .continuous)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 23)
-                    .stroke(Color.orange.opacity(colorScheme == .dark ? 0.28 : 0), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 23, style: .continuous)
+                    .stroke(Color.orange.opacity(colorScheme == .dark ? 0.28 : 0.18), lineWidth: 1)
             )
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0.20 : 0.05), radius: 10, y: 4)
         }.accessibilityIdentifier("quick.stress")
     }
 
@@ -250,8 +808,8 @@ struct StudyHome: View {
                     Image(systemName: feature.icon)
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(Color("PangyiAccent"))
-                        .frame(width: 40, height: 40)
-                        .background(Color("PangyiAccent").opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                        .frame(width: 42, height: 42)
+                        .background(Color("PangyiAccent").opacity(0.14), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(ru ? "Продолжить обучение" : "继续上次学习")
                             .font(.caption.weight(.semibold))
@@ -274,8 +832,8 @@ struct StudyHome: View {
                     Image(systemName: "calendar.badge.exclamationmark")
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(.blue)
-                        .frame(width: 40, height: 40)
-                        .background(Color.blue.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                        .frame(width: 42, height: 42)
+                        .background(Color.blue.opacity(0.14), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(ru ? "План на сегодня" : "今日待复习")
                             .font(.caption.weight(.semibold))
@@ -332,7 +890,7 @@ struct StudyHome: View {
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
-                }.padding(12).background(Color.indigo.opacity(colorScheme == .dark ? 0.20 : 0.09), in: RoundedRectangle(cornerRadius: 14))
+                }.padding(12).background(Color.indigo.opacity(colorScheme == .dark ? 0.20 : 0.09), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
             }.accessibilityIdentifier("home.wordbooks")
             let layout = large || ru ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
             layout {
@@ -357,11 +915,12 @@ struct StudyHome: View {
         }
         .padding(12)
         .frame(minHeight: 48)
-        .background(tint.opacity(colorScheme == .dark ? 0.18 : 0.10), in: RoundedRectangle(cornerRadius: 14))
+        .background(tint.opacity(colorScheme == .dark ? 0.18 : 0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
-/// Dedicated Learning tab ("学习") consolidating structured study modules without duplicating screens.
+// MARK: - Learning Dashboard View
+
 struct LearningDashboardView: View {
     let store: StudyRepository
     let api: APIClient
@@ -387,7 +946,7 @@ struct LearningDashboardView: View {
                             .font(.title2)
                             .foregroundStyle(.white)
                             .frame(width: 48, height: 48)
-                            .background(Color.indigo, in: RoundedRectangle(cornerRadius: 14))
+                            .background(Color.indigo, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                         VStack(alignment: .leading, spacing: 3) {
                             Text(ru ? "Мои наборы слов" : "我的词书")
                                 .font(.headline)
@@ -410,8 +969,8 @@ struct LearningDashboardView: View {
                         HStack(spacing: 12) {
                             Image(systemName: feature.icon)
                                 .foregroundStyle(Color("PangyiAccent"))
-                                .frame(width: 36, height: 36)
-                                .background(Color("PangyiAccent").opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
+                                .frame(width: 38, height: 38)
+                                .background(Color("PangyiAccent").opacity(0.14), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(ru ? "Продолжить" : "继续上次学习")
                                     .font(.caption.weight(.semibold))
@@ -438,8 +997,8 @@ struct LearningDashboardView: View {
                                             Image(systemName: feature.icon)
                                                 .font(.system(size: 21, weight: .semibold))
                                                 .foregroundStyle(group.homeTint)
-                                                .frame(width: 46, height: 46)
-                                                .background(group.homeTint.opacity(colorScheme == .dark ? 0.22 : 0.13), in: RoundedRectangle(cornerRadius: 15))
+                                                .frame(width: 48, height: 48)
+                                                .background(group.homeTint.opacity(colorScheme == .dark ? 0.22 : 0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                                             Text(feature.title(ru))
                                                 .font(.caption.weight(.semibold))
                                                 .lineLimit(2)
@@ -482,273 +1041,10 @@ private extension LearningGroup {
     }
 }
 
-/// Independent home search overlay (does NOT force-switch to the Dictionary tab).
-/// Supports continuous in-place search even while viewing a ProDictionaryDetailView!
-struct HomeSearchSheet: View {
-    let api: APIClient
-    let store: StudyRepository
-    let ru: Bool
+// MARK: - Flagship Dictionary Detail View V3.0
 
-    @Environment(\.dismiss) private var dismiss
-    @FocusState private var searchFocused: Bool
-    @State private var query = ""
-    @State private var results: [Lexeme] = []
-    @State private var selectedEntry: Lexeme?
-    @State private var isEditingQuery = true
-    @State private var offlineIndex: OfflineLexiconIndex = OfflineLexiconIndex.loadFromMainBundle()
-    @State private var lookupSession: DictionaryLookupSession?
-    @State private var onlineTask: Task<Void, Never>?
-    @State private var isSupplementing = false
-    @State private var history: [LookupHistoryEntry] = []
-    @State private var favoritedIDs: Set<String> = []
-    @StateObject private var speech = SpeechPlayer()
-
-    var body: some View {
-        VStack(spacing: 0) {
-            // Persistent editable search bar (remains directly editable even inside word detail!)
-            HStack(spacing: 10) {
-                if selectedEntry != nil {
-                    Button {
-                        selectedEntry = nil
-                        isEditingQuery = true
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.body.weight(.semibold))
-                            .frame(width: 28, height: 32)
-                    }
-                    .accessibilityIdentifier("homeSearch.backToList")
-                }
-
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(.secondary)
-                    TextField(
-                        ru ? "Русский или китайский..." : "输入俄语、变格或中文",
-                        text: $query
-                    )
-                    .focused($searchFocused)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                    .accessibilityIdentifier("homeSearch.input")
-                    .onChange(of: searchFocused) { _, focused in
-                        if focused { isEditingQuery = true }
-                    }
-                    if !query.isEmpty {
-                        Button {
-                            query = ""
-                            results = []
-                            selectedEntry = nil
-                            isEditingQuery = true
-                            onlineTask?.cancel()
-                            searchFocused = true
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.secondary)
-                        }
-                        .accessibilityIdentifier("homeSearch.clear")
-                    }
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
-
-                Button(ru ? "Готово" : "取消") {
-                    onlineTask?.cancel()
-                    speech.stop()
-                    dismiss()
-                }
-                .font(.body.weight(.medium))
-                .accessibilityIdentifier("homeSearch.dismiss")
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(Color(uiColor: .systemGroupedBackground))
-
-            if let entry = selectedEntry, !isEditingQuery {
-                ProDictionaryDetailView(
-                    entry: entry,
-                    profile: ProDictionaryCatalog.profile(for: entry),
-                    store: store,
-                    ru: ru,
-                    speech: speech,
-                    isFavorited: favoritedIDs.contains(StudyItem.fromLexeme(entry).id),
-                    onToggleFavorite: { toggleFavorite(entry) },
-                    onLookupWord: { word in
-                        query = word
-                        performSearch(word)
-                        if let hit = offlineIndex.search(word).first {
-                            selectedEntry = hit
-                            isEditingQuery = false
-                            searchFocused = false
-                        } else {
-                            selectedEntry = nil
-                            isEditingQuery = true
-                        }
-                    }
-                )
-            } else {
-                searchResultsList
-            }
-        }
-        .background(Color(uiColor: .systemGroupedBackground))
-        .onChange(of: query) { _, newValue in
-            performSearch(newValue)
-            if selectedEntry != nil && searchFocused {
-                isEditingQuery = true
-            }
-        }
-        .onAppear {
-            if lookupSession == nil {
-                lookupSession = DictionaryLookupSession(api: api)
-            }
-            history = LookupHistoryStore.load()
-            favoritedIDs = Set(store.allItems().map(\.id))
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                searchFocused = true
-            }
-        }
-        .onDisappear {
-            onlineTask?.cancel()
-            speech.stop()
-        }
-    }
-
-    private var searchResultsList: some View {
-        List {
-            if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                if !history.isEmpty {
-                    Section(ru ? "История поиска" : "搜索历史") {
-                        ForEach(history) { item in
-                            Button {
-                                query = item.lemma
-                                performSearch(item.lemma)
-                            } label: {
-                                HStack {
-                                    Text(item.lemma).font(.body.weight(.medium)).foregroundStyle(.primary)
-                                    Spacer()
-                                    Text(item.chineseMeaning).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    Section {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(ru ? "Быстрый оффлайн-поиск" : "中俄双向实时查词")
-                                .font(.headline)
-                            Text(ru ? "Попробуйте: привет, замок, идти, 你好, 大学" : "支持俄语原形、重音/无重音、е/ё 兼容、同形异音词区分与中文反查。试试：привет、замок、идти、你好、大学")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 6)
-                    }
-                }
-            } else if results.isEmpty && !isSupplementing {
-                Section {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(ru ? "Совпадений не найдено" : "本地词库暂未找到匹配词条")
-                            .font(.subheadline.weight(.medium))
-                        Text(ru ? "Проверьте написание или попробуйте начальную форму." : "请检查拼写，或尝试输入不带重音的原形。")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.vertical, 4)
-                }
-            } else {
-                Section {
-                    ForEach(results) { entry in
-                        Button {
-                            selectedEntry = entry
-                            isEditingQuery = false
-                            searchFocused = false
-                            history = LookupHistoryStore.record(lemma: entry.lemma, chineseMeaning: entry.gloss)
-                        } label: {
-                            HStack(spacing: 10) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack(spacing: 6) {
-                                        Text(entry.stress ?? entry.lemma)
-                                            .font(.headline)
-                                            .foregroundStyle(.primary)
-                                        if ProDictionaryCatalog.profile(for: entry) != nil {
-                                            Text(ru ? "Подробно" : "详释")
-                                                .font(.caption2.weight(.semibold))
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 2)
-                                                .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
-                                                .foregroundStyle(Color("PangyiAccent"))
-                                        }
-                                    }
-                                    Text(entry.gloss)
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(2)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.caption.bold())
-                                    .foregroundStyle(.tertiary)
-                            }
-                            .padding(.vertical, 2)
-                        }
-                        .accessibilityIdentifier("homeSearch.result.\(entry.lemma)")
-                    }
-                } header: {
-                    HStack {
-                        Text(ru ? "Результаты" : "查询结果")
-                        if isSupplementing {
-                            ProgressView().controlSize(.small)
-                        }
-                    }
-                }
-            }
-        }
-        .listStyle(.insetGrouped)
-        .scrollDismissesKeyboard(.interactively)
-    }
-
-    private func toggleFavorite(_ entry: Lexeme) {
-        let candidate = StudyItem.fromLexeme(entry)
-        if store.toggleFavorite(candidate) {
-            favoritedIDs.insert(candidate.id)
-        } else {
-            favoritedIDs.remove(candidate.id)
-        }
-    }
-
-    private func performSearch(_ raw: String) {
-        onlineTask?.cancel()
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            results = []
-            isSupplementing = false
-            return
-        }
-        let localHits = offlineIndex.search(trimmed)
-        results = localHits
-
-        guard api.isConfigured else { return }
-        let session = lookupSession ?? DictionaryLookupSession(api: api)
-        lookupSession = session
-        isSupplementing = true
-        onlineTask = Task {
-            try? await Task.sleep(nanoseconds: 220_000_000)
-            guard !Task.isCancelled else { return }
-            do {
-                let remoteHits = try await session.lookup(trimmed)
-                guard !Task.isCancelled else { return }
-                results = OfflineLexiconIndex.mergeAndDeduplicate(local: localHits, remote: remoteHits, query: trimmed)
-            } catch {
-                // Keep local hits cleanly on network failure/cancellation
-            }
-            if !Task.isCancelled {
-                isSupplementing = false
-            }
-        }
-    }
-}
-
-/// Professional Dictionary Detail View V2.0 (hides empty modules, supports quick-jump anchors).
+/// Flagship Dictionary Detail View with highlighted Cyrillic stress, color-coded POS pills,
+/// tap-to-lookup examples, zebra-striped inflection tables, and zero empty modules.
 struct ProDictionaryDetailView: View {
     let entry: Lexeme
     let profile: ProLexemeProfile?
@@ -759,8 +1055,14 @@ struct ProDictionaryDetailView: View {
     let onToggleFavorite: () -> Void
     let onLookupWord: (String) -> Void
 
+    @Environment(\.colorScheme) private var colorScheme
     @State private var localFav = false
     @State private var copiedTip = false
+    @State private var activeAnchor = "senses"
+
+    private var parsedGloss: ParsedLexemeGloss {
+        ParsedLexemeGloss.parse(profile?.shortGlossZh ?? entry.gloss)
+    }
 
     private var anchors: [(id: String, title: String)] {
         var items: [(String, String)] = []
@@ -781,333 +1083,557 @@ struct ProDictionaryDetailView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    // Header Card
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(profile?.stressed ?? entry.stress ?? entry.lemma)
-                                .font(.largeTitle.bold())
-                            Spacer()
-                            Button {
-                                UIPasteboard.general.string = entry.lemma
-                                copiedTip = true
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { copiedTip = false }
-                            } label: {
-                                Image(systemName: copiedTip ? "checkmark" : "doc.on.doc")
-                                    .frame(width: 34, height: 34)
-                            }
-                            .accessibilityLabel(ru ? "Копировать" : "复制单词")
-                            Button {
-                                onToggleFavorite()
-                                localFav.toggle()
-                            } label: {
-                                Image(systemName: localFav ? "bookmark.fill" : "bookmark")
-                                    .frame(width: 34, height: 34)
-                            }
-                            .accessibilityLabel("study.favorite")
-                            Button {
-                                _ = speech.play(entry.lemma)
-                            } label: {
-                                Image(systemName: "speaker.wave.2.fill")
-                                    .frame(width: 34, height: 34)
-                                    .foregroundStyle(Color("PangyiAccent"))
-                            }
-                            .accessibilityLabel("speech.play")
-                        }
-
-                        Text(profile?.shortGlossZh ?? entry.gloss)
-                            .font(.title3.weight(.medium))
-
-                        HStack(spacing: 8) {
-                            if let pos = profile?.posZh, !pos.isEmpty {
-                                Text(pos)
-                                    .font(.caption.weight(.semibold))
-                                    .padding(.horizontal, 8).padding(.vertical, 4)
-                                    .background(Color.blue.opacity(0.12), in: Capsule())
-                                    .foregroundStyle(.blue)
-                            }
-                            if let tag = profile?.grammar?.summaryTag {
-                                Text(tag)
-                                    .font(.caption)
-                                    .padding(.horizontal, 8).padding(.vertical, 4)
-                                    .background(Color.purple.opacity(0.12), in: Capsule())
-                                    .foregroundStyle(.purple)
-                            }
-                        }
-                    }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
-
-                    // Quick-jump Anchor Strip (only displays populated sections)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(anchors, id: \.id) { anchor in
-                                Button {
-                                    withAnimation(.easeInOut(duration: 0.2)) {
-                                        proxy.scrollTo(anchor.id, anchor: .top)
-                                    }
-                                } label: {
-                                    Text(anchor.title)
-                                        .font(.caption.weight(.semibold))
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 7)
-                                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-
-                    // 1. Senses
-                    sectionCard(id: "senses", title: ru ? "Значения" : "完整释义") {
-                        if let p = profile {
-                            ForEach(Array(p.senses.enumerated()), id: \.element.id) { idx, sense in
-                                VStack(alignment: .leading, spacing: 5) {
-                                    HStack(spacing: 6) {
-                                        Text("\(idx + 1). \(sense.partOfSpeechZh)")
-                                            .font(.caption.bold())
-                                            .foregroundStyle(Color("PangyiAccent"))
-                                        if let reg = sense.register {
-                                            Text(reg)
-                                                .font(.caption2)
-                                                .padding(.horizontal, 6).padding(.vertical, 2)
-                                                .background(Color.orange.opacity(0.14), in: Capsule())
-                                                .foregroundStyle(.orange)
-                                        }
-                                    }
-                                    Text(sense.glossZh).font(.body.weight(.medium))
-                                    if let scene = sense.scene {
-                                        Text("\(ru ? "Контекст" : "场景")：\(scene)").font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    if let gn = sense.grammarNote {
-                                        Text("\(ru ? "Примечание" : "语法说明")：\(gn)").font(.caption).foregroundStyle(.secondary)
-                                    }
-                                }
-                                if idx < p.senses.count - 1 { Divider() }
-                            }
-                        } else {
-                            Text(entry.gloss).font(.body)
-                        }
-                    }
-
-                    // 2. Examples
-                    if let p = profile, !p.allExamples.isEmpty {
-                        sectionCard(id: "examples", title: ru ? "Примеры" : "实用双语例句") {
-                            ForEach(Array(p.allExamples.enumerated()), id: \.element.id) { idx, ex in
-                                HStack(alignment: .top, spacing: 8) {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(ex.russian).font(.body).textSelection(.enabled)
-                                        Text(ex.chinese).font(.subheadline).foregroundStyle(.secondary)
-                                    }
-                                    Spacer(minLength: 4)
-                                    Button {
-                                        _ = speech.play(ex.russian)
-                                    } label: {
-                                        Image(systemName: "speaker.wave.1").foregroundStyle(Color("PangyiAccent"))
-                                    }
-                                    .buttonStyle(.borderless)
-                                }
-                                if idx < p.allExamples.count - 1 { Divider() }
-                            }
-                        }
-                    } else if let exs = entry.examples, !exs.isEmpty {
-                        sectionCard(id: "examples", title: ru ? "Примеры" : "双语例句") {
-                            ForEach(exs.indices, id: \.self) { idx in
-                                HStack(alignment: .top, spacing: 8) {
-                                    Text(exs[idx]).font(.body).textSelection(.enabled)
-                                    Spacer()
-                                    Button {
-                                        _ = speech.play(exs[idx].components(separatedBy: "\n").first ?? exs[idx])
-                                    } label: {
-                                        Image(systemName: "speaker.wave.1").foregroundStyle(Color("PangyiAccent"))
-                                    }
-                                    .buttonStyle(.borderless)
-                                }
-                                if idx < exs.count - 1 { Divider() }
-                            }
-                        }
-                    }
-
-                    // 3. Dynamic Grammar Table
-                    if let g = profile?.grammar {
-                        sectionCard(id: "grammar", title: ru ? "Грамматика и формы" : "语法变化") {
-                            if let rows = g.nounCases, !rows.isEmpty {
-                                HStack {
-                                    Text(ru ? "Падеж" : "格").font(.caption.bold()).frame(width: 90, alignment: .leading)
-                                    Text(ru ? "Ед. ч." : "单数").font(.caption.bold()).frame(maxWidth: .infinity, alignment: .leading)
-                                    Text(ru ? "Мн. ч." : "复数").font(.caption.bold()).frame(maxWidth: .infinity, alignment: .leading)
-                                }.foregroundStyle(.secondary)
-                                ForEach(rows) { row in
-                                    HStack {
-                                        Text(row.caseName).font(.caption).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
-                                        Text(row.singular).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
-                                        Text(row.plural).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
-                                    }
-                                    Divider()
-                                }
-                                if let irr = g.irregularNote {
-                                    Text(irr).font(.caption).foregroundStyle(.orange)
-                                }
-                            }
-                            if let aspect = g.aspect {
-                                LabeledContent(ru ? "Вид" : "动词体", value: aspect + (g.aspectPair.map { " / 对应：\($0)" } ?? ""))
-                            }
-                            if let gov = g.governance {
-                                LabeledContent(ru ? "Управление" : "支配关系", value: gov)
-                            }
-                            if let conj = g.verbConjugation, !conj.isEmpty {
-                                ForEach(conj.indices, id: \.self) { i in
-                                    LabeledContent(conj[i].label, value: conj[i].surface)
-                                }
-                            }
-                            if let past = g.pastForms {
-                                LabeledContent(ru ? "Прошедшее время" : "过去时", value: past)
-                            }
-                            if let imp = g.imperative {
-                                LabeledContent(ru ? "Повелительное" : "命令式", value: imp)
-                            }
-                            if let adj = g.adjectiveForms, !adj.isEmpty {
-                                ForEach(adj.indices, id: \.self) { i in
-                                    LabeledContent(adj[i].label, value: adj[i].surface)
-                                }
-                            }
-                            if let rule = g.usageRule {
-                                Text(rule).font(.subheadline).foregroundStyle(.secondary)
-                            }
-                        }
-                    } else if let forms = entry.forms, !forms.isEmpty {
-                        sectionCard(id: "grammar", title: ru ? "Формы слова" : "常见词形变化") {
-                            ForEach(forms.indices, id: \.self) { i in
-                                LabeledContent(forms[i].label, value: forms[i].surface)
-                            }
-                        }
-                    }
-
-                    // 4. Collocations
-                    if let cols = profile?.collocations, !cols.isEmpty {
-                        sectionCard(id: "collocations", title: ru ? "Сочетания" : "常用搭配") {
-                            ForEach(cols) { col in
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(col.phrase).font(.subheadline.weight(.semibold))
-                                    Text(col.meaningZh + (col.note.map { "（\($0)）" } ?? ""))
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-
-                    // 5. Comparisons
-                    if let cmps = profile?.comparisons, !cmps.isEmpty {
-                        sectionCard(id: "comparisons", title: ru ? "Различия" : "近义与易混词辨析") {
-                            ForEach(cmps) { cmp in
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Button {
-                                        onLookupWord(cmp.targetWord)
-                                    } label: {
-                                        Text("\(ru ? "Сравнить с" : "对比") \(cmp.stressed) →")
-                                            .font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(Color("PangyiAccent"))
-                                    }
-                                    Text(cmp.difference).font(.subheadline)
-                                    Text("\(cmp.exampleRu)\n\(cmp.exampleZh)").font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-
-                    // 6. Relations (explicitly typed: derived / synonym / antonym / rootFamily / expression)
-                    if let rels = profile?.relations, !rels.isEmpty {
-                        sectionCard(id: "relations", title: ru ? "Связанные слова" : "关联词汇") {
-                            ForEach(rels) { rel in
-                                Button {
-                                    onLookupWord(rel.word)
-                                } label: {
-                                    HStack {
-                                        Text(rel.type.label(ru: ru))
-                                            .font(.caption2.weight(.semibold))
-                                            .padding(.horizontal, 6).padding(.vertical, 3)
-                                            .background(Color.teal.opacity(0.14), in: Capsule())
-                                            .foregroundStyle(.teal)
-                                        Text(rel.stressed).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                                        Text(rel.meaningZh).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                        Spacer()
-                                        Image(systemName: "magnifyingglass").font(.caption2).foregroundStyle(.tertiary)
-                                    }
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-
-                    // 7. Structured Local Explanation & Memory Tip
-                    if let p = profile {
-                        sectionCard(id: "explain", title: ru ? "Структурный разбор (локально)" : "本地结构化讲解") {
-                            ForEach(p.structuredExplanationLines, id: \.self) { line in
-                                Text("• \(line)").font(.subheadline)
-                            }
-                            Text(ru ? "Сформировано на основе проверенных локальных данных словаря без вызова платного ИИ." : "基于已核验本地结构化词典数据生成，不依赖付费 AI 接口。")
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
-                                .padding(.top, 2)
-                        }
-                    }
-
-                    // 8. Legal External Dictionary Links (HTTPS only, opens externally, zero scraping)
-                    sectionCard(id: "external", title: ru ? "Внешние словари" : "外部权威词典（外链）") {
-                        ForEach(ExternalDictionarySource.allCases) { source in
-                            if let url = source.url(for: entry.lemma) {
-                                Link(destination: url) {
-                                    HStack {
-                                        Text(source.title(ru: ru))
-                                            .font(.subheadline.weight(.medium))
-                                            .foregroundStyle(.primary)
-                                        Text(source.licenseLabel)
-                                            .font(.caption2)
-                                            .padding(.horizontal, 6).padding(.vertical, 2)
-                                            .background(Color.secondary.opacity(0.14), in: Capsule())
-                                            .foregroundStyle(.secondary)
-                                        Spacer()
-                                        Image(systemName: "arrow.up.right.square")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                        }
-                        Text(ru ? "Открывается во внешнем браузере и не влияет на оффлайн-поиск." : "点击将在浏览器打开开放词典页面，不影响离线查词。")
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-                    }
+                    heroHeaderCard
+                    anchorStrip(proxy: proxy)
+                    sensesCard
+                    examplesCard
+                    grammarCard
+                    collocationsCard
+                    comparisonsCard
+                    relationsCard
+                    explanationCard
+                    externalLinksCard
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .padding(.bottom, 28)
+                .padding(.vertical, 10)
+                .padding(.bottom, 32)
+                .frame(maxWidth: 680)
+                .frame(maxWidth: .infinity)
             }
         }
         .onAppear { localFav = isFavorited }
-        .onChange(of: entry.id) { _, _ in localFav = isFavorited }
+        .onChange(of: entry.id) { _, _ in
+            localFav = isFavorited
+            activeAnchor = "senses"
+        }
     }
 
-    private func sectionCard<Content: View>(id: String, title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.headline)
+    private var heroHeaderCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 8) {
+                StressedRussianText(profile?.stressed ?? entry.stress ?? entry.lemma)
+                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .textSelection(.enabled)
+
+                Text(parsedGloss.body)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.primary.opacity(0.92))
+                    .lineSpacing(3)
+
+                HStack(spacing: 8) {
+                    if let pos = profile?.posZh ?? parsedGloss.pos, !pos.isEmpty {
+                        let tint = ParsedLexemeGloss.posTint(for: pos)
+                        Text(pos)
+                            .font(.caption.weight(.bold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(tint.opacity(colorScheme == .dark ? 0.24 : 0.13), in: Capsule())
+                            .foregroundStyle(tint)
+                    }
+                    if let tag = profile?.grammar?.summaryTag {
+                        Text(tag)
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Color.purple.opacity(colorScheme == .dark ? 0.24 : 0.12), in: Capsule())
+                            .foregroundStyle(.purple)
+                    }
+                }
+            }
+
+            // Frosted 3-action pill bar
+            HStack(spacing: 10) {
+                Button {
+                    _ = speech.play(entry.lemma)
+                } label: {
+                    Label(ru ? "Озвучить" : "朗读发音", systemImage: "speaker.wave.2.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(
+                            LinearGradient(
+                                colors: [Color(red: 0.16, green: 0.38, blue: 0.89), Color(red: 0, green: 0.60, blue: 0.64)],
+                                startPoint: .leading, endPoint: .trailing
+                            ),
+                            in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        )
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("speech.play")
+
+                Button {
+                    onToggleFavorite()
+                    localFav.toggle()
+                } label: {
+                    Label(
+                        localFav ? (ru ? "В избранном" : "已收藏") : (ru ? "Сохранить" : "收藏"),
+                        systemImage: localFav ? "bookmark.fill" : "bookmark"
+                    )
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(
+                        (localFav ? Color.orange : Color.primary).opacity(colorScheme == .dark ? 0.18 : 0.08),
+                        in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    )
+                    .foregroundStyle(localFav ? .orange : .primary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("study.favorite")
+
+                Button {
+                    UIPasteboard.general.string = entry.lemma
+                    copiedTip = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { copiedTip = false }
+                } label: {
+                    Image(systemName: copiedTip ? "checkmark" : "doc.on.doc")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: 42, height: 40)
+                        .background(
+                            (copiedTip ? Color.green : Color.primary).opacity(colorScheme == .dark ? 0.18 : 0.08),
+                            in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        )
+                        .foregroundStyle(copiedTip ? .green : .primary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(ru ? "Копировать" : "复制单词")
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(
+                colors: colorScheme == .dark
+                    ? [Color(red: 0.13, green: 0.18, blue: 0.28), Color(uiColor: .secondarySystemGroupedBackground)]
+                    : [Color(red: 0.94, green: 0.97, blue: 1.0), Color.white],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(Color("PangyiAccent").opacity(colorScheme == .dark ? 0.28 : 0.14), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.22 : 0.05), radius: 10, y: 4)
+    }
+
+    private func anchorStrip(proxy: ScrollViewProxy) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(anchors, id: \.id) { anchor in
+                    let isSelected = activeAnchor == anchor.id
+                    Button {
+                        activeAnchor = anchor.id
+                        withAnimation(.easeInOut(duration: 0.22)) {
+                            proxy.scrollTo(anchor.id, anchor: .top)
+                        }
+                    } label: {
+                        Text(anchor.title)
+                            .font(.caption.weight(.bold))
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 8)
+                            .background(
+                                isSelected
+                                    ? Color("PangyiAccent")
+                                    : Color(uiColor: .secondarySystemGroupedBackground),
+                                in: Capsule()
+                            )
+                            .foregroundStyle(isSelected ? .white : .primary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var sensesCard: some View {
+        sectionCard(id: "senses", icon: "text.book.closed.fill", tint: .blue, title: ru ? "Значения" : "完整释义") {
+            if let p = profile {
+                ForEach(Array(p.senses.enumerated()), id: \.element.id) { idx, sense in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            Text("\(idx + 1)")
+                                .font(.caption2.bold())
+                                .frame(width: 20, height: 20)
+                                .background(Color("PangyiAccent"), in: Circle())
+                                .foregroundStyle(.white)
+                            Text(sense.partOfSpeechZh)
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(ParsedLexemeGloss.posTint(for: sense.partOfSpeechZh))
+                            if let reg = sense.register {
+                                Text(reg)
+                                    .font(.caption2.weight(.semibold))
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .background(Color.orange.opacity(0.14), in: Capsule())
+                                    .foregroundStyle(.orange)
+                            }
+                        }
+                        Text(sense.glossZh)
+                            .font(.body.weight(.semibold))
+                            .lineSpacing(3)
+                        if let scene = sense.scene {
+                            HStack(alignment: .top, spacing: 6) {
+                                Image(systemName: "sparkles")
+                                    .font(.caption2)
+                                    .foregroundStyle(.teal)
+                                    .padding(.top, 2)
+                                Text("\(ru ? "Контекст" : "使用场景")：\(scene)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.teal.opacity(colorScheme == .dark ? 0.14 : 0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                        if let gn = sense.grammarNote {
+                            HStack(alignment: .top, spacing: 6) {
+                                Image(systemName: "info.circle.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(.indigo)
+                                    .padding(.top, 2)
+                                Text("\(ru ? "Примечание" : "语法说明")：\(gn)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.indigo.opacity(colorScheme == .dark ? 0.14 : 0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                    }
+                    if idx < p.senses.count - 1 { Divider().padding(.vertical, 2) }
+                }
+            } else {
+                Text(parsedGloss.body)
+                    .font(.body)
+                    .lineSpacing(4)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var examplesCard: some View {
+        if let p = profile, !p.allExamples.isEmpty {
+            sectionCard(id: "examples", icon: "quote.bubble.fill", tint: .teal, title: ru ? "Примеры (нажмите на слово)" : "实用双语例句 · 点词即查") {
+                ForEach(Array(p.allExamples.enumerated()), id: \.element.id) { idx, ex in
+                    HStack(alignment: .top, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            RussianInteractiveText(text: ex.russian, selectedToken: nil) { token in
+                                onLookupWord(token.surface)
+                            }
+                            Text(ex.chinese)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineSpacing(2)
+                        }
+                        Spacer(minLength: 4)
+                        Button {
+                            _ = speech.play(ex.russian)
+                        } label: {
+                            Image(systemName: "speaker.wave.2.fill")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.teal)
+                                .frame(width: 32, height: 32)
+                                .background(Color.teal.opacity(0.12), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if idx < p.allExamples.count - 1 { Divider() }
+                }
+            }
+        } else if let exs = entry.examples, !exs.isEmpty {
+            sectionCard(id: "examples", icon: "quote.bubble.fill", tint: .teal, title: ru ? "Примеры" : "双语例句 · 点词即查") {
+                ForEach(exs.indices, id: \.self) { idx in
+                    let parts = exs[idx].components(separatedBy: "\n")
+                    let ruLine = parts.first ?? exs[idx]
+                    let zhLine = parts.count > 1 ? parts.dropFirst().joined(separator: " ") : nil
+                    HStack(alignment: .top, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            RussianInteractiveText(text: ruLine, selectedToken: nil) { token in
+                                onLookupWord(token.surface)
+                            }
+                            if let zhLine, !zhLine.isEmpty {
+                                Text(zhLine).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer(minLength: 4)
+                        Button {
+                            _ = speech.play(ruLine)
+                        } label: {
+                            Image(systemName: "speaker.wave.2.fill")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.teal)
+                                .frame(width: 32, height: 32)
+                                .background(Color.teal.opacity(0.12), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if idx < exs.count - 1 { Divider() }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var grammarCard: some View {
+        if let g = profile?.grammar {
+            sectionCard(id: "grammar", icon: "tablecells.fill", tint: .purple, title: ru ? "Грамматика и формы" : "变格与变位") {
+                if let rows = g.nounCases, !rows.isEmpty {
+                    VStack(spacing: 0) {
+                        HStack {
+                            Text(ru ? "Падеж" : "格").font(.caption.bold()).frame(width: 88, alignment: .leading)
+                            Text(ru ? "Ед. ч." : "单数").font(.caption.bold()).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(ru ? "Мн. ч." : "复数").font(.caption.bold()).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(Color.purple.opacity(colorScheme == .dark ? 0.18 : 0.08))
+
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { idx, row in
+                            HStack {
+                                Text(row.caseName).font(.caption.weight(.medium)).foregroundStyle(.secondary).frame(width: 88, alignment: .leading)
+                                StressedRussianText(row.singular).font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
+                                StressedRussianText(row.plural).font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(idx % 2 == 1 ? Color.primary.opacity(0.03) : Color.clear)
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
+
+                    if let irr = g.irregularNote {
+                        Text(irr).font(.caption.weight(.medium)).foregroundStyle(.orange).padding(.top, 2)
+                    }
+                }
+                if let aspect = g.aspect {
+                    LabeledContent(ru ? "Вид" : "动词体", value: aspect + (g.aspectPair.map { " / 对应：\($0)" } ?? ""))
+                }
+                if let gov = g.governance {
+                    LabeledContent(ru ? "Управление" : "支配关系", value: gov)
+                }
+                if let conj = g.verbConjugation, !conj.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(conj.indices, id: \.self) { i in
+                            HStack {
+                                Text(conj[i].label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                                Spacer()
+                                StressedRussianText(conj[i].surface).font(.subheadline.weight(.semibold))
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(i % 2 == 1 ? Color.primary.opacity(0.03) : Color.clear)
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                if let past = g.pastForms {
+                    LabeledContent(ru ? "Прошедшее время" : "过去时", value: past)
+                }
+                if let imp = g.imperative {
+                    LabeledContent(ru ? "Повелительное" : "命令式", value: imp)
+                }
+                if let adj = g.adjectiveForms, !adj.isEmpty {
+                    ForEach(adj.indices, id: \.self) { i in
+                        HStack {
+                            Text(adj[i].label).font(.caption).foregroundStyle(.secondary)
+                            Spacer()
+                            StressedRussianText(adj[i].surface).font(.subheadline.weight(.semibold))
+                        }
+                    }
+                }
+                if let rule = g.usageRule {
+                    Text(rule).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+        } else if let forms = entry.forms, !forms.isEmpty {
+            sectionCard(id: "grammar", icon: "tablecells.fill", tint: .purple, title: ru ? "Формы слова" : "常见词形变化") {
+                VStack(spacing: 0) {
+                    ForEach(forms.indices, id: \.self) { i in
+                        HStack {
+                            Text(forms[i].label).font(.caption).foregroundStyle(.secondary)
+                            Spacer()
+                            StressedRussianText(forms[i].surface).font(.subheadline.weight(.semibold))
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(i % 2 == 1 ? Color.primary.opacity(0.03) : Color.clear)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var collocationsCard: some View {
+        if let cols = profile?.collocations, !cols.isEmpty {
+            sectionCard(id: "collocations", icon: "link", tint: .indigo, title: ru ? "Сочетания" : "高频搭配") {
+                ForEach(Array(cols.enumerated()), id: \.element.id) { idx, col in
+                    VStack(alignment: .leading, spacing: 3) {
+                        StressedRussianText(col.phrase).font(.subheadline.weight(.semibold))
+                        Text(col.meaningZh + (col.note.map { "（\($0)）" } ?? ""))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if idx < cols.count - 1 { Divider() }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var comparisonsCard: some View {
+        if let cmps = profile?.comparisons, !cmps.isEmpty {
+            sectionCard(id: "comparisons", icon: "arrow.left.arrow.right.circle.fill", tint: .orange, title: ru ? "Различия" : "近义与易混词辨析") {
+                ForEach(Array(cmps.enumerated()), id: \.element.id) { idx, cmp in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Button {
+                            onLookupWord(cmp.targetWord)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(ru ? "Сравнить с" : "对比")
+                                    .font(.caption.weight(.bold))
+                                StressedRussianText(cmp.stressed)
+                                    .font(.subheadline.weight(.bold))
+                                Image(systemName: "arrow.right")
+                                    .font(.caption2.bold())
+                            }
+                            .foregroundStyle(Color("PangyiAccent"))
+                        }
+                        .buttonStyle(.plain)
+                        Text(cmp.difference).font(.subheadline)
+                        Text("\(cmp.exampleRu)\n\(cmp.exampleZh)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.orange.opacity(colorScheme == .dark ? 0.14 : 0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    if idx < cmps.count - 1 { Divider() }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var relationsCard: some View {
+        if let rels = profile?.relations, !rels.isEmpty {
+            sectionCard(id: "relations", icon: "point.3.connected.trianglepath.dotted", tint: .mint, title: ru ? "Связанные слова" : "关联词汇") {
+                ForEach(Array(rels.enumerated()), id: \.element.id) { idx, rel in
+                    Button {
+                        onLookupWord(rel.word)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text(rel.type.label(ru: ru))
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 7).padding(.vertical, 3)
+                                .background(Color.teal.opacity(0.14), in: Capsule())
+                                .foregroundStyle(.teal)
+                            StressedRussianText(rel.stressed)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+                            Text(rel.meaningZh).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption2.bold()).foregroundStyle(.tertiary)
+                        }
+                        .padding(.vertical, 3)
+                    }
+                    .buttonStyle(.plain)
+                    if idx < rels.count - 1 { Divider() }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var explanationCard: some View {
+        if let p = profile {
+            sectionCard(id: "explain", icon: "lightbulb.fill", tint: .yellow, title: ru ? "Структурный разбор" : "用法与记忆要点") {
+                ForEach(p.structuredExplanationLines, id: \.self) { line in
+                    HStack(alignment: .top, spacing: 8) {
+                        Circle()
+                            .fill(Color("PangyiAccent"))
+                            .frame(width: 5, height: 5)
+                            .padding(.top, 7)
+                        Text(line).font(.subheadline).lineSpacing(2)
+                    }
+                }
+                Text(ru ? "На основе проверенных локальных данных словаря." : "基于本地核验结构化词典生成，零网络延迟。")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .padding(.top, 2)
+            }
+        }
+    }
+
+    private var externalLinksCard: some View {
+        sectionCard(id: "external", icon: "safari.fill", tint: .secondary, title: ru ? "Внешние словари" : "外部权威词典") {
+            ForEach(ExternalDictionarySource.allCases) { source in
+                if let url = source.url(for: entry.lemma) {
+                    Link(destination: url) {
+                        HStack {
+                            Text(source.title(ru: ru))
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.primary)
+                            Text(source.licenseLabel)
+                                .font(.caption2)
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(Color.secondary.opacity(0.14), in: Capsule())
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Image(systemName: "arrow.up.right.square")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
+        }
+    }
+
+    private func sectionCard<Content: View>(
+        id: String,
+        icon: String,
+        tint: Color,
+        title: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(tint)
+                Text(title)
+                    .font(.headline)
+            }
             content()
         }
         .id(id)
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.16 : 0.025), radius: 6, y: 2)
     }
 }
 
 private extension View {
     func homePanel(dark: Bool) -> some View {
         padding(16)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 22)
-                    .stroke(Color.primary.opacity(dark ? 0.12 : 0.04), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(Color.primary.opacity(dark ? 0.12 : 0.045), lineWidth: 1)
             )
-            .shadow(color: .black.opacity(dark ? 0.18 : 0.035), radius: 6, y: 3)
+            .shadow(color: .black.opacity(dark ? 0.18 : 0.035), radius: 8, y: 3)
     }
 }

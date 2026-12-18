@@ -14,9 +14,11 @@ struct TranslationScreen: View {
     let studyRepository: StudyRepository
 
     @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
     @State private var text = ""
     @State private var lastClearedText: String?
     @State private var source = Language.chinese
+    @State private var swapDegrees: Double = 0
     @State private var result: Translation?
     @State private var error: LocalizedStringKey?
     @State private var diagnostic: TranslationDiagnostic?
@@ -32,6 +34,22 @@ struct TranslationScreen: View {
 
     private var ru: Bool { locale.language.languageCode?.identifier == "ru" }
 
+    private var starterPhrases: [String] {
+        if source == .chinese {
+            return ["你好，请问地铁站在哪里？", "我在大学学习俄语。", "非常感谢你的帮助！"]
+        } else {
+            return ["Привет! Как твои дела?", "Я учусь в университете.", "Большое спасибо за помощь!"]
+        }
+    }
+
+    private var brandGradient: LinearGradient {
+        LinearGradient(
+            colors: [Color(red: 0.14, green: 0.36, blue: 0.88), Color(red: 0.02, green: 0.58, blue: 0.64)],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
+
     init(api: APIClient, studyRepository: StudyRepository) {
         self.api = api
         self.studyRepository = studyRepository
@@ -40,17 +58,20 @@ struct TranslationScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                languageSwitchPill
                 composer
                 if !api.isConfigured {
                     Label("service.unconfigured", systemImage: "network.slash")
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
+                        .padding(.horizontal, 4)
                 }
                 if let error {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 6) {
                         Label { Text(error) } icon: {
-                            Image(systemName: "exclamationmark.circle").foregroundStyle(Color("PangyiAccent"))
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                         }
-                        .font(.subheadline)
+                        .font(.subheadline.weight(.medium))
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("translation.error")
                         .accessibilityAddTraits(.updatesFrequently)
@@ -62,29 +83,53 @@ struct TranslationScreen: View {
                                 .accessibilityIdentifier("translation.diagnostic")
                         }
                     }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.orange.opacity(colorScheme == .dark ? 0.16 : 0.09), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 if let result {
                     resultCard(result)
                 }
                 if source == .russian, !trimmedInput.isEmpty, !editing {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("translate.tapWord").font(.subheadline).foregroundStyle(.secondary)
+                        HStack {
+                            Label(ru ? "Разбор по словам" : "原文逐词点查", systemImage: "hand.tap.fill")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.teal)
+                            Spacer()
+                            Button {
+                                if !speech.play(trimmedInput) { error = "speech.unavailable" }
+                            } label: {
+                                Label("speech.play", systemImage: "speaker.wave.2.fill")
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background(Color.teal.opacity(0.14), in: Capsule())
+                                    .foregroundStyle(.teal)
+                            }
+                            .buttonStyle(.plain)
+                        }
                         RussianInteractiveText(text: trimmedInput, selectedToken: selectedWord?.token) { token in
                             selectedWord = SelectedWordSheetItem(token: token, contextSentence: trimmedInput)
                         }
-                        Button("speech.play", systemImage: "speaker.wave.2") {
-                            if !speech.play(trimmedInput) { error = "speech.unavailable" }
-                        }
                     }
-                    .translationCard()
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .stroke(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045), lineWidth: 1)
+                    )
                 }
                 if !sessionHistory.isEmpty, !editing {
                     history
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: 680, alignment: .leading)
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
+            .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Color(uiColor: .systemGroupedBackground))
@@ -111,26 +156,49 @@ struct TranslationScreen: View {
         }
     }
 
-    private var composer: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 6) {
-                Text(source.label).frame(maxWidth: .infinity)
-                Button {
+    private var languageSwitchPill: some View {
+        HStack(spacing: 8) {
+            Text(source.label)
+                .font(.subheadline.weight(.bold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(Color("PangyiAccent").opacity(colorScheme == .dark ? 0.20 : 0.10), in: Capsule())
+                .foregroundStyle(Color("PangyiAccent"))
+
+            Button {
+                withAnimation(.spring(response: 0.30, dampingFraction: 0.78)) {
+                    swapDegrees += 180
                     source = source.opposite
                     resetOutput()
-                } label: {
-                    Image(systemName: "arrow.left.arrow.right")
-                        .frame(width: 44, height: 44)
-                        .background(Color("PangyiAccent").opacity(0.12), in: Circle())
                 }
-                .accessibilityLabel("translate.swap")
-                .accessibilityIdentifier("translation.swap")
-                Text(source.opposite.label).frame(maxWidth: .infinity)
+            } label: {
+                Image(systemName: "arrow.left.arrow.right")
+                    .font(.subheadline.weight(.bold))
+                    .rotationEffect(.degrees(swapDegrees))
+                    .foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(brandGradient, in: Circle())
+                    .shadow(color: Color("PangyiAccent").opacity(0.28), radius: 6, y: 2)
             }
-            .font(.headline)
-            .multilineTextAlignment(.center)
-            .disabled(request != nil)
+            .accessibilityLabel("translate.swap")
+            .accessibilityIdentifier("translation.swap")
 
+            Text(source.opposite.label)
+                .font(.subheadline.weight(.bold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.05), in: Capsule())
+                .foregroundStyle(.primary)
+        }
+        .padding(8)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+        .overlay(Capsule().stroke(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.05), lineWidth: 1))
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.16 : 0.03), radius: 6, y: 2)
+        .disabled(request != nil)
+    }
+
+    private var composer: some View {
+        VStack(alignment: .leading, spacing: 14) {
             TextField(LocalizedStringKey(source == .chinese ? "translate.hint.zh" : "translate.hint.ru"),
                       text: $text, axis: .vertical)
                 .font(.title3)
@@ -141,31 +209,64 @@ struct TranslationScreen: View {
                 .disabled(request != nil)
                 .onChange(of: text) { resetOutput() }
 
-            HStack {
+            if text.isEmpty && !editing {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(starterPhrases, id: \.self) { sample in
+                            Button {
+                                text = sample
+                            } label: {
+                                Text(sample)
+                                    .font(.caption.weight(.medium))
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 6)
+                                    .background(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.05), in: Capsule())
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+
+            Divider()
+
+            HStack(spacing: 10) {
                 if editing {
                     Button { editing = false } label: {
                         Image(systemName: "keyboard.chevron.compact.down")
-                            .frame(width: 44, height: 44)
-                    }.accessibilityLabel("translate.hideKeyboard")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(width: 36, height: 36)
+                            .background(Color.primary.opacity(0.06), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("translate.hideKeyboard")
                 } else if text.isEmpty {
                     PasteButton(payloadType: String.self) { strings in
                         if let first = strings.first { text = first }
                     }
                     .buttonStyle(.borderless)
                 }
+
                 Spacer()
+
                 Text("\(scalarCount)/300")
-                    .font(.caption.monospacedDigit())
+                    .font(.caption2.monospacedDigit().weight(.semibold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background((scalarCount > 300 ? Color.red : Color.secondary).opacity(0.12), in: Capsule())
                     .foregroundStyle(scalarCount > 300 ? Color.red : Color.secondary)
+
                 if !text.isEmpty {
                     Button {
                         lastClearedText = text
                         text = ""
                     } label: {
                         Image(systemName: "xmark.circle.fill")
+                            .font(.title3)
                             .foregroundStyle(.secondary)
-                            .frame(width: 44, height: 44)
                     }
+                    .buttonStyle(.plain)
                     .accessibilityLabel("translate.clear.input")
                     .disabled(request != nil)
                 } else if let cleared = lastClearedText, !cleared.isEmpty {
@@ -173,14 +274,15 @@ struct TranslationScreen: View {
                         text = cleared
                         lastClearedText = nil
                     } label: {
-                        Label(ru ? "Вернуть" : "撤回清空", systemImage: "arrow.uturn.backward")
-                            .font(.caption.weight(.medium))
+                        Label(ru ? "Вернуть" : "撤回", systemImage: "arrow.uturn.backward")
+                            .font(.caption.weight(.semibold))
                     }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("translation.undoClear")
                     .disabled(request != nil)
                 }
-            }.frame(minHeight: 44)
+            }
+
             if request != nil {
                 HStack {
                     ProgressView("translate.loading")
@@ -188,27 +290,38 @@ struct TranslationScreen: View {
                     Button("translate.cancel") {
                         cancelActiveRequest()
                     }
+                    .font(.subheadline.weight(.semibold))
                     .accessibilityIdentifier("translation.cancel")
-                }.frame(minHeight: 50)
+                }
+                .frame(minHeight: 48)
             } else {
                 Button(action: translate) {
                     Label {
                         Text(LocalizedStringKey(canRetry ? "translate.retry" : "translate.submit"))
                     } icon: {
-                        Image(systemName: canRetry ? "arrow.clockwise" : "arrow.right")
+                        Image(systemName: canRetry ? "arrow.clockwise" : "sparkles")
                     }
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(canTranslate ? Color(uiColor: .systemBackground) : Color.secondary)
-                .background(canTranslate ? Color("PangyiAccent") : Color(uiColor: .tertiarySystemFill),
-                            in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                .foregroundStyle(canTranslate ? Color.white : Color.secondary)
+                .background {
+                    if canTranslate {
+                        brandGradient
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    } else {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Color(uiColor: .tertiarySystemFill))
+                    }
+                }
+                .shadow(color: canTranslate ? Color("PangyiAccent").opacity(0.24) : .clear, radius: 8, y: 3)
                 .disabled(!canTranslate)
                 .accessibilityLabel(LocalizedStringKey(canRetry ? "translate.retry" : "translate.submit"))
                 .accessibilityIdentifier("translation.submit")
                 .accessibilityHint("translate.notice")
             }
+
             if case .tooLong(let count, let limit) = TranslationInputCheck.evaluate(text) {
                 Label(
                     ru
@@ -221,16 +334,35 @@ struct TranslationScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("translation.tooLong")
             }
+
             Text("translate.notice")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }.translationCard()
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+                .frame(maxWidth: .infinity, alignment: .center)
+        }
+        .padding(18)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.05), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.18 : 0.04), radius: 10, y: 4)
     }
 
     private func resultCard(_ result: Translation) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("translate.result").font(.subheadline.weight(.medium)).foregroundStyle(Color("PangyiAccent"))
+            HStack {
+                Label("translate.result", systemImage: "checkmark.seal.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Color("PangyiAccent"))
+                Spacer()
+                if source.opposite == .russian {
+                    Text(ru ? "Нажмите слово для разбора" : "点任意俄语词可查详释")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             if source.opposite == .russian {
                 RussianInteractiveText(
                     text: result.translation,
@@ -239,56 +371,118 @@ struct TranslationScreen: View {
                     selectedWord = SelectedWordSheetItem(token: token, contextSentence: result.translation)
                 }
             } else {
-                Text(result.translation).textSelection(.enabled)
+                Text(result.translation)
+                    .font(.title3.weight(.medium))
+                    .lineSpacing(4)
+                    .textSelection(.enabled)
             }
 
-            HStack(spacing: 16) {
+            HStack(spacing: 10) {
                 if source.opposite == .russian {
-                    Button("speech.play", systemImage: "speaker.wave.2") {
+                    Button {
                         if !speech.play(result.translation) { error = "speech.unavailable" }
+                    } label: {
+                        Label("speech.play", systemImage: "speaker.wave.2.fill")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                            .foregroundStyle(Color("PangyiAccent"))
                     }
+                    .buttonStyle(.plain)
                 }
+
                 Spacer()
+
                 Button {
                     toggleSentenceFavorite(translatedText: result.translation)
                 } label: {
-                    Image(systemName: isSentenceFavorited ? "bookmark.fill" : "bookmark")
+                    Label(
+                        isSentenceFavorited ? (ru ? "Сохранено" : "已收藏") : (ru ? "Сохранить" : "收藏"),
+                        systemImage: isSentenceFavorited ? "bookmark.fill" : "bookmark"
+                    )
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background((isSentenceFavorited ? Color.orange : Color.primary).opacity(0.10), in: Capsule())
+                    .foregroundStyle(isSentenceFavorited ? .orange : .primary)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel("study.favorite")
 
                 Button {
                     UIPasteboard.general.string = result.translation
                     copiedResult = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copiedResult = false }
                 } label: {
-                    Image(systemName: copiedResult ? "checkmark" : "doc.on.doc")
+                    Label(copiedResult ? (ru ? "Скопировано" : "已复制") : (ru ? "Копия" : "复制"),
+                          systemImage: copiedResult ? "checkmark" : "doc.on.doc")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background((copiedResult ? Color.green : Color.primary).opacity(0.10), in: Capsule())
+                        .foregroundStyle(copiedResult ? .green : .primary)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel("translate.copy")
             }
-        }.translationCard()
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(
+                colors: colorScheme == .dark
+                    ? [Color(red: 0.13, green: 0.19, blue: 0.29), Color(uiColor: .secondarySystemGroupedBackground)]
+                    : [Color(red: 0.94, green: 0.97, blue: 1.0), Color.white],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(Color("PangyiAccent").opacity(colorScheme == .dark ? 0.30 : 0.18), lineWidth: 1.2)
+        )
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.20 : 0.05), radius: 10, y: 4)
     }
 
     private var history: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("history.session", systemImage: "clock").font(.subheadline.weight(.medium))
+                Label("history.session", systemImage: "clock.arrow.circlepath")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.secondary)
                 Spacer()
                 Button(role: .destructive) {
                     studyRepository.clearSessionHistory()
                     sessionHistory = []
                 } label: {
-                    Image(systemName: "trash").frame(width: 44, height: 44)
-                }.accessibilityLabel("history.clear")
+                    Image(systemName: "trash")
+                        .font(.subheadline)
+                        .frame(width: 34, height: 34)
+                }
+                .accessibilityLabel("history.clear")
             }
             ForEach(sessionHistory) { item in
                 Divider()
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(item.sourceText).font(.subheadline)
-                    Text(item.translatedText).font(.subheadline).foregroundStyle(.secondary)
+                Button {
+                    text = item.sourceText
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(item.sourceText).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                        Text(item.translatedText).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
-        }.translationCard()
+        }
+        .padding(16)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045), lineWidth: 1)
+        )
     }
 
     private func cancelActiveRequest() {
