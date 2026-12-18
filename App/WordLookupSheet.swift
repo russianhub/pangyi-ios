@@ -22,6 +22,7 @@ public struct WordLookupSheet: View {
     @State private var errorKey: LocalizedStringKey?
     @State private var speechError = false
     @State private var isFavorited = false
+    @State private var copiedStressedWord = false
     @State private var lookupAttempt: LookupAttempt?
 
     private var ru: Bool { locale.language.languageCode?.identifier == "ru" }
@@ -69,6 +70,22 @@ public struct WordLookupSheet: View {
                             }
                         }
                         Spacer()
+                        Button {
+                            let textToCopy = activeEntry?.stress ?? activeEntry?.lemma ?? token.surface
+                            #if canImport(UIKit)
+                            UIPasteboard.general.string = textToCopy
+                            if AppPreferencesStore.load().hapticsEnabled {
+                                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                            }
+                            #endif
+                            copiedStressedWord = true
+                        } label: {
+                            Image(systemName: copiedStressedWord ? "checkmark.circle.fill" : "doc.on.doc")
+                                .font(.title3)
+                                .foregroundStyle(copiedStressedWord ? .green : .secondary)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("复制俄语词形")
                         if activeEntry != nil {
                             Button {
                                 toggleWordFavorite()

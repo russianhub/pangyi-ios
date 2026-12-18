@@ -68,7 +68,7 @@ public enum EbbinghausGrade: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-public struct StarterReviewDeck: Identifiable, Sendable, Hashable {
+public struct StarterReviewDeck: Identifiable, Sendable, Equatable {
     public let id: String
     public let titleZh: String
     public let titleRu: String
@@ -112,6 +112,21 @@ public struct FlashBlitzQuestion: Identifiable, Sendable, Hashable {
         self.promptStressed = promptStressed
         self.options = options
         self.correctOption = correctOption
+    }
+}
+
+
+public struct MemoryRank: Sendable, Equatable {
+    public let titleZh: String
+    public let titleRu: String
+    public let iconName: String
+    public let nextMilestoneZh: String
+
+    public init(titleZh: String, titleRu: String, iconName: String, nextMilestoneZh: String) {
+        self.titleZh = titleZh
+        self.titleRu = titleRu
+        self.iconName = iconName
+        self.nextMilestoneZh = nextMilestoneZh
     }
 }
 
@@ -294,6 +309,40 @@ public enum EbbinghausReviewEngine {
                 promptStressed: target.stressed,
                 options: options,
                 correctOption: target.zh
+            )
+        }
+    }
+
+    public static func memoryRank(masteredCount: Int, streakDays: Int) -> MemoryRank {
+        let score = masteredCount * 2 + streakDays * 3
+        switch score {
+        case 0..<15:
+            return MemoryRank(
+                titleZh: "俄语启航者",
+                titleRu: "Новичок",
+                iconName: "leaf.fill",
+                nextMilestoneZh: "掌握 8 词或打卡 5 天晋级「词根猎手」"
+            )
+        case 15..<60:
+            return MemoryRank(
+                titleZh: "词根猎手",
+                titleRu: "Знаток",
+                iconName: "sparkles",
+                nextMilestoneZh: "掌握 30 词晋级「艾宾浩斯大师」"
+            )
+        case 60..<180:
+            return MemoryRank(
+                titleZh: "艾宾浩斯大师",
+                titleRu: "Мастер памяти",
+                iconName: "crown.fill",
+                nextMilestoneZh: "掌握 90 词晋级「俄语传奇词霸」"
+            )
+        default:
+            return MemoryRank(
+                titleZh: "俄语传奇词霸",
+                titleRu: "Легенда",
+                iconName: "trophy.fill",
+                nextMilestoneZh: "已达最高记忆段位，保持连胜！"
             )
         }
     }

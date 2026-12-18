@@ -181,9 +181,20 @@ struct ReviewScreen: View {
             // Dual-curve Ebbinghaus Canvas
             EbbinghausCurveView(ru: ru)
 
-            HStack(spacing: 12) {
+            let rank = EbbinghausReviewEngine.memoryRank(masteredCount: snap.masteredCount, streakDays: snap.streakDays)
+            HStack(spacing: 10) {
                 Label(
-                    ru ? "Серия: \(snap.streakDays) дн." : "连续打卡 \(snap.streakDays) 天",
+                    ru ? rank.titleRu : rank.titleZh,
+                    systemImage: rank.iconName
+                )
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(.purple)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color.purple.opacity(colorScheme == .dark ? 0.22 : 0.12), in: Capsule())
+
+                Label(
+                    ru ? "\(snap.streakDays) дн." : "连签 \(snap.streakDays) 天",
                     systemImage: "flame.fill"
                 )
                 .font(.caption2.weight(.semibold))
@@ -361,6 +372,20 @@ struct ReviewScreen: View {
                 Text(ru ? "Осталось \(dueItems.count)" : "剩余 \(dueItems.count) 张")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
+                Button {
+                    triggerLightHaptic()
+                    _ = speech.play(currentCard.russianText, rateMultiplier: 0.70)
+                } label: {
+                    Text("0.7×")
+                        .font(.caption2.weight(.bold).monospacedDigit())
+                        .foregroundStyle(Color("PangyiAccent"))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                        .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(ru ? "Медленно" : "慢速朗读")
+
                 Button {
                     triggerLightHaptic()
                     _ = speech.play(currentCard.russianText)

@@ -204,14 +204,69 @@ struct SettingsScreen: View {
     @State private var learnerProfile = LearnerProfileStore.load()
 
     var body: some View {
+        let savedItems = studyRepository.allItems()
+        let mastered = savedItems.filter { $0.reviewState.streak >= 3 }.count
+        let streak = StudyRecordsEngine.currentStreak(dates: StudyRecordsEngine.loadCheckInDates())
+        let rank = EbbinghausReviewEngine.memoryRank(masteredCount: mastered, streakDays: streak)
+        let lexiconTotal = OfflineLexiconIndex.shared.totalEntryCount
+
         Form {
-            Picker("settings.language", selection: $language) {
+            Section {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 12) {
+                        ZStack {
+                            Circle()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [Color("PangyiAccent"), .indigo],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                                .frame(width: 48, height: 48)
+                            Image(systemName: rank.iconName)
+                                .font(.title3.weight(.bold))
+                                .foregroundStyle(.white)
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(language == .russian ? "Паньи · \(rank.titleRu)" : "旁译俄语 · \(rank.titleZh)")
+                                .font(.headline)
+                            Text(language == .russian ? "Полностью оффлайн-приватность" : rank.nextMilestoneZh)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    }
+                    HStack(spacing: 8) {
+                        profileStatPill(
+                            title: language == .russian ? "Серия" : "连签",
+                            value: "\(streak) 天",
+                            tint: .orange
+                        )
+                        profileStatPill(
+                            title: language == .russian ? "Словарь" : "收藏",
+                            value: "\(savedItems.count)",
+                            tint: .blue
+                        )
+                        profileStatPill(
+                            title: language == .russian ? "Оффлайн-база" : "本地词库",
+                            value: lexiconTotal >= 10000 ? "\(lexiconTotal / 10000)万+" : "\(lexiconTotal)",
+                            tint: .green
+                        )
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+
+            Section(language == .russian ? "Язык интерфейса" : "界面语言") {
+                Picker("settings.language", selection: $language) {
                 ForEach(InterfaceLanguage.allCases) { option in
                     Text(option.label).tag(option)
                 }
             }
-            .pickerStyle(.menu)
-            .accessibilityIdentifier("settings.interfaceLanguage")
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("settings.interfaceLanguage")
+            }
 
             Section(language == .russian ? "Оформление и чтение" : "软件外观与阅读排印") {
                 Picker(language == .russian ? "Тема оформления" : "界面主题", selection: $appPrefs.prefs.theme) {
@@ -508,6 +563,20 @@ private final class TranslationTimeoutFixture: URLProtocol {
         client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
     }
     override func stopLoading() {}
+
+    private func profileStatPill(title: String, value: String, tint: Color) -> some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.subheadline.weight(.bold).monospacedDigit())
+                .foregroundStyle(tint)
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 7)
+        .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
 }
 #endif
 
