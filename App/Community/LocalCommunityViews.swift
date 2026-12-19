@@ -169,13 +169,133 @@ struct LocalRankingDemoView: View {
     let ru: Bool
     let store: StudyRepository
 
+    private static let cloudBaseURL = URL(string: "https://pangyi-ios-api.knm376870.workers.dev")!
+
     @State private var entries: [LocalRankingMilestone] = []
     @State private var weekTotal: Int = 0
+    @State private var cloudEntries: [CloudLeaderboardEntry] = []
+    @State private var myCloudRank: CloudLeaderboardEntry?
+    @State private var authToken: String = UserDefaults.standard.string(forKey: "pangyi.cloud.token") ?? ""
+    @State private var authUsername: String = UserDefaults.standard.string(forKey: "pangyi.cloud.username") ?? ""
+    @State private var authDisplayName: String = UserDefaults.standard.string(forKey: "pangyi.cloud.displayName") ?? ""
+    @State private var inputUsername: String = ""
+    @State private var inputPassword: String = ""
+    @State private var inputDisplayName: String = ""
+    @State private var isRegisterMode: Bool = false
+    @State private var cloudStatus: String?
+    @State private var isBusy: Bool = false
+
+    private var api: APIClient { APIClient(baseURL: Self.cloudBaseURL) }
 
     var body: some View {
         List {
+            Section(ru ? "Аккаунт (iOS + Android)" : "旁译云端账号（iOS / Android 互通）") {
+                if authToken.isEmpty {
+                    Picker(ru ? "Режим" : "方式", selection: $isRegisterMode) {
+                        Text(ru ? "Вход" : "登录").tag(false)
+                        Text(ru ? "Регистрация" : "注册新账号").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+
+                    TextField(ru ? "Логин (3-32 латиница/цифры)" : "用户名（3-32位字母/数字/下划线）", text: $inputUsername)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    SecureField(ru ? "Пароль (от 6 симв.)" : "密码（至少 6 位）", text: $inputPassword)
+                    if isRegisterMode {
+                        TextField(ru ? "Имя в рейтинге" : "榜单显示昵称（可选）", text: $inputDisplayName)
+                    }
+                    Button {
+                        Task { await performAuth() }
+                    } label: {
+                        Text(isBusy ? (ru ? "Загрузка..." : "处理中…") : (isRegisterMode ? (ru ? "Создать аккаунт" : "注册并登录") : (ru ? "Войти" : "登录")))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isBusy || inputUsername.trimmingCharacters(in: .whitespaces).count < 3 || inputPassword.count < 6)
+                } else {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(authDisplayName.isEmpty ? authUsername : authDisplayName).font(.headline)
+                            Text("@\(authUsername) · iOS 端已登录").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button(ru ? "Выйти" : "退出", role: .destructive) {
+                            authToken = ""
+                            authUsername = ""
+                            authDisplayName = ""
+                            UserDefaults.standard.removeObject(forKey: "pangyi.cloud.token")
+                            UserDefaults.standard.removeObject(forKey: "pangyi.cloud.username")
+                            UserDefaults.standard.removeObject(forKey: "pangyi.cloud.displayName")
+                            cloudStatus = ru ? "Вы вышли из аккаунта." : "已退出登录。"
+                        }
+                        .buttonStyle(.bordered)
+                    }
+
+                    HStack(spacing: 10) {
+                        Button {
+                            Task { await submitMyScoreAndRefresh() }
+                        } label: {
+                            Label(ru ? "Отправить очки" : "上报我的积分", systemImage: "arrow.up.circle.fill")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(isBusy)
+
+                        Button {
+                            Task { await refreshCloudLeaderboard() }
+                        } label: {
+                            Label(ru ? "Обновить" : "刷新榜单", systemImage: "arrow.clockwise")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(isBusy)
+                    }
+                }
+
+                if let cloudStatus {
+                    Text(cloudStatus).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+
+            if !cloudEntries.isEmpty {
+                Section(ru ? "Общий рейтинг iOS + Android" : "双端全服实时排行榜（🍎 iOS + 🤖 Android）") {
+                    if let mine = myCloudRank {
+                        HStack {
+                            Text("#\(mine.rank)").font(.headline.monospacedDigit()).foregroundStyle(.blue)
+                            Text("\(mine.displayName)（我的排名）").font(.subheadline.bold())
+                            Spacer()
+                            Text("\(mine.score) 分").font(.subheadline.bold().monospacedDigit()).foregroundStyle(.blue)
+                        }
+                    }
+                    ForEach(cloudEntries) { item in
+                        HStack {
+                            Text("#\(item.rank)")
+                                .font(.headline.monospacedDigit())
+                                .frame(width: 34, alignment: .leading)
+                                .foregroundStyle(item.isCurrentUser ? .blue : .secondary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 4) {
+                                    Text(item.displayName).font(.subheadline.weight(item.isCurrentUser ? .bold : .regular))
+                                    Text(item.platform == "android" ? "🤖 Android" : "🍎 iOS")
+                                        .font(.caption2)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(.secondary.opacity(0.15), in: Capsule())
+                                }
+                                Text("收藏 \(item.savedWords) 词 · 打卡 \(item.checkInDays) 天")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text("\(item.score) 分")
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(item.isCurrentUser ? .blue : .secondary)
+                        }
+                    }
+                }
+            }
+
             Section {
-                LocalOnlyBanner(ru: ru)
                 HStack {
                     Text(ru ? "Учебных сессий на этой неделе (локально)" : "本周本机学习次数")
                         .font(.subheadline)
@@ -185,7 +305,7 @@ struct LocalRankingDemoView: View {
                         .foregroundStyle(Color("PangyiAccent"))
                 }
             }
-            Section(ru ? "Локальное сравнение с целями" : "本机目标档位对照（无联网榜单）") {
+            Section(ru ? "Локальное сравнение с целями" : "本机目标档位对照（离线兜底）") {
                 ForEach(entries) { entry in
                     HStack {
                         Text(entry.rankLabel)
@@ -210,7 +330,7 @@ struct LocalRankingDemoView: View {
                 }
             }
         }
-        .navigationTitle(ru ? "Рейтинг (локально)" : "学习排行（本机演示）")
+        .navigationTitle(ru ? "Рейтинг и аккаунт" : "账号与双端排行榜")
         .accessibilityIdentifier("screen.ranking")
         .onAppear {
             entries = LocalCommunityEngine.buildLocalRanking(
@@ -218,6 +338,79 @@ struct LocalRankingDemoView: View {
                 checkInDates: StudyRecordsEngine.loadCheckInDates()
             )
             weekTotal = StudyRecordsEngine.currentWeekTotal(activity: StudyRecordsEngine.loadDailyStudyActivity())
+            Task { await refreshCloudLeaderboard() }
+        }
+    }
+
+    private func computeLocalScore() -> (score: Int, savedWords: Int, checkInDays: Int) {
+        let saved = store.allItems().count
+        let days = StudyRecordsEngine.loadCheckInDates().count
+        return (saved * 10 + days * 25 + weekTotal * 5, saved, days)
+    }
+
+    @MainActor
+    private func performAuth() async {
+        isBusy = true
+        defer { isBusy = false }
+        let u = inputUsername.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let p = inputPassword
+        let dn = inputDisplayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            let res: CloudAuthResponse
+            if isRegisterMode {
+                res = try await api.registerAccount(username: u, password: p, displayName: dn.isEmpty ? u : dn, platform: "ios")
+            } else {
+                res = try await api.loginAccount(username: u, password: p, platform: "ios")
+            }
+            authToken = res.token
+            authUsername = res.user.username
+            authDisplayName = res.user.displayName
+            UserDefaults.standard.set(res.token, forKey: "pangyi.cloud.token")
+            UserDefaults.standard.set(res.user.username, forKey: "pangyi.cloud.username")
+            UserDefaults.standard.set(res.user.displayName, forKey: "pangyi.cloud.displayName")
+            inputPassword = ""
+            cloudStatus = ru ? "Вход выполнен." : "登录成功，正在同步双端排行榜…"
+            await submitMyScoreAndRefresh()
+        } catch let err as ServiceError {
+            cloudStatus = err.userMessage(ru: ru)
+        } catch {
+            cloudStatus = ru ? "Не удалось подключиться к серверу." : "连接云端服务失败，请确认 Worker 已部署。"
+        }
+    }
+
+    @MainActor
+    private func submitMyScoreAndRefresh() async {
+        guard !authToken.isEmpty else { return }
+        isBusy = true
+        defer { isBusy = false }
+        let stats = computeLocalScore()
+        do {
+            let sub = try await api.submitLeaderboard(
+                token: authToken,
+                score: stats.score,
+                savedWords: stats.savedWords,
+                checkInDays: stats.checkInDays,
+                streakDays: min(stats.checkInDays, 30),
+                displayName: authDisplayName.isEmpty ? authUsername : authDisplayName,
+                platform: "ios"
+            )
+            cloudStatus = ru ? "Очки обновлены: место #\(sub.rank)" : "积分已上报：当前全服第 #\(sub.rank) 名（\(sub.score) 分）"
+            await refreshCloudLeaderboard()
+        } catch let err as ServiceError {
+            cloudStatus = err.userMessage(ru: ru)
+        } catch {
+            cloudStatus = ru ? "Не удалось отправить очки." : "积分上报失败，请检查网络或 Worker 部署状态。"
+        }
+    }
+
+    @MainActor
+    private func refreshCloudLeaderboard() async {
+        do {
+            let res = try await api.fetchLeaderboardTop(token: authToken.isEmpty ? nil : authToken, limit: 50)
+            cloudEntries = res.entries
+            myCloudRank = res.myRank
+        } catch {
+            // Keep offline local ranking silently when backend is not deployed yet
         }
     }
 }

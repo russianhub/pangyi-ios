@@ -32,3 +32,51 @@ CREATE TABLE IF NOT EXISTS daily_usage (
     count INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (day_utc, endpoint)
 );
+
+-- Cross-platform (iOS + Android) Account, Leaderboard & Cloud Sync tables
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    display_name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    password_salt TEXT NOT NULL,
+    platform TEXT NOT NULL DEFAULT 'unknown',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    platform TEXT NOT NULL DEFAULT 'unknown',
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+
+CREATE TABLE IF NOT EXISTS leaderboard_scores (
+    user_id TEXT PRIMARY KEY,
+    display_name TEXT NOT NULL,
+    platform TEXT NOT NULL DEFAULT 'unknown',
+    score INTEGER NOT NULL DEFAULT 0,
+    saved_words INTEGER NOT NULL DEFAULT 0,
+    check_in_days INTEGER NOT NULL DEFAULT 0,
+    streak_days INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_leaderboard_score ON leaderboard_scores(score DESC, updated_at ASC);
+
+CREATE TABLE IF NOT EXISTS user_sync_snapshots (
+    user_id TEXT PRIMARY KEY,
+    payload_json TEXT NOT NULL,
+    schema_version INTEGER NOT NULL DEFAULT 1,
+    platform TEXT NOT NULL DEFAULT 'unknown',
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);

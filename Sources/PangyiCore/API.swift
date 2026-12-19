@@ -41,8 +41,8 @@ public enum ServiceError: Error, Equatable, CaseIterable, Sendable {
 }
 
 public struct APIClient: Sendable {
-    private let baseURL: URL?
-    private let session: URLSession
+    let baseURL: URL?
+    let session: URLSession
 
     public static func makeSecureSessionConfiguration(protocolClasses: [AnyClass]? = nil) -> URLSessionConfiguration {
         let config = URLSessionConfiguration.ephemeral
@@ -120,7 +120,7 @@ public struct APIClient: Sendable {
         }
     }
 
-    private func makeRequest(_ path: String) throws -> URLRequest {
+    func makeRequest(_ path: String) throws -> URLRequest {
         guard isConfigured, let baseURL else { throw ServiceError.unconfigured }
         var endpoint = baseURL.appendingPathComponent("v1")
         for segment in path.split(separator: "/") {
