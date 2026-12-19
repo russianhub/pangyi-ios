@@ -201,7 +201,7 @@ struct LearningStack<Content: View>: View {
                         } else if id == "sync" {
                             LocalSyncDemoView(ru: locale.usesRussian, store: store)
                         } else if id == "ranking" {
-                            LocalRankingDemoView(ru: locale.usesRussian, store: store)
+                            StudyArenaView(ru: locale.usesRussian, api: api, store: store)
                         } else if id == "teams" {
                             LocalTeamsDemoView(ru: locale.usesRussian, store: store)
                         }

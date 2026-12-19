@@ -32,3 +32,60 @@ CREATE TABLE IF NOT EXISTS daily_usage (
     count INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (day_utc, endpoint)
 );
+
+-- === Auth & Trans-Siberian Study Arena ===
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    username_lower TEXT NOT NULL UNIQUE,
+    email TEXT UNIQUE,
+    email_lower TEXT UNIQUE,
+    password_hash TEXT NOT NULL,
+    password_salt TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    avatar_id TEXT NOT NULL DEFAULT 'matryoshka',
+    study_goal TEXT NOT NULL DEFAULT 'cet4',
+    motto_ru TEXT NOT NULL DEFAULT 'Терпе́ние и труд всё перетру́т',
+    is_anonymous_on_board INTEGER NOT NULL DEFAULT 0,
+    current_activity TEXT NOT NULL DEFAULT 'idle',
+    last_active_at TEXT,
+    cheers_received INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_users_username_lower ON users(username_lower);
+CREATE INDEX IF NOT EXISTS idx_users_email_lower ON users(email_lower);
+CREATE INDEX IF NOT EXISTS idx_users_study_goal ON users(study_goal);
+
+CREATE TABLE IF NOT EXISTS study_time_daily (
+    user_id TEXT NOT NULL,
+    day_utc TEXT NOT NULL,
+    focus_seconds INTEGER NOT NULL DEFAULT 0,
+    sessions_count INTEGER NOT NULL DEFAULT 0,
+    words_reviewed INTEGER NOT NULL DEFAULT 0,
+    last_activity TEXT NOT NULL DEFAULT 'general',
+    first_active_hour_utc INTEGER,
+    last_active_hour_utc INTEGER,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, day_utc),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_study_time_daily_day_seconds
+    ON study_time_daily(day_utc, focus_seconds DESC);
+
+CREATE TABLE IF NOT EXISTS study_cheers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_user_id TEXT NOT NULL,
+    to_user_id TEXT NOT NULL,
+    day_utc TEXT NOT NULL,
+    cheer_type TEXT NOT NULL DEFAULT 'tea',
+    created_at TEXT NOT NULL,
+    UNIQUE(from_user_id, to_user_id, day_utc),
+    FOREIGN KEY (from_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (to_user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_study_cheers_to_day
+    ON study_cheers(to_user_id, day_utc);

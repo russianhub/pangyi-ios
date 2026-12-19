@@ -6,7 +6,7 @@ struct PangyiApp: App {
     @AppStorage("interfaceLanguage", store: PangyiApp.interfaceDefaults)
     private var interfaceLanguage = InterfaceLanguage.system
     private static let defaultAPIBaseURL = URL(string: "https://pangyi-ios-api.knm376870.workers.dev")!
-    private let api: APIClient = {
+    private static let sharedAPI: APIClient = {
         #if DEBUG
         if ProcessInfo.processInfo.environment["PANGYI_UI_TEST_MODE"] == "1" {
             if ProcessInfo.processInfo.environment["PANGYI_TEST_TIMEOUT"] == "1" {
@@ -80,7 +80,9 @@ struct PangyiApp: App {
     @StateObject private var lexiconExtensions = LexiconExtensionsSession()
     @StateObject private var assist = AssistSession()
     @StateObject private var resources = ResourcesSession()
+    private let api: APIClient = PangyiApp.sharedAPI
     @StateObject private var appPrefs = AppPreferencesObservable()
+    @StateObject private var accountSession = AccountSessionObservable(api: PangyiApp.sharedAPI)
     @State private var tab = "translate"
     @State private var routes: [String: [LearningRoute]] = [:]
 
@@ -132,6 +134,18 @@ struct PangyiApp: App {
             .preferredColorScheme(appPrefs.preferredColorScheme)
             .dynamicTypeSize(appPrefs.dynamicTypeSize)
             .environment(\.locale, interfaceLanguage.locale)
+            .environmentObject(accountSession)
+            .onChange(of: tab) { _, newTab in
+                switch newTab {
+                case "translate": accountSession.recordActivity(.lookup)
+                case "review": accountSession.recordActivity(.review)
+                default: accountSession.recordActivity(.general)
+                }
+            }
+            .task {
+                accountSession.recordActivity(.general)
+                await accountSession.refreshMe()
+            }
         }
     }
 }
@@ -196,7 +210,11 @@ struct SettingsScreen: View {
     let studyRepository: StudyRepository
     @ObservedObject var appPrefs: AppPreferencesObservable
     @StateObject private var previewSpeech = SpeechPlayer()
+    @EnvironmentObject private var account: AccountSessionObservable
     @State private var confirmsClear = false
+    @State private var showAuthSheet = false
+    @State private var showProfileEditor = false
+    @State private var confirmsLogout = false
     @State private var lexiconTotalCount = 0
     @State private var lookupHistoryCount = LookupHistoryStore.load().count
     @State private var simultaneousHistoryCount = SimultaneousHistoryStore.load().count
@@ -386,8 +404,94 @@ struct SettingsScreen: View {
                 .disabled(!hasCapturedMediaTexts)
                 .accessibilityIdentifier("settings.clearMediaCapturedTexts")
             }
-            Section("settings.account") {
-                Text("settings.account.pending").foregroundStyle(.secondary)
+            Section(language == .russian ? "Аккаунт и Транссибирский рейтинг" : "旁译账号与西伯利亚自习风云榜") {
+                if let user = account.session?.user {
+                    HStack(spacing: 12) {
+                        Text(user.avatar.emoji)
+                            .font(.system(size: 32))
+                            .frame(width: 48, height: 48)
+                            .background(Color("PangyiAccent").opacity(0.14), in: Circle())
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                Text(user.displayName)
+                                    .font(.headline)
+                                Text("@\(user.username)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text("\(account.currentStation.emoji) \(account.currentStation.name(ru: language == .russian))")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(Color("PangyiAccent"))
+                            Text(language == .russian
+                                 ? "Сегодня: \(StudyArenaFallbackBuilder.formatDuration(account.effectiveTodaySeconds, ru: true)) · Цель: \(user.goal.title(ru: true))"
+                                 : "今日有效学时 \(StudyArenaFallbackBuilder.formatDuration(account.effectiveTodaySeconds, ru: false)) · 目标：\(user.goal.title(ru: false))")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    }
+                    .padding(.vertical, 4)
+
+                    NavigationLink(value: LearningRoute.feature("ranking")) {
+                        Label(
+                            language == .russian ? "Открыть Транссибирский рейтинг" : "进入西伯利亚自习风云榜",
+                            systemImage: "trophy.fill"
+                        )
+                        .foregroundStyle(Color("PangyiAccent"))
+                    }
+
+                    Button {
+                        showProfileEditor = true
+                    } label: {
+                        Label(
+                            language == .russian ? "Редактировать аватар и девиз" : "编辑俄风头像、目标与宣言",
+                            systemImage: "person.text.rectangle"
+                        )
+                    }
+
+                    Button(role: .destructive) {
+                        confirmsLogout = true
+                    } label: {
+                        Label(language == .russian ? "Выйти из аккаунта" : "退出当前账号", systemImage: "rectangle.portrait.and.arrow.right")
+                    }
+                    .confirmationDialog(
+                        language == .russian ? "Выйти из аккаунта?" : "确定退出当前账号？",
+                        isPresented: $confirmsLogout,
+                        titleVisibility: .visible
+                    ) {
+                        Button(language == .russian ? "Выйти" : "退出登录", role: .destructive) {
+                            account.logout()
+                        }
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(language == .russian ? "Гостевой режим" : "当前为游客模式（本地学时自动记录中）")
+                            .font(.subheadline.weight(.semibold))
+                        Text(language == .russian
+                             ? "Войдите, чтобы участвовать в Транссибирском рейтинге времени учёбы и сохранять прогресс."
+                             : "注册或登录旁译账号后，即可登车西伯利亚自习风云榜，无损同步本机已学时长与段位。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 2)
+
+                    Button {
+                        showAuthSheet = true
+                    } label: {
+                        Label(
+                            language == .russian ? "Войти или зарегистрироваться" : "登录 / 注册旁译账号",
+                            systemImage: "person.crop.circle.badge.plus"
+                        )
+                        .font(.subheadline.weight(.semibold))
+                    }
+
+                    NavigationLink(value: LearningRoute.feature("ranking")) {
+                        Label(
+                            language == .russian ? "Посмотреть Транссибирский рейтинг" : "先逛西伯利亚自习风云榜",
+                            systemImage: "trophy"
+                        )
+                    }
+                }
             }
             Section {
                 Button("study.clear.all", role: .destructive) { confirmsClear = true }
@@ -410,6 +514,14 @@ struct SettingsScreen: View {
         .navigationTitle("tab.profile")
         .onAppear {
             refreshLocalCounts()
+        }
+        .sheet(isPresented: $showAuthSheet) {
+            AuthSheetView(ru: language == .russian)
+                .environmentObject(account)
+        }
+        .sheet(isPresented: $showProfileEditor) {
+            ProfileEditorSheetView(ru: language == .russian)
+                .environmentObject(account)
         }
     }
 

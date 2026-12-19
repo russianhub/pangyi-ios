@@ -322,3 +322,252 @@ extension APIClient {
         return letters
     }
 }
+
+
+public enum AuthAPIError: Error, Equatable, Sendable {
+    case service(ServiceError)
+    case usernameTaken
+    case emailTaken
+    case invalidCredentials
+    case alreadyCheeredToday
+    case invalidUsername
+    case invalidEmail
+    case invalidPassword
+
+    public func message(ru: Bool) -> String {
+        switch self {
+        case .service(let err): return err.userMessage(ru: ru)
+        case .usernameTaken: return ru ? "Это имя пользователя уже занято." : "该用户名已被注册，换一个试试吧。"
+        case .emailTaken: return ru ? "Эта почта уже зарегистрирована." : "该邮箱已被注册，请直接登录。"
+        case .invalidCredentials: return ru ? "Неверный логин или пароль." : "用户名/邮箱或密码不正确，请核对后重试。"
+        case .alreadyCheeredToday: return ru ? "Вы уже поддержали этого участника сегодня." : "今天已经给这位战友递过茶啦，明天再来！"
+        case .invalidUsername: return ru ? "Логин: 3–24 латинских символа, цифры или _.-" : "用户名需为 3–24 位字母、数字或 _.-"
+        case .invalidEmail: return ru ? "Проверьте формат электронной почты." : "邮箱格式有误，请检查后重试。"
+        case .invalidPassword: return ru ? "Пароль должен содержать от 6 до 72 символов." : "密码长度需在 6–72 位之间。"
+        }
+    }
+}
+
+private struct AuthServerErrorEnvelope: Decodable {
+    let error: String?
+}
+
+extension APIClient {
+    private func authArenaRequest(
+        method: String,
+        path: String,
+        queryItems: [URLQueryItem] = [],
+        token: String? = nil,
+        body: Data? = nil
+    ) async throws -> Data {
+        guard let baseURL else { throw AuthAPIError.service(.unconfigured) }
+        var components = URLComponents(url: baseURL.appendingPathComponent("v1/\(path)"), resolvingAgainstBaseURL: false)
+        if !queryItems.isEmpty {
+            components?.queryItems = queryItems
+        }
+        guard let url = components?.url else { throw AuthAPIError.service(.unconfigured) }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.timeoutInterval = 12
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token, !token.isEmpty {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = body
+        }
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch let error as URLError {
+            if Task.isCancelled || error.code == .cancelled { throw CancellationError() }
+            switch error.code {
+            case .notConnectedToInternet, .networkConnectionLost:
+                throw AuthAPIError.service(.offline)
+            case .timedOut:
+                throw AuthAPIError.service(.timeout)
+            default:
+                throw AuthAPIError.service(.unavailable)
+            }
+        }
+
+        guard let http = response as? HTTPURLResponse else {
+            throw AuthAPIError.service(.invalidResponse)
+        }
+        if (200...299).contains(http.statusCode) {
+            return data
+        }
+
+        let code = (try? JSONDecoder().decode(AuthServerErrorEnvelope.self, from: data))?.error ?? ""
+        switch code {
+        case "username_taken": throw AuthAPIError.usernameTaken
+        case "email_taken": throw AuthAPIError.emailTaken
+        case "invalid_credentials": throw AuthAPIError.invalidCredentials
+        case "already_cheered_today": throw AuthAPIError.alreadyCheeredToday
+        case "invalid_username": throw AuthAPIError.invalidUsername
+        case "invalid_email": throw AuthAPIError.invalidEmail
+        case "invalid_password": throw AuthAPIError.invalidPassword
+        default:
+            switch http.statusCode {
+            case 401, 403: throw AuthAPIError.service(.authorization)
+            case 400, 413, 422: throw AuthAPIError.service(.invalidInput)
+            case 429: throw AuthAPIError.service(.quota)
+            case 500...599: throw AuthAPIError.service(.unavailable)
+            default: throw AuthAPIError.service(.invalidResponse)
+            }
+        }
+    }
+
+    public func registerAccount(
+        username: String,
+        email: String?,
+        password: String,
+        displayName: String?,
+        avatarId: String,
+        studyGoal: String,
+        mottoRu: String,
+        guestFocusSeconds: Int
+    ) async throws -> AuthSessionPayload {
+        struct Payload: Encodable {
+            let username: String
+            let email: String?
+            let password: String
+            let displayName: String?
+            let avatarId: String
+            let studyGoal: String
+            let mottoRu: String
+            let guestFocusSeconds: Int
+        }
+        let body = try JSONEncoder().encode(
+            Payload(
+                username: username,
+                email: email?.isEmpty == true ? nil : email,
+                password: password,
+                displayName: displayName?.isEmpty == true ? nil : displayName,
+                avatarId: avatarId,
+                studyGoal: studyGoal,
+                mottoRu: mottoRu,
+                guestFocusSeconds: guestFocusSeconds
+            )
+        )
+        let data = try await authArenaRequest(method: "POST", path: "auth/register", body: body)
+        guard let decoded = try? JSONDecoder().decode(AuthSessionPayload.self, from: data) else {
+            throw AuthAPIError.service(.invalidResponse)
+        }
+        return decoded
+    }
+
+    public func loginAccount(identifier: String, password: String) async throws -> AuthSessionPayload {
+        struct Payload: Encodable {
+            let identifier: String
+            let password: String
+        }
+        let body = try JSONEncoder().encode(Payload(identifier: identifier, password: password))
+        let data = try await authArenaRequest(method: "POST", path: "auth/login", body: body)
+        guard let decoded = try? JSONDecoder().decode(AuthSessionPayload.self, from: data) else {
+            throw AuthAPIError.service(.invalidResponse)
+        }
+        return decoded
+    }
+
+    public func fetchCurrentAccount(token: String) async throws -> AuthMeResponse {
+        let data = try await authArenaRequest(method: "GET", path: "auth/me", token: token)
+        guard let decoded = try? JSONDecoder().decode(AuthMeResponse.self, from: data) else {
+            throw AuthAPIError.service(.invalidResponse)
+        }
+        return decoded
+    }
+
+    public func updateAccountProfile(
+        token: String,
+        displayName: String,
+        avatarId: String,
+        studyGoal: String,
+        mottoRu: String,
+        isAnonymousOnBoard: Bool
+    ) async throws -> AuthMeResponse {
+        struct Payload: Encodable {
+            let displayName: String
+            let avatarId: String
+            let studyGoal: String
+            let mottoRu: String
+            let isAnonymousOnBoard: Bool
+        }
+        let body = try JSONEncoder().encode(
+            Payload(
+                displayName: displayName,
+                avatarId: avatarId,
+                studyGoal: studyGoal,
+                mottoRu: mottoRu,
+                isAnonymousOnBoard: isAnonymousOnBoard
+            )
+        )
+        let data = try await authArenaRequest(method: "PATCH", path: "auth/profile", token: token, body: body)
+        guard let decoded = try? JSONDecoder().decode(AuthMeResponse.self, from: data) else {
+            throw AuthAPIError.service(.invalidResponse)
+        }
+        return decoded
+    }
+
+    public func sendStudyHeartbeat(
+        token: String,
+        deltaSeconds: Int,
+        activity: StudyLiveActivity,
+        wordsReviewedDelta: Int = 0
+    ) async throws -> HeartbeatResponse {
+        struct Payload: Encodable {
+            let deltaSeconds: Int
+            let activity: String
+            let wordsReviewedDelta: Int
+        }
+        let body = try JSONEncoder().encode(
+            Payload(deltaSeconds: deltaSeconds, activity: activity.rawValue, wordsReviewedDelta: wordsReviewedDelta)
+        )
+        let data = try await authArenaRequest(method: "POST", path: "study/heartbeat", token: token, body: body)
+        guard let decoded = try? JSONDecoder().decode(HeartbeatResponse.self, from: data) else {
+            throw AuthAPIError.service(.invalidResponse)
+        }
+        return decoded
+    }
+
+    public func fetchStudyLeaderboard(
+        scope: LeaderboardScope,
+        goal: PangyiStudyGoal,
+        token: String?
+    ) async throws -> LeaderboardResponse {
+        let data = try await authArenaRequest(
+            method: "GET",
+            path: "leaderboard",
+            queryItems: [
+                URLQueryItem(name: "scope", value: scope.rawValue),
+                URLQueryItem(name: "goal", value: goal.rawValue)
+            ],
+            token: token
+        )
+        guard let decoded = try? JSONDecoder().decode(LeaderboardResponse.self, from: data) else {
+            throw AuthAPIError.service(.invalidResponse)
+        }
+        return decoded
+    }
+
+    public func sendLeaderboardCheer(
+        token: String,
+        toUserId: String,
+        cheerType: StudyCheerType
+    ) async throws -> CheerResponse {
+        struct Payload: Encodable {
+            let toUserId: String
+            let cheerType: String
+        }
+        let body = try JSONEncoder().encode(Payload(toUserId: toUserId, cheerType: cheerType.rawValue))
+        let data = try await authArenaRequest(method: "POST", path: "leaderboard/cheer", token: token, body: body)
+        guard let decoded = try? JSONDecoder().decode(CheerResponse.self, from: data) else {
+            throw AuthAPIError.service(.invalidResponse)
+        }
+        return decoded
+    }
+}
