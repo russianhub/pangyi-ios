@@ -1,5 +1,6 @@
 import { normalizeRussian, foldYo, rankCandidatesWithContext } from "./disambiguator.mjs";
 import { isCloudAccountRoute, handleCloudAccountRoute } from "./cloud_account.mjs";
+import { handleAuthAndArenaRequest } from "./auth_arena.mjs";
 
 import grammar from "../data/grammar.json" with { type: "json" };
 import wordbooks from "../data/wordbooks.json" with { type: "json" };
@@ -150,8 +151,37 @@ function assembleCandidates(rows) {
   return [...byKey.values()];
 }
 
+async function readJSONBodySafe(request) {
+  const contentType = request.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    return { error: 400 };
+  }
+  const rawBody = await request.text();
+  if (new TextEncoder().encode(rawBody).length > MAX_BODY_BYTES) {
+    return { error: 413 };
+  }
+  try {
+    const parsed = JSON.parse(rawBody);
+    if (!parsed || typeof parsed !== "object") return { error: 400 };
+    return { body: parsed };
+  } catch {
+    return { error: 400 };
+  }
+}
+
 export async function handleRequest(request, env = {}) {
   const url = new URL(request.url);
+  const authArenaResponse = await handleAuthAndArenaRequest(
+    request,
+    env,
+    url,
+    readJSONBodySafe,
+    jsonResponse
+  );
+  if (authArenaResponse) {
+    return authArenaResponse;
+  }
+
   if (request.method !== "POST") {
     return jsonResponse(405, { error: "method_not_allowed" });
   }

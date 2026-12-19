@@ -54,6 +54,22 @@ struct LearningStack<Content: View>: View {
     let resources: ResourcesSession
     @ViewBuilder let content: () -> Content
     @Environment(\.locale) private var locale
+    @EnvironmentObject private var account: AccountSessionObservable
+
+    private static func activityForFeature(_ id: String) -> StudyLiveActivity {
+        switch id {
+        case "translate", "lookup", "lexicon": return .lookup
+        case "wordbooks", "favorites", "spelling": return .flashcard
+        case "review", "mistakes", "plan": return .review
+        case "listenSample", "playlist", "dictation", "mixedSpeech": return .listening
+        case "readingSample", "articles": return .reading
+        case "speaking", "scenario", "roleplay", "voiceConversation": return .speaking
+        case "alphabet", "alphabetDemo", "phonics", "cursive": return .writing
+        case "grammar", "knowledge", "grammarDemo", "forms", "stress", "stressDemo": return .grammar
+        case "exams", "mock": return .exam
+        default: return .general
+        }
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -201,12 +217,19 @@ struct LearningStack<Content: View>: View {
                         } else if id == "sync" {
                             LocalSyncDemoView(ru: locale.usesRussian, store: store)
                         } else if id == "ranking" {
-                            LocalRankingDemoView(ru: locale.usesRussian, store: store)
+                            StudyArenaView(ru: locale.usesRussian, api: api, store: store)
                         } else if id == "teams" {
                             LocalTeamsDemoView(ru: locale.usesRussian, store: store)
                         }
                     }
                 }
+        }
+        .onChange(of: path) { _, newPath in
+            if case .feature(let id) = newPath.last {
+                account.recordActivity(Self.activityForFeature(id))
+            } else {
+                account.recordActivity(.general)
+            }
         }
     }
 }

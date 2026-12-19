@@ -100,6 +100,7 @@ struct StudyHome: View {
     @State private var history: [LookupHistoryEntry] = []
     @State private var favoritedIDs: Set<String> = []
     @StateObject private var speech = SpeechPlayer()
+    @EnvironmentObject private var account: AccountSessionObservable
     @State private var dailyWordOffset = 0
 
     private var ru: Bool { locale.language.languageCode?.identifier == "ru" }
@@ -172,6 +173,7 @@ struct StudyHome: View {
             }
         }
         .onChange(of: query) { _, newValue in
+            account.recordActivity(.lookup)
             performSearch(newValue)
             if selectedEntry != nil && searchFocused {
                 isEditingQuery = true
@@ -573,6 +575,7 @@ struct StudyHome: View {
                 quickHeroShortcuts
                 flagshipSpotlightCarousel
                 dailyWordCard
+                studyArenaBannerCard
                 challenge
                 continueCard
                 practice
@@ -614,6 +617,55 @@ struct StudyHome: View {
         .padding(.bottom, 4)
     }
 
+
+
+    private var studyArenaBannerCard: some View {
+        let station = account.currentStation
+        return NavigationLink(value: LearningRoute.feature("ranking")) {
+            HStack(spacing: 12) {
+                Text(account.session?.user.avatar.emoji ?? station.emoji)
+                    .font(.system(size: 30))
+                    .frame(width: 48, height: 48)
+                    .background(.white.opacity(0.16), in: Circle())
+
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(ru ? "Транссиб · Рейтинг учёбы" : "西伯利亚自习风云榜")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.white)
+                        Circle()
+                            .fill(account.isActivelyFocusing ? Color.green : Color.orange)
+                            .frame(width: 7, height: 7)
+                    }
+                    Text("\(station.emoji) \(station.name(ru: ru))")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.yellow)
+                    Text(ru
+                         ? "Сегодня: \(StudyArenaFallbackBuilder.formatDuration(account.effectiveTodaySeconds, ru: true)) · Нажмите, чтобы обогнать!"
+                         : "今日有效学时 \(StudyArenaFallbackBuilder.formatDuration(account.effectiveTodaySeconds, ru: false)) · 点此查看排名与递红茶")
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.84))
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white.opacity(0.75))
+            }
+            .padding(14)
+            .background(
+                LinearGradient(
+                    colors: [Color(red: 0.12, green: 0.18, blue: 0.33), Color(red: 0.22, green: 0.28, blue: 0.48)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+            )
+        }
+        .buttonStyle(.plain)
+    }
 
     private var dailyWordCard: some View {
         let item = DailyStudySpotlight.wordOfDay(offset: dailyWordOffset)
