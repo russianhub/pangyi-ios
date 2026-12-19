@@ -1808,6 +1808,7 @@ struct MistakesReviewView: View {
     @State private var selectedExamType = "ALL"
     @State private var todayOnly = false
     @State private var cheatSheetCategory: GrammarCheatCategory?
+    @State private var copiedMistakesExport = false
 
     private let filterTypes = ["ALL", "专四", "专八", "等级考试"]
 
@@ -1835,6 +1836,37 @@ struct MistakesReviewView: View {
                     .pickerStyle(.segmented)
                     Toggle(ru ? "Только ошибки за сегодня" : "只看今天答错（按本机日期）", isOn: $todayOnly)
                         .font(.subheadline)
+                    HStack(spacing: 10) {
+                        Label(
+                            ru ? "Всего: \(allItems.count) · Сегодня: \(todayIDs.count)" : "累计错题 \(allItems.count) 道 · 今日新增 \(todayIDs.count) 道",
+                            systemImage: "chart.bar.doc.horizontal"
+                        )
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        Spacer()
+                        Button {
+                            #if canImport(UIKit)
+                            let md = items.enumerated().map { idx, q in
+                                "## \(idx + 1). [\(q.examType) · \(q.topicZh)]\n- 题干：\(q.promptRu) \(q.promptZh)\n- 正确解析：\(q.explanationZh)"
+                            }.joined(separator: "\n\n")
+                            UIPasteboard.general.string = "# 旁译俄语 · 错题复盘笔记\n\n" + md
+                            if AppPreferencesStore.load().hapticsEnabled {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
+                            #endif
+                            copiedMistakesExport = true
+                        } label: {
+                            Label(
+                                copiedMistakesExport
+                                    ? (ru ? "Скопировано ✓" : "已复制笔记 ✓")
+                                    : (ru ? "Экспорт MD" : "导出复盘笔记"),
+                                systemImage: copiedMistakesExport ? "checkmark.circle.fill" : "square.and.arrow.up"
+                            )
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(copiedMistakesExport ? .green : Color("PangyiAccent"))
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
 

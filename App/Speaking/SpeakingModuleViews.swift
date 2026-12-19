@@ -1387,10 +1387,17 @@ struct OfflineSpeakingRoleplayDetailView: View {
     @State private var activeRecordingTurnID: String? = nil
     @State private var slowSpeed: Bool = false
     @State private var savedBanner: String? = nil
+    @State private var isAutoPlayingDialogue: Bool = false
+    @State private var activeAutoPlayTurnID: String? = nil
+    @State private var autoPlayTask: Task<Void, Never>? = nil
 
     private var rate: Float {
         let base = AVSpeechUtteranceDefaultSpeechRate
-        return slowSpeed ? max(0.34, base * 0.75) : base
+        return slowSpeed ? max(0.32, base * 0.72) : base
+    }
+
+    private var slowWordRate: Float {
+        max(0.30, AVSpeechUtteranceDefaultSpeechRate * 0.70)
     }
 
     private var userTurns: [RoleplayDialogueTurn] {
@@ -1428,6 +1435,7 @@ struct OfflineSpeakingRoleplayDetailView: View {
         .navigationTitle(scenario.title(ru: ru))
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear {
+            stopAutoPlayDialogue()
             speech.stop()
             recognizer.stop()
         }
@@ -1438,24 +1446,47 @@ struct OfflineSpeakingRoleplayDetailView: View {
             Text(scenario.summaryZh)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            HStack(spacing: 10) {
-                Toggle(isOn: $roleplayHideMyLines) {
-                    Label(ru ? "Скрыть мои реплики" : "角色扮演盲说模式", systemImage: "eye.slash")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    Button {
+                        triggerLightHaptic()
+                        if isAutoPlayingDialogue {
+                            stopAutoPlayDialogue()
+                            speech.stop()
+                        } else {
+                            startAutoPlayDialogue()
+                        }
+                    } label: {
+                        Label(
+                            isAutoPlayingDialogue
+                                ? (ru ? "Стоп диалог" : "停止连播")
+                                : (ru ? "Слушать диалог" : "全文连播对话"),
+                            systemImage: isAutoPlayingDialogue ? "stop.fill" : "play.fill"
+                        )
                         .font(.caption.bold())
-                }
-                .toggleStyle(.button)
-                .tint(.teal)
-                .controlSize(.small)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .background(Color("PangyiAccent"), in: Capsule())
+                        .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
 
-                Toggle(isOn: $slowSpeed) {
-                    Label(ru ? "0.75× медленно" : "0.75× 慢速精听", systemImage: "tortoise.fill")
-                        .font(.caption.bold())
-                }
-                .toggleStyle(.button)
-                .tint(.orange)
-                .controlSize(.small)
+                    Toggle(isOn: $roleplayHideMyLines) {
+                        Label(ru ? "Скрыть мои реплики" : "盲说模式", systemImage: "eye.slash")
+                            .font(.caption.bold())
+                    }
+                    .toggleStyle(.button)
+                    .tint(.teal)
+                    .controlSize(.small)
 
-                Spacer()
+                    Toggle(isOn: $slowSpeed) {
+                        Label(ru ? "0.7× медленно" : "0.7× 慢速", systemImage: "tortoise.fill")
+                            .font(.caption.bold())
+                    }
+                    .toggleStyle(.button)
+                    .tint(.orange)
+                    .controlSize(.small)
+                }
             }
         }
         .padding(12)
@@ -1464,12 +1495,16 @@ struct OfflineSpeakingRoleplayDetailView: View {
 
     private func dialogueTurnCard(_ turn: RoleplayDialogueTurn) -> some View {
         let hidden = turn.isUserTurn && roleplayHideMyLines && !revealedTurnIDs.contains(turn.id)
-        let cardTint: Color = turn.isUserTurn ? Color("PangyiAccent").opacity(0.08) : Color(uiColor: .secondarySystemGroupedBackground)
+        let isHighlighted = activeAutoPlayTurnID == turn.id
+        let cardTint: Color = isHighlighted
+            ? Color("PangyiAccent").opacity(0.14)
+            : (turn.isUserTurn ? Color("PangyiAccent").opacity(0.08) : Color(uiColor: .secondarySystemGroupedBackground))
         return VStack(alignment: .leading, spacing: 8) {
             turnHeaderRow(turn: turn)
             if hidden {
                 Button {
                     revealedTurnIDs.insert(turn.id)
+                    triggerLightHaptic()
                 } label: {
                     Text(ru ? "Попробуйте сказать вслух, затем нажмите для проверки" : "先看着中文尝试开口说俄语，点击核对标准台词与重音")
                         .font(.caption.bold())
@@ -1480,8 +1515,9 @@ struct OfflineSpeakingRoleplayDetailView: View {
                 }
                 .buttonStyle(.plain)
             } else {
-                Text(turn.russianStressed)
+                StressedRussianText(turn.russianStressed)
                     .font(.body.weight(.semibold))
+                    .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -1501,10 +1537,14 @@ struct OfflineSpeakingRoleplayDetailView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(cardTint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(isHighlighted ? Color("PangyiAccent").opacity(0.55) : .clear, lineWidth: 1.5)
+        )
     }
 
     private func turnHeaderRow(turn: RoleplayDialogueTurn) -> some View {
-        HStack {
+        HStack(spacing: 6) {
             Text(ru ? turn.speakerRu : turn.speakerZh)
                 .font(.caption.bold())
                 .padding(.horizontal, 8)
@@ -1513,7 +1553,9 @@ struct OfflineSpeakingRoleplayDetailView: View {
                 .foregroundStyle(turn.isUserTurn ? Color("PangyiAccent") : .secondary)
             Spacer()
             Button {
+                stopAutoPlayDialogue()
                 _ = speech.speakRussian(turn.russianStressed, lineID: turn.id, rate: rate, ru: ru)
+                triggerLightHaptic()
             } label: {
                 Label(ru ? "Слушать" : "示范发音", systemImage: "speaker.wave.2.fill")
                     .font(.caption.bold())
@@ -1610,17 +1652,28 @@ struct OfflineSpeakingRoleplayDetailView: View {
                 HStack(spacing: 6) {
                     ForEach(result.wordEvaluations) { w in
                         let wTint: Color = w.status == .exact ? .green : (w.status == .close ? .orange : .red)
-                        Text(w.targetDisplay)
+                        Button {
+                            stopAutoPlayDialogue()
+                            _ = speech.speakRussian(w.targetDisplay, rate: slowWordRate, ru: ru)
+                            triggerLightHaptic()
+                        } label: {
+                            HStack(spacing: 3) {
+                                Text(w.targetDisplay)
+                                Image(systemName: "speaker.wave.1.fill")
+                                    .font(.system(size: 8))
+                            }
                             .font(.caption2.bold())
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .background(wTint.opacity(0.16), in: Capsule())
                             .foregroundStyle(wTint)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
 
-            Text(result.coachingTipZh)
+            Text(ru ? "Нажмите на любое слово, чтобы услышать его медленно (0.7×)" : "轻点任意红/橙色单词可单独 0.7× 慢速纠音 · " + result.coachingTipZh)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
@@ -1630,6 +1683,7 @@ struct OfflineSpeakingRoleplayDetailView: View {
     }
 
     private func toggleSpeechScoring(for turn: RoleplayDialogueTurn) {
+        stopAutoPlayDialogue()
         if recognizer.isRecording && activeRecordingTurnID == turn.id {
             let captured = recognizer.transcript
             recognizer.stop()
@@ -1641,14 +1695,41 @@ struct OfflineSpeakingRoleplayDetailView: View {
                 turnScores[turn.id] = evaluated
                 turnRatings[turn.id] = evaluated.starRating
             }
-            let feedback = UINotificationFeedbackGenerator()
-            feedback.notificationOccurred(evaluated.scorePercent >= 75 ? .success : .warning)
+            if AppPreferencesStore.load().hapticsEnabled {
+                let feedback = UINotificationFeedbackGenerator()
+                feedback.notificationOccurred(evaluated.scorePercent >= 75 ? .success : .warning)
+            }
         } else {
             speech.stop()
             activeRecordingTurnID = turn.id
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            if AppPreferencesStore.load().hapticsEnabled {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            }
             recognizer.start(localeIdentifier: "ru-RU", ru: ru)
         }
+    }
+
+    private func startAutoPlayDialogue() {
+        stopAutoPlayDialogue()
+        isAutoPlayingDialogue = true
+        autoPlayTask = Task { @MainActor in
+            for turn in scenario.turns {
+                guard !Task.isCancelled && isAutoPlayingDialogue else { break }
+                activeAutoPlayTurnID = turn.id
+                _ = speech.speakRussian(turn.russianStressed, lineID: turn.id, rate: rate, ru: ru)
+                let estSeconds = max(2.2, Double(turn.russianStressed.count) * (slowSpeed ? 0.115 : 0.085))
+                try? await Task.sleep(nanoseconds: UInt64(estSeconds * 1_000_000_000))
+            }
+            isAutoPlayingDialogue = false
+            activeAutoPlayTurnID = nil
+        }
+    }
+
+    private func stopAutoPlayDialogue() {
+        isAutoPlayingDialogue = false
+        activeAutoPlayTurnID = nil
+        autoPlayTask?.cancel()
+        autoPlayTask = nil
     }
 
     private func turnSelfScoreRow(turn: RoleplayDialogueTurn) -> some View {
@@ -1660,6 +1741,7 @@ struct OfflineSpeakingRoleplayDetailView: View {
             ForEach(1...5, id: \.self) { star in
                 Button {
                     turnRatings[turn.id] = star
+                    triggerLightHaptic()
                 } label: {
                     Image(systemName: star <= current ? "star.fill" : "star")
                         .font(.caption)
@@ -1713,5 +1795,12 @@ struct OfflineSpeakingRoleplayDetailView: View {
         )
         _ = store.toggleFavorite(item)
         savedBanner = turn.chinese
+        triggerLightHaptic()
+    }
+
+    private func triggerLightHaptic() {
+        if AppPreferencesStore.load().hapticsEnabled {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
     }
 }
