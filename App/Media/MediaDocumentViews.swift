@@ -27,6 +27,8 @@ struct CameraTranslateView: View {
     @State private var isTranslating = false
     @State private var errorText: String?
     @State private var translateTask: Task<Void, Never>?
+    @StateObject private var speech = BilingualSpeechEngine()
+    @State private var copiedIdiomatic = false
 
     var body: some View {
         List {
@@ -325,6 +327,59 @@ struct TranslationAlternativesView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(10)
                         .background(Color("PangyiAccent").opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                    }
+
+                    HStack(spacing: 8) {
+                        let ruLine = sourceLanguage == .russian ? inputText : comparison.idiomatic
+                        Button {
+                            _ = speech.speakRussian(ruLine, ru: ru)
+                            #if canImport(UIKit)
+                            if AppPreferencesStore.load().hapticsEnabled {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
+                            #endif
+                        } label: {
+                            Label(ru ? "Озвучить" : "朗读俄语", systemImage: "speaker.wave.2.fill")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(ruLine.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                        Button {
+                            _ = speech.speakRussian(ruLine, rate: 0.34, ru: ru)
+                            #if canImport(UIKit)
+                            if AppPreferencesStore.load().hapticsEnabled {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
+                            #endif
+                        } label: {
+                            Text("0.7×")
+                                .font(.caption.bold().monospacedDigit())
+                                .foregroundStyle(.orange)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(ruLine.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                        Spacer()
+
+                        Button {
+                            #if canImport(UIKit)
+                            UIPasteboard.general.string = comparison.idiomatic.isEmpty ? comparison.literal : comparison.idiomatic
+                            if AppPreferencesStore.load().hapticsEnabled {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
+                            #endif
+                            copiedIdiomatic = true
+                        } label: {
+                            Label(
+                                copiedIdiomatic ? (ru ? "Скопировано" : "已复制") : (ru ? "Копировать" : "复制意译"),
+                                systemImage: copiedIdiomatic ? "checkmark" : "doc.on.doc"
+                            )
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(copiedIdiomatic ? .green : Color("PangyiAccent"))
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(comparison.idiomatic.isEmpty && comparison.literal.isEmpty)
                     }
 
                     ForEach(comparison.rules(ru: ru), id: \.self) { rule in

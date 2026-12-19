@@ -1,5 +1,8 @@
 import PangyiCore
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 @MainActor
 final class AssistSession: ObservableObject {
@@ -55,6 +58,12 @@ struct AITranslateAssistView: View {
     @State private var translatedResult = ""
     @State private var isTranslating = false
     @State private var errorText: String?
+    @StateObject private var speech = BilingualSpeechEngine()
+    @State private var offlineIndex: OfflineLexiconIndex? = nil
+    @State private var showStressed = AppPreferencesStore.load().showStressHighlights
+    @State private var copiedResult = false
+
+    private static let fallbackLexicon = OfflineLexiconIndex()
 
     private var hints: [SyntaxTokenAnalysis] {
         direction == .russian ? RussianSyntaxAnalyzer.analyze(inputText) : []
@@ -136,8 +145,79 @@ struct AITranslateAssistView: View {
                                 .buttonStyle(.bordered)
                             }
                         }
-                        Text(translatedResult)
-                            .textSelection(.enabled)
+                        Group {
+                            if direction == .chinese && showStressed {
+                                StressedRussianText(RussianStressAnnotator.annotate(translatedResult, using: offlineIndex ?? Self.fallbackLexicon).annotatedText)
+                            } else {
+                                Text(translatedResult)
+                            }
+                        }
+                        .textSelection(.enabled)
+
+                        HStack(spacing: 8) {
+                            Button {
+                                _ = speech.speakRussian(baseRu, ru: ru)
+                                #if canImport(UIKit)
+                                if AppPreferencesStore.load().hapticsEnabled {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                }
+                                #endif
+                            } label: {
+                                Label(ru ? "Озвучить" : "朗读俄语", systemImage: "speaker.wave.2.fill")
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .buttonStyle(.bordered)
+
+                            Button {
+                                _ = speech.speakRussian(baseRu, rate: 0.34, ru: ru)
+                                #if canImport(UIKit)
+                                if AppPreferencesStore.load().hapticsEnabled {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                }
+                                #endif
+                            } label: {
+                                Text("0.7×")
+                                    .font(.caption.bold().monospacedDigit())
+                                    .foregroundStyle(.orange)
+                            }
+                            .buttonStyle(.bordered)
+
+                            if direction == .chinese {
+                                Button {
+                                    showStressed.toggle()
+                                    #if canImport(UIKit)
+                                    if AppPreferencesStore.load().hapticsEnabled {
+                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    }
+                                    #endif
+                                } label: {
+                                    Text(showStressed ? (ru ? "Удар. ✓" : "重音 ✓") : (ru ? "Удар." : "标重音"))
+                                        .font(.caption.bold())
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(showStressed ? Color("PangyiAccent") : .secondary)
+                            }
+
+                            Spacer()
+
+                            Button {
+                                #if canImport(UIKit)
+                                let out = (direction == .chinese && showStressed)
+                                    ? RussianStressAnnotator.annotate(translatedResult, using: offlineIndex ?? Self.fallbackLexicon).annotatedText
+                                    : translatedResult
+                                UIPasteboard.general.string = out
+                                if AppPreferencesStore.load().hapticsEnabled {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                }
+                                #endif
+                                copiedResult = true
+                            } label: {
+                                Image(systemName: copiedResult ? "checkmark" : "doc.on.doc")
+                                    .font(.caption.bold())
+                                    .foregroundStyle(copiedResult ? .green : .secondary)
+                            }
+                            .buttonStyle(.bordered)
+                        }
                         if !confirmedText.isEmpty {
                             Text(ru ? "Подтверждённый оригинал: \(confirmedText)" : "已确认原文：\(confirmedText)")
                                 .font(.caption)
@@ -224,6 +304,12 @@ struct AITranslateAssistView: View {
         }
         .navigationTitle(ru ? "Умный перевод" : "辅助翻译")
         .accessibilityIdentifier("screen.aiTranslate")
+        .task {
+            if offlineIndex == nil {
+                offlineIndex = OfflineLexiconIndex.loadFromMainBundle()
+            }
+        }
+        .onDisappear { speech.stop() }
     }
 
     private func runTranslate() async {
