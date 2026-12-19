@@ -375,7 +375,9 @@ struct AlphabetDetailView: View {
 
     private func toggleMastered() {
         #if canImport(UIKit)
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        if AppPreferencesStore.load().hapticsEnabled {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        }
         #endif
         if masteredIDs.contains(currentLetter.id) {
             masteredIDs.remove(currentLetter.id)

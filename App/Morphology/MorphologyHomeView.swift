@@ -1353,11 +1353,15 @@ private struct InflectionSprintDrillSheet: View {
             }
             answeredCount += 1
             if isCorrect {
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                if AppPreferencesStore.load().hapticsEnabled {
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                }
                 scoreCount += 1
                 comboCount += 1
             } else {
-                UINotificationFeedbackGenerator().notificationOccurred(.error)
+                if AppPreferencesStore.load().hapticsEnabled {
+                    UINotificationFeedbackGenerator().notificationOccurred(.error)
+                }
                 comboCount = 0
                 if !wrongIDs.contains(item.id) { wrongIDs.append(item.id) }
             }

@@ -1890,12 +1890,16 @@ struct MistakesReviewView: View {
                             answers[q.id] = idx
                             if idx == q.correctIndex {
                                 #if canImport(UIKit)
-                                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                if AppPreferencesStore.load().hapticsEnabled {
+                                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                }
                                 #endif
                                 session.markMistakeMastered(questionID: q.id)
                             } else {
                                 #if canImport(UIKit)
-                                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                                if AppPreferencesStore.load().hapticsEnabled {
+                                    UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                                }
                                 #endif
                             }
                         }
@@ -1921,7 +1925,9 @@ struct MistakesReviewView: View {
                         )
                         Button {
                             #if canImport(UIKit)
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            if AppPreferencesStore.load().hapticsEnabled {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
                             #endif
                             cheatSheetCategory = recommendedCat
                         } label: {

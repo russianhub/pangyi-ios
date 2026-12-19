@@ -212,7 +212,9 @@ struct GrammarLessonView: View {
                         withAnimation(.snappy(duration: 0.25)) {
                             if let outcome = session.submitAnswer(for: lesson, optionIndex: index) {
                                     #if canImport(UIKit)
-                                    UINotificationFeedbackGenerator().notificationOccurred(outcome.isCorrect ? .success : .warning)
+                                    if AppPreferencesStore.load().hapticsEnabled {
+                                        UINotificationFeedbackGenerator().notificationOccurred(outcome.isCorrect ? .success : .warning)
+                                    }
                                     #endif
                                 }
                         }

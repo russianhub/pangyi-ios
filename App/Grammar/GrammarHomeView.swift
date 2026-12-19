@@ -208,7 +208,9 @@ struct GrammarHomeView: View {
                     if !searchFirst {
                         Button {
                             #if canImport(UIKit)
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            if AppPreferencesStore.load().hapticsEnabled {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
                             #endif
                             showingCheatSheet = true
                         } label: {
@@ -1020,7 +1022,9 @@ struct GrammarCheatSheetSheet: View {
 
     private func selectCategory(_ cat: GrammarCheatCategory?) {
         #if canImport(UIKit)
-        UISelectionFeedbackGenerator().selectionChanged()
+        if AppPreferencesStore.load().hapticsEnabled {
+            UISelectionFeedbackGenerator().selectionChanged()
+        }
         #endif
         withAnimation(.snappy(duration: 0.2)) {
             selectedCategory = cat

@@ -640,7 +640,9 @@ struct StudyHome: View {
                 Spacer()
                 Button {
                     #if canImport(UIKit)
-                    UISelectionFeedbackGenerator().selectionChanged()
+                    if AppPreferencesStore.load().hapticsEnabled {
+                        UISelectionFeedbackGenerator().selectionChanged()
+                    }
                     #endif
                     withAnimation(.snappy(duration: 0.22)) {
                         dailyWordOffset += 1
@@ -667,7 +669,9 @@ struct StudyHome: View {
                 HStack(spacing: 8) {
                     Button {
                         #if canImport(UIKit)
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        if AppPreferencesStore.load().hapticsEnabled {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        }
                         #endif
                         _ = speech.play(item.plainRussian)
                     } label: {
@@ -689,12 +693,16 @@ struct StudyHome: View {
                         )
                         if store.toggleFavorite(candidate) {
                             #if canImport(UIKit)
-                            UINotificationFeedbackGenerator().notificationOccurred(.success)
+                            if AppPreferencesStore.load().hapticsEnabled {
+                                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                            }
                             #endif
                             favoritedIDs.insert(favID)
                         } else {
                             #if canImport(UIKit)
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            if AppPreferencesStore.load().hapticsEnabled {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
                             #endif
                             favoritedIDs.remove(favID)
                         }

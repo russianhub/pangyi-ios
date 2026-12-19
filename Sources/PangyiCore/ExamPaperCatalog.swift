@@ -14,7 +14,7 @@ public enum ExamPaperCategory: String, Codable, CaseIterable, Identifiable, Send
         switch self {
         case .gaokao: return ru ? "Гаокао (2010–2026)" : "高考俄语"
         case .provincialMock: return ru ? "Провинции и города" : "省市联考"
-        case .original: return ru ? "Авторские Pangyi" : "庞译原创"
+        case .original: return ru ? "Авторские Pangyi" : "旁译原创"
         case .majorExam: return ru ? "ТРЯ-4 / ТРЯ-8" : "专四专八"
         case .postgraduate: return ru ? "Магистратура 203 / CRT" : "考研/四六级"
         case .torfl: return ru ? "ТРКИ / TORFL" : "ТРКИ等级"
@@ -42,7 +42,7 @@ public enum ExamPaperSourceKind: String, Codable, Sendable {
         switch self {
         case .officialArchive: return ru ? "Архив экзамена" : "历年考情·可绑原卷"
         case .officialPublicDemo: return ru ? "Официальный образец" : "官方公开样卷"
-        case .pangyiOriginal: return ru ? "Оригинал Pangyi" : "庞译原创全真"
+        case .pangyiOriginal: return ru ? "Оригинал Pangyi" : "旁译原创全真"
         }
     }
 }
@@ -245,26 +245,26 @@ public enum ExamPaperCatalog {
         )
     ]
 
-    /// 完整试卷目录：涵盖 2010–2026 全国/上海高考俄语、14 省市联考、8 套庞译原创全真卷、SPbU ТРКИ A1–C2 官方公开样卷
+    /// 完整试卷目录：涵盖 2010–2026 全国/上海高考俄语、14 省市联考、8 套旁译原创全真卷、SPbU ТРКИ A1–C2 官方公开样卷
     public static let allPapers: [ExamPaper] = {
         var papers: [ExamPaper] = []
 
-        // 1. 庞译原创全真旗舰卷（8套）
+        // 1. 旁译原创全真旗舰卷（8套）
         papers.append(contentsOf: [
             ExamPaper(
                 id: "orig-gk-2026-v1",
-                titleZh: "2026 庞译原创 · 高考俄语全国卷全真押题卷（一）",
+                titleZh: "2026 旁译原创 · 高考俄语全国卷全真押题卷（一）",
                 titleRu: "2026 Pangyi Оригинал · Гаокао (Вариант 1)",
                 category: .original,
                 sourceKind: .pangyiOriginal,
                 year: 2026,
-                examDateText: "2026 庞译教研原创 · 全真 150 分结构",
+                examDateText: "2026 旁译教研原创 · 全真 150 分结构",
                 province: "全国卷",
                 city: nil,
                 applicableProvinces: nationalGaokaoProvinces,
                 durationMinutes: 120,
                 totalScore: 150,
-                scoringRuleNote: "100% 庞译原创全真仿真卷 · 覆盖高考核心六格、动词体、运动动词与构型",
+                scoringRuleNote: "100% 旁译原创全真仿真卷 · 覆盖高考核心六格、动词体、运动动词与构型",
                 difficultyLabel: "高考标准",
                 sections: standardGaokaoSections,
                 questionIDs: ["gk-37", "gk-38", "gk-39", "gk-40", "gk-41", "gk-55", "gk-56", "gk-57", "gk-58", "gk-59", "gk-01", "gk-02", "gk-03", "gk-04", "gk-05", "gk-73", "gk-74", "gk-75", "gk-76", "gk-77"],
@@ -275,18 +275,18 @@ public enum ExamPaperCatalog {
             ),
             ExamPaper(
                 id: "orig-gk-2026-v2",
-                titleZh: "2026 庞译原创 · 高考俄语全国卷高分冲刺卷（二）",
+                titleZh: "2026 旁译原创 · 高考俄语全国卷高分冲刺卷（二）",
                 titleRu: "2026 Pangyi Оригинал · Гаокао (Вариант 2)",
                 category: .original,
                 sourceKind: .pangyiOriginal,
                 year: 2026,
-                examDateText: "2026 庞译教研原创 · 拔高冲刺版",
+                examDateText: "2026 旁译教研原创 · 拔高冲刺版",
                 province: "全国卷",
                 city: nil,
                 applicableProvinces: nationalGaokaoProvinces,
                 durationMinutes: 120,
                 totalScore: 150,
-                scoringRuleNote: "100% 庞译原创 · 强化形动词、副动词、复合句关联词与高频易错格",
+                scoringRuleNote: "100% 旁译原创 · 强化形动词、副动词、复合句关联词与高频易错格",
                 difficultyLabel: "高三冲刺",
                 sections: standardGaokaoSections,
                 questionIDs: ["gk-42", "gk-43", "gk-44", "gk-45", "gk-46", "gk-60", "gk-61", "gk-62", "gk-63", "gk-64", "gk-13", "gk-14", "gk-15", "gk-16", "gk-17", "gk-78", "gk-79", "gk-80", "gk-81", "gk-82"],
@@ -297,7 +297,7 @@ public enum ExamPaperCatalog {
             ),
             ExamPaper(
                 id: "orig-ne-2026",
-                titleZh: "2026 庞译原创 · 东北四省区（黑吉辽蒙）联考仿真卷",
+                titleZh: "2026 旁译原创 · 东北四省区（黑吉辽蒙）联考仿真卷",
                 titleRu: "2026 Pangyi · Пробный экзамен Северо-Востока",
                 category: .original,
                 sourceKind: .pangyiOriginal,
@@ -319,7 +319,7 @@ public enum ExamPaperCatalog {
             ),
             ExamPaper(
                 id: "orig-sh-2026",
-                titleZh: "2026 庞译原创 · 上海市自主命题风格全真仿真卷",
+                titleZh: "2026 旁译原创 · 上海市自主命题风格全真仿真卷",
                 titleRu: "2026 Pangyi · Шанхайский формат Гаокао",
                 category: .original,
                 sourceKind: .pangyiOriginal,
@@ -341,7 +341,7 @@ public enum ExamPaperCatalog {
             ),
             ExamPaper(
                 id: "orig-try4-2026",
-                titleZh: "2026 庞译原创 · 俄语专业四级（ТРЯ-4）全真模拟卷",
+                titleZh: "2026 旁译原创 · 俄语专业四级（ТРЯ-4）全真模拟卷",
                 titleRu: "2026 Pangyi · ТРЯ-4 (Полный симулятор)",
                 category: .majorExam,
                 sourceKind: .pangyiOriginal,
@@ -362,7 +362,7 @@ public enum ExamPaperCatalog {
             ),
             ExamPaper(
                 id: "orig-try8-2026",
-                titleZh: "2026 庞译原创 · 俄语专业八级（ТРЯ-8）高阶模拟卷",
+                titleZh: "2026 旁译原创 · 俄语专业八级（ТРЯ-8）高阶模拟卷",
                 titleRu: "2026 Pangyi · ТРЯ-8 (Продвинутый уровень)",
                 category: .majorExam,
                 sourceKind: .pangyiOriginal,
@@ -382,7 +382,7 @@ public enum ExamPaperCatalog {
             ),
             ExamPaper(
                 id: "orig-kaoyan203-2026",
-                titleZh: "2026 庞译原创 · 全国硕士研究生招生考试俄语（203）仿真卷",
+                titleZh: "2026 旁译原创 · 全国硕士研究生招生考试俄语（203）仿真卷",
                 titleRu: "2026 Pangyi · Вступительный экзамен 203",
                 category: .postgraduate,
                 sourceKind: .pangyiOriginal,
@@ -404,7 +404,7 @@ public enum ExamPaperCatalog {
             ),
             ExamPaper(
                 id: "orig-crt46-2026",
-                titleZh: "2026 庞译原创 · 大学俄语四级/六级（CRT-4/6）综合仿真卷",
+                titleZh: "2026 旁译原创 · 大学俄语四级/六级（CRT-4/6）综合仿真卷",
                 titleRu: "2026 Pangyi · CRT-4 / CRT-6",
                 category: .postgraduate,
                 sourceKind: .pangyiOriginal,
