@@ -1418,12 +1418,17 @@ struct ProDictionaryDetailView: View {
                 }
             }
 
-            // Frosted 3-action pill bar
-            HStack(spacing: 10) {
+            // Frosted 4-action pill bar (Speak + 0.7x Slow + Favorite + Copy Stressed)
+            HStack(spacing: 8) {
                 Button {
+                    #if canImport(UIKit)
+                    if AppPreferencesStore.load().hapticsEnabled {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    }
+                    #endif
                     _ = speech.play(entry.lemma)
                 } label: {
-                    Label(ru ? "Озвучить" : "朗读发音", systemImage: "speaker.wave.2.fill")
+                    Label(ru ? "Озвучить" : "朗读", systemImage: "speaker.wave.2.fill")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
@@ -1440,6 +1445,32 @@ struct ProDictionaryDetailView: View {
                 .accessibilityLabel("speech.play")
 
                 Button {
+                    #if canImport(UIKit)
+                    if AppPreferencesStore.load().hapticsEnabled {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    }
+                    #endif
+                    _ = speech.play(entry.lemma, rateMultiplier: 0.70)
+                } label: {
+                    Text("0.7×")
+                        .font(.subheadline.weight(.bold).monospacedDigit())
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .background(
+                            Color("PangyiAccent").opacity(colorScheme == .dark ? 0.22 : 0.12),
+                            in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        )
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(ru ? "Медленно" : "慢速精听")
+
+                Button {
+                    #if canImport(UIKit)
+                    if AppPreferencesStore.load().hapticsEnabled {
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    }
+                    #endif
                     onToggleFavorite()
                     localFav.toggle()
                 } label: {
@@ -1448,7 +1479,7 @@ struct ProDictionaryDetailView: View {
                         systemImage: localFav ? "bookmark.fill" : "bookmark"
                     )
                     .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 12)
                     .padding(.vertical, 10)
                     .background(
                         (localFav ? Color.orange : Color.primary).opacity(colorScheme == .dark ? 0.18 : 0.08),
@@ -1460,7 +1491,15 @@ struct ProDictionaryDetailView: View {
                 .accessibilityLabel("study.favorite")
 
                 Button {
-                    UIPasteboard.general.string = entry.lemma
+                    let copyText = AppPreferencesStore.load().showStressHighlights
+                        ? (profile?.stressed ?? entry.stress ?? entry.lemma)
+                        : entry.lemma
+                    #if canImport(UIKit)
+                    UIPasteboard.general.string = copyText
+                    if AppPreferencesStore.load().hapticsEnabled {
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    }
+                    #endif
                     copiedTip = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { copiedTip = false }
                 } label: {
