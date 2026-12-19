@@ -240,7 +240,7 @@ async function fetchUserStudyStats(db, userId) {
 
 export async function handleAuthAndArenaRequest(request, env, url, readJSONBody, jsonResponse) {
   const path = url.pathname;
-  if (!path.startsWith("/v1/auth/") && !path.startsWith("/v1/study/") && !path.startsWith("/v1/leaderboard")) {
+  if (!path.startsWith("/v1/arena/") && !path.startsWith("/v1/study/")) {
     return null;
   }
 
@@ -251,7 +251,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
   const db = env.DB;
 
   // 1. POST /v1/auth/register
-  if (path === "/v1/auth/register") {
+  if (path === "/v1/arena/register") {
     if (request.method !== "POST") return jsonResponse(405, { error: "method_not_allowed" });
     const parsed = await readJSONBody(request);
     if (parsed.error) return jsonResponse(parsed.error, { error: "invalid_request" });
@@ -275,7 +275,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
     const emailLower = rawEmail ? rawEmail.toLowerCase() : null;
 
     const existing = await db.prepare(
-      `SELECT id, username_lower, email_lower FROM users WHERE username_lower = ?1 OR (?2 IS NOT NULL AND email_lower = ?2) LIMIT 1`
+      `SELECT id, LOWER(username) AS username_lower, email_lower FROM users WHERE LOWER(username) = ?1 OR (?2 IS NOT NULL AND email_lower = ?2) LIMIT 1`
     ).bind(usernameLower, emailLower).first();
     if (existing) {
       if (existing.username_lower === usernameLower) {
@@ -299,14 +299,14 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
 
     await db.prepare(`
       INSERT INTO users (
-        id, username, username_lower, email, email_lower,
-        password_hash, password_salt, display_name, avatar_id,
-        study_goal, motto_ru, is_anonymous_on_board, current_activity,
-        last_active_at, cheers_received, created_at, updated_at
-      ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 0, 'general', ?12, 0, ?12, ?12)
+        id, username, display_name, password_hash, password_salt, platform,
+        email, email_lower, avatar_id, study_goal, motto_ru,
+        is_anonymous_on_board, current_activity, last_active_at, cheers_received,
+        created_at, updated_at
+      ) VALUES (?1, ?2, ?3, ?4, ?5, 'ios', ?6, ?7, ?8, ?9, ?10, 0, 'general', ?11, 0, ?11, ?11)
     `).bind(
-      userId, rawUsername, usernameLower, rawEmail || null, emailLower,
-      hashHex, saltHex, displayName, avatarId, studyGoal, mottoRu, nowIso
+      userId, rawUsername, displayName, hashHex, saltHex,
+      rawEmail || null, emailLower, avatarId, studyGoal, mottoRu, nowIso
     ).run();
 
     // Optional guest-to-account migration of today's locally accrued study seconds
@@ -337,7 +337,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
   }
 
   // 2. POST /v1/auth/login
-  if (path === "/v1/auth/login") {
+  if (path === "/v1/arena/login") {
     if (request.method !== "POST") return jsonResponse(405, { error: "method_not_allowed" });
     const parsed = await readJSONBody(request);
     if (parsed.error) return jsonResponse(parsed.error, { error: "invalid_request" });
@@ -350,7 +350,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
     }
 
     const row = await db.prepare(
-      `SELECT * FROM users WHERE username_lower = ?1 OR email_lower = ?1 LIMIT 1`
+      `SELECT * FROM users WHERE LOWER(username) = ?1 OR email_lower = ?1 LIMIT 1`
     ).bind(identifier).first();
     if (!row) {
       return jsonResponse(401, { error: "invalid_credentials" });
@@ -371,7 +371,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
   }
 
   // 3. GET /v1/auth/me
-  if (path === "/v1/auth/me") {
+  if (path === "/v1/arena/me") {
     if (request.method !== "GET") return jsonResponse(405, { error: "method_not_allowed" });
     const session = await authenticateRequest(request, env);
     if (!session) return jsonResponse(401, { error: "unauthorized" });
@@ -383,7 +383,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
   }
 
   // 4. PATCH /v1/auth/profile
-  if (path === "/v1/auth/profile") {
+  if (path === "/v1/arena/profile") {
     if (request.method !== "PATCH" && request.method !== "POST") {
       return jsonResponse(405, { error: "method_not_allowed" });
     }
@@ -473,7 +473,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
   }
 
   // 6. GET /v1/leaderboard
-  if (path === "/v1/leaderboard") {
+  if (path === "/v1/arena/leaderboard") {
     if (request.method !== "GET") return jsonResponse(405, { error: "method_not_allowed" });
     const session = await authenticateRequest(request, env);
     const viewerId = session?.sub || null;
@@ -598,7 +598,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
   }
 
   // 7. POST /v1/leaderboard/cheer
-  if (path === "/v1/leaderboard/cheer") {
+  if (path === "/v1/arena/cheer") {
     if (request.method !== "POST") return jsonResponse(405, { error: "method_not_allowed" });
     const session = await authenticateRequest(request, env);
     if (!session) return jsonResponse(401, { error: "unauthorized" });

@@ -41,8 +41,8 @@ public enum ServiceError: Error, Equatable, CaseIterable, Sendable {
 }
 
 public struct APIClient: Sendable {
-    private let baseURL: URL?
-    private let session: URLSession
+    let baseURL: URL?
+    let session: URLSession
 
     public static func makeSecureSessionConfiguration(protocolClasses: [AnyClass]? = nil) -> URLSessionConfiguration {
         let config = URLSessionConfiguration.ephemeral
@@ -120,7 +120,7 @@ public struct APIClient: Sendable {
         }
     }
 
-    private func makeRequest(_ path: String) throws -> URLRequest {
+    func makeRequest(_ path: String) throws -> URLRequest {
         guard isConfigured, let baseURL else { throw ServiceError.unconfigured }
         var endpoint = baseURL.appendingPathComponent("v1")
         for segment in path.split(separator: "/") {
@@ -454,7 +454,7 @@ extension APIClient {
                 guestFocusSeconds: guestFocusSeconds
             )
         )
-        let data = try await authArenaRequest(method: "POST", path: "auth/register", body: body)
+        let data = try await authArenaRequest(method: "POST", path: "arena/register", body: body)
         guard let decoded = try? JSONDecoder().decode(AuthSessionPayload.self, from: data) else {
             throw AuthAPIError.service(.invalidResponse)
         }
@@ -467,7 +467,7 @@ extension APIClient {
             let password: String
         }
         let body = try JSONEncoder().encode(Payload(identifier: identifier, password: password))
-        let data = try await authArenaRequest(method: "POST", path: "auth/login", body: body)
+        let data = try await authArenaRequest(method: "POST", path: "arena/login", body: body)
         guard let decoded = try? JSONDecoder().decode(AuthSessionPayload.self, from: data) else {
             throw AuthAPIError.service(.invalidResponse)
         }
@@ -475,7 +475,7 @@ extension APIClient {
     }
 
     public func fetchCurrentAccount(token: String) async throws -> AuthMeResponse {
-        let data = try await authArenaRequest(method: "GET", path: "auth/me", token: token)
+        let data = try await authArenaRequest(method: "GET", path: "arena/me", token: token)
         guard let decoded = try? JSONDecoder().decode(AuthMeResponse.self, from: data) else {
             throw AuthAPIError.service(.invalidResponse)
         }
@@ -506,7 +506,7 @@ extension APIClient {
                 isAnonymousOnBoard: isAnonymousOnBoard
             )
         )
-        let data = try await authArenaRequest(method: "PATCH", path: "auth/profile", token: token, body: body)
+        let data = try await authArenaRequest(method: "PATCH", path: "arena/profile", token: token, body: body)
         guard let decoded = try? JSONDecoder().decode(AuthMeResponse.self, from: data) else {
             throw AuthAPIError.service(.invalidResponse)
         }
@@ -541,7 +541,7 @@ extension APIClient {
     ) async throws -> LeaderboardResponse {
         let data = try await authArenaRequest(
             method: "GET",
-            path: "leaderboard",
+            path: "arena/leaderboard",
             queryItems: [
                 URLQueryItem(name: "scope", value: scope.rawValue),
                 URLQueryItem(name: "goal", value: goal.rawValue)
@@ -564,7 +564,7 @@ extension APIClient {
             let cheerType: String
         }
         let body = try JSONEncoder().encode(Payload(toUserId: toUserId, cheerType: cheerType.rawValue))
-        let data = try await authArenaRequest(method: "POST", path: "leaderboard/cheer", token: token, body: body)
+        let data = try await authArenaRequest(method: "POST", path: "arena/cheer", token: token, body: body)
         guard let decoded = try? JSONDecoder().decode(CheerResponse.self, from: data) else {
             throw AuthAPIError.service(.invalidResponse)
         }

@@ -1,4 +1,5 @@
 import { normalizeRussian, foldYo, rankCandidatesWithContext } from "./disambiguator.mjs";
+import { isCloudAccountRoute, handleCloudAccountRoute } from "./cloud_account.mjs";
 import { handleAuthAndArenaRequest } from "./auth_arena.mjs";
 
 import grammar from "../data/grammar.json" with { type: "json" };
@@ -191,7 +192,8 @@ export async function handleRequest(request, env = {}) {
   }
 
   const rawBody = await request.text();
-  if (new TextEncoder().encode(rawBody).length > MAX_BODY_BYTES) {
+  const maxBytes = url.pathname === "/v1/sync/push" ? 512 * 1024 : MAX_BODY_BYTES;
+  if (new TextEncoder().encode(rawBody).length > maxBytes) {
     return jsonResponse(413, { error: "payload_too_large" });
   }
 
@@ -204,6 +206,10 @@ export async function handleRequest(request, env = {}) {
 
   if (!payload || typeof payload !== "object") {
     return jsonResponse(400, { error: "invalid_payload" });
+  }
+
+  if (isCloudAccountRoute(url.pathname)) {
+    return handleCloudAccountRoute(url.pathname, request, payload, env);
   }
 
   if (url.pathname === "/v1/grammar") {

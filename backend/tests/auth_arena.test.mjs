@@ -58,7 +58,7 @@ test("full auth, guest migration, anti-AFK heartbeat, leaderboard & cheer flow",
 
   // 1. Register user A with 15 min guest study migration
   const regA = await handleRequest(
-    makeReq("POST", "/v1/auth/register", {
+    makeReq("POST", "/v1/arena/register", {
       username: "Sasha_RU",
       email: "sasha@example.com",
       password: "Password123!",
@@ -78,7 +78,7 @@ test("full auth, guest migration, anti-AFK heartbeat, leaderboard & cheer flow",
 
   // Duplicate username rejected
   const dupReg = await handleRequest(
-    makeReq("POST", "/v1/auth/register", {
+    makeReq("POST", "/v1/arena/register", {
       username: "sasha_ru",
       password: "Password123!"
     }),
@@ -88,13 +88,13 @@ test("full auth, guest migration, anti-AFK heartbeat, leaderboard & cheer flow",
 
   // 2. Login via email (case-insensitive) & wrong password check
   const badLogin = await handleRequest(
-    makeReq("POST", "/v1/auth/login", { identifier: "SASHA@example.com", password: "wrong" }),
+    makeReq("POST", "/v1/arena/login", { identifier: "SASHA@example.com", password: "wrong" }),
     env
   );
   assert.equal(badLogin.status, 401);
 
   const goodLogin = await handleRequest(
-    makeReq("POST", "/v1/auth/login", { identifier: "SASHA@example.com", password: "Password123!" }),
+    makeReq("POST", "/v1/arena/login", { identifier: "SASHA@example.com", password: "Password123!" }),
     env
   );
   assert.equal(goodLogin.status, 200);
@@ -102,7 +102,7 @@ test("full auth, guest migration, anti-AFK heartbeat, leaderboard & cheer flow",
 
   // 3. Register user B
   const regB = await handleRequest(
-    makeReq("POST", "/v1/auth/register", {
+    makeReq("POST", "/v1/arena/register", {
       username: "Masha_SPB",
       password: "Password123!",
       displayName: "玛莎学姐",
@@ -132,7 +132,7 @@ test("full auth, guest migration, anti-AFK heartbeat, leaderboard & cheer flow",
 
   // 5. Leaderboard: B (1800s) is #1, A (1200s) is #2, gap for A = 660s
   const lbRes = await handleRequest(
-    makeReq("GET", "/v1/leaderboard?scope=today&goal=tem4", undefined, tokenA),
+    makeReq("GET", "/v1/arena/leaderboard?scope=today&goal=tem4", undefined, tokenA),
     env
   );
   assert.equal(lbRes.status, 200);
@@ -146,28 +146,28 @@ test("full auth, guest migration, anti-AFK heartbeat, leaderboard & cheer flow",
 
   // 6. Cheer B once -> 200, second time same day -> 409
   const cheer1 = await handleRequest(
-    makeReq("POST", "/v1/leaderboard/cheer", { toUserId: dataB.user.id, cheerType: "tea" }, tokenA),
+    makeReq("POST", "/v1/arena/cheer", { toUserId: dataB.user.id, cheerType: "tea" }, tokenA),
     env
   );
   assert.equal(cheer1.status, 200);
   assert.equal((await cheer1.json()).cheersReceived, 1);
 
   const cheer2 = await handleRequest(
-    makeReq("POST", "/v1/leaderboard/cheer", { toUserId: dataB.user.id, cheerType: "kvass" }, tokenA),
+    makeReq("POST", "/v1/arena/cheer", { toUserId: dataB.user.id, cheerType: "kvass" }, tokenA),
     env
   );
   assert.equal(cheer2.status, 409);
 
   // 7. Profile update: B enables anonymous mode -> hidden from A's public board
   const patchB = await handleRequest(
-    makeReq("PATCH", "/v1/auth/profile", { isAnonymousOnBoard: true, avatarId: "bear" }, tokenB),
+    makeReq("PATCH", "/v1/arena/profile", { isAnonymousOnBoard: true, avatarId: "bear" }, tokenB),
     env
   );
   assert.equal(patchB.status, 200);
   assert.equal((await patchB.json()).user.avatarId, "bear");
 
   const lbAfterAnon = await (await handleRequest(
-    makeReq("GET", "/v1/leaderboard?scope=today&goal=all", undefined, tokenA),
+    makeReq("GET", "/v1/arena/leaderboard?scope=today&goal=all", undefined, tokenA),
     env
   )).json();
   assert.equal(lbAfterAnon.entries.length, 1);
