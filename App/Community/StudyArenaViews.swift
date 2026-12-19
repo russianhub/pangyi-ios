@@ -6,7 +6,7 @@ struct StudyArenaView: View {
     @EnvironmentObject private var account: AccountSessionObservable
     let ru: Bool
     let api: APIClient
-    @ObservedObject var store: StudyRepository
+    let store: StudyRepository
 
     @State private var scope: LeaderboardScope = .today
     @State private var goalFilter: PangyiStudyGoal = .all

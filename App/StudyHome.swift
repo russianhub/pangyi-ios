@@ -173,6 +173,7 @@ struct StudyHome: View {
             }
         }
         .onChange(of: query) { _, newValue in
+            account.recordActivity(.lookup)
             performSearch(newValue)
             if selectedEntry != nil && searchFocused {
                 isEditingQuery = true
