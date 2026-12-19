@@ -44,6 +44,7 @@ struct StudyArenaView: View {
             .padding(.vertical, 12)
         }
         .background(Color(.systemGroupedBackground))
+        .accessibilityIdentifier("screen.ranking")
         .navigationTitle(ru ? "Транссиб · Рейтинг" : "西伯利亚自习风云榜")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
