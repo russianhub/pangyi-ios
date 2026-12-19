@@ -21,8 +21,13 @@ struct WordFlashcardView: View {
     }
     @State private var isCurrentWordFavorited = false
     @State private var wordAudioTrigger = 0
+    @State private var slowWordAudioTrigger = 0
     @State private var exampleAudioTrigger = 0
+    @State private var copiedCurrentWord = false
+    @State private var savedAgainBatchCount: Int? = nil
+    @State private var offlineIndex: OfflineLexiconIndex? = nil
 
+    private static let fallbackLexicon = OfflineLexiconIndex()
     private let warmButtonColor = Color(red: 0.80, green: 0.27, blue: 0.13)
 
     var body: some View {
@@ -39,12 +44,20 @@ struct WordFlashcardView: View {
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .navigationTitle(book.localizedTitle(ru: ru))
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            if offlineIndex == nil {
+                offlineIndex = OfflineLexiconIndex.loadFromMainBundle()
+            }
+        }
         .onAppear {
             refreshFavoriteState()
+            autoSpeakIfEnabled(for: round.currentWord)
         }
         .onChange(of: round.currentWord?.id) { _, _ in
             speechPlayer.stop()
+            copiedCurrentWord = false
             refreshFavoriteState()
+            autoSpeakIfEnabled(for: round.currentWord)
         }
         .onDisappear {
             speechPlayer.stop()
@@ -113,54 +126,96 @@ struct WordFlashcardView: View {
 
                 Spacer()
 
-                Button {
-                    let item = word.makeStudyItem()
-                    isCurrentWordFavorited = studyRepository.toggleFavorite(item)
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: isCurrentWordFavorited ? "bookmark.fill" : "bookmark")
-                        Text(
-                            isCurrentWordFavorited
-                                ? (ru ? "В избранном" : "已收藏")
-                                : (ru ? "В избранное" : "收藏")
+                HStack(spacing: 8) {
+                    Button {
+                        copyWord(word)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: copiedCurrentWord ? "checkmark" : "doc.on.doc")
+                            Text(copiedCurrentWord ? (ru ? "Скопировано" : "已复制") : (ru ? "Копир." : "复制"))
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(copiedCurrentWord ? .green : .secondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            copiedCurrentWord
+                                ? Color.green.opacity(colorScheme == .dark ? 0.22 : 0.12)
+                                : Color(.tertiarySystemFill)
                         )
+                        .clipShape(Capsule())
                     }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(isCurrentWordFavorited ? warmButtonColor : .secondary)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 6)
-                    .background(
-                        isCurrentWordFavorited
-                            ? warmButtonColor.opacity(colorScheme == .dark ? 0.24 : 0.12)
-                            : Color(.tertiarySystemFill)
-                    )
-                    .clipShape(Capsule())
+                    .buttonStyle(.plain)
+
+                    Button {
+                        let item = word.makeStudyItem()
+                        isCurrentWordFavorited = studyRepository.toggleFavorite(item)
+                        triggerLightHaptic()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: isCurrentWordFavorited ? "bookmark.fill" : "bookmark")
+                            Text(
+                                isCurrentWordFavorited
+                                    ? (ru ? "В избранном" : "已收藏")
+                                    : (ru ? "В избранное" : "收藏")
+                            )
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(isCurrentWordFavorited ? warmButtonColor : .secondary)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .background(
+                            isCurrentWordFavorited
+                                ? warmButtonColor.opacity(colorScheme == .dark ? 0.24 : 0.12)
+                                : Color(.tertiarySystemFill)
+                        )
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
 
             VStack(spacing: 14) {
-                Text(word.stressed)
+                StressedRussianText(word.stressed)
                     .font(.system(size: 38, weight: .bold, design: .rounded))
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.6)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Button {
-                    _ = speechPlayer.play(word.lemma)
-                    wordAudioTrigger += 1
-                } label: {
-                    Label(ru ? "Прослушать слово" : "朗读单词", systemImage: "speaker.wave.2.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color("PangyiAccent"))
-                        .symbolEffect(.bounce, value: wordAudioTrigger)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 9)
-                        .background(Color("PangyiAccent").opacity(colorScheme == .dark ? 0.22 : 0.12))
-                        .clipShape(Capsule())
+                HStack(spacing: 10) {
+                    Button {
+                        _ = speechPlayer.play(word.lemma)
+                        wordAudioTrigger += 1
+                        triggerLightHaptic()
+                    } label: {
+                        Label(ru ? "Прослушать" : "朗读单词", systemImage: "speaker.wave.2.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color("PangyiAccent"))
+                            .symbolEffect(.bounce, value: wordAudioTrigger)
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 9)
+                            .background(Color("PangyiAccent").opacity(colorScheme == .dark ? 0.22 : 0.12))
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        _ = speechPlayer.play(word.lemma, rateMultiplier: 0.7)
+                        slowWordAudioTrigger += 1
+                        triggerLightHaptic()
+                    } label: {
+                        Label(ru ? "0.7× Медл." : "0.7× 慢读", systemImage: "tortoise.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.orange)
+                            .symbolEffect(.bounce, value: slowWordAudioTrigger)
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 9)
+                            .background(Color.orange.opacity(colorScheme == .dark ? 0.22 : 0.12))
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             .padding(.vertical, 12)
 
@@ -183,29 +238,47 @@ struct WordFlashcardView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(alignment: .top, spacing: 10) {
-                            Text(word.exampleRu)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .top, spacing: 8) {
+                            StressedRussianText(annotatedExample(for: word.exampleRu))
                                 .font(.body.weight(.medium))
                                 .foregroundStyle(.primary)
                                 .fixedSize(horizontal: false, vertical: true)
 
-                            Spacer(minLength: 6)
+                            Spacer(minLength: 4)
 
-                            Button {
-                                _ = speechPlayer.play(word.exampleRu)
-                                exampleAudioTrigger += 1
-                            } label: {
-                                Image(systemName: "speaker.wave.2.fill")
-                                    .font(.caption.weight(.bold))
-                                    .foregroundStyle(Color("PangyiAccent"))
-                                    .symbolEffect(.bounce, value: exampleAudioTrigger)
-                                    .frame(width: 34, height: 34)
-                                    .background(Color("PangyiAccent").opacity(0.12))
-                                    .clipShape(Circle())
+                            HStack(spacing: 6) {
+                                Button {
+                                    _ = speechPlayer.play(word.exampleRu, rateMultiplier: 0.7)
+                                    triggerLightHaptic()
+                                } label: {
+                                    Text("0.7×")
+                                        .font(.caption2.weight(.bold).monospacedDigit())
+                                        .foregroundStyle(.orange)
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 6)
+                                        .background(Color.orange.opacity(colorScheme == .dark ? 0.22 : 0.12))
+                                        .clipShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(ru ? "Медленно прослушать пример" : "0.7倍慢速朗读例句")
+
+                                Button {
+                                    _ = speechPlayer.play(word.exampleRu)
+                                    exampleAudioTrigger += 1
+                                    triggerLightHaptic()
+                                } label: {
+                                    Image(systemName: "speaker.wave.2.fill")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(Color("PangyiAccent"))
+                                        .symbolEffect(.bounce, value: exampleAudioTrigger)
+                                        .frame(width: 34, height: 34)
+                                        .background(Color("PangyiAccent").opacity(0.12))
+                                        .clipShape(Circle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(ru ? "Прослушать пример" : "朗读例句")
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(ru ? "Прослушать пример" : "朗读例句")
                         }
 
                         Text(word.exampleZh)
@@ -220,7 +293,7 @@ struct WordFlashcardView: View {
                 }
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
             } else {
-                Text(ru ? "Попробуйте вспомнить значение, затем переверните карточку" : "先回忆词义，再翻看答案与例句")
+                Text(ru ? "Нажмите на карточку, чтобы открыть значение и пример" : "先回忆词义，轻点卡片或下方按钮翻看答案与例句")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -232,15 +305,18 @@ struct WordFlashcardView: View {
         .background(Color(.secondarySystemGroupedBackground))
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.22 : 0.05), radius: 12, y: 4)
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .onTapGesture {
+            guard !round.isRevealed else { return }
+            revealCurrentCard(word: word)
+        }
     }
 
     @ViewBuilder
     private func actionArea(word: WordEntry) -> some View {
         if !round.isRevealed {
             Button {
-                withAnimation(.snappy(duration: 0.25)) {
-                    round.reveal()
-                }
+                revealCurrentCard(word: word)
             } label: {
                 Label(ru ? "Показать ответ" : "翻看释义与例句", systemImage: "eye.fill")
                     .font(.headline)
@@ -288,6 +364,7 @@ struct WordFlashcardView: View {
     private var roundSummaryView: some View {
         let bookProgress = session.progress(for: book.id)
         let mastered = bookProgress.masteredCount(in: book)
+        let againWords = round.words.filter { round.againWordIDs.contains($0.id) }
 
         return ScrollView {
             VStack(spacing: 18) {
@@ -318,6 +395,69 @@ struct WordFlashcardView: View {
                 .background(Color(.secondarySystemGroupedBackground))
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
 
+                if !againWords.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Label(ru ? "Слова для повторения" : "本轮待巩固难词（\(againWords.count)）", systemImage: "flame.fill")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(.orange)
+                            Spacer()
+                            Button {
+                                for w in againWords {
+                                    studyRepository.upsertFavorite(w.makeStudyItem())
+                                }
+                                savedAgainBatchCount = againWords.count
+                                triggerSuccessHaptic()
+                            } label: {
+                                Label(
+                                    savedAgainBatchCount != nil
+                                        ? (ru ? "Добавлено ✓" : "已全部入复习本 ✓")
+                                        : (ru ? "Все в повторение" : "一键全入复习本"),
+                                    systemImage: savedAgainBatchCount != nil ? "checkmark.circle.fill" : "plus.circle.fill"
+                                )
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(savedAgainBatchCount != nil ? .green : Color("PangyiAccent"))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(
+                                    (savedAgainBatchCount != nil ? Color.green : Color("PangyiAccent"))
+                                        .opacity(colorScheme == .dark ? 0.22 : 0.12)
+                                )
+                                .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        ForEach(againWords) { item in
+                            HStack(spacing: 10) {
+                                StressedRussianText(item.stressed)
+                                    .font(.subheadline.weight(.semibold))
+                                Text(item.meaningZh)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                Spacer()
+                                Button {
+                                    _ = speechPlayer.play(item.lemma)
+                                } label: {
+                                    Image(systemName: "speaker.wave.2.fill")
+                                        .font(.caption2)
+                                        .foregroundStyle(Color("PangyiAccent"))
+                                        .padding(6)
+                                        .background(Color("PangyiAccent").opacity(0.12))
+                                        .clipShape(Circle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.secondarySystemGroupedBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                }
+
                 VStack(spacing: 10) {
                     Button {
                         onStartQuiz(round.words)
@@ -333,6 +473,7 @@ struct WordFlashcardView: View {
                     .buttonStyle(.plain)
 
                     Button {
+                        savedAgainBatchCount = nil
                         withAnimation(.snappy(duration: 0.25)) {
                             _ = session.startNewFlashcardRound(for: book, roundSize: session.preferredRoundSize)
                         }
@@ -395,11 +536,37 @@ struct WordFlashcardView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private func revealCurrentCard(word: WordEntry) {
+        triggerLightHaptic()
+        withAnimation(.snappy(duration: 0.25)) {
+            round.reveal()
+        }
+        if AppPreferencesStore.load().autoSpeakOnFlip {
+            _ = speechPlayer.play(word.exampleRu)
+        }
+    }
+
+    private func autoSpeakIfEnabled(for word: WordEntry?) {
+        guard let word, !round.isFinished, AppPreferencesStore.load().autoSpeakOnFlip else { return }
+        _ = speechPlayer.play(word.lemma)
+    }
+
+    private func annotatedExample(for sentence: String) -> String {
+        RussianStressAnnotator.annotate(sentence, using: offlineIndex ?? Self.fallbackLexicon).annotatedText
+    }
+
+    private func copyWord(_ word: WordEntry) {
+        #if canImport(UIKit)
+        let text = AppPreferencesStore.load().showStressHighlights ? word.stressed : word.lemma
+        UIPasteboard.general.string = "\(text) — \(word.meaningZh)"
+        #endif
+        copiedCurrentWord = true
+        triggerLightHaptic()
+    }
+
     private func handleKnown() {
         guard round.isRevealed else { return }
-        #if canImport(UIKit)
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        #endif
+        triggerSuccessHaptic()
         withAnimation(.snappy(duration: 0.25)) {
             if let word = round.markKnown() {
                 session.markWordKnown(bookID: book.id, wordID: word.id)
@@ -409,14 +576,26 @@ struct WordFlashcardView: View {
 
     private func handleAgain() {
         guard round.isRevealed else { return }
-        #if canImport(UIKit)
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        #endif
+        triggerLightHaptic()
         withAnimation(.snappy(duration: 0.25)) {
             if let word = round.markAgain() {
                 session.markWordAgain(bookID: book.id, wordID: word.id)
             }
         }
+    }
+
+    private func triggerLightHaptic() {
+        #if canImport(UIKit)
+        guard AppPreferencesStore.load().hapticsEnabled else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
+    }
+
+    private func triggerSuccessHaptic() {
+        #if canImport(UIKit)
+        guard AppPreferencesStore.load().hapticsEnabled else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        #endif
     }
 
     private func refreshFavoriteState() {

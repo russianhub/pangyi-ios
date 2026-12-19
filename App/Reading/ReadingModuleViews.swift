@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 import AVFoundation
 import PangyiCore
 
@@ -1637,13 +1640,17 @@ struct OfflineBilingualReaderDetailView: View {
     let store: StudyRepository
 
     @StateObject private var speech = BilingualSpeechEngine()
-    @State private var showStressMarks: Bool = true
+    @State private var showStressMarks: Bool = AppPreferencesStore.load().showStressHighlights
     @State private var showTranslation: Bool = true
     @State private var speechRateMultiplier: Double = 0.85
+    @State private var readingFontSize: CGFloat = 17
     @State private var activeSentenceIndex: Int? = nil
     @State private var isAutoPlaying: Bool = false
     @State private var loopCurrentSentence: Bool = false
     @State private var autoPlayTask: Task<Void, Never>? = nil
+    @State private var peekedSentenceIDs: Set<String> = []
+    @State private var savedAllKeyVocab: Bool = false
+    @State private var copiedInspectedWord: Bool = false
 
     @State private var offlineIndex: OfflineLexiconIndex? = nil
     @State private var inspectedWord: BilingualTappedWord? = nil
@@ -1653,6 +1660,11 @@ struct OfflineBilingualReaderDetailView: View {
     private var actualSpeechRate: Float {
         let base = AVSpeechUtteranceDefaultSpeechRate
         return max(0.32, min(0.62, base * Float(speechRateMultiplier)))
+    }
+
+    private var slowSpeechRate: Float {
+        let base = AVSpeechUtteranceDefaultSpeechRate
+        return max(0.30, base * 0.70)
     }
 
     var body: some View {
@@ -1678,12 +1690,17 @@ struct OfflineBilingualReaderDetailView: View {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     showStressMarks.toggle()
+                    triggerLightHaptic()
                 } label: {
                     Text(showStressMarks ? (ru ? "Удар. ✓" : "重音 ✓") : (ru ? "Удар." : "重音"))
                         .font(.caption.bold())
                 }
                 Button {
                     showTranslation.toggle()
+                    if showTranslation {
+                        peekedSentenceIDs.removeAll()
+                    }
+                    triggerLightHaptic()
                 } label: {
                     Text(showTranslation ? (ru ? "Перев. ✓" : "译文 ✓") : (ru ? "Перев." : "译文"))
                         .font(.caption.bold())
@@ -1709,8 +1726,13 @@ struct OfflineBilingualReaderDetailView: View {
 
     private var articleHeaderCard: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(article.titleRu)
-                .font(.title3.bold())
+            if showStressMarks {
+                StressedRussianText(annotatedResult(for: article.titleRu).annotatedText)
+                    .font(.title3.bold())
+            } else {
+                Text(article.titleRu)
+                    .font(.title3.bold())
+            }
             Text(article.titleZh)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(Color("PangyiAccent"))
@@ -1727,6 +1749,7 @@ struct OfflineBilingualReaderDetailView: View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
                 Button {
+                    triggerLightHaptic()
                     if isAutoPlaying {
                         stopAutoPlay()
                         speech.stop()
@@ -1770,6 +1793,7 @@ struct OfflineBilingualReaderDetailView: View {
 
                 Button {
                     loopCurrentSentence.toggle()
+                    triggerLightHaptic()
                 } label: {
                     Label(ru ? "Повтор" : "单句复读", systemImage: "repeat.1")
                         .font(.caption.weight(.bold))
@@ -1785,22 +1809,48 @@ struct OfflineBilingualReaderDetailView: View {
             }
 
             HStack(spacing: 8) {
-                Text(ru ? "Скорость:" : "点读语速：")
+                Text(ru ? "Скорость:" : "语速：")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 ForEach([0.7, 0.85, 1.0], id: \.self) { mult in
                     let active = abs(speechRateMultiplier - mult) < 0.01
                     Button(String(format: "%.2g×", mult)) {
                         speechRateMultiplier = mult
+                        triggerLightHaptic()
                     }
                     .font(.caption.bold().monospacedDigit())
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, 9)
                     .padding(.vertical, 4)
                     .background(active ? Color("PangyiAccent").opacity(0.18) : Color.secondary.opacity(0.1), in: Capsule())
                     .foregroundStyle(active ? Color("PangyiAccent") : .primary)
                     .buttonStyle(.plain)
                 }
+
                 Spacer()
+
+                HStack(spacing: 6) {
+                    Button("A-") {
+                        readingFontSize = max(15, readingFontSize - 2)
+                        triggerLightHaptic()
+                    }
+                    .font(.caption.bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.secondary.opacity(0.1), in: Capsule())
+                    .foregroundStyle(readingFontSize <= 15 ? .secondary : .primary)
+                    .buttonStyle(.plain)
+
+                    Button("A+") {
+                        readingFontSize = min(21, readingFontSize + 2)
+                        triggerLightHaptic()
+                    }
+                    .font(.caption.bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.secondary.opacity(0.1), in: Capsule())
+                    .foregroundStyle(readingFontSize >= 21 ? .secondary : .primary)
+                    .buttonStyle(.plain)
+                }
             }
         }
         .padding(12)
@@ -1854,29 +1904,68 @@ struct OfflineBilingualReaderDetailView: View {
         displayText: String,
         isActive: Bool
     ) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Button {
-                playSingleSentence(at: index)
-            } label: {
-                Image(systemName: isActive ? "speaker.wave.3.fill" : "play.circle.fill")
-                    .font(.title3)
-                    .foregroundStyle(isActive ? Color("PangyiAccent") : .secondary)
+        let translationVisible = showTranslation || peekedSentenceIDs.contains(sentence.id)
+
+        return HStack(alignment: .top, spacing: 10) {
+            VStack(spacing: 6) {
+                Button {
+                    playSingleSentence(at: index)
+                } label: {
+                    Image(systemName: isActive ? "speaker.wave.3.fill" : "play.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(isActive ? Color("PangyiAccent") : .secondary)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    playSingleSentence(at: index, rateOverride: slowSpeechRate)
+                } label: {
+                    Text("0.7×")
+                        .font(.system(size: 10, weight: .bold).monospacedDigit())
+                        .foregroundStyle(.orange)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(Color.orange.opacity(0.12), in: Capsule())
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(displayText)
-                    .font(.body.weight(isActive ? .semibold : .regular))
-                    .foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .onTapGesture {
-                        playSingleSentence(at: index)
+                Group {
+                    if showStressMarks {
+                        StressedRussianText(displayText)
+                    } else {
+                        Text(displayText)
                     }
+                }
+                .font(.system(size: readingFontSize, weight: isActive ? .semibold : .regular))
+                .lineSpacing(4)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .onTapGesture {
+                    playSingleSentence(at: index)
+                }
 
-                if showTranslation {
+                if translationVisible {
                     Text(sentence.chinese)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Button {
+                        withAnimation(.snappy(duration: 0.2)) {
+                            _ = peekedSentenceIDs.insert(sentence.id)
+                        }
+                        triggerLightHaptic()
+                    } label: {
+                        Label(ru ? "Показать перевод" : "轻点偷看本句译文", systemImage: "eye")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(Color("PangyiAccent"))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Color("PangyiAccent").opacity(0.10), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
 
                 if let note = sentence.noteZh {
@@ -1901,6 +1990,7 @@ struct OfflineBilingualReaderDetailView: View {
     private func tokenChipButton(tok: AnnotatedRussianToken, sentenceText: String) -> some View {
         let chipBG: Color = (tok.matchedLexeme?.gloss != nil ? Color("PangyiAccent") : Color.secondary).opacity(0.10)
         return Button {
+            copiedInspectedWord = false
             inspectedWord = BilingualTappedWord(
                 surface: tok.original,
                 stressed: tok.annotated,
@@ -1908,6 +1998,7 @@ struct OfflineBilingualReaderDetailView: View {
                 gloss: tok.matchedLexeme?.gloss,
                 sentence: sentenceText
             )
+            triggerLightHaptic()
         } label: {
             Text(showStressMarks ? tok.annotated : tok.original)
                 .font(.caption2.weight(.medium))
@@ -1921,13 +2012,36 @@ struct OfflineBilingualReaderDetailView: View {
 
     private var keyVocabSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(ru ? "Ключевые слова статьи" : "本篇核心高频词（一键收词书）")
-                .font(.headline)
+            HStack {
+                Text(ru ? "Ключевые слова статьи" : "本篇核心高频词")
+                    .font(.headline)
+                Spacer()
+                Button {
+                    saveAllKeyVocabToBook()
+                } label: {
+                    Label(
+                        savedAllKeyVocab
+                            ? (ru ? "Все сохранены ✓" : "已全部入复习本 ✓")
+                            : (ru ? "Сохранить все" : "一键全入复习本"),
+                        systemImage: savedAllKeyVocab ? "checkmark.circle.fill" : "bookmark.circle.fill"
+                    )
+                    .font(.caption.weight(.bold))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(
+                        (savedAllKeyVocab ? Color.green : Color("PangyiAccent")).opacity(0.14),
+                        in: Capsule()
+                    )
+                    .foregroundStyle(savedAllKeyVocab ? .green : Color("PangyiAccent"))
+                }
+                .buttonStyle(.plain)
+            }
+
             ForEach(article.keyVocab) { vocab in
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text(vocab.stressed)
+                            StressedRussianText(vocab.stressed)
                                 .font(.subheadline.bold())
                             Text(vocab.posZh)
                                 .font(.caption2)
@@ -1943,6 +2057,7 @@ struct OfflineBilingualReaderDetailView: View {
                     Spacer()
                     Button {
                         _ = speech.speakRussian(vocab.lemma, rate: actualSpeechRate, ru: ru)
+                        triggerLightHaptic()
                     } label: {
                         Image(systemName: "speaker.wave.2")
                             .padding(7)
@@ -2001,6 +2116,7 @@ struct OfflineBilingualReaderDetailView: View {
                 }()
                 Button {
                     pickedQuizOption = idx
+                    triggerLightHaptic()
                 } label: {
                     HStack {
                         Text(option)
@@ -2032,9 +2148,9 @@ struct OfflineBilingualReaderDetailView: View {
     private func wordInspectorSheet(_ item: BilingualTappedWord) -> some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 14) {
-                HStack {
+                HStack(alignment: .center, spacing: 8) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(item.stressed)
+                        StressedRussianText(item.stressed)
                             .font(.title2.bold())
                         if let lemma = item.lemma, lemma.lowercased() != item.surface.lowercased() {
                             Text(ru ? "Начальная форма: \(lemma)" : "词典原形：\(lemma)")
@@ -2043,8 +2159,38 @@ struct OfflineBilingualReaderDetailView: View {
                         }
                     }
                     Spacer()
+
+                    Button {
+                        #if canImport(UIKit)
+                        UIPasteboard.general.string = showStressMarks ? item.stressed : item.surface
+                        #endif
+                        copiedInspectedWord = true
+                        triggerLightHaptic()
+                    } label: {
+                        Image(systemName: copiedInspectedWord ? "checkmark" : "doc.on.doc")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(9)
+                            .background((copiedInspectedWord ? Color.green : Color.secondary).opacity(0.14), in: Circle())
+                            .foregroundStyle(copiedInspectedWord ? .green : .secondary)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        _ = speech.speakRussian(item.surface, rate: slowSpeechRate, ru: ru)
+                        triggerLightHaptic()
+                    } label: {
+                        Text("0.7×")
+                            .font(.caption.bold().monospacedDigit())
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 8)
+                            .background(Color.orange.opacity(0.14), in: Capsule())
+                            .foregroundStyle(.orange)
+                    }
+                    .buttonStyle(.plain)
+
                     Button {
                         _ = speech.speakRussian(item.surface, rate: actualSpeechRate, ru: ru)
+                        triggerLightHaptic()
                     } label: {
                         Image(systemName: "speaker.wave.2.fill")
                             .font(.title3)
@@ -2099,12 +2245,13 @@ struct OfflineBilingualReaderDetailView: View {
         RussianStressAnnotator.annotate(text, using: offlineIndex ?? Self.fallbackLexicon)
     }
 
-    private func playSingleSentence(at index: Int) {
+    private func playSingleSentence(at index: Int, rateOverride: Float? = nil) {
         stopAutoPlay()
         guard article.sentences.indices.contains(index) else { return }
         activeSentenceIndex = index
         let sentence = article.sentences[index]
-        _ = speech.speakRussian(sentence.russian, lineID: sentence.id, rate: actualSpeechRate, ru: ru)
+        _ = speech.speakRussian(sentence.russian, lineID: sentence.id, rate: rateOverride ?? actualSpeechRate, ru: ru)
+        triggerLightHaptic()
     }
 
     private func startAutoPlay(from startIndex: Int) {
@@ -2132,6 +2279,25 @@ struct OfflineBilingualReaderDetailView: View {
         autoPlayTask = nil
     }
 
+    private func saveAllKeyVocabToBook() {
+        for vocab in article.keyVocab {
+            let item = StudyItem(
+                kind: .word,
+                russianText: vocab.lemma,
+                stressedText: vocab.stressed,
+                lemma: vocab.lemma,
+                chineseMeaning: vocab.glossZh,
+                contextSentence: article.titleRu,
+                sourceArticleID: article.id,
+                sourceArticleTitle: article.titleZh
+            )
+            store.upsertFavorite(item)
+        }
+        savedAllKeyVocab = true
+        savedToastWord = ru ? "\(article.keyVocab.count) слов" : "全部 \(article.keyVocab.count) 个核心词"
+        triggerSuccessHaptic()
+    }
+
     private func saveWordToBook(russian: String, stressed: String, lemma: String, gloss: String, sentence: String) {
         let item = StudyItem(
             kind: .word,
@@ -2145,5 +2311,20 @@ struct OfflineBilingualReaderDetailView: View {
         )
         _ = store.toggleFavorite(item)
         savedToastWord = stressed
+        triggerLightHaptic()
+    }
+
+    private func triggerLightHaptic() {
+        #if canImport(UIKit)
+        guard AppPreferencesStore.load().hapticsEnabled else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
+    }
+
+    private func triggerSuccessHaptic() {
+        #if canImport(UIKit)
+        guard AppPreferencesStore.load().hapticsEnabled else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        #endif
     }
 }
