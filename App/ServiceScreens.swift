@@ -29,6 +29,8 @@ struct TranslationScreen: View {
     @State private var selectedWord: SelectedWordSheetItem?
     @State private var showingStressAnnotator = false
     @State private var copiedResult = false
+    @State private var showStressedTranslation = false
+    @State private var cachedStressIndex: OfflineLexiconIndex? = nil
     @State private var isSentenceFavorited = false
     @State private var sessionHistory: [SessionHistoryEntry] = []
     @StateObject private var speech = SpeechPlayer()
@@ -368,24 +370,61 @@ struct TranslationScreen: View {
 
     private func resultCard(_ result: Translation) -> some View {
         VStack(alignment: .leading, spacing: 14) {
+            let annotatedTranslation: String = {
+                guard source.opposite == .russian, showStressedTranslation else { return result.translation }
+                let idx = cachedStressIndex ?? OfflineLexiconIndex.loadFromMainBundle()
+                return RussianStressAnnotator.annotate(result.translation, using: idx).annotatedText
+            }()
+
             HStack {
                 Label("translate.result", systemImage: "checkmark.seal.fill")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(Color("PangyiAccent"))
                 Spacer()
                 if source.opposite == .russian {
-                    Text(ru ? "Нажмите слово для разбора" : "点任意俄语词可查详释")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    Button {
+                        #if canImport(UIKit)
+                        if AppPreferencesStore.load().hapticsEnabled {
+                            UISelectionFeedbackGenerator().selectionChanged()
+                        }
+                        #endif
+                        if cachedStressIndex == nil {
+                            cachedStressIndex = OfflineLexiconIndex.loadFromMainBundle()
+                        }
+                        withAnimation(.snappy(duration: 0.2)) {
+                            showStressedTranslation.toggle()
+                        }
+                    } label: {
+                        Label(
+                            showStressedTranslation ? (ru ? "Ударения вкл" : "重音已标") : (ru ? "Ударения" : "标重音"),
+                            systemImage: "textformat.abc"
+                        )
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            (showStressedTranslation ? Color.red : Color.primary).opacity(showStressedTranslation ? 0.16 : 0.08),
+                            in: Capsule()
+                        )
+                        .foregroundStyle(showStressedTranslation ? .red : .secondary)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
 
             if source.opposite == .russian {
-                RussianInteractiveText(
-                    text: result.translation,
-                    selectedToken: selectedWord?.token
-                ) { token in
-                    selectedWord = SelectedWordSheetItem(token: token, contextSentence: result.translation)
+                if showStressedTranslation {
+                    StressedRussianText(annotatedTranslation)
+                        .font(.title3.weight(.medium))
+                        .lineSpacing(4)
+                        .textSelection(.enabled)
+                } else {
+                    RussianInteractiveText(
+                        text: result.translation,
+                        selectedToken: selectedWord?.token
+                    ) { token in
+                        selectedWord = SelectedWordSheetItem(token: token, contextSentence: result.translation)
+                    }
                 }
             } else {
                 Text(result.translation)
@@ -394,24 +433,52 @@ struct TranslationScreen: View {
                     .textSelection(.enabled)
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 if source.opposite == .russian {
                     Button {
+                        #if canImport(UIKit)
+                        if AppPreferencesStore.load().hapticsEnabled {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        }
+                        #endif
                         if !speech.play(result.translation) { error = "speech.unavailable" }
                     } label: {
                         Label("speech.play", systemImage: "speaker.wave.2.fill")
                             .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 12)
+                            .padding(.horizontal, 11)
                             .padding(.vertical, 8)
                             .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
                             .foregroundStyle(Color("PangyiAccent"))
                     }
                     .buttonStyle(.plain)
+
+                    Button {
+                        #if canImport(UIKit)
+                        if AppPreferencesStore.load().hapticsEnabled {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        }
+                        #endif
+                        if !speech.play(result.translation, rateMultiplier: 0.70) { error = "speech.unavailable" }
+                    } label: {
+                        Text("0.7×")
+                            .font(.caption.weight(.bold).monospacedDigit())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(Color("PangyiAccent").opacity(0.10), in: Capsule())
+                            .foregroundStyle(Color("PangyiAccent"))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(ru ? "Медленно" : "慢速朗读")
                 }
 
                 Spacer()
 
                 Button {
+                    #if canImport(UIKit)
+                    if AppPreferencesStore.load().hapticsEnabled {
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    }
+                    #endif
                     toggleSentenceFavorite(translatedText: result.translation)
                 } label: {
                     Label(
@@ -419,7 +486,7 @@ struct TranslationScreen: View {
                         systemImage: isSentenceFavorited ? "bookmark.fill" : "bookmark"
                     )
                     .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 11)
                     .padding(.vertical, 8)
                     .background((isSentenceFavorited ? Color.orange : Color.primary).opacity(0.10), in: Capsule())
                     .foregroundStyle(isSentenceFavorited ? .orange : .primary)
@@ -428,7 +495,12 @@ struct TranslationScreen: View {
                 .accessibilityLabel("study.favorite")
 
                 Button {
-                    UIPasteboard.general.string = result.translation
+                    #if canImport(UIKit)
+                    if AppPreferencesStore.load().hapticsEnabled {
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    }
+                    #endif
+                    UIPasteboard.general.string = showStressedTranslation ? annotatedTranslation : result.translation
                     copiedResult = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copiedResult = false }
                 } label: {

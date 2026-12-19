@@ -590,7 +590,9 @@ struct RussianTypingView: View {
             return Color.secondary.opacity(0.12)
         }()
         return Button {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            if AppPreferencesStore.load().hapticsEnabled {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
             typed.append(key)
         } label: {
             Text(key)
@@ -659,7 +661,9 @@ struct RussianTypingView: View {
     }
 
     private func advanceAfterCompletion(target: RussianTypingPrompt) {
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        if AppPreferencesStore.load().hapticsEnabled {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        }
         completedCount += 1
         comboCount += 1
         totalCharsCompleted += target.russian.count

@@ -23,6 +23,8 @@ struct WordQuizView: View {
     @State private var audioPlaybackFailed = false
     @State private var audioBounceTrigger = 0
     @State private var isCurrentWordFavorited = false
+    @State private var currentStreak = 0
+    @State private var hintUsedCount = 0
 
     private let warmButtonColor = Color(red: 0.80, green: 0.27, blue: 0.13)
 
@@ -108,16 +110,33 @@ struct WordQuizView: View {
 
                 Spacer()
 
-                HStack(spacing: 4) {
-                    Image(systemName: "checkmark.seal.fill")
-                        .foregroundStyle(.green)
-                    Text("\(quizSession.correctCount)")
-                        .font(.subheadline.weight(.bold).monospacedDigit())
+                HStack(spacing: 8) {
+                    if currentStreak >= 2 {
+                        HStack(spacing: 3) {
+                            Image(systemName: "flame.fill")
+                                .foregroundStyle(.orange)
+                            Text(ru ? "\(currentStreak)×" : "\(currentStreak)连击")
+                                .font(.caption.weight(.bold).monospacedDigit())
+                                .foregroundStyle(.orange)
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(Color.orange.opacity(colorScheme == .dark ? 0.22 : 0.12))
+                        .clipShape(Capsule())
+                        .transition(.scale.combined(with: .opacity))
+                    }
+
+                    HStack(spacing: 4) {
+                        Image(systemName: "checkmark.seal.fill")
+                            .foregroundStyle(.green)
+                        Text("\(quizSession.correctCount)")
+                            .font(.subheadline.weight(.bold).monospacedDigit())
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Color(.secondarySystemGroupedBackground))
+                    .clipShape(Capsule())
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(Color(.secondarySystemGroupedBackground))
-                .clipShape(Capsule())
             }
 
             GeometryReader { proxy in
@@ -153,25 +172,46 @@ struct WordQuizView: View {
             switch question.kind {
             case .listenAndChoose:
                 VStack(spacing: 12) {
-                    Button {
-                        playQuestionAudio(question)
-                    } label: {
-                        VStack(spacing: 8) {
-                            ZStack {
-                                Circle()
-                                    .fill(Color("PangyiAccent").opacity(colorScheme == .dark ? 0.24 : 0.14))
-                                    .frame(width: 82, height: 82)
-                                Image(systemName: "speaker.wave.3.fill")
-                                    .font(.system(size: 32, weight: .semibold))
+                    HStack(spacing: 16) {
+                        Button {
+                            playQuestionAudio(question)
+                        } label: {
+                            VStack(spacing: 8) {
+                                ZStack {
+                                    Circle()
+                                        .fill(Color("PangyiAccent").opacity(colorScheme == .dark ? 0.24 : 0.14))
+                                        .frame(width: 82, height: 82)
+                                    Image(systemName: "speaker.wave.3.fill")
+                                        .font(.system(size: 32, weight: .semibold))
+                                        .foregroundStyle(Color("PangyiAccent"))
+                                        .symbolEffect(.bounce, value: audioBounceTrigger)
+                                }
+                                Text(ru ? "Обычный" : "原速重播")
+                                    .font(.caption.weight(.semibold))
                                     .foregroundStyle(Color("PangyiAccent"))
-                                    .symbolEffect(.bounce, value: audioBounceTrigger)
                             }
-                            Text(ru ? "Нажмите для повтора" : "点击播放单词发音")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(Color("PangyiAccent"))
                         }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            playQuestionAudio(question, rateMultiplier: 0.7)
+                        } label: {
+                            VStack(spacing: 8) {
+                                ZStack {
+                                    Circle()
+                                        .fill(Color.orange.opacity(colorScheme == .dark ? 0.24 : 0.14))
+                                        .frame(width: 62, height: 62)
+                                    Image(systemName: "tortoise.fill")
+                                        .font(.system(size: 22, weight: .semibold))
+                                        .foregroundStyle(.orange)
+                                }
+                                Text(ru ? "0.7× Медл." : "0.7× 慢听")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.orange)
+                            }
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
 
                     if audioPlaybackFailed && !isAnswered {
                         VStack(spacing: 8) {
@@ -215,7 +255,7 @@ struct WordQuizView: View {
 
             case .russianToChinese:
                 VStack(spacing: 10) {
-                    Text(question.promptPrimary)
+                    StressedRussianText(question.promptPrimary)
                         .font(.system(size: 34, weight: .bold, design: .rounded))
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.center)
@@ -229,18 +269,33 @@ struct WordQuizView: View {
                     }
 
                     if question.audioText != nil {
-                        Button {
-                            playQuestionAudio(question)
-                        } label: {
-                            Label(ru ? "Прослушать" : "听发音", systemImage: "speaker.wave.2.fill")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(Color("PangyiAccent"))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Color("PangyiAccent").opacity(0.12))
-                                .clipShape(Capsule())
+                        HStack(spacing: 8) {
+                            Button {
+                                playQuestionAudio(question)
+                            } label: {
+                                Label(ru ? "Прослушать" : "听发音", systemImage: "speaker.wave.2.fill")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Color("PangyiAccent"))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(Color("PangyiAccent").opacity(0.12))
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                playQuestionAudio(question, rateMultiplier: 0.7)
+                            } label: {
+                                Label("0.7×", systemImage: "tortoise.fill")
+                                    .font(.caption.weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(.orange)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(Color.orange.opacity(0.12))
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
 
@@ -259,18 +314,33 @@ struct WordQuizView: View {
                     }
 
                     if question.kind == .spelling, question.audioText != nil {
-                        Button {
-                            playQuestionAudio(question)
-                        } label: {
-                            Label(ru ? "Подсказка: звук" : "听发音提示", systemImage: "speaker.wave.2.fill")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(Color("PangyiAccent"))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Color("PangyiAccent").opacity(0.12))
-                                .clipShape(Capsule())
+                        HStack(spacing: 8) {
+                            Button {
+                                playQuestionAudio(question)
+                            } label: {
+                                Label(ru ? "Подсказка: звук" : "听发音提示", systemImage: "speaker.wave.2.fill")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Color("PangyiAccent"))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(Color("PangyiAccent").opacity(0.12))
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                playQuestionAudio(question, rateMultiplier: 0.7)
+                            } label: {
+                                Label("0.7×", systemImage: "tortoise.fill")
+                                    .font(.caption.weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(.orange)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(Color.orange.opacity(0.12))
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -310,9 +380,8 @@ struct WordQuizView: View {
                     guard !isAnswered else { return }
                     withAnimation(.snappy(duration: 0.25)) {
                         if let submitted = quizSession.submitChoice(optionID: option.id) {
-                            #if canImport(UIKit)
-                            UINotificationFeedbackGenerator().notificationOccurred(submitted.isCorrect ? .success : .warning)
-                            #endif
+                            currentStreak = submitted.isCorrect ? (currentStreak + 1) : 0
+                            triggerOutcomeHaptic(isCorrect: submitted.isCorrect)
                             session.recordQuizOutcome(
                                 bookID: book.id,
                                 wordID: submitted.question.targetWord.id,
@@ -323,11 +392,19 @@ struct WordQuizView: View {
                 } label: {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(option.label)
-                                .font(.headline)
-                                .foregroundStyle(.primary)
-                                .multilineTextAlignment(.leading)
-                                .fixedSize(horizontal: false, vertical: true)
+                            if question.kind == .chineseToRussian {
+                                StressedRussianText(option.label)
+                                    .font(.headline)
+                                    .foregroundStyle(.primary)
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } else {
+                                Text(option.label)
+                                    .font(.headline)
+                                    .foregroundStyle(.primary)
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
 
                             if let secondary = option.secondaryLabel {
                                 Text(secondary)
@@ -367,10 +444,11 @@ struct WordQuizView: View {
         record: WordQuizAnswerRecord?
     ) -> some View {
         let isAnswered = (record != nil)
+        let quickLetters = quickRussianLetters(for: question.targetWord.lemma)
 
         return VStack(spacing: 12) {
             TextField(
-                ru ? "Введите русское слово..." : "请输入俄语原形…",
+                ru ? "Введите русское слово..." : "请输入俄语原形，或点击下方快捷字母拼写…",
                 text: $spellingInput
             )
             .font(.title3.weight(.semibold))
@@ -394,6 +472,65 @@ struct WordQuizView: View {
             }
 
             if !isAnswered {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(ru ? "Быстрые буквы" : "快捷俄语字母条（无需切键盘）")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button {
+                            revealNextSpellingLetter(for: question.targetWord.lemma)
+                        } label: {
+                            Label(ru ? "Подсказка" : "提示下一字母", systemImage: "lightbulb.fill")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(.orange)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(Color.orange.opacity(colorScheme == .dark ? 0.22 : 0.12))
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(Array(quickLetters.enumerated()), id: \.offset) { _, letter in
+                                Button {
+                                    spellingInput.append(letter)
+                                    triggerLightHaptic()
+                                } label: {
+                                    Text(letter)
+                                        .font(.headline.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                        .frame(minWidth: 36, minHeight: 36)
+                                        .background(Color(.secondarySystemGroupedBackground))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .strokeBorder(Color(.separator).opacity(0.45), lineWidth: 1)
+                                        )
+                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+                            }
+
+                            if !spellingInput.isEmpty {
+                                Button {
+                                    spellingInput.removeLast()
+                                    triggerLightHaptic()
+                                } label: {
+                                    Image(systemName: "delete.left.fill")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 40, height: 36)
+                                        .background(Color(.tertiarySystemFill))
+                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+
                 Button {
                     submitSpellingAnswer()
                 } label: {
@@ -434,21 +571,51 @@ struct WordQuizView: View {
 
                 Spacer()
 
-                Button {
-                    isCurrentWordFavorited = studyRepository.toggleFavorite(word.makeStudyItem())
-                } label: {
-                    Image(systemName: isCurrentWordFavorited ? "bookmark.fill" : "bookmark")
-                        .foregroundStyle(isCurrentWordFavorited ? warmButtonColor : .secondary)
-                        .padding(8)
-                        .background(Color(.secondarySystemGroupedBackground))
-                        .clipShape(Circle())
+                HStack(spacing: 6) {
+                    Button {
+                        _ = speechPlayer.play(word.lemma, rateMultiplier: 0.7)
+                        triggerLightHaptic()
+                    } label: {
+                        Text("0.7×")
+                            .font(.caption2.weight(.bold).monospacedDigit())
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .background(Color(.secondarySystemGroupedBackground))
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        _ = speechPlayer.play(word.lemma)
+                        triggerLightHaptic()
+                    } label: {
+                        Image(systemName: "speaker.wave.2.fill")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(Color("PangyiAccent"))
+                            .padding(8)
+                            .background(Color(.secondarySystemGroupedBackground))
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        isCurrentWordFavorited = studyRepository.toggleFavorite(word.makeStudyItem())
+                        triggerLightHaptic()
+                    } label: {
+                        Image(systemName: isCurrentWordFavorited ? "bookmark.fill" : "bookmark")
+                            .foregroundStyle(isCurrentWordFavorited ? warmButtonColor : .secondary)
+                            .padding(8)
+                            .background(Color(.secondarySystemGroupedBackground))
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isCurrentWordFavorited ? (ru ? "Убрать из избранного" : "取消收藏") : (ru ? "В избранное" : "收藏单词"))
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(isCurrentWordFavorited ? (ru ? "Убрать из избранного" : "取消收藏") : (ru ? "В избранное" : "收藏单词"))
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(word.stressed)
+                StressedRussianText(word.stressed)
                     .font(.title3.weight(.bold))
                 Text("· \(word.localizedPos(ru: ru))")
                     .font(.caption.weight(.semibold))
@@ -458,10 +625,26 @@ struct WordQuizView: View {
             Text(word.meaningZh)
                 .font(.subheadline.weight(.semibold))
 
-            Text("\(word.exampleRu)\n\(word.exampleZh)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(word.exampleRu)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.primary.opacity(0.88))
+                    Text(word.exampleZh)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                Button {
+                    _ = speechPlayer.play(word.exampleRu)
+                    triggerLightHaptic()
+                } label: {
+                    Image(systemName: "play.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(Color("PangyiAccent"))
+                }
+                .buttonStyle(.plain)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
@@ -476,6 +659,7 @@ struct WordQuizView: View {
     private var nextQuestionButton: some View {
         let isLast = (quizSession.currentIndex + 1 >= quizSession.questions.count)
         return Button {
+            triggerLightHaptic()
             withAnimation(.snappy(duration: 0.25)) {
                 quizSession.advance()
             }
@@ -510,19 +694,54 @@ struct WordQuizView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private func quickRussianLetters(for lemma: String) -> [String] {
+        let clean = lemma.lowercased().filter { $0.isLetter }
+        var unique: [String] = []
+        for ch in clean {
+            let s = String(ch)
+            if !unique.contains(s) {
+                unique.append(s)
+            }
+        }
+        let decoys = ["ё", "й", "ь", "а", "е", "о", "и", "т", "н", "р"]
+        for d in decoys where unique.count < min(max(unique.count + 2, 8), 12) {
+            if !unique.contains(d) {
+                unique.append(d)
+            }
+        }
+        return unique.sorted()
+    }
+
+    private func revealNextSpellingLetter(for lemma: String) {
+        let target = Array(lemma.lowercased())
+        let current = Array(spellingInput.lowercased())
+        var matched = 0
+        while matched < min(target.count, current.count), target[matched] == current[matched] {
+            matched += 1
+        }
+        if matched < target.count {
+            let prefix = String(target.prefix(matched + 1))
+            spellingInput = prefix
+            hintUsedCount += 1
+            triggerLightHaptic()
+        }
+    }
+
     private func prepareQuestion(_ question: WordQuizQuestion) {
         spellingInput = ""
         audioPlaybackFailed = false
+        hintUsedCount = 0
         isCurrentWordFavorited = studyRepository.contains(id: question.targetWord.makeStudyItem().id)
         if question.kind == .listenAndChoose {
             playQuestionAudio(question)
         }
     }
 
-    private func playQuestionAudio(_ question: WordQuizQuestion) {
+    private func playQuestionAudio(_ question: WordQuizQuestion, rateMultiplier: Float? = nil) {
         guard let audio = question.audioText else { return }
-        let succeeded = speechPlayer.play(audio)
+        let succeeded = speechPlayer.play(audio, rateMultiplier: rateMultiplier)
         audioBounceTrigger += 1
+        triggerLightHaptic()
         if question.kind == .listenAndChoose {
             audioPlaybackFailed = !succeeded
         }
@@ -532,9 +751,8 @@ struct WordQuizView: View {
         guard !spellingInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         withAnimation(.snappy(duration: 0.25)) {
             if let submitted = quizSession.submitSpelling(spellingInput) {
-                #if canImport(UIKit)
-                UINotificationFeedbackGenerator().notificationOccurred(submitted.isCorrect ? .success : .warning)
-                #endif
+                currentStreak = submitted.isCorrect ? (currentStreak + 1) : 0
+                triggerOutcomeHaptic(isCorrect: submitted.isCorrect)
                 session.recordQuizOutcome(
                     bookID: book.id,
                     wordID: submitted.question.targetWord.id,
@@ -544,11 +762,27 @@ struct WordQuizView: View {
         }
     }
 
+    private func triggerLightHaptic() {
+        #if canImport(UIKit)
+        guard AppPreferencesStore.load().hapticsEnabled else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
+    }
+
+    private func triggerOutcomeHaptic(isCorrect: Bool) {
+        #if canImport(UIKit)
+        guard AppPreferencesStore.load().hapticsEnabled else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(isCorrect ? .success : .warning)
+        #endif
+    }
+
     private func restartQuiz(focus: [WordEntry]?, count: Int) {
         speechPlayer.stop()
         spellingInput = ""
         preparedID = nil
         audioPlaybackFailed = false
+        currentStreak = 0
+        hintUsedCount = 0
         withAnimation(.snappy(duration: 0.25)) {
             quizSession = WordQuizEngine.generateSession(
                 from: book.words,

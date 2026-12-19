@@ -315,7 +315,9 @@ public struct WordLookupSheet: View {
 
     private func toggleWordFavorite() {
         #if canImport(UIKit)
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        if AppPreferencesStore.load().hapticsEnabled {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
         #endif
         let item = buildCandidateItem()
         isFavorited = studyRepository.toggleFavorite(item)

@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -207,7 +208,9 @@ struct GrammarHomeView: View {
                     if !searchFirst {
                         Button {
                             #if canImport(UIKit)
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            if AppPreferencesStore.load().hapticsEnabled {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
                             #endif
                             showingCheatSheet = true
                         } label: {
@@ -930,9 +933,20 @@ struct GrammarCheatSheetSheet: View {
                                     isSpeaking: speech.activeLineID == card.id,
                                     onSpeak: {
                                         #if canImport(UIKit)
-                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                        if AppPreferencesStore.load().hapticsEnabled {
+                                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                        }
                                         #endif
                                         _ = speech.speakRussian(card.exampleRuStressed, lineID: card.id, ru: ru)
+                                    },
+                                    onSpeakSlow: {
+                                        #if canImport(UIKit)
+                                        if AppPreferencesStore.load().hapticsEnabled {
+                                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                        }
+                                        #endif
+                                        let slowRate = max(0.30, AVSpeechUtteranceDefaultSpeechRate * 0.70)
+                                        _ = speech.speakRussian(card.exampleRuStressed, lineID: card.id, rate: slowRate, ru: ru)
                                     }
                                 )
                             }
@@ -1008,7 +1022,9 @@ struct GrammarCheatSheetSheet: View {
 
     private func selectCategory(_ cat: GrammarCheatCategory?) {
         #if canImport(UIKit)
-        UISelectionFeedbackGenerator().selectionChanged()
+        if AppPreferencesStore.load().hapticsEnabled {
+            UISelectionFeedbackGenerator().selectionChanged()
+        }
         #endif
         withAnimation(.snappy(duration: 0.2)) {
             selectedCategory = cat
@@ -1036,8 +1052,10 @@ private struct GrammarCheatCardView: View {
     let ru: Bool
     let isSpeaking: Bool
     let onSpeak: () -> Void
+    let onSpeakSlow: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @State private var copiedCard = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
@@ -1052,6 +1070,24 @@ private struct GrammarCheatCardView: View {
                 Text(ru ? card.category.titleRu : card.category.titleZh)
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(.secondary)
+                Button {
+                    #if canImport(UIKit)
+                    let lines = card.rows.map { "\($0.label): \($0.value)" }.joined(separator: "\n")
+                    let note = "【\(card.titleZh)】\n\(lines)\n例句：\(card.exampleRuStressed)（\(card.exampleZh)）\n考点：\(card.examTipZh)"
+                    UIPasteboard.general.string = note
+                    if AppPreferencesStore.load().hapticsEnabled {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    }
+                    #endif
+                    copiedCard = true
+                } label: {
+                    Image(systemName: copiedCard ? "checkmark" : "doc.on.doc")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(copiedCard ? .green : .secondary)
+                        .padding(6)
+                        .background((copiedCard ? Color.green : Color.secondary).opacity(0.12), in: Circle())
+                }
+                .buttonStyle(.plain)
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -1092,14 +1128,26 @@ private struct GrammarCheatCardView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 8)
-                Button(action: onSpeak) {
-                    Image(systemName: isSpeaking ? "speaker.wave.3.fill" : "speaker.wave.2.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                        .background(Color("PangyiAccent"), in: Circle())
+                HStack(spacing: 6) {
+                    Button(action: onSpeakSlow) {
+                        Text("0.7×")
+                            .font(.caption2.weight(.bold).monospacedDigit())
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .background(Color.orange.opacity(0.14), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    Button(action: onSpeak) {
+                        Image(systemName: isSpeaking ? "speaker.wave.3.fill" : "speaker.wave.2.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                            .background(Color("PangyiAccent"), in: Circle())
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             .padding(10)
             .background(Color("PangyiAccent").opacity(colorScheme == .dark ? 0.14 : 0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
