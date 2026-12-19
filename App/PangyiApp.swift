@@ -80,6 +80,7 @@ struct PangyiApp: App {
     @StateObject private var lexiconExtensions = LexiconExtensionsSession()
     @StateObject private var assist = AssistSession()
     @StateObject private var resources = ResourcesSession()
+    @StateObject private var appPrefs = AppPreferencesObservable()
     @State private var tab = "translate"
     @State private var routes: [String: [LearningRoute]] = [:]
 
@@ -122,12 +123,14 @@ struct PangyiApp: App {
 
                 stack("profile") {
                     SettingsScreen(language: $interfaceLanguage, api: api,
-                                   studyRepository: studyRepository)
+                                   studyRepository: studyRepository, appPrefs: appPrefs)
                 }
                 .tag("profile")
                 .tabItem { Label("tab.profile", systemImage: "person.crop.circle") }
             }
             .tint(Color("PangyiAccent"))
+            .preferredColorScheme(appPrefs.preferredColorScheme)
+            .dynamicTypeSize(appPrefs.dynamicTypeSize)
             .environment(\.locale, interfaceLanguage.locale)
         }
     }
@@ -154,11 +157,47 @@ enum InterfaceLanguage: String, CaseIterable, Identifiable {
     }
 }
 
+@MainActor
+final class AppPreferencesObservable: ObservableObject {
+    @Published var prefs: AppPreferences {
+        didSet {
+            AppPreferencesStore.save(prefs)
+        }
+    }
+
+    init() {
+        self.prefs = AppPreferencesStore.load()
+    }
+
+    var preferredColorScheme: ColorScheme? {
+        switch prefs.theme {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+
+    var dynamicTypeSize: DynamicTypeSize {
+        switch prefs.fontScale {
+        case .standard: return .large
+        case .large: return .xxLarge
+        case .extraLarge: return .xxxLarge
+        }
+    }
+
+    func reset() {
+        prefs = AppPreferencesStore.reset()
+    }
+}
+
 struct SettingsScreen: View {
     @Binding var language: InterfaceLanguage
     let api: APIClient
     let studyRepository: StudyRepository
+    @ObservedObject var appPrefs: AppPreferencesObservable
+    @StateObject private var previewSpeech = SpeechPlayer()
     @State private var confirmsClear = false
+    @State private var lexiconTotalCount = 0
     @State private var lookupHistoryCount = LookupHistoryStore.load().count
     @State private var simultaneousHistoryCount = SimultaneousHistoryStore.load().count
     @State private var voiceConversationCount = VoiceConversationHistoryStore.load().count
@@ -166,14 +205,98 @@ struct SettingsScreen: View {
     @State private var learnerProfile = LearnerProfileStore.load()
 
     var body: some View {
+        let savedItems = studyRepository.allItems()
+        let mastered = savedItems.filter { $0.reviewState.streak >= 3 }.count
+        let streak = StudyRecordsEngine.currentStreak(dates: StudyRecordsEngine.loadCheckInDates())
+        let rank = EbbinghausReviewEngine.memoryRank(masteredCount: mastered, streakDays: streak)
+        let lexiconTotal = lexiconTotalCount
+
         Form {
-            Picker("settings.language", selection: $language) {
+            Section {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 12) {
+                        ZStack {
+                            Circle()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [Color("PangyiAccent"), .indigo],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                                .frame(width: 48, height: 48)
+                            Image(systemName: rank.iconName)
+                                .font(.title3.weight(.bold))
+                                .foregroundStyle(.white)
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(language == .russian ? "Паньи · \(rank.titleRu)" : "旁译俄语 · \(rank.titleZh)")
+                                .font(.headline)
+                            Text(language == .russian ? "Полностью оффлайн-приватность" : rank.nextMilestoneZh)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    }
+                    HStack(spacing: 8) {
+                        profileStatPill(
+                            title: language == .russian ? "Серия" : "连签",
+                            value: "\(streak) 天",
+                            tint: .orange
+                        )
+                        profileStatPill(
+                            title: language == .russian ? "Словарь" : "收藏",
+                            value: "\(savedItems.count)",
+                            tint: .blue
+                        )
+                        profileStatPill(
+                            title: language == .russian ? "Оффлайн-база" : "本地词库",
+                            value: lexiconTotal >= 10000 ? "\(lexiconTotal / 10000)万+" : "\(lexiconTotal)",
+                            tint: .green
+                        )
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+
+            Section(language == .russian ? "Язык интерфейса" : "界面语言") {
+                Picker("settings.language", selection: $language) {
                 ForEach(InterfaceLanguage.allCases) { option in
                     Text(option.label).tag(option)
                 }
             }
-            .pickerStyle(.menu)
-            .accessibilityIdentifier("settings.interfaceLanguage")
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("settings.interfaceLanguage")
+            }
+
+            Section(language == .russian ? "Настройки приложения" : "软件设置与离线词库") {
+                NavigationLink {
+                    AppPreferencesSettingsView(ru: language == .russian, appPrefs: appPrefs, previewSpeech: previewSpeech)
+                } label: {
+                    Label(
+                        language == .russian ? "Настройки: тема, речь, Эббингауз" : "软件设置（主题 · 字号 · 语速 · 艾宾浩斯）",
+                        systemImage: "slider.horizontal.3"
+                    )
+                }
+                .accessibilityIdentifier("settings.appPreferences")
+
+                NavigationLink {
+                    OfflineLexiconManagerView(ru: language == .russian)
+                } label: {
+                    Label(
+                        language == .russian ? "Управление оффлайн-словарями" : "离线词库包管理（21万词预装）",
+                        systemImage: "books.vertical"
+                    )
+                }
+                .accessibilityIdentifier("settings.offlineLexicon")
+            }
+
+            Section("settings.service") {
+                Label(api.isConfigured ? "service.configured" : "service.unconfigured",
+                      systemImage: api.isConfigured ? "network" : "network.slash")
+                if api.isConfigured { ServiceCheck(api: api) }
+                Text("settings.privacy").foregroundStyle(.secondary)
+            }
             Section(language == .russian ? "Профиль обучения" : "学习目标与水平") {
                 Picker(language == .russian ? "Уровень" : "当前水平", selection: $learnerProfile.level) {
                     ForEach(LearnerLevel.allCases) { level in
@@ -200,23 +323,6 @@ struct SettingsScreen: View {
                 var updated = learnerProfile
                 updated.isOnboarded = true
                 LearnerProfileStore.save(updated)
-            }
-            Section(language == .russian ? "Оффлайн-словари и лицензии" : "离线词库与数据许可") {
-                NavigationLink {
-                    OfflineLexiconManagerView(ru: language == .russian)
-                } label: {
-                    Label(
-                        language == .russian ? "Управление оффлайн-словарями" : "离线词库包管理与许可署名",
-                        systemImage: "books.vertical"
-                    )
-                }
-                .accessibilityIdentifier("settings.offlineLexicon")
-            }
-            Section("settings.service") {
-                Label(api.isConfigured ? "service.configured" : "service.unconfigured",
-                      systemImage: api.isConfigured ? "network" : "network.slash")
-                if api.isConfigured { ServiceCheck(api: api) }
-                Text("settings.privacy").foregroundStyle(.secondary)
             }
             Section(language == .russian ? "Локальные учебные данные" : "本机练习数据") {
                 Text(
@@ -307,7 +413,24 @@ struct SettingsScreen: View {
         }
     }
 
+    private func profileStatPill(title: String, value: String, tint: Color) -> some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.subheadline.weight(.bold).monospacedDigit())
+                .foregroundStyle(tint)
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 7)
+        .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
     private func refreshLocalCounts() {
+        if lexiconTotalCount == 0 {
+            lexiconTotalCount = OfflineLexiconIndex.loadFromMainBundle().count
+        }
         lookupHistoryCount = LookupHistoryStore.load().count
         simultaneousHistoryCount = SimultaneousHistoryStore.load().count
         voiceConversationCount = VoiceConversationHistoryStore.load().count
@@ -393,6 +516,7 @@ private final class TranslationTimeoutFixture: URLProtocol {
         client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
     }
     override func stopLoading() {}
+
 }
 #endif
 
@@ -615,6 +739,100 @@ private final class OfflineCourseFallbackProtocol: URLProtocol, @unchecked Senda
 }
 
 
+
+private struct AppPreferencesSettingsView: View {
+    let ru: Bool
+    @ObservedObject var appPrefs: AppPreferencesObservable
+    @ObservedObject var previewSpeech: SpeechPlayer
+
+    var body: some View {
+        Form {
+            Section(ru ? "Оформление и чтение" : "外观与阅读排印") {
+                Picker(ru ? "Тема оформления" : "界面主题", selection: $appPrefs.prefs.theme) {
+                    ForEach(AppThemePreference.allCases) { mode in
+                        Text(ru ? mode.titleRu : mode.titleZh).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                Picker(ru ? "Размер текста" : "全局字号", selection: $appPrefs.prefs.fontScale) {
+                    ForEach(AppFontScalePreference.allCases) { scale in
+                        Text(ru ? scale.titleRu : scale.titleZh).tag(scale)
+                    }
+                }
+
+                Toggle(
+                    ru ? "Подсветка ударений в русском тексте" : "俄语重音红标高亮",
+                    isOn: $appPrefs.prefs.showStressHighlights
+                )
+            }
+
+            Section(ru ? "Озвучка и произношение" : "语音朗读引擎") {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(ru ? "Скорость русской речи" : "默认俄语语速")
+                        Spacer()
+                        Text(String(format: "%.2f×", appPrefs.prefs.speechRate))
+                            .font(.caption.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(Color("PangyiAccent"))
+                    }
+                    Slider(value: $appPrefs.prefs.speechRate, in: 0.65...1.15, step: 0.05)
+                        .tint(Color("PangyiAccent"))
+                    Button {
+                        _ = previewSpeech.play("Привет! Добро пожаловать в Паньи.")
+                    } label: {
+                        Label(
+                            ru ? "Прослушать текущую скорость" : "试听当前俄语语速",
+                            systemImage: "speaker.wave.2.fill"
+                        )
+                        .font(.caption.weight(.semibold))
+                    }
+                }
+
+                Toggle(
+                    ru ? "Автоозвучка карточек при открытии" : "翻卡时自动朗读俄语",
+                    isOn: $appPrefs.prefs.autoSpeakOnFlip
+                )
+            }
+
+            Section(ru ? "Кривая Эббингауза и отклик" : "艾宾浩斯复习策略与触感") {
+                Picker(ru ? "Ритм Эббингауза" : "记忆复习强度", selection: $appPrefs.prefs.ebbinghausIntensity) {
+                    ForEach(EbbinghausIntensity.allCases) { mode in
+                        Text(ru ? mode.titleRu : mode.titleZh).tag(mode)
+                    }
+                }
+
+                Stepper(value: $appPrefs.prefs.dailyReviewGoal, in: 5...100, step: 5) {
+                    Text(
+                        ru
+                            ? "Цель карточек в день: \(appPrefs.prefs.dailyReviewGoal)"
+                            : "每日复习卡片目标：\(appPrefs.prefs.dailyReviewGoal) 张"
+                    )
+                }
+
+                Toggle(
+                    ru ? "Тактильный отклик (Haptics)" : "交互触感反馈（Haptics）",
+                    isOn: $appPrefs.prefs.hapticsEnabled
+                )
+            }
+
+            Section(ru ? "О приложении" : "关于旁译俄语 · Pangyi") {
+                LabeledContent(ru ? "Режим работы" : "运行模式", value: ru ? "Оффлайн-ядро" : "全离线优先 · 本地隐私")
+                Button(role: .destructive) {
+                    appPrefs.reset()
+                } label: {
+                    Label(
+                        ru ? "Сбросить настройки по умолчанию" : "恢复默认软件设置",
+                        systemImage: "arrow.counterclockwise"
+                    )
+                }
+            }
+        }
+        .navigationTitle(ru ? "Настройки" : "软件设置")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 private struct OfflineLexiconManagerView: View {
     let ru: Bool
 
@@ -642,15 +860,28 @@ private struct OfflineLexiconManagerView: View {
                 .foregroundStyle(.secondary)
             }
 
-            Section(ru ? "Установленные пакеты расширения" : "已安装的按需扩展包") {
+            Section(ru ? "Предустановленные оффлайн-базы (SQLite FTS5)" : "装机预装离线大词库（免下载 · 开箱即用）") {
                 if installedPacks.isEmpty {
-                    Text(ru ? "Дополнительные пакеты не установлены." : "暂未安装额外的开放词库扩展包。")
-                        .foregroundStyle(.secondary)
+                    Label(
+                        ru ? "Базовый оффлайн-словарь активен. Полная база 210K встраивается в релизный IPA." : "当前为基础离线词库；正式安装包已预装 21 万+ 俄汉/汉俄全量 SQLite 离线库，无需手动下载。",
+                        systemImage: "checkmark.seal.fill"
+                    )
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 } else {
                     ForEach(installedPacks, id: \.packId) { pack in
+                        let isBundled = LexiconPackStore.shared.isBundledPack(id: pack.packId)
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Text(pack.packId).font(.headline)
+                                if isBundled {
+                                    Text(ru ? "Встроен" : "已随包预装")
+                                        .font(.caption2.weight(.bold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Color.green, in: Capsule())
+                                }
                                 Spacer()
                                 Text("v\(pack.version) · \(pack.entryCount)")
                                     .font(.caption.monospacedDigit())
@@ -659,12 +890,14 @@ private struct OfflineLexiconManagerView: View {
                             Text("\(pack.license) · \(pack.attribution)")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                            Button(role: .destructive) {
-                                LexiconPackStore.shared.removePack(id: pack.packId)
-                                reloadLocalState()
-                            } label: {
-                                Text(ru ? "Удалить пакет" : "移除该扩展包")
-                                    .font(.caption.weight(.medium))
+                            if !isBundled {
+                                Button(role: .destructive) {
+                                    LexiconPackStore.shared.removePack(id: pack.packId)
+                                    reloadLocalState()
+                                } label: {
+                                    Text(ru ? "Удалить пакет" : "移除该扩展包")
+                                        .font(.caption.weight(.medium))
+                                }
                             }
                         }
                         .padding(.vertical, 2)
@@ -672,7 +905,7 @@ private struct OfflineLexiconManagerView: View {
                 }
             }
 
-            Section(ru ? "Загрузка по HTTPS-манифесту" : "按需下载开放词库（HTTPS + SHA256 校验）") {
+            Section(ru ? "Дополнительно: ручное обновление по HTTPS" : "高级：手动拉取扩展更新包（可选）") {
                 TextField(
                     ru ? "HTTPS-ссылка на manifest.json" : "输入开放词库清单 manifest.json（仅限 https://）",
                     text: $manifestURLText

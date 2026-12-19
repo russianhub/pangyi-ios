@@ -50,6 +50,11 @@ jobs:
           test -d "$APP_PATH"
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$APP_PATH" "$RUNNER_TEMP/ipa/Payload/Pangyi.app"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload/Pangyi.app/BundledLexiconPacks"
+          echo "Bundling pre-installed 210K offline SQLite lexicon packs (RU-ZH + ZH-RU)..."
+          curl -fSL --retry 3 "https://github.com/russianhub/pangyi-ios/releases/download/lexicon-v2/pangyi-ru-210k-v2.sqlite"             -o "$RUNNER_TEMP/ipa/Payload/Pangyi.app/BundledLexiconPacks/pangyi-ru-210k-v2.sqlite"
+          curl -fSL --retry 3 "https://github.com/russianhub/pangyi-ios/releases/download/lexicon-v2/pangyi-zh-ru-v2.sqlite"             -o "$RUNNER_TEMP/ipa/Payload/Pangyi.app/BundledLexiconPacks/pangyi-zh-ru-v2.sqlite"
+          ls -lh "$RUNNER_TEMP/ipa/Payload/Pangyi.app/BundledLexiconPacks"
           (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/Pangyi.ipa" Payload)
           ls -lh "$GITHUB_WORKSPACE/Pangyi.ipa"
 

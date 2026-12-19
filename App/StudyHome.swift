@@ -16,7 +16,11 @@ struct StressedRussianText: View {
     }
 
     var body: some View {
-        Text(Self.attributed(text, accentColor: accentColor))
+        if AppPreferencesStore.load().showStressHighlights {
+            Text(Self.attributed(text, accentColor: accentColor))
+        } else {
+            Text(RussianTextProcessor.stripAcuteAccents(from: text))
+        }
     }
 
     static func attributed(_ raw: String, accentColor: Color) -> AttributedString {
@@ -1179,6 +1183,27 @@ struct LearningDashboardView: View {
 
     private let sections: [LearningGroup] = [.study, .dictionary, .audio, .reading, .exams, .tools, .social]
 
+    private func quickTrackPill(route: LearningRoute, title: String, icon: String, tint: Color) -> some View {
+        NavigationLink(value: route) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(tint)
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color(.secondarySystemGroupedBackground), in: Capsule())
+            .overlay(
+                Capsule()
+                    .strokeBorder(tint.opacity(colorScheme == .dark ? 0.35 : 0.22), lineWidth: 0.8)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 16) {
@@ -1204,6 +1229,16 @@ struct LearningDashboardView: View {
                     .homePanel(dark: colorScheme == .dark)
                 }
                 .accessibilityIdentifier("learn.wordbooks")
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        quickTrackPill(route: .feature("grammar"), title: ru ? "Справочник" : "语法速查宝典", icon: "text.book.closed.fill", tint: .blue)
+                        quickTrackPill(route: .feature("articles"), title: ru ? "Билингва" : "双语精读点读", icon: "waveform.and.magnifyingglass", tint: .indigo)
+                        quickTrackPill(route: .feature("mock"), title: ru ? "Экзамены" : "高考真题 62套", icon: "doc.richtext.fill", tint: .red)
+                        quickTrackPill(route: .feature("scenario"), title: ru ? "Диалоги" : "口语实时打分", icon: "mic.badge.plus", tint: .teal)
+                    }
+                }
+                .accessibilityIdentifier("learn.quickTracks")
 
                 if let id = lastFeatureID,
                    let feature = LearningFeature.all.first(where: { $0.id == id }) {

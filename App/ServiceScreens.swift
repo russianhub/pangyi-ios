@@ -882,11 +882,13 @@ struct DictionaryScreen: View {
 final class SpeechPlayer: ObservableObject {
     private let synthesizer = AVSpeechSynthesizer()
 
-    func play(_ russian: String) -> Bool {
+    func play(_ russian: String, rateMultiplier: Float? = nil) -> Bool {
         guard let voice = AVSpeechSynthesisVoice(language: "ru-RU") else { return false }
         stop()
         let utterance = AVSpeechUtterance(string: russian)
         utterance.voice = voice
+        let prefRate = rateMultiplier ?? Float(AppPreferencesStore.load().speechRate)
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * prefRate
         synthesizer.speak(utterance)
         return true
     }
