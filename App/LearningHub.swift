@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 import PangyiCore
 
 enum LearningRoute: Hashable {
@@ -350,6 +353,11 @@ private struct SavedWords: View {
 
     @State private var lookupSelection: LookupSelection?
     @StateObject private var speech = SpeechPlayer()
+    @State private var isWalkmanPlaying = false
+    @State private var walkmanSlowMode = false
+    @State private var walkmanIndex = 0
+    @State private var walkmanTask: Task<Void, Never>? = nil
+    @State private var exportNotice: String? = nil
 
     private var visibleItems: [StudyItem] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -388,6 +396,56 @@ private struct SavedWords: View {
 
     var body: some View {
         List {
+            if let exportNotice {
+                Section {
+                    Label(exportNotice, systemImage: "checkmark.circle.fill")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(.green)
+                }
+            }
+
+            if !visibleItems.isEmpty {
+                Section {
+                    HStack(spacing: 12) {
+                        Button {
+                            toggleWalkman()
+                        } label: {
+                            Image(systemName: isWalkmanPlaying ? "pause.circle.fill" : "headphones.circle.fill")
+                                .font(.system(size: 34))
+                                .foregroundStyle(Color("PangyiAccent"))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(isWalkmanPlaying ? (ru ? "Пауза" : "暂停随身听") : (ru ? "Слушать по кругу" : "开启随身听磨耳朵"))
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(isWalkmanPlaying
+                                 ? (ru ? "Плеер активен (\(walkmanIndex + 1)/\(visibleItems.count))" : "正在磨耳朵循环播放（\(walkmanIndex + 1)/\(visibleItems.count)）")
+                                 : (ru ? "Аудиоплеер избранного" : "🎧 生词本随身听 · 闭眼磨耳朵"))
+                                .font(.subheadline.weight(.bold))
+                            Text(isWalkmanPlaying && walkmanIndex < visibleItems.count
+                                 ? visibleItems[walkmanIndex].russianText
+                                 : (ru ? "Автоповтор всех слов в списке" : "自动顺序轮播当前列表全部俄语词句"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                        Button {
+                            walkmanSlowMode.toggle()
+                        } label: {
+                            Text(walkmanSlowMode ? "0.7×" : "1.0×")
+                                .font(.caption.weight(.bold).monospacedDigit())
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 5)
+                                .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                                .foregroundStyle(Color("PangyiAccent"))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+
             Section {
                 Picker(ru ? "Тип" : "筛选类型", selection: $filter) {
                     ForEach(FilterKind.allCases) { f in
@@ -423,7 +481,8 @@ private struct SavedWords: View {
                 }
             } else {
                 Section(ru ? "Записи (\(visibleItems.count))" : "收藏条目（\(visibleItems.count)）") {
-                    ForEach(visibleItems) { item in
+                    ForEach(Array(visibleItems.enumerated()), id: \.element.id) { idx, item in
+                        let isActiveAudio = isWalkmanPlaying && walkmanIndex == idx
                         Button {
                             if item.kind == .word {
                                 let tok = RussianTextProcessor.tokenize(item.russianText).first { $0.kind == .russianWord }
@@ -440,22 +499,34 @@ private struct SavedWords: View {
                             }
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                    Text(item.stressedText ?? item.russianText).font(.headline).foregroundStyle(.primary)
+                                HStack(alignment: .center, spacing: 8) {
+                                    StressedRussianText(item.stressedText ?? item.russianText)
+                                        .font(.headline)
+                                        .foregroundStyle(isActiveAudio ? Color("PangyiAccent") : .primary)
                                     Spacer()
-                                    if item.kind == .sentence {
-                                        Button {
-                                            _ = speech.play(item.russianText)
-                                        } label: {
-                                            Image(systemName: "speaker.wave.2.fill")
-                                                .foregroundStyle(Color("PangyiAccent"))
+                                    HStack(spacing: 3) {
+                                        ForEach(0..<4, id: \.self) { dot in
+                                            Circle()
+                                                .fill(dot < min(4, item.reviewState.streak) ? Color.green : Color.primary.opacity(0.14))
+                                                .frame(width: 5, height: 5)
                                         }
-                                        .buttonStyle(.borderless)
-                                        .accessibilityLabel(ru ? "Прослушать фразу" : "朗读收藏句子")
                                     }
-                                    Text(item.kind == .word ? (ru ? "слово" : "单词") : (ru ? "фраза" : "句子"))
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
+                                    Button {
+                                        _ = speech.play(item.russianText, rateMultiplier: 0.70)
+                                    } label: {
+                                        Text("0.7×")
+                                            .font(.caption2.weight(.bold).monospacedDigit())
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .buttonStyle(.borderless)
+                                    Button {
+                                        _ = speech.play(item.russianText)
+                                    } label: {
+                                        Image(systemName: isActiveAudio ? "speaker.wave.3.fill" : "speaker.wave.2.fill")
+                                            .foregroundStyle(Color("PangyiAccent"))
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel(ru ? "Прослушать" : "朗读收藏词句")
                                 }
                                 Text(item.chineseMeaning).foregroundStyle(.secondary)
                                 if let title = item.sourceArticleTitle, !title.isEmpty {
@@ -482,6 +553,27 @@ private struct SavedWords: View {
         .navigationTitle("study.saved.list")
         .accessibilityIdentifier("screen.favorites")
         .searchable(text: $query, prompt: Text("study.search"))
+        .toolbar {
+            if !visibleItems.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button {
+                            exportSaved(ankiTSV: false)
+                        } label: {
+                            Label(ru ? "Копировать список (Markdown)" : "复制为精排笔记（带重音）", systemImage: "doc.on.doc")
+                        }
+                        Button {
+                            exportSaved(ankiTSV: true)
+                        } label: {
+                            Label(ru ? "Экспорт для Anki (TSV)" : "复制为 Anki 制表符卡片（TSV）", systemImage: "rectangle.stack.badge.plus")
+                        }
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .accessibilityLabel(ru ? "Экспорт" : "导出词本")
+                }
+            }
+        }
         .onAppear { items = store.allItems() }
         .sheet(item: $lookupSelection, onDismiss: { speech.stop() }) { selection in
             WordLookupSheet(
@@ -492,6 +584,57 @@ private struct SavedWords: View {
                 onSpeak: { speech.play($0) }
             )
         }
-        .onDisappear { speech.stop() }
+        .onDisappear {
+            stopWalkman()
+            speech.stop()
+        }
+    }
+
+    private func toggleWalkman() {
+        if isWalkmanPlaying {
+            stopWalkman()
+            return
+        }
+        guard !visibleItems.isEmpty else { return }
+        isWalkmanPlaying = true
+        walkmanIndex = min(walkmanIndex, max(0, visibleItems.count - 1))
+        walkmanTask = Task { @MainActor in
+            while !Task.isCancelled && isWalkmanPlaying && !visibleItems.isEmpty {
+                let idx = walkmanIndex % visibleItems.count
+                walkmanIndex = idx
+                let current = visibleItems[idx]
+                _ = speech.play(current.russianText, rateMultiplier: walkmanSlowMode ? 0.70 : nil)
+                let pauseNs: UInt64 = current.kind == .sentence ? 3_600_000_000 : 2_300_000_000
+                try? await Task.sleep(nanoseconds: pauseNs)
+                if Task.isCancelled || !isWalkmanPlaying { break }
+                walkmanIndex = (idx + 1) % max(1, visibleItems.count)
+            }
+        }
+    }
+
+    private func stopWalkman() {
+        isWalkmanPlaying = false
+        walkmanTask?.cancel()
+        walkmanTask = nil
+        speech.stop()
+    }
+
+    private func exportSaved(ankiTSV: Bool) {
+        let lines: [String] = visibleItems.enumerated().map { idx, item in
+            let ruText = item.stressedText ?? item.russianText
+            if ankiTSV {
+                return "\(ruText)\t\(item.chineseMeaning)"
+            }
+            return "\(idx + 1). \(ruText) — \(item.chineseMeaning)"
+        }
+        #if canImport(UIKit)
+        UIPasteboard.general.string = lines.joined(separator: "\n")
+        if AppPreferencesStore.load().hapticsEnabled {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        }
+        #endif
+        exportNotice = ankiTSV
+            ? (ru ? "Скопировано \(lines.count) карточек для Anki (TSV)" : "已复制 \(lines.count) 条 Anki 卡片（TSV 格式），可直接粘贴导入！")
+            : (ru ? "Скопировано \(lines.count) записей с ударениями" : "已复制 \(lines.count) 条带重音精排笔记到剪贴板！")
     }
 }
