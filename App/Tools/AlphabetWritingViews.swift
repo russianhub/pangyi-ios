@@ -14,6 +14,7 @@ struct PhonicsPracticeView: View {
     @State private var pairQuizPickedLeft: Bool? = nil
     @State private var lastSyllable: String? = PhonicsLastSyllableStore.load()
     @State private var showingSoftSignQuiz = false
+    @State private var useCursiveTemplate = true
 
     private let traceLetters = ["А а", "Б б", "В в", "Г г", "Д д", "Ё ё", "Ж ж", "З з", "Й й", "Л л", "П п", "Ф ф", "Ц ц", "Ш ш", "Щ щ", "Я я"]
     private let syllables = ["ма", "мя", "ба", "па", "да", "та", "жа", "ша", "за", "са", "но", "нё"]
@@ -38,17 +39,41 @@ struct PhonicsPracticeView: View {
                         strokes.removeAll()
                     }
                     .buttonStyle(.bordered)
-                    Button(ru ? "Очистить" : "清空画板") {
+                    Button {
+                        if !strokes.isEmpty {
+                            strokes.removeLast()
+                            if AppPreferencesStore.load().hapticsEnabled {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "arrow.uturn.backward")
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(strokes.isEmpty)
+                    .accessibilityLabel(ru ? "Отменить штрих" : "撤销上一笔")
+
+                    Button(ru ? "Очистить" : "清空") {
                         strokes.removeAll()
                         currentStroke.removeAll()
                     }
                     .buttonStyle(.bordered)
                 }
 
+                Picker(ru ? "Стиль трафарета" : "描红底纹", selection: $useCursiveTemplate) {
+                    Text(ru ? "Курсив (рукоп.)" : "手写斜体底纹").tag(true)
+                    Text(ru ? "Печатный" : "标准印刷底纹").tag(false)
+                }
+                .pickerStyle(.segmented)
+
                 ZStack {
                     Text(traceLetters[traceIndex])
-                        .font(.system(size: 84, weight: .light, design: .serif))
-                        .foregroundStyle(Color.secondary.opacity(0.18))
+                        .font(
+                            useCursiveTemplate
+                                ? .system(size: 84, weight: .light, design: .serif).italic()
+                                : .system(size: 84, weight: .light, design: .rounded)
+                        )
+                        .foregroundStyle(Color.secondary.opacity(0.20))
                     Canvas { ctx, _ in
                         for stroke in strokes + [currentStroke] where stroke.count > 1 {
                             var path = Path()
@@ -107,13 +132,33 @@ struct PhonicsPracticeView: View {
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Button {
-                            _ = speech.speakRussian(pq.target, lineID: pq.id, rate: 0.42, ru: ru)
-                        } label: {
-                            Label(ru ? "Слушать" : "听发音", systemImage: "speaker.wave.2.fill")
-                                .font(.caption)
+                        HStack(spacing: 8) {
+                            Button {
+                                _ = speech.speakRussian(pq.target, lineID: pq.id, rate: 0.34, ru: ru)
+                                if AppPreferencesStore.load().hapticsEnabled {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                }
+                            } label: {
+                                Text("0.7×")
+                                    .font(.caption.bold().monospacedDigit())
+                                    .foregroundStyle(.orange)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 5)
+                                    .background(Color.orange.opacity(0.14), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                _ = speech.speakRussian(pq.target, lineID: pq.id, rate: 0.44, ru: ru)
+                                if AppPreferencesStore.load().hapticsEnabled {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                }
+                            } label: {
+                                Label(ru ? "Слушать" : "听发音", systemImage: "speaker.wave.2.fill")
+                                    .font(.caption)
+                            }
+                            .buttonStyle(.borderedProminent)
                         }
-                        .buttonStyle(.borderedProminent)
                     }
 
                     HStack(spacing: 12) {
@@ -688,9 +733,11 @@ struct RussianTypingView: View {
 
 struct CursivePreviewView: View {
     let ru: Bool
+    @StateObject private var speech = BilingualSpeechEngine()
     @State private var sampleText = HandwritingDraftStore.load() ?? "Привет, мир! Шиншилла и лилия."
     @State private var fontSize: Double = 32
     @State private var previewImage: UIImage?
+    private let cursivePresets = ["шиншилла", "лилия", "дым и дом", "привет, мир!", "Москва"]
 
     var body: some View {
         List {
@@ -703,10 +750,38 @@ struct CursivePreviewView: View {
             Section(ru ? "Введите русский текст" : "输入俄语文本") {
                 TextField(ru ? "Русский текст…" : "输入任意俄语单词或句子…", text: $sampleText, axis: .vertical)
                     .lineLimit(2...4)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(cursivePresets, id: \.self) { preset in
+                            Button(preset) {
+                                sampleText = preset
+                                if AppPreferencesStore.load().hapticsEnabled {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                }
+                            }
+                            .font(.caption.weight(.medium))
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                }
                 HStack {
                     Text(ru ? "Размер" : "字号").font(.caption)
                     Slider(value: $fontSize, in: 22...48, step: 2)
                     Text("\(Int(fontSize))pt").font(.caption.monospacedDigit())
+                    Button {
+                        _ = speech.speakRussian(sampleText, ru: ru)
+                        if AppPreferencesStore.load().hapticsEnabled {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        }
+                    } label: {
+                        Image(systemName: "speaker.wave.2.fill")
+                            .font(.caption.bold())
+                            .foregroundStyle(Color("PangyiAccent"))
+                            .padding(7)
+                            .background(Color("PangyiAccent").opacity(0.14), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(sampleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
 
@@ -802,6 +877,7 @@ struct NameTransliterationView: View {
     @StateObject private var speech = BilingualSpeechEngine()
     @State private var pinyinInput = "Li Ming"
     @State private var recentNames: [String] = NameTransliterationHistoryStore.load()
+    @State private var copiedRussianName = false
 
     private let presets = ["Li Ming", "Wang Fang", "Zhang Wei", "Chen Jing", "Lin Xiao"]
 
@@ -861,30 +937,74 @@ struct NameTransliterationView: View {
                 }
             }
 
-            Section(ru ? "Транскрипция по системе Палладия" : "帕拉季标准俄文音译结果") {
-                HStack {
-                    Text(russianName.isEmpty ? "—" : russianName)
-                        .font(.title2.bold())
-                        .textSelection(.enabled)
-                    Spacer()
+            Section(ru ? "Транскрипция по системе Палладия" : "帕拉季标准俄文音译 & 专属俄语名片") {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(russianName.isEmpty ? "—" : russianName)
+                                .font(.title2.bold())
+                                .textSelection(.enabled)
+                            if !russianName.isEmpty {
+                                Text(russianName)
+                                    .font(.system(size: 26, weight: .regular, design: .serif).italic())
+                                    .foregroundStyle(Color("PangyiAccent"))
+                            }
+                        }
+                        Spacer()
+                        if !russianName.isEmpty {
+                            Button {
+                                UIPasteboard.general.string = russianName
+                                copiedRussianName = true
+                                if AppPreferencesStore.load().hapticsEnabled {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                }
+                            } label: {
+                                Image(systemName: copiedRussianName ? "checkmark" : "doc.on.doc")
+                                    .foregroundStyle(copiedRussianName ? .green : .primary)
+                            }
+                            .buttonStyle(.bordered)
+                            .accessibilityLabel(ru ? "Копировать" : "复制")
+
+                            Button {
+                                recentNames = NameTransliterationHistoryStore.record(pinyinInput)
+                                _ = speech.speakRussian(russianName, ru: ru)
+                                if AppPreferencesStore.load().hapticsEnabled {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                }
+                            } label: {
+                                Label(ru ? "Озвучить" : "试听", systemImage: "speaker.wave.2.fill")
+                                    .font(.caption)
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    }
+
                     if !russianName.isEmpty {
                         Button {
-                            UIPasteboard.general.string = russianName
+                            let intro = "Меня зовут \(russianName)."
+                            _ = speech.speakRussian(intro, ru: ru)
+                            if AppPreferencesStore.load().hapticsEnabled {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
                         } label: {
-                            Image(systemName: "doc.on.doc")
+                            HStack(spacing: 8) {
+                                Image(systemName: "person.wave.2.fill")
+                                    .foregroundStyle(Color("PangyiAccent"))
+                                Text(ru ? "Меня зовут \(russianName)." : "俄语自我介绍：Меня зовут \(russianName).")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                Text(ru ? "Слушать" : "试听整句")
+                                    .font(.caption2.bold())
+                                    .foregroundStyle(Color("PangyiAccent"))
+                            }
+                            .padding(10)
+                            .background(Color("PangyiAccent").opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
-                        .buttonStyle(.bordered)
-                        .accessibilityLabel(ru ? "Копировать" : "复制")
-                        Button {
-                            recentNames = NameTransliterationHistoryStore.record(pinyinInput)
-                            _ = speech.speakRussian(russianName, ru: ru)
-                        } label: {
-                            Label(ru ? "Озвучить" : "试听", systemImage: "speaker.wave.2.fill")
-                                .font(.caption)
-                        }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.plain)
                     }
                 }
+                .padding(.vertical, 4)
             }
 
             Section(ru ? "Частые китайские фамилии" : "常见中文姓氏标准俄文速查（点击填入）") {
