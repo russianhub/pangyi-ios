@@ -27,10 +27,51 @@ struct LocalSyncDemoView: View {
     @State private var showingImporter = false
     @State private var pendingImportPreview: LocalBackupImportPreview?
     @State private var statusMessage: String?
+    @State private var cloudToken: String = UserDefaults.standard.string(forKey: "pangyi.cloud.token") ?? ""
+    @State private var cloudUsername: String = UserDefaults.standard.string(forKey: "pangyi.cloud.username") ?? ""
+    @State private var isCloudBusy: Bool = false
+
+    private static let syncCloudBaseURL = URL(string: "https://pangyi-ios-api.knm376870.workers.dev")!
+    private var syncApi: APIClient { APIClient(baseURL: Self.syncCloudBaseURL) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(ru ? "Облачная синхронизация (iOS + Android)" : "旁译云端同步（iOS / Android 互通）")
+                        .font(.headline)
+                    if cloudToken.isEmpty {
+                        Text(ru ? "Войдите в аккаунт на экране рейтинга, чтобы включить облачное сохранение." : "请先在「排行榜」页面登录旁译云账号，即可一键上传/拉取云端备份。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(ru ? "Аккаунт: @\(cloudUsername) · iOS подключён" : "已登录账号：@\(cloudUsername) · 与安卓端共享云端备份")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        HStack(spacing: 10) {
+                            Button {
+                                Task { await pushToCloud() }
+                            } label: {
+                                Label(ru ? "В облако" : "上传到云端", systemImage: "icloud.and.arrow.up")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(isCloudBusy)
+
+                            Button {
+                                Task { await pullFromCloud() }
+                            } label: {
+                                Label(ru ? "Из облака" : "云端拉取合并", systemImage: "icloud.and.arrow.down")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(isCloudBusy)
+                        }
+                    }
+                }
+                .padding()
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
+
                 LocalOnlyBanner(ru: ru)
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -126,6 +167,8 @@ struct LocalSyncDemoView: View {
     }
 
     private func refresh() {
+        cloudToken = UserDefaults.standard.string(forKey: "pangyi.cloud.token") ?? ""
+        cloudUsername = UserDefaults.standard.string(forKey: "pangyi.cloud.username") ?? ""
         let items = store.allItems()
         let dates = StudyRecordsEngine.loadCheckInDates()
         summary = LocalBackupSummary.make(items: items, checkInDates: dates)
@@ -162,6 +205,44 @@ struct LocalSyncDemoView: View {
         statusMessage = ru
             ? "Импорт завершён (схема v\(preview.schemaVersion)): добавлено записей — \(addedItems). Прогресс и история объединены."
             : "已离线合并备份（v\(preview.schemaVersion)）：新增收藏 \(addedItems) 条，打卡、语法/词书进度与查词历史已去重合并。"
+    }
+
+    @MainActor
+    private func pushToCloud() async {
+        guard !cloudToken.isEmpty else { return }
+        isCloudBusy = true
+        defer { isCloudBusy = false }
+        refresh()
+        do {
+            let res = try await syncApi.pushSyncSnapshot(token: cloudToken, payloadJson: backupJSON, schemaVersion: 1, platform: "ios")
+            statusMessage = ru
+                ? "Снимок сохранён в облаке (\(res.updatedAt))."
+                : "已成功上传学习快照至旁译云端（\(res.updatedAt.prefix(19))）。"
+        } catch {
+            statusMessage = ru
+                ? "Ошибка облачного сохранения: проверьте сеть и развертывание Worker."
+                : "云端上传失败，请确认网络及 Cloudflare Worker 后端已部署。"
+        }
+    }
+
+    @MainActor
+    private func pullFromCloud() async {
+        guard !cloudToken.isEmpty else { return }
+        isCloudBusy = true
+        defer { isCloudBusy = false }
+        do {
+            let res = try await syncApi.pullSyncSnapshot(token: cloudToken)
+            guard res.found, let raw = res.payloadJson, let data = raw.data(using: .utf8) else {
+                statusMessage = ru ? "В облаке пока нет сохранённого снимка." : "云端暂无备份快照，请先点击「上传到云端」。"
+                return
+            }
+            let bundle = try LocalBackupBundle.decodeValidated(from: data)
+            pendingImportPreview = LocalCommunityEngine.previewBackup(bundle, against: store)
+        } catch {
+            statusMessage = ru
+                ? "Не удалось применить облачный снимок (возможен формат другой платформы)."
+                : "云端快照拉取或解析失败（若为安卓端快照，排行榜积分仍完全互通）。"
+        }
     }
 }
 
