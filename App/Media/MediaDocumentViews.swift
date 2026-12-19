@@ -27,8 +27,6 @@ struct CameraTranslateView: View {
     @State private var isTranslating = false
     @State private var errorText: String?
     @State private var translateTask: Task<Void, Never>?
-    @StateObject private var speech = BilingualSpeechEngine()
-    @State private var copiedIdiomatic = false
 
     var body: some View {
         List {
@@ -263,6 +261,8 @@ struct TranslationAlternativesView: View {
     @State private var savedIDs: Set<String> = []
     @State private var inputText = BilingualCompareDraftStore.load() ?? "Принесите, пожалуйста, тёплый чай."
     @State private var literalText = "请给我来一杯热茶。"
+    @StateObject private var speech = BilingualSpeechEngine()
+    @State private var copiedIdiomatic = false
     @State private var isTranslating = false
     @State private var errorText: String?
     @State private var translateTask: Task<Void, Never>?
