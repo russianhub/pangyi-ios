@@ -717,12 +717,36 @@ struct DictationPracticeView: View {
                         Text(ru ? "Задание \(index + 1) / \(displayItems.count)" : "第 \(index + 1) / \(displayItems.count) 题")
                             .font(.subheadline.bold())
                         Spacer()
-                        Button {
-                            _ = speech.speakRussian(item.russianTarget, rate: 0.44, ru: ru)
-                        } label: {
-                            Label(ru ? "Прослушать" : "播放 / 重播", systemImage: "speaker.wave.2.fill")
+                        HStack(spacing: 10) {
+                            Button {
+                                _ = speech.speakRussian(item.russianTarget, rate: 0.34, ru: ru)
+                                #if canImport(UIKit)
+                                if AppPreferencesStore.load().hapticsEnabled {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                }
+                                #endif
+                            } label: {
+                                Text("0.7×")
+                                    .font(.caption.bold().monospacedDigit())
+                                    .foregroundStyle(.orange)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(Color.orange.opacity(0.14), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                _ = speech.speakRussian(item.russianTarget, rate: 0.44, ru: ru)
+                                #if canImport(UIKit)
+                                if AppPreferencesStore.load().hapticsEnabled {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                }
+                                #endif
+                            } label: {
+                                Label(ru ? "Прослушать" : "播放 / 重播", systemImage: "speaker.wave.2.fill")
+                            }
+                            .accessibilityIdentifier("dictation.play")
                         }
-                        .accessibilityIdentifier("dictation.play")
                     }
 
                     Text(ru ? item.hintRu : item.hintZh)
@@ -736,6 +760,27 @@ struct DictationPracticeView: View {
                         .accessibilityIdentifier("dictation.input")
 
                     if evaluation == nil {
+                        HStack(spacing: 8) {
+                            Text(ru ? "Быстрые:" : "快捷字母：")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            ForEach(["ё", "й", "ь", "ъ", "щ"], id: \.self) { ch in
+                                Button(ch) {
+                                    input.append(ch)
+                                    #if canImport(UIKit)
+                                    if AppPreferencesStore.load().hapticsEnabled {
+                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    }
+                                    #endif
+                                }
+                                .font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .buttonStyle(.plain)
+                            }
+                        }
+
                         Button(ru ? "Проверить" : "提交听写") {
                             let eval = DictationEvaluator.evaluate(
                                 expected: item.russianTarget,
@@ -743,6 +788,11 @@ struct DictationPracticeView: View {
                                 yoPolicy: session.dictationYoPolicy
                             )
                             evaluation = eval
+                            #if canImport(UIKit)
+                            if AppPreferencesStore.load().hapticsEnabled {
+                                UINotificationFeedbackGenerator().notificationOccurred(eval.isCorrect ? .success : .warning)
+                            }
+                            #endif
                             if eval.isCorrect {
                                 savedWrongIDs = DictationMistakesStore.remove(itemID: item.id)
                             } else {
