@@ -236,12 +236,20 @@ struct LocalSyncDemoView: View {
                 statusMessage = ru ? "В облаке пока нет сохранённого снимка." : "云端暂无备份快照，请先点击「上传到云端」。"
                 return
             }
-            let bundle = try LocalBackupBundle.decodeValidated(from: data)
-            pendingImportPreview = LocalCommunityEngine.previewBackup(bundle, against: store)
+            if let bundle = try? LocalBackupBundle.decodeValidated(from: data) {
+                pendingImportPreview = LocalCommunityEngine.previewBackup(bundle, against: store)
+            } else if let androidBridge = try? JSONDecoder().decode(AndroidBackupBridgePayload.self, from: data) {
+                let converted = androidBridge.toLocalBackupBundle()
+                pendingImportPreview = LocalCommunityEngine.previewBackup(converted, against: store)
+            } else {
+                statusMessage = ru
+                    ? "Не удалось распознать формат облачного снимка."
+                    : "无法识别云端快照格式，请重新上传备份后再试。"
+            }
         } catch {
             statusMessage = ru
-                ? "Не удалось применить облачный снимок (возможен формат другой платформы)."
-                : "云端快照拉取或解析失败（若为安卓端快照，排行榜积分仍完全互通）。"
+                ? "Ошибка загрузки облачного снимка. Проверьте сеть."
+                : "云端快照拉取失败，请检查网络连接。"
         }
     }
 }
@@ -590,5 +598,52 @@ struct LocalTeamsDemoView: View {
             savedCount = store.allItems().count
             completedTaskIDs = LocalTeamTasksStore.loadCompletedIDs()
         }
+    }
+}
+
+private struct AndroidSavedVocabBridge: Decodable {
+    let id: String
+    let lemma: String
+    let stress: String
+    let gloss: String
+}
+
+private struct AndroidBackupBridgePayload: Decodable {
+    let savedVocab: [AndroidSavedVocabBridge]?
+    let studyHeatmap: [String: Int]?
+
+    func toLocalBackupBundle() -> LocalBackupBundle {
+        let nowISO = ISO8601DateFormatter().string(from: Date())
+        let studyItems: [StudyItem] = (savedVocab ?? []).map { v in
+            StudyItem(
+                id: v.id.isEmpty ? nil : v.id,
+                kind: .word,
+                russianText: v.lemma,
+                stressedText: v.stress.isEmpty ? v.lemma : v.stress,
+                lemma: v.lemma,
+                chineseMeaning: v.gloss
+            )
+        }
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+
+        let dates: [String] = (studyHeatmap ?? [:]).compactMap { key, count in
+            guard count > 0, let epochDay = Int64(key) else { return nil }
+            let date = Date(timeIntervalSince1970: Double(epochDay) * 86_400.0)
+            return formatter.string(from: date)
+        }.sorted()
+
+        return LocalBackupBundle(
+            schemaVersion: LocalBackupBundle.currentSchemaVersion,
+            version: 1,
+            deviceOnly: false,
+            generatedAtISO: nowISO,
+            items: studyItems,
+            checkInDates: dates,
+            teams: []
+        )
     }
 }
