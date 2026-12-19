@@ -521,10 +521,20 @@ struct ReviewScreen: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(allItems.isEmpty
-                         ? (ru ? "Быстрый старт повторения" : "零门槛开刷 · 一键导入推荐词包")
-                         : (ru ? "На сегодня всё повторено!" : "今日到期卡片已清零！"))
-                        .font(.headline)
+                    HStack(spacing: 6) {
+                        Text(allItems.isEmpty
+                             ? (ru ? "Нет карточек" : "暂无复习卡片")
+                             : (ru ? "На сегодня всё повторено!" : "今日到期卡片已清零！"))
+                            .font(.headline)
+                        if allItems.isEmpty {
+                            Text(ru ? "Быстрый старт" : "一键开刷")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(Color("PangyiAccent"))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color("PangyiAccent").opacity(0.14), in: Capsule())
+                        }
+                    }
                     Text(allItems.isEmpty
                          ? (ru ? "Добавьте готовую подборку в очередь Эббингауза одним нажатием." : "挑一组高频词包一键加入艾宾浩斯队列，立刻开启科学记忆。")
                          : (ru ? "Можно закрепить дополнительный набор или перейти к словарям." : "可以顺手导入一组新词加练，或去词书学新词。"))

@@ -269,81 +269,33 @@ struct SettingsScreen: View {
                 .accessibilityIdentifier("settings.interfaceLanguage")
             }
 
-            Section(language == .russian ? "Оформление и чтение" : "软件外观与阅读排印") {
-                Picker(language == .russian ? "Тема оформления" : "界面主题", selection: $appPrefs.prefs.theme) {
-                    ForEach(AppThemePreference.allCases) { mode in
-                        Text(language == .russian ? mode.titleRu : mode.titleZh).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-
-                Picker(language == .russian ? "Размер текста" : "全局字号", selection: $appPrefs.prefs.fontScale) {
-                    ForEach(AppFontScalePreference.allCases) { scale in
-                        Text(language == .russian ? scale.titleRu : scale.titleZh).tag(scale)
-                    }
-                }
-
-                Toggle(
-                    language == .russian ? "Подсветка ударений в русском тексте" : "俄语重音红标高亮",
-                    isOn: $appPrefs.prefs.showStressHighlights
-                )
-            }
-
-            Section(language == .russian ? "Озвучка и повторение" : "语音朗读与艾宾浩斯策略") {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(language == .russian ? "Скорость русской речи" : "默认俄语语速")
-                        Spacer()
-                        Text(String(format: "%.2f×", appPrefs.prefs.speechRate))
-                            .font(.caption.monospacedDigit().weight(.semibold))
-                            .foregroundStyle(Color("PangyiAccent"))
-                    }
-                    Slider(value: $appPrefs.prefs.speechRate, in: 0.65...1.15, step: 0.05)
-                        .tint(Color("PangyiAccent"))
-                    Button {
-                        _ = previewSpeech.play("Привет! Добро пожаловать в Паньи.")
-                    } label: {
-                        Label(
-                            language == .russian ? "Прослушать скорость" : "试听当前俄语语速",
-                            systemImage: "speaker.wave.2.fill"
-                        )
-                        .font(.caption.weight(.semibold))
-                    }
-                }
-
-                Toggle(
-                    language == .russian ? "Автоозвучка карточек при открытии" : "翻卡时自动朗读俄语",
-                    isOn: $appPrefs.prefs.autoSpeakOnFlip
-                )
-
-                Picker(language == .russian ? "Ритм Эббингауза" : "艾宾浩斯复习强度", selection: $appPrefs.prefs.ebbinghausIntensity) {
-                    ForEach(EbbinghausIntensity.allCases) { mode in
-                        Text(language == .russian ? mode.titleRu : mode.titleZh).tag(mode)
-                    }
-                }
-
-                Stepper(value: $appPrefs.prefs.dailyReviewGoal, in: 5...100, step: 5) {
-                    Text(
-                        language == .russian
-                            ? "Цель карточек в день: \(appPrefs.prefs.dailyReviewGoal)"
-                            : "每日复习卡片目标：\(appPrefs.prefs.dailyReviewGoal) 张"
-                    )
-                }
-
-                Toggle(
-                    language == .russian ? "Тактильный отклик (Haptics)" : "交互触感反馈（Haptics）",
-                    isOn: $appPrefs.prefs.hapticsEnabled
-                )
-
-                Button {
-                    appPrefs.reset()
+            Section(language == .russian ? "Настройки приложения" : "软件设置与离线词库") {
+                NavigationLink {
+                    AppPreferencesSettingsView(ru: language == .russian, appPrefs: appPrefs, previewSpeech: previewSpeech)
                 } label: {
                     Label(
-                        language == .russian ? "Сбросить настройки по умолчанию" : "恢复默认软件设置",
-                        systemImage: "arrow.counterclockwise"
+                        language == .russian ? "Настройки: тема, речь, Эббингауз" : "软件设置（主题 · 字号 · 语速 · 艾宾浩斯）",
+                        systemImage: "slider.horizontal.3"
                     )
-                    .font(.subheadline)
                 }
+                .accessibilityIdentifier("settings.appPreferences")
+
+                NavigationLink {
+                    OfflineLexiconManagerView(ru: language == .russian)
+                } label: {
+                    Label(
+                        language == .russian ? "Управление оффлайн-словарями" : "离线词库包管理（21万词预装）",
+                        systemImage: "books.vertical"
+                    )
+                }
+                .accessibilityIdentifier("settings.offlineLexicon")
+            }
+
+            Section("settings.service") {
+                Label(api.isConfigured ? "service.configured" : "service.unconfigured",
+                      systemImage: api.isConfigured ? "network" : "network.slash")
+                if api.isConfigured { ServiceCheck(api: api) }
+                Text("settings.privacy").foregroundStyle(.secondary)
             }
             Section(language == .russian ? "Профиль обучения" : "学习目标与水平") {
                 Picker(language == .russian ? "Уровень" : "当前水平", selection: $learnerProfile.level) {
@@ -371,23 +323,6 @@ struct SettingsScreen: View {
                 var updated = learnerProfile
                 updated.isOnboarded = true
                 LearnerProfileStore.save(updated)
-            }
-            Section(language == .russian ? "Оффлайн-словари и лицензии" : "离线词库与数据许可") {
-                NavigationLink {
-                    OfflineLexiconManagerView(ru: language == .russian)
-                } label: {
-                    Label(
-                        language == .russian ? "Управление оффлайн-словарями" : "离线词库包管理与许可署名",
-                        systemImage: "books.vertical"
-                    )
-                }
-                .accessibilityIdentifier("settings.offlineLexicon")
-            }
-            Section("settings.service") {
-                Label(api.isConfigured ? "service.configured" : "service.unconfigured",
-                      systemImage: api.isConfigured ? "network" : "network.slash")
-                if api.isConfigured { ServiceCheck(api: api) }
-                Text("settings.privacy").foregroundStyle(.secondary)
             }
             Section(language == .russian ? "Локальные учебные данные" : "本机练习数据") {
                 Text(
@@ -803,6 +738,100 @@ private final class OfflineCourseFallbackProtocol: URLProtocol, @unchecked Senda
     }
 }
 
+
+
+private struct AppPreferencesSettingsView: View {
+    let ru: Bool
+    @ObservedObject var appPrefs: AppPreferencesObservable
+    @ObservedObject var previewSpeech: SpeechPlayer
+
+    var body: some View {
+        Form {
+            Section(ru ? "Оформление и чтение" : "外观与阅读排印") {
+                Picker(ru ? "Тема оформления" : "界面主题", selection: $appPrefs.prefs.theme) {
+                    ForEach(AppThemePreference.allCases) { mode in
+                        Text(ru ? mode.titleRu : mode.titleZh).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                Picker(ru ? "Размер текста" : "全局字号", selection: $appPrefs.prefs.fontScale) {
+                    ForEach(AppFontScalePreference.allCases) { scale in
+                        Text(ru ? scale.titleRu : scale.titleZh).tag(scale)
+                    }
+                }
+
+                Toggle(
+                    ru ? "Подсветка ударений в русском тексте" : "俄语重音红标高亮",
+                    isOn: $appPrefs.prefs.showStressHighlights
+                )
+            }
+
+            Section(ru ? "Озвучка и произношение" : "语音朗读引擎") {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(ru ? "Скорость русской речи" : "默认俄语语速")
+                        Spacer()
+                        Text(String(format: "%.2f×", appPrefs.prefs.speechRate))
+                            .font(.caption.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(Color("PangyiAccent"))
+                    }
+                    Slider(value: $appPrefs.prefs.speechRate, in: 0.65...1.15, step: 0.05)
+                        .tint(Color("PangyiAccent"))
+                    Button {
+                        _ = previewSpeech.play("Привет! Добро пожаловать в Паньи.")
+                    } label: {
+                        Label(
+                            ru ? "Прослушать текущую скорость" : "试听当前俄语语速",
+                            systemImage: "speaker.wave.2.fill"
+                        )
+                        .font(.caption.weight(.semibold))
+                    }
+                }
+
+                Toggle(
+                    ru ? "Автоозвучка карточек при открытии" : "翻卡时自动朗读俄语",
+                    isOn: $appPrefs.prefs.autoSpeakOnFlip
+                )
+            }
+
+            Section(ru ? "Кривая Эббингауза и отклик" : "艾宾浩斯复习策略与触感") {
+                Picker(ru ? "Ритм Эббингауза" : "记忆复习强度", selection: $appPrefs.prefs.ebbinghausIntensity) {
+                    ForEach(EbbinghausIntensity.allCases) { mode in
+                        Text(ru ? mode.titleRu : mode.titleZh).tag(mode)
+                    }
+                }
+
+                Stepper(value: $appPrefs.prefs.dailyReviewGoal, in: 5...100, step: 5) {
+                    Text(
+                        ru
+                            ? "Цель карточек в день: \(appPrefs.prefs.dailyReviewGoal)"
+                            : "每日复习卡片目标：\(appPrefs.prefs.dailyReviewGoal) 张"
+                    )
+                }
+
+                Toggle(
+                    ru ? "Тактильный отклик (Haptics)" : "交互触感反馈（Haptics）",
+                    isOn: $appPrefs.prefs.hapticsEnabled
+                )
+            }
+
+            Section(ru ? "О приложении" : "关于旁译俄语 · Pangyi") {
+                LabeledContent(ru ? "Режим работы" : "运行模式", value: ru ? "Оффлайн-ядро" : "全离线优先 · 本地隐私")
+                Button(role: .destructive) {
+                    appPrefs.reset()
+                } label: {
+                    Label(
+                        ru ? "Сбросить настройки по умолчанию" : "恢复默认软件设置",
+                        systemImage: "arrow.counterclockwise"
+                    )
+                }
+            }
+        }
+        .navigationTitle(ru ? "Настройки" : "软件设置")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
 
 private struct OfflineLexiconManagerView: View {
     let ru: Bool
