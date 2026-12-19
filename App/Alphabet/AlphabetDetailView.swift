@@ -121,12 +121,34 @@ struct AlphabetDetailView: View {
                 .buttonStyle(.plain)
             }
 
-            Text(currentLetter.displayPair)
-                .font(.system(size: 74, weight: .bold, design: .rounded))
-                .foregroundStyle(currentLetter.category.themeColor)
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
-                .padding(.vertical, 4)
+            HStack(alignment: .firstTextBaseline, spacing: 22) {
+                VStack(spacing: 4) {
+                    Text(currentLetter.displayPair)
+                        .font(.system(size: 68, weight: .bold, design: .rounded))
+                        .foregroundStyle(currentLetter.category.themeColor)
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                    Text(ru ? "Печатная" : "印刷体")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+
+                Divider()
+                    .frame(height: 54)
+
+                VStack(spacing: 4) {
+                    Text(currentLetter.displayPair)
+                        .font(.system(size: 64, weight: .medium, design: .serif))
+                        .italic()
+                        .foregroundStyle(currentLetter.category.themeColor.opacity(0.88))
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                    Text(ru ? "Курсив / рукоп." : "斜体 / 手写参考")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, 4)
 
             HStack(spacing: 12) {
                 infoPill(
@@ -141,27 +163,52 @@ struct AlphabetDetailView: View {
                 )
             }
 
-            Button {
-                speechUnavailable = !speechPlayer.play(currentLetter.audioText)
-                letterAudioTrigger += 1
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "speaker.wave.2.fill")
-                        .symbolEffect(.bounce, value: letterAudioTrigger)
-                    Text(
-                        currentLetter.isSilentSign
-                            ? (ru ? "Прослушать название знака" : "朗读符号名称")
-                            : (ru ? "Прослушать букву" : "听字母发音")
-                    )
+            HStack(spacing: 10) {
+                Button {
+                    speechUnavailable = !speechPlayer.play(currentLetter.audioText)
+                    letterAudioTrigger += 1
+                    #if canImport(UIKit)
+                    if AppPreferencesStore.load().hapticsEnabled {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    }
+                    #endif
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "speaker.wave.2.fill")
+                            .symbolEffect(.bounce, value: letterAudioTrigger)
+                        Text(
+                            currentLetter.isSilentSign
+                                ? (ru ? "Название знака" : "朗读符号名称")
+                                : (ru ? "Прослушать букву" : "听字母发音")
+                        )
+                    }
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 13)
+                    .background(currentLetter.category.themeColor)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
-                .font(.headline)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 13)
-                .background(currentLetter.category.themeColor)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .buttonStyle(.plain)
+
+                Button {
+                    speechUnavailable = !speechPlayer.play(currentLetter.audioText, rateMultiplier: 0.7)
+                    #if canImport(UIKit)
+                    if AppPreferencesStore.load().hapticsEnabled {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    }
+                    #endif
+                } label: {
+                    Label("0.7×", systemImage: "tortoise.fill")
+                        .font(.subheadline.weight(.bold).monospacedDigit())
+                        .foregroundStyle(.orange)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 13)
+                        .background(Color.orange.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
         }
         .padding(18)
         .background(Color(.secondarySystemGroupedBackground))
@@ -265,7 +312,7 @@ struct AlphabetDetailView: View {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(example.stressedWord)
+                            StressedRussianText(example.stressedWord)
                                 .font(.title3.weight(.bold))
                                 .foregroundStyle(.primary)
 
@@ -287,23 +334,48 @@ struct AlphabetDetailView: View {
 
                     Spacer(minLength: 8)
 
-                    Button {
-                        speechUnavailable = !speechPlayer.play(example.word)
-                        playedExampleID = example.id
-                        exampleAudioTrigger += 1
-                    } label: {
-                        Image(systemName: "speaker.wave.2.fill")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(currentLetter.category.themeColor)
-                            .symbolEffect(
-                                .bounce,
-                                value: playedExampleID == example.id ? exampleAudioTrigger : 0
-                            )
-                            .frame(width: 44, height: 44)
-                            .background(currentLetter.category.badgeTint(for: colorScheme))
-                            .clipShape(Circle())
+                    HStack(spacing: 6) {
+                        Button {
+                            speechUnavailable = !speechPlayer.play(example.word, rateMultiplier: 0.7)
+                            #if canImport(UIKit)
+                            if AppPreferencesStore.load().hapticsEnabled {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
+                            #endif
+                        } label: {
+                            Text("0.7×")
+                                .font(.caption2.weight(.bold).monospacedDigit())
+                                .foregroundStyle(.orange)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 7)
+                                .background(Color.orange.opacity(colorScheme == .dark ? 0.22 : 0.12))
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            speechUnavailable = !speechPlayer.play(example.word)
+                            playedExampleID = example.id
+                            exampleAudioTrigger += 1
+                            #if canImport(UIKit)
+                            if AppPreferencesStore.load().hapticsEnabled {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
+                            #endif
+                        } label: {
+                            Image(systemName: "speaker.wave.2.fill")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(currentLetter.category.themeColor)
+                                .symbolEffect(
+                                    .bounce,
+                                    value: playedExampleID == example.id ? exampleAudioTrigger : 0
+                                )
+                                .frame(width: 42, height: 42)
+                                .background(currentLetter.category.badgeTint(for: colorScheme))
+                                .clipShape(Circle())
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                     .accessibilityLabel(
                         ru ? "Произнести слово \(example.word)" : "朗读例词 \(example.word)"
                     )

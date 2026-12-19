@@ -629,30 +629,66 @@ private struct MorphologyParadigmDetailCard: View {
     let onSpeak: (String) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @State private var copiedParadigm = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(paradigm.stressedLemma)
+                        StressedRussianText(paradigm.stressedLemma)
                             .font(.title2.bold())
                         Text(ru ? paradigm.meaningRu : paradigm.meaningZh)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button {
-                        onSpeak(paradigm.stressedLemma)
-                    } label: {
-                        Label(ru ? "Озвучить" : "朗读", systemImage: "speaker.wave.2.fill")
-                            .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(Capsule().fill(Color("PangyiAccent").opacity(0.14)))
-                            .foregroundStyle(Color("PangyiAccent"))
+                    HStack(spacing: 6) {
+                        Button {
+                            #if canImport(UIKit)
+                            var lines = ["# \(paradigm.stressedLemma) — \(paradigm.meaningZh)"]
+                            for g in paradigm.groups {
+                                lines.append("## \(g.titleZh)")
+                                for r in g.rows {
+                                    if let sec = r.secondaryForm {
+                                        lines.append("- \(r.labelZh): \(r.primaryForm) / \(sec)")
+                                    } else {
+                                        lines.append("- \(r.labelZh): \(r.primaryForm)")
+                                    }
+                                }
+                            }
+                            UIPasteboard.general.string = lines.joined(separator: "\n")
+                            if AppPreferencesStore.load().hapticsEnabled {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
+                            #endif
+                            copiedParadigm = true
+                        } label: {
+                            Image(systemName: copiedParadigm ? "checkmark" : "doc.on.doc")
+                                .font(.caption.weight(.semibold))
+                                .padding(8)
+                                .background(Circle().fill((copiedParadigm ? Color.green : Color.secondary).opacity(0.14)))
+                                .foregroundStyle(copiedParadigm ? .green : .secondary)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            onSpeak(paradigm.stressedLemma)
+                            #if canImport(UIKit)
+                            if AppPreferencesStore.load().hapticsEnabled {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
+                            #endif
+                        } label: {
+                            Label(ru ? "Озвучить" : "朗读", systemImage: "speaker.wave.2.fill")
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(Capsule().fill(Color("PangyiAccent").opacity(0.14)))
+                                .foregroundStyle(Color("PangyiAccent"))
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
 
                 HStack(spacing: 8) {
@@ -848,7 +884,7 @@ private struct MorphologyParadigmDetailCard: View {
             onSpeak(form)
         } label: {
             HStack(spacing: 4) {
-                Text(form)
+                StressedRussianText(form)
                     .font(.subheadline.weight(highlighted ? .bold : .semibold))
                     .foregroundStyle(highlighted ? Color(red: 0.80, green: 0.27, blue: 0.11) : .primary)
                     .multilineTextAlignment(.leading)

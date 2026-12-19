@@ -666,7 +666,25 @@ struct StudyHome: View {
                         .foregroundStyle(.primary.opacity(0.9))
                 }
                 Spacer(minLength: 8)
-                HStack(spacing: 8) {
+                HStack(spacing: 7) {
+                    Button {
+                        #if canImport(UIKit)
+                        if AppPreferencesStore.load().hapticsEnabled {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        }
+                        #endif
+                        _ = speech.play(item.plainRussian, rateMultiplier: 0.7)
+                    } label: {
+                        Text("0.7×")
+                            .font(.caption2.weight(.bold).monospacedDigit())
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 7)
+                            .background(Color.orange.opacity(0.14), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(ru ? "Медленно озвучить слово" : "0.7倍慢读今日一词")
+
                     Button {
                         #if canImport(UIKit)
                         if AppPreferencesStore.load().hapticsEnabled {
@@ -721,17 +739,33 @@ struct StudyHome: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 3) {
-                StressedRussianText(item.exampleRuStressed)
-                    .font(.caption.weight(.semibold))
-                Text(item.exampleZh)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            Button {
+                #if canImport(UIKit)
+                if AppPreferencesStore.load().hapticsEnabled {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                }
+                #endif
+                _ = speech.play(RussianTextProcessor.stripAcuteAccents(from: item.exampleRuStressed))
+            } label: {
+                HStack(alignment: .top, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        StressedRussianText(item.exampleRuStressed)
+                            .font(.caption.weight(.semibold))
+                        Text(item.exampleZh)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: "play.circle.fill")
+                        .font(.body)
+                        .foregroundStyle(Color("PangyiAccent").opacity(0.85))
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .buttonStyle(.plain)
 
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: "lightbulb.fill")

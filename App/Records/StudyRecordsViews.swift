@@ -13,9 +13,127 @@ struct StudyStatisticsView: View {
     )
     @State private var bars: [StudyRecordsEngine.DailyActivityBar] = []
     @State private var weekTotal = 0
+    @State private var heatmapActivity: [String: Int] = [:]
+    @State private var selectedHeatmapKey: String? = nil
+
+    private struct HeatmapDay: Identifiable {
+        let id: String
+        let count: Int
+        let isToday: Bool
+    }
+
+    private var heatmapWeeks: [[HeatmapDay]] {
+        let cal = Calendar(identifier: .gregorian)
+        let today = cal.startOfDay(for: Date())
+        let todayKey = StudyRecordsEngine.dayKey(for: today)
+        // Build 12 weeks (84 days) ending today
+        let totalDays = 84
+        var days: [HeatmapDay] = []
+        days.reserveCapacity(totalDays)
+        for offset in stride(from: totalDays - 1, through: 0, by: -1) {
+            let date = cal.date(byAdding: .day, value: -offset, to: today) ?? today
+            let key = StudyRecordsEngine.dayKey(for: date)
+            days.append(HeatmapDay(id: key, count: heatmapActivity[key] ?? 0, isToday: key == todayKey))
+        }
+        var weeks: [[HeatmapDay]] = []
+        for col in 0..<12 {
+            let start = col * 7
+            let end = min(start + 7, days.count)
+            weeks.append(Array(days[start..<end]))
+        }
+        return weeks
+    }
+
+    private func heatmapColor(for count: Int) -> Color {
+        switch count {
+        case 0: return Color.secondary.opacity(0.14)
+        case 1...2: return Color.green.opacity(0.38)
+        case 3...5: return Color.green.opacity(0.68)
+        default: return Color.green
+        }
+    }
 
     var body: some View {
         List {
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(ru ? "Тепловая карта (12 недель)" : "近 12 周俄语学习热力图")
+                                .font(.headline)
+                            Text(
+                                selectedHeatmapKey.map { key in
+                                    let cnt = heatmapActivity[key] ?? 0
+                                    return ru ? "\(key): \(cnt) действий" : "\(key)：学习 \(cnt) 次"
+                                } ?? (ru ? "Нажмите на клетку, чтобы увидеть дату" : "轻点任意热力方块查看当日学习记录")
+                            )
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(selectedHeatmapKey != nil ? Color("PangyiAccent") : .secondary)
+                        }
+                        Spacer()
+                        if summary.currentStreak > 0 {
+                            Label(ru ? "\(summary.currentStreak) дн." : "\(summary.currentStreak)天连胜", systemImage: "flame.fill")
+                                .font(.caption.bold().monospacedDigit())
+                                .foregroundStyle(.orange)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 5)
+                                .background(Color.orange.opacity(0.14), in: Capsule())
+                        }
+                    }
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 4) {
+                            ForEach(Array(heatmapWeeks.enumerated()), id: \.offset) { _, week in
+                                VStack(spacing: 4) {
+                                    ForEach(week) { cell in
+                                        let isPicked = selectedHeatmapKey == cell.id
+                                        Button {
+                                            selectedHeatmapKey = cell.id
+                                            if AppPreferencesStore.load().hapticsEnabled {
+                                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                            }
+                                        } label: {
+                                            RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                                                .fill(heatmapColor(for: cell.count))
+                                                .frame(width: 16, height: 16)
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                                                        .strokeBorder(
+                                                            isPicked ? Color.orange : (cell.isToday ? Color("PangyiAccent") : .clear),
+                                                            lineWidth: isPicked || cell.isToday ? 1.5 : 0
+                                                        )
+                                                )
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+
+                    HStack(spacing: 6) {
+                        Text(ru ? "Меньше" : "少")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        ForEach([0, 1, 3, 6], id: \.self) { level in
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .fill(heatmapColor(for: level))
+                                .frame(width: 11, height: 11)
+                        }
+                        Text(ru ? "Больше" : "多")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        ShareLink(item: StudyRecordsEngine.makeCheckInShareText(streak: summary.currentStreak, totalDays: summary.checkInDays, ru: ru)) {
+                            Label(ru ? "Поделиться" : "分享战报", systemImage: "square.and.arrow.up")
+                                .font(.caption.bold())
+                                .foregroundStyle(Color("PangyiAccent"))
+                        }
+                    }
+                }
+                .padding(.vertical, 6)
+            }
             Section(ru ? "Активность за 14 дней (локально)" : "近 14 天本机学习次数") {
                 let maxCount = max(1, bars.map(\.count).max() ?? 1)
                 VStack(alignment: .leading, spacing: 8) {
@@ -140,6 +258,7 @@ struct StudyStatisticsView: View {
             checkInDates: dates
         )
         let activity = StudyRecordsEngine.loadDailyStudyActivity()
+        heatmapActivity = activity
         bars = StudyRecordsEngine.recent14DayActivity(activity: activity)
         weekTotal = StudyRecordsEngine.currentWeekTotal(activity: activity)
     }
