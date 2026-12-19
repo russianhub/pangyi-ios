@@ -15,8 +15,11 @@ final class AccountSessionObservable: ObservableObject {
 
     let focusTracker = StudyFocusTracker()
     private let api: APIClient
-    private var tickTimer: Timer?
+    private var heartbeatTask: Task<Void, Never>?
     private var tickCounter = 0
+    private static var isUITestMode: Bool {
+        ProcessInfo.processInfo.environment["PANGYI_UI_TEST_MODE"] == "1"
+    }
 
     var isLoggedIn: Bool { session != nil }
 
@@ -38,13 +41,15 @@ final class AccountSessionObservable: ObservableObject {
 
     init(api: APIClient) {
         self.api = api
-        self.session = AuthSessionStore.load()
+        self.session = Self.isUITestMode ? nil : AuthSessionStore.load()
         refreshLocalFocusSnapshot()
-        startHeartbeatLoop()
+        if !Self.isUITestMode {
+            startHeartbeatLoop()
+        }
     }
 
     deinit {
-        tickTimer?.invalidate()
+        heartbeatTask?.cancel()
     }
 
     func recordActivity(_ activity: StudyLiveActivity) {
@@ -61,10 +66,11 @@ final class AccountSessionObservable: ObservableObject {
     }
 
     private func startHeartbeatLoop() {
-        tickTimer?.invalidate()
-        tickTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
+        heartbeatTask?.cancel()
+        heartbeatTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                guard !Task.isCancelled, let self else { break }
                 let active = self.focusTracker.tick()
                 self.isActivelyFocusing = active
                 self.refreshLocalFocusSnapshot()
@@ -97,7 +103,7 @@ final class AccountSessionObservable: ObservableObject {
     }
 
     func refreshMe() async {
-        guard let token = session?.token else { return }
+        guard !Self.isUITestMode, let token = session?.token else { return }
         do {
             let me = try await api.fetchCurrentAccount(token: token)
             let updated = AuthSessionPayload(token: token, user: me.user, stats: me.stats)
