@@ -192,4 +192,29 @@ final class AuthAndArenaEngineTests: XCTestCase {
             XCTAssertEqual(error as? AuthAPIError, .invalidCredentials)
         }
     }
+
+    func testLeaderboardPrivacyDefaultsFailClosed() throws {
+        // Default initialized profile must hide from public leaderboards
+        let defaultUser = AuthUserProfile(
+            id: "u_priv",
+            username: "priv_user",
+            displayName: "隐私测试",
+            avatarId: "cat",
+            studyGoal: "cet4"
+        )
+        XCTAssertFalse(defaultUser.isLeaderboardPublic)
+        XCTAssertTrue(defaultUser.isAnonymousOnBoard)
+
+        // Legacy payload without leaderboardPublic field must decode fail-closed (false)
+        let legacyJSON = #"{"id":"u_old","username":"old","displayName":"老用户","avatarId":"bear","studyGoal":"trki","mottoRu":"hi","isAnonymousOnBoard":false,"currentActivity":"general","cheersReceived":0}"#
+        let decoded = try JSONDecoder().decode(AuthUserProfile.self, from: Data(legacyJSON.utf8))
+        XCTAssertFalse(decoded.isLeaderboardPublic)
+
+        // Hidden score submit response with null rank must decode cleanly
+        let hiddenSubmitJSON = #"{"ok":true,"leaderboardPublic":false,"rank":null,"score":120,"savedWords":5,"checkInDays":2,"streakDays":2,"updatedAt":"2026-12-20T00:00:00Z"}"#
+        let submit = try JSONDecoder().decode(CloudLeaderboardSubmitResponse.self, from: Data(hiddenSubmitJSON.utf8))
+        XCTAssertTrue(submit.ok)
+        XCTAssertNil(submit.rank)
+        XCTAssertEqual(submit.leaderboardPublic, false)
+    }
 }

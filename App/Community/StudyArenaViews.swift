@@ -98,6 +98,9 @@ struct StudyArenaView: View {
         .onChange(of: account.session?.user) { _, _ in
             Task { await reloadBoard() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .pangyiLeaderboardPrivacyDidChange)) { _ in
+            Task { await reloadBoard() }
+        }
         .sheet(isPresented: $showAuthSheet) {
             AuthSheetView(ru: ru)
                 .environmentObject(account)

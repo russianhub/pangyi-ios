@@ -15,7 +15,7 @@ public struct SyncProfileV2: Codable, Equatable, Sendable {
         avatarId: String = "matryoshka",
         studyGoal: String = "cet4",
         mottoRu: String = "Терпе́ние и труд всё перетру́т",
-        isAnonymousOnBoard: Bool = false,
+        isAnonymousOnBoard: Bool = true,
         updatedAtISO: String = ""
     ) {
         self.displayName = displayName

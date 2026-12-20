@@ -9,6 +9,12 @@ public struct CloudUser: Codable, Equatable, Sendable {
     public let displayName: String
     public let platform: String
     public let createdAt: String
+    public let leaderboardPublic: Bool?
+    public let isAnonymousOnBoard: Bool?
+
+    public var isLeaderboardPublic: Bool {
+        leaderboardPublic ?? false
+    }
 }
 
 public struct CloudAuthResponse: Codable, Equatable, Sendable {
@@ -33,11 +39,13 @@ public struct CloudLeaderboardEntry: Codable, Equatable, Identifiable, Sendable 
 public struct CloudLeaderboardResponse: Codable, Equatable, Sendable {
     public let entries: [CloudLeaderboardEntry]
     public let myRank: CloudLeaderboardEntry?
+    public let totalLearners: Int?
 }
 
 public struct CloudLeaderboardSubmitResponse: Codable, Equatable, Sendable {
     public let ok: Bool
-    public let rank: Int
+    public let leaderboardPublic: Bool?
+    public let rank: Int?
     public let score: Int
     public let savedWords: Int
     public let checkInDays: Int

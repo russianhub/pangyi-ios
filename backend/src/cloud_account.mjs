@@ -1,3 +1,10 @@
+import {
+  NO_CACHE_PRIVACY_HEADERS,
+  PUBLIC_LEADERBOARD_USER_SQL,
+  isUserPublicOnLeaderboard,
+  readUserLeaderboardPrivacy,
+  invalidateLeaderboardPrivacyCache,
+} from "./leaderboard_privacy.mjs";
 /**
  * Cross-platform (iOS + Android) Auth, Leaderboard & Cloud Sync handlers
  * backed by Cloudflare D1 + Web Crypto PBKDF2-SHA256.
@@ -19,7 +26,7 @@ function json(status, body) {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store"
+      ...NO_CACHE_PRIVACY_HEADERS
     }
   });
 }
@@ -164,10 +171,20 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
     const { saltHex: salt, hashHex: hash } = await hashPasswordUnified(password);
     const nowIso = new Date().toISOString();
 
-    await env.DB.prepare(
-      `INSERT INTO users (id, username, display_name, password_hash, password_salt, platform, created_at, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
-    ).bind(userId, username, displayName, hash, salt, platform, nowIso, nowIso).run();
+    try {
+      await env.DB.prepare(
+        `INSERT INTO users (
+           id, username, display_name, password_hash, password_salt, platform,
+           is_anonymous_on_board, leaderboard_public, leaderboard_public_updated_at,
+           created_at, updated_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, 0, NULL, ?7, ?8)`
+      ).bind(userId, username, displayName, hash, salt, platform, nowIso, nowIso).run();
+    } catch {
+      await env.DB.prepare(
+        `INSERT INTO users (id, username, display_name, password_hash, password_salt, platform, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
+      ).bind(userId, username, displayName, hash, salt, platform, nowIso, nowIso).run();
+    }
 
     await env.DB.prepare(
       `INSERT OR IGNORE INTO leaderboard_scores (user_id, display_name, platform, score, saved_words, check_in_days, streak_days, updated_at)
@@ -182,6 +199,8 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
         username,
         displayName,
         platform,
+        leaderboardPublic: false,
+        isAnonymousOnBoard: true,
         createdAt: nowIso
       }
     });
@@ -215,6 +234,7 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
       return json(401, { error: "invalid_credentials" });
     }
 
+    const privacy = await readUserLeaderboardPrivacy(env.DB, user.id);
     const token = await issueSession(env, user.id, platform);
     return json(200, {
       token,
@@ -223,6 +243,8 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
         username: user.username,
         displayName: user.display_name,
         platform: platform === "unknown" ? user.platform : platform,
+        leaderboardPublic: privacy.leaderboardPublic,
+        isAnonymousOnBoard: !privacy.leaderboardPublic,
         createdAt: user.created_at
       }
     });
@@ -232,7 +254,14 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
   if (pathname === "/v1/auth/me") {
     const session = await resolveSessionUser(request, env);
     if (!session) return json(401, { error: "unauthorized" });
-    return json(200, { user: session.user });
+    const privacy = await readUserLeaderboardPrivacy(env.DB, session.user.id);
+    return json(200, {
+      user: {
+        ...session.user,
+        leaderboardPublic: privacy.leaderboardPublic,
+        isAnonymousOnBoard: !privacy.leaderboardPublic
+      }
+    });
   }
 
   // 4. POST /v1/auth/logout
@@ -242,6 +271,25 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
       await env.DB.prepare("DELETE FROM sessions WHERE token = ?1").bind(token).run();
     }
     return json(200, { ok: true });
+  }
+
+  // 4b. POST /v1/auth/delete (unified account deletion alias)
+  if (pathname === "/v1/auth/delete") {
+    const session = await resolveSessionUser(request, env);
+    if (!session) return json(401, { error: "unauthorized" });
+    const uid = session.user.id;
+    for (const sql of [
+      "DELETE FROM study_cheers WHERE from_user_id = ?1 OR to_user_id = ?1",
+      "DELETE FROM study_time_daily WHERE user_id = ?1",
+      "DELETE FROM leaderboard_scores WHERE user_id = ?1",
+      "DELETE FROM user_sync_snapshots WHERE user_id = ?1",
+      "DELETE FROM sessions WHERE user_id = ?1",
+    ]) {
+      try { await env.DB.prepare(sql).bind(uid).run(); } catch { /* ignore */ }
+    }
+    await env.DB.prepare("DELETE FROM users WHERE id = ?1").bind(uid).run();
+    invalidateLeaderboardPrivacyCache(uid);
+    return json(200, { ok: true, deleted: true });
   }
 
   // 5. POST /v1/leaderboard/submit
@@ -259,6 +307,7 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
       : session.user.displayName;
     const nowIso = new Date().toISOString();
 
+    // Always persist the user's personal score record (hiding never affects personal stats)
     await env.DB.prepare(
       `INSERT INTO leaderboard_scores (user_id, display_name, platform, score, saved_words, check_in_days, streak_days, updated_at)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
@@ -272,13 +321,27 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
          updated_at = excluded.updated_at`
     ).bind(session.user.id, displayName, platform, score, savedWords, checkInDays, streakDays, nowIso).run();
 
-    const rankRow = await env.DB.prepare(
-      `SELECT COUNT(*) AS ahead FROM leaderboard_scores WHERE score > ?1`
-    ).bind(score).first();
+    const privacy = await readUserLeaderboardPrivacy(env.DB, session.user.id);
+    let publicRank = null;
+    if (privacy.leaderboardPublic) {
+      try {
+        const rankRow = await env.DB.prepare(
+          `SELECT COUNT(*) AS ahead
+             FROM leaderboard_scores ls
+             INNER JOIN users u ON u.id = ls.user_id
+            WHERE ${PUBLIC_LEADERBOARD_USER_SQL}
+              AND (ls.score > ?1 OR (ls.score = ?1 AND ls.updated_at < ?2))`
+        ).bind(score, nowIso).first();
+        publicRank = (Number(rankRow?.ahead) || 0) + 1;
+      } catch {
+        publicRank = null;
+      }
+    }
 
     return json(200, {
       ok: true,
-      rank: (Number(rankRow?.ahead) || 0) + 1,
+      leaderboardPublic: privacy.leaderboardPublic,
+      rank: publicRank,
       score,
       savedWords,
       checkInDays,
@@ -287,20 +350,44 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
     });
   }
 
-  // 6. POST /v1/leaderboard/top
+  // 6. POST /v1/leaderboard/top (P0 privacy fix: SQL-level opt-in filter + fail-closed)
   if (pathname === "/v1/leaderboard/top") {
     const session = await resolveSessionUser(request, env);
     const limit = Math.max(1, Math.min(100, Math.floor(Number(payload.limit) || 50)));
+    const offset = Math.max(0, Math.floor(Number(payload.offset) || 0));
 
-    const rows = await env.DB.prepare(
-      `SELECT user_id, display_name, platform, score, saved_words, check_in_days, streak_days, updated_at
-         FROM leaderboard_scores
-        ORDER BY score DESC, updated_at ASC
-        LIMIT ?1`
-    ).bind(limit).all();
+    let rows = [];
+    let totalLearners = 0;
+    let privacyDegraded = false;
+    try {
+      const countRow = await env.DB.prepare(
+        `SELECT COUNT(*) AS cnt
+           FROM leaderboard_scores ls
+           INNER JOIN users u ON u.id = ls.user_id
+          WHERE ${PUBLIC_LEADERBOARD_USER_SQL}`
+      ).first();
+      totalLearners = Number(countRow?.cnt) || 0;
 
-    const entries = (rows?.results || []).map((row, idx) => ({
-      rank: idx + 1,
+      const queryRes = await env.DB.prepare(
+        `SELECT ls.user_id, ls.display_name, ls.platform, ls.score, ls.saved_words,
+                ls.check_in_days, ls.streak_days, ls.updated_at,
+                u.leaderboard_public, u.is_anonymous_on_board
+           FROM leaderboard_scores ls
+           INNER JOIN users u ON u.id = ls.user_id
+          WHERE ${PUBLIC_LEADERBOARD_USER_SQL}
+          ORDER BY ls.score DESC, ls.updated_at ASC
+          LIMIT ?1 OFFSET ?2`
+      ).bind(limit, offset).all();
+      rows = (queryRes?.results || []).filter((r) => isUserPublicOnLeaderboard(r));
+    } catch {
+      // Fail-closed: if privacy columns are missing or DB read fails, expose ZERO users
+      rows = [];
+      totalLearners = 0;
+      privacyDegraded = true;
+    }
+
+    const entries = rows.map((row, idx) => ({
+      rank: offset + idx + 1,
       userId: row.user_id,
       displayName: row.display_name,
       platform: row.platform,
@@ -313,33 +400,62 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
     }));
 
     let myRank = null;
+    let viewerLeaderboardPublic = false;
+    let myStats = null;
     if (session) {
+      const privacy = await readUserLeaderboardPrivacy(env.DB, session.user.id);
+      viewerLeaderboardPublic = privacy.leaderboardPublic;
+      if (privacy.degraded) privacyDegraded = true;
+
       const mine = await env.DB.prepare(
         `SELECT score, saved_words, check_in_days, streak_days, platform, display_name, updated_at
            FROM leaderboard_scores WHERE user_id = ?1 LIMIT 1`
       ).bind(session.user.id).first();
       if (mine) {
-        const aheadRow = await env.DB.prepare(
-          `SELECT COUNT(*) AS ahead FROM leaderboard_scores WHERE score > ?1`
-        ).bind(mine.score).first();
-        myRank = {
-          rank: (Number(aheadRow?.ahead) || 0) + 1,
-          userId: session.user.id,
-          displayName: mine.display_name,
-          platform: mine.platform,
+        myStats = {
           score: Number(mine.score) || 0,
           savedWords: Number(mine.saved_words) || 0,
           checkInDays: Number(mine.check_in_days) || 0,
           streakDays: Number(mine.streak_days) || 0,
-          updatedAt: mine.updated_at,
-          isCurrentUser: true
+          updatedAt: mine.updated_at
         };
+        if (viewerLeaderboardPublic && !privacyDegraded) {
+          try {
+            const aheadRow = await env.DB.prepare(
+              `SELECT COUNT(*) AS ahead
+                 FROM leaderboard_scores ls
+                 INNER JOIN users u ON u.id = ls.user_id
+                WHERE ${PUBLIC_LEADERBOARD_USER_SQL}
+                  AND (ls.score > ?1 OR (ls.score = ?1 AND ls.updated_at < ?2))`
+            ).bind(mine.score, mine.updated_at).first();
+            myRank = {
+              rank: (Number(aheadRow?.ahead) || 0) + 1,
+              userId: session.user.id,
+              displayName: mine.display_name,
+              platform: mine.platform,
+              score: Number(mine.score) || 0,
+              savedWords: Number(mine.saved_words) || 0,
+              checkInDays: Number(mine.check_in_days) || 0,
+              streakDays: Number(mine.streak_days) || 0,
+              updatedAt: mine.updated_at,
+              isCurrentUser: true
+            };
+          } catch {
+            myRank = null;
+          }
+        }
       }
     }
 
     return json(200, {
       entries,
-      myRank
+      myRank,
+      myStats,
+      totalLearners,
+      limit,
+      offset,
+      viewerLeaderboardPublic,
+      privacyDegraded
     });
   }
 

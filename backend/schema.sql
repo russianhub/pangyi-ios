@@ -46,7 +46,9 @@ CREATE TABLE IF NOT EXISTS users (
     avatar_id TEXT NOT NULL DEFAULT 'matryoshka',
     study_goal TEXT NOT NULL DEFAULT 'cet4',
     motto_ru TEXT NOT NULL DEFAULT 'Терпе́ние и труд всё перетру́т',
-    is_anonymous_on_board INTEGER NOT NULL DEFAULT 0,
+    is_anonymous_on_board INTEGER NOT NULL DEFAULT 1,
+    leaderboard_public INTEGER NOT NULL DEFAULT 0,
+    leaderboard_public_updated_at TEXT,
     current_activity TEXT NOT NULL DEFAULT 'idle',
     last_active_at TEXT,
     cheers_received INTEGER NOT NULL DEFAULT 0,
@@ -57,6 +59,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
 CREATE INDEX IF NOT EXISTS idx_users_email_lower ON users(email_lower);
 CREATE INDEX IF NOT EXISTS idx_users_study_goal ON users(study_goal);
+CREATE INDEX IF NOT EXISTS idx_users_leaderboard_public ON users(leaderboard_public, is_anonymous_on_board);
 
 CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,

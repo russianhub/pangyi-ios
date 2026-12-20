@@ -130,6 +130,17 @@ test("full auth, guest migration, anti-AFK heartbeat, leaderboard & cheer flow",
   assert.equal(hbAData.acceptedDeltaSeconds, 300);
   assert.equal(hbAData.stats.todaySeconds, 1200); // 900 + 300
 
+  // 4b. New users default to hidden on leaderboard until explicitly opted in
+  const hiddenLb = await (await handleRequest(
+    makeReq("GET", "/v1/arena/leaderboard?scope=today&goal=tem4", undefined, tokenA),
+    env
+  )).json();
+  assert.equal(hiddenLb.entries.length, 0);
+  assert.equal(hiddenLb.myEntry, null);
+
+  assert.equal((await handleRequest(makeReq("PATCH", "/v1/privacy/leaderboard", { leaderboardPublic: true }, tokenA), env)).status, 200);
+  assert.equal((await handleRequest(makeReq("PATCH", "/v1/privacy/leaderboard", { leaderboardPublic: true }, tokenB), env)).status, 200);
+
   // 5. Leaderboard: B (1800s) is #1, A (1200s) is #2, gap for A = 660s
   const lbRes = await handleRequest(
     makeReq("GET", "/v1/arena/leaderboard?scope=today&goal=tem4", undefined, tokenA),

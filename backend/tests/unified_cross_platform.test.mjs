@@ -224,6 +224,30 @@ test("unified cross-platform auth: Android Arena JWT works on /v1/sync/*, /v1/ar
   assert.equal(conflictJson.serverRevision, 1);
   assert.equal(conflictJson.payloadJson, syncV2Payload);
 
+  // 6b. Cheering a default-hidden user returns 404 (no existence leak), then opt-in enables cheer
+  const hiddenCheer = await handleRequest(
+    await makeSignedReq("/v1/arena/cheer", {
+      token: regJson.token,
+      body: { toUserId: iosJson.user.id, cheerType: "tea" },
+      client: "android-v2",
+      env
+    }),
+    env
+  );
+  assert.equal(hiddenCheer.status, 404);
+
+  const optInRes = await handleRequest(
+    await makeSignedReq("/v1/privacy/leaderboard", {
+      method: "PATCH",
+      token: iosJson.token,
+      body: { leaderboardPublic: true },
+      client: "ios-v2",
+      env
+    }),
+    env
+  );
+  assert.equal(optInRes.status, 200);
+
   // 7. Cheer works with both toUserId and legacy targetUserId
   const cheerRes = await handleRequest(
     await makeSignedReq("/v1/arena/cheer", {

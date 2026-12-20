@@ -56,7 +56,8 @@ function jsonResponse(status, body, extraHeaders = {}) {
       status,
       headers: {
         "Content-Type": "application/json; charset=utf-8",
-        "Cache-Control": "no-store",
+        "Cache-Control": "no-store, no-cache, must-revalidate, private",
+        "Pragma": "no-cache",
         ...extraHeaders
       }
     })

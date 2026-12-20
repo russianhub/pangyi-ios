@@ -575,6 +575,29 @@ extension APIClient {
         return decoded
     }
 
+    public func fetchLeaderboardPrivacy(token: String) async throws -> LeaderboardPrivacyResponse {
+        let data = try await authArenaRequest(method: "GET", path: "privacy/leaderboard", token: token)
+        guard let decoded = try? JSONDecoder().decode(LeaderboardPrivacyResponse.self, from: data) else {
+            throw AuthAPIError.service(.invalidResponse)
+        }
+        return decoded
+    }
+
+    public func updateLeaderboardPrivacy(
+        token: String,
+        leaderboardPublic: Bool
+    ) async throws -> LeaderboardPrivacyResponse {
+        struct Payload: Encodable {
+            let leaderboardPublic: Bool
+        }
+        let body = try JSONEncoder().encode(Payload(leaderboardPublic: leaderboardPublic))
+        let data = try await authArenaRequest(method: "PATCH", path: "privacy/leaderboard", token: token, body: body)
+        guard let decoded = try? JSONDecoder().decode(LeaderboardPrivacyResponse.self, from: data) else {
+            throw AuthAPIError.service(.invalidResponse)
+        }
+        return decoded
+    }
+
     public func deleteAccount(token: String) async throws {
         _ = try await authArenaRequest(method: "DELETE", path: "arena/account", token: token)
     }

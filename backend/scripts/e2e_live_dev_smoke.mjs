@@ -8,6 +8,38 @@ if (!baseUrl || !baseUrl.startsWith("https://")) {
   process.exit(1);
 }
 
+async function signedReq(method, pathAndQuery, bodyObj = null, token = null, client = "pangyi-ios") {
+  const url = new URL(`${baseUrl}${pathAndQuery}`);
+  const rawBody = bodyObj === null ? "" : JSON.stringify(bodyObj);
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const nonce = crypto.randomBytes(16).toString("hex");
+  const signature = await computeExpectedSignature({
+    method,
+    pathname: url.pathname,
+    timestamp,
+    nonce,
+    rawBody,
+  });
+  const headers = {
+    "X-Pangyi-Client": client,
+    "X-Pangyi-Key-Id": "v1",
+    "X-PY-Timestamp": timestamp,
+    "X-PY-Nonce": nonce,
+    "X-PY-Signature": signature,
+  };
+  if (bodyObj !== null) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(url.toString(), {
+    method,
+    headers,
+    body: bodyObj === null ? undefined : rawBody,
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* ignore */ }
+  return { status: res.status, json, text };
+}
+
 async function signedPost(pathname, bodyObj, token = null, client = "pangyi-ios") {
   const rawBody = JSON.stringify(bodyObj ?? {});
   const timestamp = String(Math.floor(Date.now() / 1000));
@@ -95,7 +127,9 @@ async function main() {
   }, iosToken, "pangyi-ios");
   assert.equal(hb.status, 200, `Heartbeat failed: ${hb.status} ${hb.text}`);
 
-  const lbSub = await signedPost("/v1/leaderboard/submit", {
+  // 5. P0 Privacy verification: new user defaults to hidden on BOTH boards -> explicit opt-in -> visible -> hide -> hidden
+  assert.equal(reg.json.user.leaderboardPublic, false, "New user must default to leaderboardPublic=false");
+  const lbSubHidden = await signedPost("/v1/leaderboard/submit", {
     score: 180,
     savedWords: 12,
     checkInDays: 5,
@@ -103,11 +137,35 @@ async function main() {
     displayName: `E2E_${suffix}`,
     platform: "android",
   }, androidToken, "pangyi-android");
-  assert.equal(lbSub.status, 200, `Leaderboard submit failed: ${lbSub.status} ${lbSub.text}`);
+  assert.equal(lbSubHidden.status, 200, `Leaderboard submit failed: ${lbSubHidden.status} ${lbSubHidden.text}`);
+  assert.equal(lbSubHidden.json.rank, null, "Hidden user must not receive public rank");
 
-  const lbTop = await signedPost("/v1/leaderboard/top", { limit: 10 }, iosToken, "pangyi-ios");
-  assert.equal(lbTop.status, 200);
-  console.log("5. Study heartbeat & shared leaderboard OK, rank:", lbSub.json.rank);
+  const topHidden = await signedPost("/v1/leaderboard/top", { limit: 50 }, iosToken, "pangyi-ios");
+  assert.equal(topHidden.status, 200);
+  assert.equal(topHidden.json.entries.some((e) => e.userId === reg.json.user.id), false, "Default-hidden user must not appear on cloud score board");
+  const arenaHidden = await signedReq("GET", "/v1/arena/leaderboard?scope=today&goal=all", null, androidToken, "pangyi-android");
+  assert.equal(arenaHidden.status, 200);
+  assert.equal(arenaHidden.json.entries.some((e) => e.userId === reg.json.user.id), false, "Default-hidden user must not appear on study arena board");
+
+  // Explicitly opt in on iOS -> visible on BOTH boards from Android
+  const optIn = await signedReq("PATCH", "/v1/privacy/leaderboard", { leaderboardPublic: true }, iosToken, "pangyi-ios");
+  assert.equal(optIn.status, 200);
+  assert.equal(optIn.json.leaderboardPublic, true);
+
+  const topVisible = await signedPost("/v1/leaderboard/top", { limit: 50 }, androidToken, "pangyi-android");
+  assert.equal(topVisible.json.entries.some((e) => e.userId === reg.json.user.id), true, "Opted-in user must appear on cloud score board");
+  const arenaVisible = await signedReq("GET", "/v1/arena/leaderboard?scope=today&goal=all", null, androidToken, "pangyi-android");
+  assert.equal(arenaVisible.json.entries.some((e) => e.userId === reg.json.user.id), true, "Opted-in user must appear on study arena board");
+
+  // Hide on Android -> immediately hidden on BOTH boards from iOS
+  const hideRes = await signedReq("PATCH", "/v1/privacy/leaderboard", { leaderboardPublic: false }, androidToken, "pangyi-android");
+  assert.equal(hideRes.status, 200);
+  assert.equal(hideRes.json.leaderboardPublic, false);
+  const topReHidden = await signedPost("/v1/leaderboard/top", { limit: 50 }, iosToken, "pangyi-ios");
+  assert.equal(topReHidden.json.entries.some((e) => e.userId === reg.json.user.id), false, "Re-hidden user must disappear from cloud score board");
+  const arenaReHidden = await signedReq("GET", "/v1/arena/leaderboard?scope=today&goal=all", null, iosToken, "pangyi-ios");
+  assert.equal(arenaReHidden.json.entries.some((e) => e.userId === reg.json.user.id), false, "Re-hidden user must disappear from study arena board");
+  console.log("5. P0 Unified Leaderboard Privacy (default hidden -> opt-in -> cross-platform hide) OK!");
 
   // 6. 8-domain Sync v2 push (iOS) -> idempotency dedup -> 409 conflict -> Android pull & merged push
   const nowISO = new Date().toISOString();
@@ -193,11 +251,16 @@ async function main() {
   assert.equal(pushAndroid.json.revision, 2);
   console.log("6. 8-domain Sync v2 (iOS -> Android, idempotency, 409 conflict, merged push) OK!");
 
-  // 7. Logout
+  // 7. Logout & Account Deletion cleanup (keeps dev DB clean & verifies DELETE /v1/arena/account)
   const logoutRes = await signedPost("/v1/arena/logout", {}, androidToken, "pangyi-android");
   assert.equal(logoutRes.status, 200);
   assert.equal(logoutRes.json.ok, true);
-  console.log("7. /v1/arena/logout OK!");
+  const delRes = await signedReq("DELETE", "/v1/arena/account", null, iosToken, "pangyi-ios");
+  assert.equal(delRes.status, 200, `Account deletion failed: ${delRes.status} ${delRes.text}`);
+  assert.equal(delRes.json.deleted, true);
+  const afterDelMe = await signedReq("GET", "/v1/arena/me", null, iosToken, "pangyi-ios");
+  assert.equal(afterDelMe.status, 401, "Deleted account JWT must be invalidated");
+  console.log("7. /v1/arena/logout & DELETE /v1/arena/account OK!");
   console.log("ALL LIVE DEV E2E CHECKS PASSED!");
 }
 
