@@ -29,6 +29,20 @@ const seenNonces = new Map();
 const ipRateBuckets = new Map();
 let cachedDefaultKeyPromise = null;
 
+let cachedSubtle = null;
+async function getSubtle() {
+  if (cachedSubtle) return cachedSubtle;
+  if (globalThis.crypto?.subtle) {
+    cachedSubtle = globalThis.crypto.subtle;
+    return cachedSubtle;
+  }
+  const mod = await import("node:crypto");
+  cachedSubtle = mod.webcrypto.subtle;
+  return cachedSubtle;
+}
+
+
+
 function reconstructMasterSeed() {
   const shards = [SHARD_A, SHARD_B, SHARD_C, SHARD_D];
   const out = new Uint8Array(32);
@@ -77,7 +91,7 @@ async function getHmacKey(env) {
   if (env?.API_HMAC_SECRET_HEX) {
     const raw = hexToBytes(env.API_HMAC_SECRET_HEX.trim());
     if (raw && raw.length >= 16) {
-      return crypto.subtle.importKey(
+      return (await getSubtle()).importKey(
         "raw",
         raw,
         { name: "HMAC", hash: "SHA-256" },
@@ -89,13 +103,13 @@ async function getHmacKey(env) {
   if (!cachedDefaultKeyPromise) {
     cachedDefaultKeyPromise = (async () => {
       const seed = reconstructMasterSeed();
-      const baseKey = await crypto.subtle.importKey("raw", seed, "HKDF", false, ["deriveBits"]);
-      const derivedBits = await crypto.subtle.deriveBits(
+      const baseKey = await (await getSubtle()).importKey("raw", seed, "HKDF", false, ["deriveBits"]);
+      const derivedBits = await (await getSubtle()).deriveBits(
         { name: "HKDF", hash: "SHA-256", salt: HKDF_SALT, info: HKDF_INFO },
         baseKey,
         256
       );
-      return crypto.subtle.importKey(
+      return (await getSubtle()).importKey(
         "raw",
         derivedBits,
         { name: "HMAC", hash: "SHA-256" },
@@ -114,7 +128,7 @@ export async function sha256Hex(rawTextOrBytes) {
       : rawTextOrBytes instanceof Uint8Array
         ? rawTextOrBytes
         : new Uint8Array(0);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = await (await getSubtle()).digest("SHA-256", bytes);
   return bytesToHex(new Uint8Array(digest));
 }
 
@@ -122,7 +136,7 @@ export async function computeExpectedSignature({ method, pathname, timestamp, no
   const bodyHash = await sha256Hex(rawBody);
   const canonical = `${String(method || "GET").toUpperCase()}\n${pathname || "/"}\n${timestamp}\n${nonce}\n${bodyHash}`;
   const key = await getHmacKey(env);
-  const sigBuf = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(canonical));
+  const sigBuf = await (await getSubtle()).sign("HMAC", key, new TextEncoder().encode(canonical));
   return bytesToHex(new Uint8Array(sigBuf));
 }
 
