@@ -176,7 +176,7 @@ public enum RuntimeIntegrityGuard {
 /// Hardware-bound device-only Keychain storage (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`)
 /// for sensitive credentials such as App Attest Key IDs and session secrets.
 public enum PangyiKeychainStore {
-    private static let defaultService = "com.russianhub.pangyi.ios.secure"
+    public static let defaultService = "com.russianhub.pangyi.ios.secure"
 
     @discardableResult
     public static func save(_ value: String, account: String, service: String = defaultService) -> Bool {
