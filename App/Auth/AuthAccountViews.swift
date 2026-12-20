@@ -310,8 +310,8 @@ final class AccountSessionObservable: ObservableObject {
     func deleteCurrentAccount() async {
         let activeToken = session?.token
         let activeUserId = session?.user.id
-        isSubmitting = true
-        defer { isSubmitting = false }
+        isBusy = true
+        defer { isBusy = false }
 
         if let activeToken, !activeToken.hasPrefix("local_offline_"), api.isConfigured {
             try? await api.deleteAccount(token: activeToken)
