@@ -163,8 +163,7 @@ final class AuthAndArenaEngineTests: XCTestCase {
         XCTAssertEqual(updated?.isAnonymousOnBoard, true)
     }
 
-    @Test("LocalOfflineAccountRegistry permanent account deletion removes user cleanly")
-    func localAccountPermanentDeletion() throws {
+    func testLocalAccountPermanentDeletion() throws {
         let suiteName = "pangyi.test.delete.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
@@ -182,13 +181,15 @@ final class AuthAndArenaEngineTests: XCTestCase {
         )
         LocalOfflineAccountRegistry.deleteAccount(userId: session.user.id, defaults: defaults)
         let tracker = StudyFocusTracker(defaults: defaults)
-        #expect(throws: AuthAPIError.invalidCredentials) {
-            _ = try LocalOfflineAccountRegistry.login(
+        XCTAssertThrowsError(
+            try LocalOfflineAccountRegistry.login(
                 identifier: "delete_me_user",
                 password: "password123",
                 tracker: tracker,
                 defaults: defaults
             )
+        ) { error in
+            XCTAssertEqual(error as? AuthAPIError, .invalidCredentials)
         }
     }
 }
