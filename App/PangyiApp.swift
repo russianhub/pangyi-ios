@@ -560,8 +560,7 @@ private final class CourseFixture: URLProtocol {
             return
         }
         if ["/v1/alphabet", "/v1/wordbooks", "/v1/grammar", "/v1/morphology", "/v1/listening", "/v1/speaking", "/v1/exams", "/v1/lexicon", "/v1/assist", "/v1/resources"].contains(url.path),
-           let file = Bundle.main.url(forResource: url.lastPathComponent, withExtension: "json"),
-           let data = try? Data(contentsOf: file),
+           let data = OfflineVaultStore.shared.resourceData(named: url.lastPathComponent, withExtension: "json"),
            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) {
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data)
@@ -569,8 +568,7 @@ private final class CourseFixture: URLProtocol {
             return
         }
         if url.path.hasPrefix("/v1/reading/"),
-           let file = Bundle.main.url(forResource: "reading-articles", withExtension: "json"),
-           let raw = try? Data(contentsOf: file),
+           let raw = OfflineVaultStore.shared.resourceData(named: "reading-articles", withExtension: "json"),
            let json = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) {
             let out: [String: Any]?
@@ -724,13 +722,11 @@ private enum OfflineCourseBundle {
 
     static func data(for url: URL, requestBody: Data?) -> Data? {
         if staticPaths.contains(url.path),
-           let file = Bundle.main.url(forResource: url.lastPathComponent, withExtension: "json"),
-           let data = try? Data(contentsOf: file) {
+           let data = OfflineVaultStore.shared.resourceData(named: url.lastPathComponent, withExtension: "json") {
             return data
         }
         if url.path.hasPrefix("/v1/reading/"),
-           let file = Bundle.main.url(forResource: "reading-articles", withExtension: "json"),
-           let raw = try? Data(contentsOf: file),
+           let raw = OfflineVaultStore.shared.resourceData(named: "reading-articles", withExtension: "json"),
            let json = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] {
             let out: [String: Any]?
             if url.path == "/v1/reading/news" {
@@ -1087,6 +1083,13 @@ private struct OfflineLexiconManagerView: View {
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                Text(
+                    ru
+                        ? "© 2026 Панъи (旁译俄语 · Pangyi). Все права на код, курсы и зашифрованные индексы защищены."
+                        : "© 2026 旁译俄语 · Pangyi 保留所有权利。程序代码、自研课程、词书编排与加密索引受著作权保护，未经授权禁止提取或商业复用。"
+                )
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
             }
         }
         .navigationTitle(ru ? "Оффлайн-словари" : "离线词库管理")

@@ -11,7 +11,7 @@ public enum LexiconPackStoreError: Error, Equatable, Sendable {
 }
 
 /// Manages on-disk storage, SHA256 integrity verification, atomic replacement,
-/// and safe removal of on-demand open-licensed lexicon packs (`.json` and `.sqlite`).
+/// transparent `.pyvault` AES-256-GCM unsealing, and safe removal of lexicon packs.
 public struct LexiconPackStore: Sendable {
     public static let shared = LexiconPackStore()
 
@@ -19,17 +19,21 @@ public struct LexiconPackStore: Sendable {
 
     private let directoryURL: URL
     private let bundledDirectoryURL: URL?
+    private let vaultCacheDirectoryURL: URL
 
     public init(directoryURL: URL? = nil, bundledDirectoryURL: URL? = nil) {
         if let directoryURL {
             self.directoryURL = directoryURL
             self.bundledDirectoryURL = bundledDirectoryURL
+            self.vaultCacheDirectoryURL = directoryURL
+                .deletingLastPathComponent()
+                .appendingPathComponent(".vcache", isDirectory: true)
         } else {
             let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
                 ?? FileManager.default.temporaryDirectory
-            self.directoryURL = appSupport
-                .appendingPathComponent("Pangyi", isDirectory: true)
-                .appendingPathComponent("LexiconPacks", isDirectory: true)
+            let base = appSupport.appendingPathComponent("Pangyi", isDirectory: true)
+            self.directoryURL = base.appendingPathComponent("LexiconPacks", isDirectory: true)
+            self.vaultCacheDirectoryURL = base.appendingPathComponent(".vcache", isDirectory: true)
             self.bundledDirectoryURL = bundledDirectoryURL ?? Bundle.main.resourceURL?.appendingPathComponent("BundledLexiconPacks", isDirectory: true)
         }
     }
@@ -66,6 +70,40 @@ public struct LexiconPackStore: Sendable {
     public static func isSQLiteManifestEntry(_ entry: LexiconPackEntry) -> Bool {
         let lower = entry.downloadURL.lowercased()
         return lower.hasSuffix(".sqlite") || lower.hasSuffix(".sqlite3") || lower.hasSuffix(".db")
+    }
+
+    /// Resolves a `.pyvault` file by streaming-decrypting it into the hardware-protected,
+    /// backup-excluded `.vcache` directory on first access, returning the local SQLite URL.
+    private func resolvePlayableSQLiteURL(for file: URL) -> URL? {
+        let ext = file.pathExtension.lowercased()
+        if ["sqlite", "sqlite3", "db"].contains(ext) {
+            return file
+        }
+        guard ext == "pyvault" else { return nil }
+        guard let header = try? PangyiVault.inspectHeader(at: file),
+              header.purpose == PangyiVault.purposeSingleFile,
+              header.originalSize > 0 else {
+            return nil
+        }
+
+        let saltHex = header.fileSalt.map { String(format: "%02x", $0) }.joined()
+        let fingerprintInput = Data("\(file.deletingPathExtension().lastPathComponent)|\(header.originalSize)|\(saltHex)".utf8)
+        let obfuscatedName = (Self.sha256Hex(of: fingerprintInput) ?? saltHex).prefix(20)
+        let cachedURL = vaultCacheDirectoryURL.appendingPathComponent("\(obfuscatedName).dat")
+
+        if FileManager.default.fileExists(atPath: cachedURL.path),
+           let attrs = try? FileManager.default.attributesOfItem(atPath: cachedURL.path),
+           let existingSize = attrs[.size] as? NSNumber,
+           existingSize.uint64Value == header.originalSize {
+            return cachedURL
+        }
+
+        do {
+            try PangyiVault.unsealFile(from: file, to: cachedURL)
+            return cachedURL
+        } catch {
+            return nil
+        }
     }
 
     /// Verifies manifest metadata, byte size, SHA256 digest, and payload schema (`.json` or `.sqlite`)
@@ -130,7 +168,7 @@ public struct LexiconPackStore: Sendable {
         return payload
     }
 
-    /// Lists all installed JSON and SQLite packs (both pre-bundled in app IPA and user-downloaded).
+    /// Lists all installed JSON, SQLite, and `.pyvault` packs (both pre-bundled in app IPA and user-downloaded).
     public func loadAllInstalledPacks() -> [DownloadedLexiconPackPayload] {
         // User-installed packs override bundled packs with the same packId.
         var byID: [String: DownloadedLexiconPackPayload] = [:]
@@ -142,33 +180,33 @@ public struct LexiconPackStore: Sendable {
                    let pack = try? DownloadedLexiconPackPayload.decode(from: data) {
                     byID[pack.packId] = pack
                 }
-            } else if ext == "sqlite" || ext == "sqlite3" || ext == "db" {
-                if let store = SQLiteLexiconStore(databaseURL: file),
-                   let meta = store.metadata() {
-                    let packId = file.deletingPathExtension().lastPathComponent
-                    byID[packId] = DownloadedLexiconPackPayload(
-                        schemaVersion: 1,
-                        packId: packId,
-                        version: 2,
-                        license: meta.license.isEmpty ? "CC BY-SA 4.0" : meta.license,
-                        licenseURL: "https://creativecommons.org/licenses/by-sa/4.0/",
-                        attribution: meta.attribution,
-                        entryCount: meta.entryCount,
-                        entries: []
-                    )
-                }
+            } else if let playableURL = resolvePlayableSQLiteURL(for: file),
+                      let store = SQLiteLexiconStore(databaseURL: playableURL),
+                      let meta = store.metadata() {
+                let packId = file.deletingPathExtension().lastPathComponent
+                byID[packId] = DownloadedLexiconPackPayload(
+                    schemaVersion: 1,
+                    packId: packId,
+                    version: 2,
+                    license: meta.license.isEmpty ? "CC BY-SA 4.0" : meta.license,
+                    licenseURL: "https://creativecommons.org/licenses/by-sa/4.0/",
+                    attribution: meta.attribution,
+                    entryCount: meta.entryCount,
+                    entries: []
+                )
             }
         }
         return byID.values.sorted { $0.packId < $1.packId }
     }
 
-    /// Opens all pre-bundled and user-installed read-only SQLite lexicon databases for zero-overhead on-disk lookup.
+    /// Opens all pre-bundled (including `.pyvault`) and user-installed read-only SQLite lexicon databases.
     public func loadAllInstalledSQLiteStores() -> [SQLiteLexiconStore] {
         var urlByID: [String: URL] = [:]
         let orderedFiles = candidateFiles(in: bundledDirectoryURL) + candidateFiles(in: directoryURL)
-        for file in orderedFiles where ["sqlite", "sqlite3", "db"].contains(file.pathExtension.lowercased()) {
+        for file in orderedFiles {
+            guard let playableURL = resolvePlayableSQLiteURL(for: file) else { continue }
             let packId = file.deletingPathExtension().lastPathComponent
-            urlByID[packId] = file
+            urlByID[packId] = playableURL
         }
         return urlByID.keys.sorted().compactMap { key in
             urlByID[key].flatMap { SQLiteLexiconStore(databaseURL: $0) }
@@ -177,7 +215,7 @@ public struct LexiconPackStore: Sendable {
 
     public func removePack(id: String) {
         let safeID = Self.sanitizedFilename(id)
-        for ext in ["json", "sqlite", "sqlite3", "db"] {
+        for ext in ["json", "sqlite", "sqlite3", "db", "pyvault"] {
             let targetURL = directoryURL.appendingPathComponent("\(safeID).\(ext)")
             try? FileManager.default.removeItem(at: targetURL)
         }
