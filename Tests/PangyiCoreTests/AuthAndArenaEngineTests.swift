@@ -96,4 +96,70 @@ final class AuthAndArenaEngineTests: XCTestCase {
         let kazan = board.entries.first { $0.userId == "peer_kazan" }
         XCTAssertEqual(kazan?.cheeredByMeToday, true)
     }
+
+    func testLocalOfflineAccountRegistryLifecycle() throws {
+        let suite = "pangyi.test.localreg.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let created = try LocalOfflineAccountRegistry.register(
+            username: "katya_spb",
+            email: "katya@example.com",
+            password: "Password123",
+            displayName: "卡佳同学",
+            avatarId: "cat",
+            studyGoal: "tem4",
+            mottoRu: "Век живи́ — век учи́сь",
+            guestFocusSeconds: 600,
+            defaults: defaults
+        )
+        XCTAssertTrue(created.isLocalOfflineAccount)
+        XCTAssertEqual(created.user.displayName, "卡佳同学")
+        XCTAssertEqual(created.stats.todaySeconds, 600)
+
+        // Duplicate username must throw .usernameTaken
+        XCTAssertThrowsError(try LocalOfflineAccountRegistry.register(
+            username: "KATYA_SPB",
+            email: nil,
+            password: "Password123",
+            displayName: nil,
+            avatarId: "bear",
+            studyGoal: "cet4",
+            mottoRu: "",
+            guestFocusSeconds: 0,
+            defaults: defaults
+        )) { error in
+            XCTAssertEqual(error as? AuthAPIError, .usernameTaken)
+        }
+
+        // Login with email & wrong password check
+        let tracker = StudyFocusTracker(defaults: defaults)
+        XCTAssertThrowsError(try LocalOfflineAccountRegistry.login(
+            identifier: "katya@example.com",
+            password: "wrong",
+            tracker: tracker,
+            defaults: defaults
+        ))
+        let loggedIn = try LocalOfflineAccountRegistry.login(
+            identifier: "KATYA@example.com",
+            password: "Password123",
+            tracker: tracker,
+            defaults: defaults
+        )
+        XCTAssertEqual(loggedIn.user.id, created.user.id)
+
+        // Profile update
+        let updated = LocalOfflineAccountRegistry.updateProfile(
+            userId: created.user.id,
+            displayName: "圣彼得堡卡佳",
+            avatarId: "swan",
+            studyGoal: "trki",
+            mottoRu: "Зна́ние — си́ла",
+            isAnonymousOnBoard: true,
+            defaults: defaults
+        )
+        XCTAssertEqual(updated?.displayName, "圣彼得堡卡佳")
+        XCTAssertEqual(updated?.avatarId, "swan")
+        XCTAssertEqual(updated?.isAnonymousOnBoard, true)
+    }
 }
