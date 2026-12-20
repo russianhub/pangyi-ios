@@ -78,6 +78,7 @@ public enum PangyiRequestSigner {
         request.setValue(ts, forHTTPHeaderField: timestampHeader)
         request.setValue(effectiveNonce, forHTTPHeaderField: nonceHeader)
         request.setValue(sig, forHTTPHeaderField: signatureHeader)
+        request.setValue(RuntimeIntegrityGuard.evaluate().headerValue, forHTTPHeaderField: RuntimeIntegrityGuard.integrityHeader)
         #endif
     }
 }

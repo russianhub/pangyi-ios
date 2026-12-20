@@ -4,6 +4,8 @@ import { handleAuthAndArenaRequest } from "./auth_arena.mjs";
 import {
   checkIpRateLimit,
   verifyClientSignature,
+  checkRuntimeIntegrityHeader,
+  issueAttestationChallenge,
   applySecurityHeaders
 } from "./security_guard.mjs";
 
@@ -201,6 +203,16 @@ export async function handleRequest(request, env = {}) {
     if (!sigCheck.ok) {
       return jsonResponse(sigCheck.status, { error: sigCheck.error });
     }
+  }
+
+  const integrityCheck = checkRuntimeIntegrityHeader(request, env);
+  if (!integrityCheck.ok) {
+    return jsonResponse(integrityCheck.status, { error: integrityCheck.error });
+  }
+
+  if (url.pathname === "/v1/security/challenge" && request.method === "POST") {
+    const challengePayload = await issueAttestationChallenge();
+    return jsonResponse(200, challengePayload);
   }
 
   const authArenaResponse = await handleAuthAndArenaRequest(
