@@ -118,7 +118,7 @@ jobs:
           set -euo pipefail
           bash scripts/backup_d1.sh dev || echo "Dev DB newly provisioned; skipping initial export."
 
-      - name: Apply additive D1 schema to dev database (pangyi-ru-dict-dev)
+      - name: Apply safe additive D1 migration to dev database (pangyi-ru-dict-dev)
         if: ${{ inputs.apply_d1_schema }}
         working-directory: backend
         env:
@@ -126,7 +126,21 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@4 d1 execute pangyi-ru-dict-dev --remote --yes --file=./schema.sql
+          node scripts/apply_safe_d1_migration.mjs dev
+
+      - name: Ensure dedicated AUTH_JWT_SECRET exists on dev Worker
+        working-directory: backend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if ! npx --yes wrangler@4 secret list 2>/dev/null | grep -q 'AUTH_JWT_SECRET'; then
+            echo "Provisioning dedicated random AUTH_JWT_SECRET on pangyi-ios-api-dev..."
+            openssl rand -hex 32 | npx --yes wrangler@4 secret put AUTH_JWT_SECRET
+          else
+            echo "AUTH_JWT_SECRET already configured on pangyi-ios-api-dev."
+          fi
 
       - name: Deploy Worker (dev) and capture live URL
         working-directory: backend
@@ -193,7 +207,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Apply additive D1 schema to production database (pangyi-ru-dict)
+      - name: Apply safe additive D1 migration to production database (pangyi-ru-dict)
         if: ${{ inputs.apply_d1_schema }}
         working-directory: backend
         env:
@@ -201,7 +215,21 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@4 d1 execute pangyi-ru-dict --remote --env production --yes --file=./schema.sql
+          node scripts/apply_safe_d1_migration.mjs production
+
+      - name: Ensure dedicated AUTH_JWT_SECRET exists on production Worker
+        working-directory: backend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if ! npx --yes wrangler@4 secret list --env production 2>/dev/null | grep -q 'AUTH_JWT_SECRET'; then
+            echo "Provisioning dedicated random AUTH_JWT_SECRET on pangyi-ios-api (production)..."
+            openssl rand -hex 32 | npx --yes wrangler@4 secret put AUTH_JWT_SECRET --env production
+          else
+            echo "AUTH_JWT_SECRET already configured on pangyi-ios-api (production)."
+          fi
 
       - name: Deploy Worker (production)
         working-directory: backend
@@ -210,4 +238,35 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@4 deploy --env production
+          npx --yes wrangler@4 deploy --env production | tee /tmp/wrangler_prod_deploy.log
+          PROD_URL=$(grep -Eo 'https://pangyi-ios-api\.[a-zA-Z0-9.-]+\.workers\.dev' /tmp/wrangler_prod_deploy.log | head -n 1 || true)
+          echo "PROD_WORKER_URL=$PROD_URL" >> "$GITHUB_ENV"
+          echo "Deployed production Worker URL: $PROD_URL"
+
+      - name: Verify live production health & PY-HMAC-V1 guard (read-only)
+        if: ${{ env.PROD_WORKER_URL != '' }}
+        run: |
+          set -euo pipefail
+          sleep 3
+          node -e '
+            const base = process.env.PROD_WORKER_URL;
+            (async () => {
+              const hRes = await fetch(`${base}/v1/health`);
+              const h = await hRes.json();
+              console.log("Production /v1/health:", JSON.stringify(h));
+              if (hRes.status !== 200 || !h.ok || h.environment !== "production" || !h.translateEnabled || !h.requireClientSignature || h.syncProtocolVersion !== 2) {
+                throw new Error("Unexpected production health payload");
+              }
+              const uRes = await fetch(`${base}/v1/arena/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ identifier: "probe", password: "probe" }),
+              });
+              const u = await uRes.json().catch(() => ({}));
+              console.log("Production unsigned guard:", uRes.status, JSON.stringify(u));
+              if (uRes.status !== 401 || u.error !== "invalid_client_signature") {
+                throw new Error("Production PY-HMAC-V1 guard failed");
+              }
+              console.log("PRODUCTION LIVE VERIFICATION PASSED!");
+            })().catch(e => { console.error(e); process.exit(1); });
+          '

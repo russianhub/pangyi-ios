@@ -30,8 +30,8 @@ name = "pangyi-ios-api"
 
 [env.production.vars]
 ENVIRONMENT = "production"
-# Production translation toggle: keep false until manual production approval & quota verification.
-TRANSLATE_ENABLED = "false"
+# Production online translation enabled with explicit owner approval; guarded by 300/day quota, 15s timeout & PY-HMAC-V1.
+TRANSLATE_ENABLED = "true"
 TRANSLATE_TIMEOUT_MS = "15000"
 DAILY_LOOKUP_LIMIT = "5000"
 DAILY_TRANSLATE_LIMIT = "300"
