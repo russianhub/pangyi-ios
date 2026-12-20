@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CryptoKit)
+import CryptoKit
+#endif
 
 // MARK: - Trans-Siberian Railway Stations (7 Tiers)
 
@@ -400,6 +403,8 @@ public struct AuthSessionPayload: Codable, Equatable, Sendable {
     public let token: String
     public let user: AuthUserProfile
     public let stats: AuthStudyStats
+
+    public var isLocalOfflineAccount: Bool { token.hasPrefix("local_offline_") }
 
     public init(token: String, user: AuthUserProfile, stats: AuthStudyStats) {
         self.token = token
@@ -943,5 +948,187 @@ public enum StudyArenaFallbackBuilder {
             return ru ? "\(h) ч \(m) мин" : "\(h)小时\(m)分"
         }
         return ru ? "\(m) мин" : "\(m)分钟"
+    }
+}
+
+
+// MARK: - Local-First Offline Account Registry (Seamless Fallback Before Cloud Deploy)
+
+public enum LocalOfflineAccountRegistry {
+    private struct StoredAccount: Codable {
+        let user: AuthUserProfile
+        let salt: String
+        let passwordHash: String
+        let initialFocusSeconds: Int
+    }
+
+    private static let accountsKey = "pangyi.auth.localAccounts.v1"
+
+    private static func hash(password: String, salt: String) -> String {
+        let input = Data((salt + ":" + password).utf8)
+        #if canImport(CryptoKit)
+        let digest = SHA256.hash(data: input)
+        return digest.map { String(format: "%02x", $0) }.joined()
+        #else
+        return input.base64EncodedString()
+        #endif
+    }
+
+    private static func loadAll(defaults: UserDefaults) -> [StoredAccount] {
+        guard let data = defaults.data(forKey: accountsKey),
+              let decoded = try? JSONDecoder().decode([StoredAccount].self, from: data) else {
+            return []
+        }
+        return decoded
+    }
+
+    private static func saveAll(_ items: [StoredAccount], defaults: UserDefaults) {
+        if let data = try? JSONEncoder().encode(items) {
+            defaults.set(data, forKey: accountsKey)
+        }
+    }
+
+    public static func register(
+        username: String,
+        email: String?,
+        password: String,
+        displayName: String?,
+        avatarId: String,
+        studyGoal: String,
+        mottoRu: String,
+        guestFocusSeconds: Int,
+        defaults: UserDefaults = .standard
+    ) throws -> AuthSessionPayload {
+        let cleanUser = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanEmail = email?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let validUserPattern = #"^[A-Za-z0-9_.\-]{3,24}$"#
+        guard cleanUser.range(of: validUserPattern, options: .regularExpression) != nil else {
+            throw AuthAPIError.invalidUsername
+        }
+        if let cleanEmail, !cleanEmail.isEmpty {
+            let emailPattern = #"^[^\s@]+@[^\s@]+\.[^\s@]+$"#
+            guard cleanEmail.range(of: emailPattern, options: .regularExpression) != nil else {
+                throw AuthAPIError.invalidEmail
+            }
+        }
+        guard password.count >= 6, password.count <= 72 else {
+            throw AuthAPIError.invalidPassword
+        }
+
+        var existing = loadAll(defaults: defaults)
+        let lowerUser = cleanUser.lowercased()
+        let lowerEmail = (cleanEmail?.isEmpty == false) ? cleanEmail!.lowercased() : nil
+
+        if existing.contains(where: { $0.user.username.lowercased() == lowerUser }) {
+            throw AuthAPIError.usernameTaken
+        }
+        if let lowerEmail, existing.contains(where: { $0.user.email?.lowercased() == lowerEmail }) {
+            throw AuthAPIError.emailTaken
+        }
+
+        let userId = "local_u_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12)
+        let resolvedName = (displayName?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? cleanUser
+        let resolvedMotto = mottoRu.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? PangyiRussianMottos.all[0].ruStressed
+            : mottoRu.trimmingCharacters(in: .whitespacesAndNewlines)
+        let nowIso = ISO8601DateFormatter().string(from: Date())
+        let user = AuthUserProfile(
+            id: String(userId),
+            username: cleanUser,
+            email: (cleanEmail?.isEmpty == false) ? cleanEmail : nil,
+            displayName: String(resolvedName.prefix(24)),
+            avatarId: avatarId,
+            studyGoal: studyGoal,
+            mottoRu: String(resolvedMotto.prefix(80)),
+            isAnonymousOnBoard: false,
+            currentActivity: "general",
+            cheersReceived: 0,
+            createdAt: nowIso
+        )
+        let salt = UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        let record = StoredAccount(
+            user: user,
+            salt: salt,
+            passwordHash: hash(password: password, salt: salt),
+            initialFocusSeconds: max(0, guestFocusSeconds)
+        )
+        existing.append(record)
+        saveAll(existing, defaults: defaults)
+
+        let stats = AuthStudyStats(
+            todaySeconds: max(0, guestFocusSeconds),
+            weekSeconds: max(0, guestFocusSeconds),
+            totalSeconds: max(0, guestFocusSeconds),
+            activeDays: guestFocusSeconds >= 60 ? 1 : 0,
+            station: AuthStationPayload.from(totalSeconds: max(0, guestFocusSeconds))
+        )
+        return AuthSessionPayload(token: "local_offline_\(user.id)", user: user, stats: stats)
+    }
+
+    public static func login(
+        identifier: String,
+        password: String,
+        tracker: StudyFocusTracker,
+        defaults: UserDefaults = .standard
+    ) throws -> AuthSessionPayload {
+        let lowerId = identifier.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !lowerId.isEmpty, !password.isEmpty else {
+            throw AuthAPIError.invalidCredentials
+        }
+        let accounts = loadAll(defaults: defaults)
+        guard let found = accounts.first(where: {
+            $0.user.username.lowercased() == lowerId || $0.user.email?.lowercased() == lowerId
+        }) else {
+            throw AuthAPIError.invalidCredentials
+        }
+        guard hash(password: password, salt: found.salt) == found.passwordHash else {
+            throw AuthAPIError.invalidCredentials
+        }
+        let today = max(tracker.todaySeconds(), found.initialFocusSeconds)
+        let week = max(tracker.weekSeconds(), found.initialFocusSeconds)
+        let total = max(tracker.totalSeconds(), found.initialFocusSeconds)
+        let stats = AuthStudyStats(
+            todaySeconds: today,
+            weekSeconds: week,
+            totalSeconds: total,
+            activeDays: max(1, tracker.activeDaysCount()),
+            station: AuthStationPayload.from(totalSeconds: total)
+        )
+        return AuthSessionPayload(token: "local_offline_\(found.user.id)", user: found.user, stats: stats)
+    }
+
+    public static func updateProfile(
+        userId: String,
+        displayName: String,
+        avatarId: String,
+        studyGoal: String,
+        mottoRu: String,
+        isAnonymousOnBoard: Bool,
+        defaults: UserDefaults = .standard
+    ) -> AuthUserProfile? {
+        var accounts = loadAll(defaults: defaults)
+        guard let idx = accounts.firstIndex(where: { $0.user.id == userId }) else { return nil }
+        let old = accounts[idx]
+        let updatedUser = AuthUserProfile(
+            id: old.user.id,
+            username: old.user.username,
+            email: old.user.email,
+            displayName: String(displayName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24)),
+            avatarId: avatarId,
+            studyGoal: studyGoal,
+            mottoRu: String(mottoRu.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80)),
+            isAnonymousOnBoard: isAnonymousOnBoard,
+            currentActivity: old.user.currentActivity,
+            cheersReceived: old.user.cheersReceived,
+            createdAt: old.user.createdAt
+        )
+        accounts[idx] = StoredAccount(
+            user: updatedUser,
+            salt: old.salt,
+            passwordHash: old.passwordHash,
+            initialFocusSeconds: old.initialFocusSeconds
+        )
+        saveAll(accounts, defaults: defaults)
+        return updatedUser
     }
 }
