@@ -162,4 +162,34 @@ final class AuthAndArenaEngineTests: XCTestCase {
         XCTAssertEqual(updated?.avatarId, "swan")
         XCTAssertEqual(updated?.isAnonymousOnBoard, true)
     }
+
+    func testLocalAccountPermanentDeletion() throws {
+        let suiteName = "pangyi.test.delete.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let session = try LocalOfflineAccountRegistry.register(
+            username: "delete_me_user",
+            email: "delete@pangyi.app",
+            password: "password123",
+            displayName: "测试注销",
+            avatarId: "matryoshka",
+            studyGoal: "trki_a2",
+            mottoRu: "Вперёд!",
+            guestFocusSeconds: 120,
+            defaults: defaults
+        )
+        LocalOfflineAccountRegistry.deleteAccount(userId: session.user.id, defaults: defaults)
+        let tracker = StudyFocusTracker(defaults: defaults)
+        XCTAssertThrowsError(
+            try LocalOfflineAccountRegistry.login(
+                identifier: "delete_me_user",
+                password: "password123",
+                tracker: tracker,
+                defaults: defaults
+            )
+        ) { error in
+            XCTAssertEqual(error as? AuthAPIError, .invalidCredentials)
+        }
+    }
 }

@@ -573,4 +573,8 @@ extension APIClient {
         }
         return decoded
     }
+
+    public func deleteAccount(token: String) async throws {
+        _ = try await authArenaRequest(method: "DELETE", path: "arena/account", token: token)
+    }
 }

@@ -1131,4 +1131,9 @@ public enum LocalOfflineAccountRegistry {
         saveAll(accounts, defaults: defaults)
         return updatedUser
     }
+
+    public static func deleteAccount(userId: String, defaults: UserDefaults = .standard) {
+        let remaining = loadAll(defaults: defaults).filter { $0.user.id != userId }
+        saveAll(remaining, defaults: defaults)
+    }
 }

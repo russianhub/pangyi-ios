@@ -215,6 +215,7 @@ struct SettingsScreen: View {
     @State private var showAuthSheet = false
     @State private var showProfileEditor = false
     @State private var confirmsLogout = false
+    @State private var confirmsDeleteAccount = false
     @State private var lexiconTotalCount = 0
     @State private var lookupHistoryCount = LookupHistoryStore.load().count
     @State private var simultaneousHistoryCount = SimultaneousHistoryStore.load().count
@@ -461,6 +462,29 @@ struct SettingsScreen: View {
                     ) {
                         Button(language == .russian ? "Выйти" : "退出登录", role: .destructive) {
                             account.logout()
+                        }
+                    }
+
+                    Button(role: .destructive) {
+                        confirmsDeleteAccount = true
+                    } label: {
+                        Label(
+                            language == .russian ? "Удалить аккаунт навсегда" : "永久注销账号",
+                            systemImage: "person.crop.circle.badge.xmark"
+                        )
+                    }
+                    .confirmationDialog(
+                        language == .russian
+                            ? "Удалить аккаунт и все данные рейтинга без возможности восстановления?"
+                            : "永久注销账号后，您的云端与本机账号信息将被彻底清除且无法恢复，确定继续吗？",
+                        isPresented: $confirmsDeleteAccount,
+                        titleVisibility: .visible
+                    ) {
+                        Button(
+                            language == .russian ? "Подтвердить удаление" : "确认永久注销",
+                            role: .destructive
+                        ) {
+                            Task { await account.deleteCurrentAccount() }
                         }
                     }
                 } else {

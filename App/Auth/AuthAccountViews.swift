@@ -305,6 +305,25 @@ final class AccountSessionObservable: ObservableObject {
         errorMessage = nil
         statusBanner = nil
     }
+
+    /// Permanently deletes the current account (cloud + local registry) per App Store Guideline 5.1.1(v).
+    func deleteCurrentAccount() async {
+        let activeToken = session?.token
+        let activeUserId = session?.user.id
+        isBusy = true
+        defer { isBusy = false }
+
+        if let activeToken, !activeToken.hasPrefix("local_offline_"), api.isConfigured {
+            try? await api.deleteAccount(token: activeToken)
+        }
+        if let activeUserId {
+            LocalOfflineAccountRegistry.deleteAccount(userId: activeUserId)
+        }
+        session = nil
+        AuthSessionStore.clear()
+        errorMessage = nil
+        statusBanner = nil
+    }
 }
 
 // MARK: - Flagship Bespoke Login / Register Sheet
