@@ -48,20 +48,29 @@ struct LocalSyncDemoView: View {
                         Text(ru ? "Аккаунт: @\(cloudUsername) · iOS подключён" : "已登录账号：@\(cloudUsername) · 与安卓端共享云端备份")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        Button {
+                            Task { await smartTwoWaySync() }
+                        } label: {
+                            Label(ru ? "Умная синхронизация (iOS ↔ Android)" : "一键智能双向同步（合并 + 备份 + 排行）", systemImage: "arrow.triangle.2.circlepath.icloud")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(isCloudBusy)
+
                         HStack(spacing: 10) {
                             Button {
                                 Task { await pushToCloud() }
                             } label: {
-                                Label(ru ? "В облако" : "上传到云端", systemImage: "icloud.and.arrow.up")
+                                Label(ru ? "В облако" : "仅上传备份", systemImage: "icloud.and.arrow.up")
                                     .frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.bordered)
                             .disabled(isCloudBusy)
 
                             Button {
                                 Task { await pullFromCloud() }
                             } label: {
-                                Label(ru ? "Из облака" : "云端拉取合并", systemImage: "icloud.and.arrow.down")
+                                Label(ru ? "Из облака" : "仅拉取合并", systemImage: "icloud.and.arrow.down")
                                     .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.bordered)
@@ -222,6 +231,55 @@ struct LocalSyncDemoView: View {
             statusMessage = ru
                 ? "Ошибка облачного сохранения: проверьте сеть и развертывание Worker."
                 : "云端上传失败，请确认网络及 Cloudflare Worker 后端已部署。"
+        }
+    }
+
+    @MainActor
+    private func smartTwoWaySync() async {
+        guard !cloudToken.isEmpty else { return }
+        isCloudBusy = true
+        defer { isCloudBusy = false }
+        var addedItems = 0
+        do {
+            let pull = try await syncApi.pullSyncSnapshot(token: cloudToken)
+            if pull.found, let raw = pull.payloadJson, let data = raw.data(using: .utf8) {
+                let beforeCount = store.allItems().count
+                if let bundle = try? LocalBackupBundle.decodeValidated(from: data) {
+                    LocalCommunityEngine.restoreBackup(bundle, into: store)
+                } else if let androidBridge = try? JSONDecoder().decode(AndroidBackupBridgePayload.self, from: data) {
+                    LocalCommunityEngine.restoreBackup(androidBridge.toLocalBackupBundle(), into: store)
+                }
+                addedItems = max(0, store.allItems().count - beforeCount)
+            }
+            refresh()
+            let push = try await syncApi.pushSyncSnapshot(token: cloudToken, payloadJson: backupJSON, schemaVersion: 1, platform: "ios")
+            let dates = StudyRecordsEngine.loadCheckInDates()
+            let weekActs = StudyRecordsEngine.currentWeekTotal(activity: StudyRecordsEngine.loadDailyStudyActivity())
+            let savedCount = store.allItems().count
+            let totalScore = savedCount * 10 + dates.count * 25 + weekActs * 5
+            let display = UserDefaults.standard.string(forKey: "pangyi.cloud.displayName") ?? cloudUsername
+            let rankRes = try? await syncApi.submitLeaderboard(
+                token: cloudToken,
+                score: totalScore,
+                savedWords: savedCount,
+                checkInDays: dates.count,
+                streakDays: min(dates.count, 30),
+                displayName: display.isEmpty ? cloudUsername : display,
+                platform: "ios"
+            )
+            if let r = rankRes {
+                statusMessage = ru
+                    ? "Синхронизация завершена: +\(addedItems) записей, ранг #\(r.rank) (\(r.score) очк.)."
+                    : "双向智能同步完成！合并新增 \(addedItems) 条收藏，已回传云端（\(push.updatedAt.prefix(19))）· 全服第 \(r.rank) 名（\(r.score) 分）。"
+            } else {
+                statusMessage = ru
+                    ? "Снимок объединён (+\(addedItems)) и сохранён в облаке."
+                    : "双向智能同步完成！合并新增 \(addedItems) 条收藏，已回传云端（\(push.updatedAt.prefix(19))）。"
+            }
+        } catch {
+            statusMessage = ru
+                ? "Ошибка умной синхронизации: проверьте сеть и Worker."
+                : "智能双向同步失败，请检查网络连接与 Cloudflare Worker 部署状态。"
         }
     }
 
