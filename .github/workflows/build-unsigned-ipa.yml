@@ -41,9 +41,6 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            DEPLOYMENT_POSTPROCESSING=YES \
-            STRIP_INSTALLED_PRODUCT=YES \
-            STRIP_STYLE=all \
             DEAD_CODE_STRIPPING=YES \
             DEBUG_INFORMATION_FORMAT=dwarf \
             SWIFT_COMPILATION_MODE=wholemodule \
@@ -63,6 +60,9 @@ jobs:
           test -d "$APP_PATH"
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$APP_PATH" "$RUNNER_TEMP/ipa/Payload/Pangyi.app"
+          echo "Stripping local & debug symbols from linked Release executable..."
+          strip -x "$RUNNER_TEMP/ipa/Payload/Pangyi.app/Pangyi"
+          rm -rf "$RUNNER_TEMP/ipa/Payload/Pangyi.app"/*.dSYM || true
           mkdir -p "$RUNNER_TEMP/ipa/Payload/Pangyi.app/BundledLexiconPacks"
 
           echo "Downloading 210K offline SQLite lexicon packs (supports both private and public repos)..."
