@@ -1,6 +1,6 @@
 # 旁译统一后端 API 契约（iOS / Android 共享）
 
-最后更新：2026-12-19
+最后更新：2026-12-20
 
 ## 1. 服务基础地址
 
@@ -73,6 +73,22 @@
 |---|---|---|
 | `/v1/translate` | POST | 参数 `{ text, source: "ru"\|"zh-Hans", target: "zh-Hans"\|"ru" }`；支持 `TRANSLATE_TIMEOUT_MS`（默认 15000ms）超时熔断 |
 | `/v1/lookup` | POST | 词形还原与 Wiktionary 词条查询 |
+
+### 3.5 统一排行榜隐私与账号注销（P0 隐私规范）
+所有榜单与隐私接口均返回 `Cache-Control: no-store, no-cache, must-revalidate, private` 与 `Pragma: no-cache`，禁止边缘或代理缓存。
+
+| 接口 | 方法 | 鉴权 | 核心请求参数 | 核心响应 |
+|---|---|---|---|---|
+| `/v1/privacy/leaderboard` | GET | Bearer | 无 | `200 { ok: true, leaderboardPublic: boolean, isAnonymousOnBoard: boolean, updatedAt: string\|null }`（异常时 fail-closed 返回 `false`） |
+| `/v1/privacy/leaderboard` | PATCH / POST | Bearer | `{ leaderboardPublic: boolean }` | `200 { ok: true, leaderboardPublic, isAnonymousOnBoard, updatedAt }` |
+| `/v1/arena/leaderboard` | GET / POST | 可选 Bearer | `scope` (`today`/`week`/`month`/`total`/`league`), `goal?`, `limit?`, `offset?` | `200 { entries, myEntry, viewerStats, totalLearners, limit, offset, ... }`（SQL 阶段排除隐藏用户；隐藏用户 `myEntry: null`，个人统计通过 `viewerStats` 私有返回） |
+| `/v1/leaderboard/top` | POST | 可选 Bearer | `limit?`, `offset?` | `200 { entries, myRank, myStats, totalLearners, limit, offset }`（SQL `INNER JOIN users` 仅返回 `leaderboard_public = 1` 用户；隐藏用户 `myRank: null`） |
+| `/v1/leaderboard/submit` | POST | Bearer | `score`, `savedWords`, `checkInDays`, `streakDays`, `displayName?`, `platform` | `200 { ok: true, leaderboardPublic, rank: number\|null, score, ... }`（始终保存个人成绩；隐藏用户 `rank: null`） |
+| `/v1/arena/cheer` | POST | Bearer | `toUserId`, `cheerType` (`tea`/`kvass`/`molodets`) | `200 { ok, cheersReceived }`；目标用户隐藏时返回 `404 { error: "target_not_found" }` |
+| `/v1/arena/account` | DELETE | Bearer | 无 | `200 { ok: true, deleted: true }`（级联删除用户、会话、点赞、学习时长、积分榜与同步快照，JWT 立即失效） |
+| `/v1/auth/delete` | POST | Bearer | `{}` | 同 `DELETE /v1/arena/account` |
+
+> **防旧客户端绕过规则**：`PATCH /v1/arena/profile` 仅接受显式 `leaderboardPublic: true` 开启公开；旧版客户端仅发送 `isAnonymousOnBoard: false` 时不会自动开启公开（但 `isAnonymousOnBoard: true` 仍可随时关闭公开）。
 
 ## 4. 统一规范错误码
 

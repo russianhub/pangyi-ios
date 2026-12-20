@@ -450,6 +450,16 @@ struct SettingsScreen: View {
                         )
                     }
 
+                    NavigationLink {
+                        LeaderboardPrivacySettingsView(ru: language == .russian)
+                            .environmentObject(account)
+                    } label: {
+                        Label(
+                            language == .russian ? "Настройки приватности" : "隐私设置",
+                            systemImage: "hand.raised.fill"
+                        )
+                    }
+
                     Button(role: .destructive) {
                         confirmsLogout = true
                     } label: {

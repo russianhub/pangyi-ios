@@ -15,7 +15,7 @@ public struct SyncProfileV2: Codable, Equatable, Sendable {
         avatarId: String = "matryoshka",
         studyGoal: String = "cet4",
         mottoRu: String = "Терпе́ние и труд всё перетру́т",
-        isAnonymousOnBoard: Bool = false,
+        isAnonymousOnBoard: Bool = true,
         updatedAtISO: String = ""
     ) {
         self.displayName = displayName
@@ -306,6 +306,12 @@ public enum CrossPlatformSyncAuthStore {
 
     public static func setLastSyncedUserId(_ uid: String, defaults: UserDefaults = .standard) {
         defaults.set(uid, forKey: lastSyncedUserIdKey)
+    }
+
+    public static func resetAccountState(defaults: UserDefaults = .standard) {
+        defaults.set(false, forKey: authorizedKey)
+        defaults.set(0, forKey: revisionKey)
+        defaults.set("", forKey: lastSyncedUserIdKey)
     }
 
     public static func deviceId(defaults: UserDefaults = .standard) -> String {

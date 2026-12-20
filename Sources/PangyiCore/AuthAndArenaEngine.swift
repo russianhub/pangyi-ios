@@ -343,6 +343,8 @@ public struct AuthUserProfile: Codable, Equatable, Sendable {
     public let studyGoal: String
     public let mottoRu: String
     public let isAnonymousOnBoard: Bool
+    public let leaderboardPublic: Bool?
+    public let leaderboardPublicUpdatedAt: String?
     public let currentActivity: String
     public let cheersReceived: Int
     public let createdAt: String?
@@ -355,7 +357,9 @@ public struct AuthUserProfile: Codable, Equatable, Sendable {
         avatarId: String = "matryoshka",
         studyGoal: String = "cet4",
         mottoRu: String = "Терпе́ние и труд всё перетру́т",
-        isAnonymousOnBoard: Bool = false,
+        isAnonymousOnBoard: Bool = true,
+        leaderboardPublic: Bool? = false,
+        leaderboardPublicUpdatedAt: String? = nil,
         currentActivity: String = "general",
         cheersReceived: Int = 0,
         createdAt: String? = nil
@@ -368,13 +372,30 @@ public struct AuthUserProfile: Codable, Equatable, Sendable {
         self.studyGoal = studyGoal
         self.mottoRu = mottoRu
         self.isAnonymousOnBoard = isAnonymousOnBoard
+        self.leaderboardPublic = leaderboardPublic
+        self.leaderboardPublicUpdatedAt = leaderboardPublicUpdatedAt
         self.currentActivity = currentActivity
         self.cheersReceived = cheersReceived
         self.createdAt = createdAt
     }
 
+    /// Fail-closed unified leaderboard visibility: true ONLY when explicitly opted in.
+    public var isLeaderboardPublic: Bool {
+        (leaderboardPublic ?? false) && !isAnonymousOnBoard
+    }
+
     public var avatar: PangyiAvatar { PangyiAvatar.resolved(avatarId) }
     public var goal: PangyiStudyGoal { PangyiStudyGoal.resolved(studyGoal) }
+}
+
+
+public struct LeaderboardPrivacyResponse: Codable, Equatable, Sendable {
+    public let ok: Bool?
+    public let leaderboardPublic: Bool
+    public let isAnonymousOnBoard: Bool?
+    public let updatedAt: String?
+    public let degraded: Bool?
+    public let user: AuthUserProfile?
 }
 
 public struct AuthStudyStats: Codable, Equatable, Sendable {
@@ -1040,7 +1061,8 @@ public enum LocalOfflineAccountRegistry {
             avatarId: avatarId,
             studyGoal: studyGoal,
             mottoRu: String(resolvedMotto.prefix(80)),
-            isAnonymousOnBoard: false,
+            isAnonymousOnBoard: true,
+            leaderboardPublic: false,
             currentActivity: "general",
             cheersReceived: 0,
             createdAt: nowIso

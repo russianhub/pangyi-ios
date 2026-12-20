@@ -607,6 +607,9 @@ struct LocalRankingDemoView: View {
             weekTotal = StudyRecordsEngine.currentWeekTotal(activity: StudyRecordsEngine.loadDailyStudyActivity())
             Task { await refreshCloudLeaderboard() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .pangyiLeaderboardPrivacyDidChange)) { _ in
+            Task { await refreshCloudLeaderboard() }
+        }
     }
 
     private func computeLocalScore() -> (score: Int, savedWords: Int, checkInDays: Int) {
@@ -661,7 +664,11 @@ struct LocalRankingDemoView: View {
                 displayName: authDisplayName.isEmpty ? authUsername : authDisplayName,
                 platform: "ios"
             )
-            cloudStatus = ru ? "Очки обновлены: место #\(sub.rank)" : "积分已上报：当前全服第 #\(sub.rank) 名（\(sub.score) 分）"
+                        if let rank = sub.rank {
+                cloudStatus = ru ? "Очки обновлены: место #\(rank)" : "积分已上报：当前全服第 #\(rank) 名（\(sub.score) 分）"
+            } else {
+                cloudStatus = ru ? "Очки сохранены (\(sub.score)); участие в рейтинге скрыто." : "个人积分已保存（\(sub.score) 分）；当前已隐藏排行，不公开展示。"
+            }
             await refreshCloudLeaderboard()
         } catch let err as ServiceError {
             cloudStatus = err.userMessage(ru: ru)

@@ -2,6 +2,10 @@ import SwiftUI
 import UIKit
 import PangyiCore
 
+extension Notification.Name {
+    static let pangyiLeaderboardPrivacyDidChange = Notification.Name("pangyi.leaderboard.privacy.didChange")
+}
+
 @MainActor
 final class AccountSessionObservable: ObservableObject {
     @Published var session: AuthSessionPayload?
@@ -317,14 +321,81 @@ final class AccountSessionObservable: ObservableObject {
         d.set(payload.user.id, forKey: "pangyi.cloud.userId")
     }
 
+    /// Updates unified leaderboard public opt-in on server. Never fakes success on network failure.
+    func updateLeaderboardPrivacy(leaderboardPublic: Bool, ru: Bool) async -> Result<Bool, Error> {
+        guard let current = session else {
+            return .failure(AuthAPIError.service(.invalidResponse))
+        }
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+
+        if current.isLocalOfflineAccount {
+            let updatedUser = AuthUserProfile(
+                id: current.user.id,
+                username: current.user.username,
+                email: current.user.email,
+                displayName: current.user.displayName,
+                avatarId: current.user.avatarId,
+                studyGoal: current.user.studyGoal,
+                mottoRu: current.user.mottoRu,
+                isAnonymousOnBoard: !leaderboardPublic,
+                leaderboardPublic: leaderboardPublic,
+                leaderboardPublicUpdatedAt: ISO8601DateFormatter().string(from: Date()),
+                currentActivity: current.user.currentActivity,
+                cheersReceived: current.user.cheersReceived,
+                createdAt: current.user.createdAt
+            )
+            let updated = AuthSessionPayload(token: current.token, user: updatedUser, stats: current.stats)
+            session = updated
+            AuthSessionStore.save(updated)
+            NotificationCenter.default.post(name: .pangyiLeaderboardPrivacyDidChange, object: leaderboardPublic)
+            return .success(leaderboardPublic)
+        }
+
+        do {
+            let res = try await api.updateLeaderboardPrivacy(
+                token: current.token,
+                leaderboardPublic: leaderboardPublic
+            )
+            let nextUser = res.user ?? AuthUserProfile(
+                id: current.user.id,
+                username: current.user.username,
+                email: current.user.email,
+                displayName: current.user.displayName,
+                avatarId: current.user.avatarId,
+                studyGoal: current.user.studyGoal,
+                mottoRu: current.user.mottoRu,
+                isAnonymousOnBoard: !res.leaderboardPublic,
+                leaderboardPublic: res.leaderboardPublic,
+                leaderboardPublicUpdatedAt: res.updatedAt,
+                currentActivity: current.user.currentActivity,
+                cheersReceived: current.user.cheersReceived,
+                createdAt: current.user.createdAt
+            )
+            let updated = AuthSessionPayload(token: current.token, user: nextUser, stats: current.stats)
+            session = updated
+            AuthSessionStore.save(updated)
+            NotificationCenter.default.post(name: .pangyiLeaderboardPrivacyDidChange, object: res.leaderboardPublic)
+            return .success(res.leaderboardPublic)
+        } catch {
+            errorMessage = ru
+                ? "Не удалось сохранить настройку приватности. Проверьте сеть и повторите попытку."
+                : "隐私设置保存失败，请检查网络后重试（当前状态未变更）。"
+            return .failure(error)
+        }
+    }
+
     func logout() {
         let oldToken = session?.token
         let wasOffline = session?.isLocalOfflineAccount ?? true
         session = nil
         AuthSessionStore.clear()
         syncCloudDefaults(from: nil)
+        CrossPlatformSyncAuthStore.resetAccountState()
         errorMessage = nil
         statusBanner = nil
+        NotificationCenter.default.post(name: .pangyiLeaderboardPrivacyDidChange, object: false)
         if let token = oldToken, !token.isEmpty, !wasOffline {
             let client = api
             Task.detached {
@@ -348,8 +419,11 @@ final class AccountSessionObservable: ObservableObject {
         }
         session = nil
         AuthSessionStore.clear()
+        syncCloudDefaults(from: nil)
+        CrossPlatformSyncAuthStore.resetAccountState()
         errorMessage = nil
         statusBanner = nil
+        NotificationCenter.default.post(name: .pangyiLeaderboardPrivacyDidChange, object: false)
     }
 }
 
@@ -1209,5 +1283,164 @@ struct ProfileEditorSheetView: View {
         }
         .padding(16)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+}
+
+
+// MARK: - Unified Leaderboard Privacy Settings (我的 → 隐私设置 → 公开参与学习排行榜)
+
+struct LeaderboardPrivacySettingsView: View {
+    @EnvironmentObject private var account: AccountSessionObservable
+    let ru: Bool
+
+    @State private var isPublicOnBoard: Bool = false
+    @State private var showEnableConfirm = false
+    @State private var isSaving = false
+    @State private var statusMessage: String?
+    @State private var isErrorState = false
+
+    private var currentUser: AuthUserProfile? { account.session?.user }
+
+    var body: some View {
+        List {
+            Section {
+                Toggle(isOn: Binding(
+                    get: { isPublicOnBoard },
+                    set: { newValue in
+                        if newValue {
+                            showEnableConfirm = true
+                        } else {
+                            Task { await commitPrivacyChange(false) }
+                        }
+                    }
+                )) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(ru ? "Участвовать в открытых рейтингах" : "公开参与学习排行榜")
+                            .font(.body.weight(.semibold))
+                        Text(
+                            ru
+                                ? "По умолчанию отключено. Вы сами решаете, показывать ли профиль в рейтингах."
+                                : "默认关闭，仅在你明确开启后才会在公开排行榜中展示。"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
+                }
+                .disabled(isSaving || currentUser == nil)
+
+                Text(
+                    ru
+                        ? "Если включить эту настройку, ваше публичное имя, аватар и учебные результаты будут отображаться в рейтингах. После отключения вы скроетесь из всех открытых рейтингов, а личный прогресс обучения сохранится."
+                        : "开启后，你的公开昵称、头像及相关学习成绩将显示在排行榜中。关闭后，你将从所有公开排行榜中隐藏，个人学习记录不受影响。"
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(.vertical, 2)
+
+                if isSaving {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text(ru ? "Сохраняем настройку на сервере…" : "正在保存至云端…")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                } else if let statusMessage {
+                    Label(
+                        statusMessage,
+                        systemImage: isErrorState ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(isErrorState ? .red : .green)
+                }
+            } header: {
+                Text(ru ? "Настройки приватности" : "隐私设置")
+            }
+
+            if let user = currentUser {
+                Section {
+                    HStack(spacing: 12) {
+                        Text(user.avatar.emoji)
+                            .font(.system(size: 30))
+                            .frame(width: 46, height: 46)
+                            .background(Color.accentColor.opacity(0.12), in: Circle())
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(user.displayName)
+                                .font(.headline)
+                            Text(ru ? "Цель: \(user.goal.title(ru: true))" : "学习目标：\(user.goal.title(ru: false))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(
+                                isPublicOnBoard
+                                    ? (ru ? "Статус: открыто для рейтингов" : "当前状态：已公开参与排行榜")
+                                    : (ru ? "Статус: скрыто из всех рейтингов" : "当前状态：已从所有公开排行榜隐藏")
+                            )
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(isPublicOnBoard ? .green : .secondary)
+                        }
+                    }
+                    .padding(.vertical, 4)
+
+                    Text(
+                        ru
+                            ? "Почта, телефон, логин, идентификатор устройства и личные заметки никогда не публикуются."
+                            : "仅展示上述公开昵称、头像与学习成绩；你的邮箱、手机号、登录账号、设备标识及私人笔记绝不会公开。"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                } header: {
+                    Text(ru ? "Предпросмотр публичного профиля" : "公开资料预览")
+                }
+            } else {
+                Section {
+                    Text(ru ? "Войдите в аккаунт, чтобы управлять видимостью в рейтингах." : "登录后即可管理跨设备同步的排行榜隐私设置。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .navigationTitle(ru ? "Приватность" : "隐私设置")
+        .onAppear {
+            isPublicOnBoard = currentUser?.isLeaderboardPublic ?? false
+        }
+        .alert(
+            ru ? "Открыть участие в рейтингах?" : "确认公开参与学习排行榜？",
+            isPresented: $showEnableConfirm
+        ) {
+            Button(ru ? "Отмена" : "取消", role: .cancel) {
+                isPublicOnBoard = currentUser?.isLeaderboardPublic ?? false
+            }
+            Button(ru ? "Подтвердить и включить" : "确认开启") {
+                Task { await commitPrivacyChange(true) }
+            }
+        } message: {
+            Text(
+                ru
+                    ? "После подтверждения ваше публичное имя, аватар и учебные результаты появятся в открытых рейтингах. Вы можете отключить это в любой момент."
+                    : "开启后，你的公开昵称、头像及相关学习成绩将显示在排行榜中。你可以随时关闭以立即隐藏。"
+            )
+        }
+    }
+
+    private func commitPrivacyChange(_ nextValue: Bool) async {
+        isSaving = true
+        statusMessage = nil
+        isErrorState = false
+        let result = await account.updateLeaderboardPrivacy(leaderboardPublic: nextValue, ru: ru)
+        isSaving = false
+        switch result {
+        case .success(let savedValue):
+            isPublicOnBoard = savedValue
+            isErrorState = false
+            statusMessage = savedValue
+                ? (ru ? "Сохранено: профиль открыт для рейтингов." : "已保存：已开启公开参与学习排行榜。")
+                : (ru ? "Сохранено: вы скрыты из всех открытых рейтингов." : "已保存：已立即从所有公开排行榜隐藏，个人记录不受影响。")
+        case .failure:
+            // Revert to last verified state; never fake success!
+            isPublicOnBoard = currentUser?.isLeaderboardPublic ?? false
+            isErrorState = true
+            statusMessage = ru
+                ? "Ошибка сети: не удалось сохранить настройку. Прежнее состояние сохранено."
+                : "网络异常，保存失败（未生效，已恢复原状态）。请检查网络后重试。"
+        }
     }
 }

@@ -1,3 +1,12 @@
+import {
+  NO_CACHE_PRIVACY_HEADERS,
+  PUBLIC_LEADERBOARD_USER_SQL,
+  isUserPublicOnLeaderboard,
+  readUserLeaderboardPrivacy,
+  setUserLeaderboardPrivacy,
+  invalidateLeaderboardPrivacyCache,
+} from "./leaderboard_privacy.mjs";
+
 const PBKDF2_ITERATIONS = 100_000;
 const LEGACY_PBKDF2_ITERATIONS = 60_000;
 const TOKEN_TTL_SECONDS = 30 * 24 * 3600; // 30 days
@@ -130,7 +139,7 @@ export async function verifyPasswordFlexible(password, saltHex, storedHashHex) {
 }
 
 function getAuthSecret(env) {
-  return String(env?.AUTH_SECRET || "pangyi-dev-secret-change-in-prod");
+  return String(env?.AUTH_JWT_SECRET || env?.AUTH_SECRET || "pangyi-dev-secret-change-in-prod");
 }
 
 function normalizePlatform(raw, fallback = "ios") {
@@ -196,7 +205,17 @@ async function authenticateRequest(request, env) {
   const token = auth.slice(7).trim();
   if (!token) return null;
   const jwt = await verifyJwt(token, env);
-  if (jwt) return jwt;
+  if (jwt) {
+    if (env?.DB) {
+      try {
+        const exists = await env.DB.prepare("SELECT id FROM users WHERE id = ?1 LIMIT 1").bind(jwt.sub).first();
+        if (!exists) return null;
+      } catch {
+        return null;
+      }
+    }
+    return jwt;
+  }
 
   // Fallback: accept opaque session tokens issued by `/v1/auth/*` for seamless dual-platform auth
   if (token.length >= 16 && env?.DB) {
@@ -225,6 +244,7 @@ function dayUTCFromOffset(daysBack = 0) {
 }
 
 function formatUserRow(row) {
+  const leaderboardPublic = isUserPublicOnLeaderboard(row);
   return {
     id: row.id,
     username: row.username,
@@ -234,7 +254,9 @@ function formatUserRow(row) {
     avatarId: row.avatar_id || "matryoshka",
     studyGoal: row.study_goal || "cet4",
     mottoRu: row.motto_ru || "Терпе́ние и труд всё перетру́т",
-    isAnonymousOnBoard: Boolean(row.is_anonymous_on_board),
+    leaderboardPublic,
+    leaderboardPublicUpdatedAt: row.leaderboard_public_updated_at || null,
+    isAnonymousOnBoard: !leaderboardPublic,
     currentActivity: row.current_activity || "idle",
     cheersReceived: Number(row.cheers_received || 0),
     createdAt: row.created_at
@@ -284,7 +306,7 @@ async function fetchUserStudyStats(db, userId) {
 
 export async function handleAuthAndArenaRequest(request, env, url, readJSONBody, jsonResponse) {
   const path = url.pathname;
-  if (!path.startsWith("/v1/arena/") && !path.startsWith("/v1/study/")) {
+  if (!path.startsWith("/v1/arena/") && !path.startsWith("/v1/study/") && !path.startsWith("/v1/privacy/")) {
     return null;
   }
 
@@ -348,9 +370,10 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
       INSERT INTO users (
         id, username, display_name, password_hash, password_salt, platform,
         email, email_lower, avatar_id, study_goal, motto_ru,
-        is_anonymous_on_board, current_activity, last_active_at, cheers_received,
+        is_anonymous_on_board, leaderboard_public, leaderboard_public_updated_at,
+        current_activity, last_active_at, cheers_received,
         created_at, updated_at
-      ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 0, 'general', ?12, 0, ?12, ?12)
+      ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 1, 0, NULL, 'general', ?12, 0, ?12, ?12)
     `).bind(
       userId, rawUsername, displayName, hashHex, saltHex, platform,
       rawEmail || null, emailLower, avatarId, studyGoal, mottoRu, nowIso
@@ -459,6 +482,40 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
     return jsonResponse(200, { user: formatUserRow(row), stats });
   }
 
+  // 3b. GET / PATCH / POST /v1/privacy/leaderboard (Unified Leaderboard Privacy API)
+  if (path === "/v1/privacy/leaderboard") {
+    const session = await authenticateRequest(request, env);
+    if (!session) return jsonResponse(401, { error: "unauthorized" }, NO_CACHE_PRIVACY_HEADERS);
+
+    if (request.method === "GET") {
+      const privacy = await readUserLeaderboardPrivacy(db, session.sub);
+      return jsonResponse(200, {
+        leaderboardPublic: privacy.leaderboardPublic,
+        isAnonymousOnBoard: !privacy.leaderboardPublic,
+        updatedAt: privacy.updatedAt,
+        degraded: privacy.degraded
+      }, NO_CACHE_PRIVACY_HEADERS);
+    }
+
+    if (request.method === "PATCH" || request.method === "POST") {
+      const parsed = await readJSONBody(request);
+      if (parsed.error) return jsonResponse(parsed.error, { error: "invalid_request" }, NO_CACHE_PRIVACY_HEADERS);
+      const body = parsed.body || {};
+      if (typeof body.leaderboardPublic !== "boolean") {
+        return jsonResponse(422, { error: "invalid_leaderboard_public" }, NO_CACHE_PRIVACY_HEADERS);
+      }
+      const result = await setUserLeaderboardPrivacy(db, session.sub, body.leaderboardPublic);
+      const updated = await db.prepare(`SELECT * FROM users WHERE id = ?1`).bind(session.sub).first();
+      return jsonResponse(200, {
+        ok: true,
+        ...result,
+        user: updated ? formatUserRow(updated) : null
+      }, NO_CACHE_PRIVACY_HEADERS);
+    }
+
+    return jsonResponse(405, { error: "method_not_allowed" }, NO_CACHE_PRIVACY_HEADERS);
+  }
+
   // 4. PATCH /v1/arena/profile
   if (path === "/v1/arena/profile") {
     if (request.method !== "PATCH" && request.method !== "POST") {
@@ -482,17 +539,36 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
     const mottoRu = (typeof body.mottoRu === "string" && body.mottoRu.trim())
       ? body.mottoRu.trim().slice(0, 80)
       : existing.motto_ru;
-    const isAnon = typeof body.isAnonymousOnBoard === "boolean"
-      ? (body.isAnonymousOnBoard ? 1 : 0)
-      : existing.is_anonymous_on_board;
+    // Unified privacy rule (anti-bypass for legacy clients):
+    // - Explicit `leaderboardPublic: boolean` is authoritative.
+    // - Legacy `isAnonymousOnBoard: true` always hides the user immediately.
+    // - Legacy `isAnonymousOnBoard: false` without explicit `leaderboardPublic: true` CANNOT auto-enable opt-in.
+    const currentPublic = isUserPublicOnLeaderboard(existing);
+    let nextPublic = currentPublic;
+    let privacyChanged = false;
+    if (typeof body.leaderboardPublic === "boolean") {
+      nextPublic = body.leaderboardPublic;
+      privacyChanged = nextPublic !== currentPublic || existing.leaderboard_public_updated_at == null;
+    } else if (body.isAnonymousOnBoard === true) {
+      nextPublic = false;
+      privacyChanged = currentPublic !== false;
+    }
 
     const nowIso = new Date().toISOString();
+    const nextPublicInt = nextPublic ? 1 : 0;
+    const nextAnonInt = nextPublic ? 0 : 1;
+    const nextPrivacyUpdatedAt = privacyChanged ? nowIso : (existing.leaderboard_public_updated_at || null);
+
     await db.prepare(`
       UPDATE users
       SET display_name = ?1, avatar_id = ?2, study_goal = ?3, motto_ru = ?4,
-          is_anonymous_on_board = ?5, updated_at = ?6
-      WHERE id = ?7
-    `).bind(displayName, avatarId, studyGoal, mottoRu, isAnon, nowIso, session.sub).run();
+          is_anonymous_on_board = ?5, leaderboard_public = ?6,
+          leaderboard_public_updated_at = ?7, updated_at = ?8
+      WHERE id = ?9
+    `).bind(displayName, avatarId, studyGoal, mottoRu, nextAnonInt, nextPublicInt, nextPrivacyUpdatedAt, nowIso, session.sub).run();
+    if (privacyChanged) {
+      invalidateLeaderboardPrivacyCache(session.sub);
+    }
 
     const updated = await db.prepare(`SELECT * FROM users WHERE id = ?1`).bind(session.sub).first();
     const stats = await fetchUserStudyStats(db, session.sub);
@@ -549,57 +625,89 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
     });
   }
 
-  // 6. GET /v1/arena/leaderboard
+  // 6. GET /v1/arena/leaderboard (today / week / month / total / league)
   if (path === "/v1/arena/leaderboard") {
-    if (request.method !== "GET") return jsonResponse(405, { error: "method_not_allowed" });
+    if (request.method !== "GET") return jsonResponse(405, { error: "method_not_allowed" }, NO_CACHE_PRIVACY_HEADERS);
     const session = await authenticateRequest(request, env);
     const viewerId = session?.sub || null;
 
     const scopeParam = (url.searchParams.get("scope") || "today").toLowerCase();
-    const scope = ["today", "week", "total", "league"].includes(scopeParam) ? scopeParam : "today";
+    const scope = ["today", "week", "month", "total", "league"].includes(scopeParam) ? scopeParam : "today";
     const goalParam = (url.searchParams.get("goal") || "all").toLowerCase();
     const goalFilter = VALID_GOALS.has(goalParam) ? goalParam : "all";
+    const limit = Math.max(1, Math.min(100, Math.floor(Number(url.searchParams.get("limit") || 50))));
+    const offset = Math.max(0, Math.floor(Number(url.searchParams.get("offset") || 0)));
 
     const today = dayUTCFromOffset(0);
     const weekStart = dayUTCFromOffset(6);
+    const monthStart = dayUTCFromOffset(29);
     const nowMs = Date.now();
 
-    const { results } = await db.prepare(`
-      SELECT
-        u.id AS user_id,
-        u.username,
-        u.display_name,
-        u.platform,
-        u.avatar_id,
-        u.study_goal,
-        u.motto_ru,
-        u.is_anonymous_on_board,
-        u.current_activity,
-        u.last_active_at,
-        u.cheers_received,
-        COALESCE(SUM(CASE WHEN s.day_utc = ?1 THEN s.focus_seconds ELSE 0 END), 0) AS today_seconds,
-        COALESCE(SUM(CASE WHEN s.day_utc >= ?2 THEN s.focus_seconds ELSE 0 END), 0) AS week_seconds,
-        COALESCE(SUM(s.focus_seconds), 0) AS total_seconds,
-        MAX(CASE WHEN s.day_utc = ?1 THEN s.first_active_hour_utc END) AS first_active_hour_utc,
-        MAX(CASE WHEN s.day_utc = ?1 THEN s.last_active_hour_utc END) AS last_active_hour_utc
-      FROM users u
-      LEFT JOIN study_time_daily s ON s.user_id = u.id
-      GROUP BY u.id
-    `).bind(today, weekStart).all();
-
-    let cheeredTodaySet = new Set();
+    let viewerPrivacy = { leaderboardPublic: false, updatedAt: null, degraded: false };
+    let viewerStats = null;
     if (viewerId) {
-      const cheerRows = await db.prepare(
-        `SELECT to_user_id FROM study_cheers WHERE from_user_id = ?1 AND day_utc = ?2`
-      ).bind(viewerId, today).all();
-      for (const r of cheerRows.results || []) {
-        cheeredTodaySet.add(r.to_user_id);
+      viewerPrivacy = await readUserLeaderboardPrivacy(db, viewerId);
+      try {
+        viewerStats = await fetchUserStudyStats(db, viewerId);
+      } catch {
+        viewerStats = null;
       }
     }
 
-    const enriched = (results || []).map((r) => {
+    // Fail-closed SQL query: exclude hidden users at SQL WHERE stage!
+    let results = [];
+    let privacyDegraded = viewerPrivacy.degraded;
+    try {
+      const queryRes = await db.prepare(`
+        SELECT
+          u.id AS user_id,
+          u.display_name,
+          u.platform,
+          u.avatar_id,
+          u.study_goal,
+          u.motto_ru,
+          u.leaderboard_public,
+          u.is_anonymous_on_board,
+          u.current_activity,
+          u.last_active_at,
+          u.cheers_received,
+          COALESCE(SUM(CASE WHEN s.day_utc = ?1 THEN s.focus_seconds ELSE 0 END), 0) AS today_seconds,
+          COALESCE(SUM(CASE WHEN s.day_utc >= ?2 THEN s.focus_seconds ELSE 0 END), 0) AS week_seconds,
+          COALESCE(SUM(CASE WHEN s.day_utc >= ?3 THEN s.focus_seconds ELSE 0 END), 0) AS month_seconds,
+          COALESCE(SUM(s.focus_seconds), 0) AS total_seconds,
+          MAX(CASE WHEN s.day_utc = ?1 THEN s.first_active_hour_utc END) AS first_active_hour_utc,
+          MAX(CASE WHEN s.day_utc = ?1 THEN s.last_active_hour_utc END) AS last_active_hour_utc
+        FROM users u
+        LEFT JOIN study_time_daily s ON s.user_id = u.id
+        WHERE ${PUBLIC_LEADERBOARD_USER_SQL}
+        GROUP BY u.id
+      `).bind(today, weekStart, monthStart).all();
+      results = queryRes?.results || [];
+    } catch {
+      results = [];
+      privacyDegraded = true;
+    }
+
+    let cheeredTodaySet = new Set();
+    if (viewerId) {
+      try {
+        const cheerRows = await db.prepare(
+          `SELECT to_user_id FROM study_cheers WHERE from_user_id = ?1 AND day_utc = ?2`
+        ).bind(viewerId, today).all();
+        for (const r of cheerRows.results || []) {
+          cheeredTodaySet.add(r.to_user_id);
+        }
+      } catch {
+        // Ignore
+      }
+    }
+
+    const publicRows = results.filter((r) => isUserPublicOnLeaderboard(r));
+
+    const enriched = publicRows.map((r) => {
       const todaySeconds = Number(r.today_seconds || 0);
       const weekSeconds = Number(r.week_seconds || 0);
+      const monthSeconds = Number(r.month_seconds || 0);
       const totalSeconds = Number(r.total_seconds || 0);
       const station = computeStation(totalSeconds);
       const lastActiveMs = r.last_active_at ? Date.parse(r.last_active_at) : 0;
@@ -607,6 +715,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
       const metricSeconds =
         scope === "today" ? todaySeconds :
         (scope === "week" || scope === "league") ? weekSeconds :
+        scope === "month" ? monthSeconds :
         totalSeconds;
 
       return {
@@ -616,10 +725,12 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
         avatarId: r.avatar_id || "matryoshka",
         studyGoal: r.study_goal || "cet4",
         mottoRu: r.motto_ru || "Терпе́ние и труд всё перетру́т",
-        isAnonymousOnBoard: Boolean(r.is_anonymous_on_board),
+        isAnonymousOnBoard: false,
+        leaderboardPublic: true,
         focusSeconds: metricSeconds,
         todaySeconds,
         weekSeconds,
+        monthSeconds,
         totalSeconds,
         station,
         currentActivity: isLiveNow ? (r.current_activity || "general") : "idle",
@@ -636,12 +747,9 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
       };
     });
 
-    // Determine viewer's station if league scope is active
-    const viewerItem = viewerId ? enriched.find((e) => e.userId === viewerId) : null;
-    const targetStationId = scope === "league" && viewerItem ? viewerItem.station.id : null;
+    const targetStationId = scope === "league" && viewerStats ? viewerStats.station.id : null;
 
     const filtered = enriched.filter((e) => {
-      if (e.isAnonymousOnBoard && !e.isMe) return false;
       if (goalFilter !== "all" && e.studyGoal !== goalFilter) return false;
       if (targetStationId && e.station.id !== targetStationId) return false;
       return true;
@@ -654,7 +762,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
     });
 
     const ranked = filtered.map((e, idx) => ({ ...e, rank: idx + 1 }));
-    const myEntry = ranked.find((e) => e.isMe) || null;
+    const myEntry = viewerPrivacy.leaderboardPublic ? (ranked.find((e) => e.isMe) || null) : null;
     let nextTargetGapSeconds = 0;
     let nextTargetName = null;
     if (myEntry && myEntry.rank > 1) {
@@ -669,11 +777,16 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
       leagueStation: targetStationId,
       serverTime: new Date().toISOString(),
       totalLearners: ranked.length,
+      limit,
+      offset,
+      viewerLeaderboardPublic: viewerPrivacy.leaderboardPublic,
+      privacyDegraded,
+      viewerStats,
       myEntry,
       nextTargetGapSeconds,
       nextTargetName,
-      entries: ranked.slice(0, 50)
-    });
+      entries: ranked.slice(offset, offset + limit)
+    }, NO_CACHE_PRIVACY_HEADERS);
   }
 
   // 7. POST /v1/arena/cheer
@@ -695,8 +808,12 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
       return jsonResponse(422, { error: "invalid_cheer_target" });
     }
 
-    const target = await db.prepare(`SELECT id, cheers_received FROM users WHERE id = ?1`).bind(toUserId).first();
-    if (!target) return jsonResponse(404, { error: "target_not_found" });
+    const target = await db.prepare(
+      `SELECT id, cheers_received, leaderboard_public, is_anonymous_on_board FROM users WHERE id = ?1`
+    ).bind(toUserId).first();
+    if (!target || !isUserPublicOnLeaderboard(target)) {
+      return jsonResponse(404, { error: "target_not_found" }, NO_CACHE_PRIVACY_HEADERS);
+    }
 
     const today = dayUTCFromOffset(0);
     const nowIso = new Date().toISOString();
@@ -723,14 +840,27 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
 
   // DELETE /v1/arena/account (App Store Guideline 5.1.1(v) in-app account deletion)
   if (path === "/v1/arena/account") {
-    if (request.method !== "DELETE") return jsonResponse(405, { error: "method_not_allowed" });
-    const session = await requireSession(request, env);
-    if (!session) return jsonResponse(401, { error: "unauthorized" });
+    if (request.method !== "DELETE") return jsonResponse(405, { error: "method_not_allowed" }, NO_CACHE_PRIVACY_HEADERS);
+    const session = await authenticateRequest(request, env);
+    if (!session) return jsonResponse(401, { error: "unauthorized" }, NO_CACHE_PRIVACY_HEADERS);
     const uid = session.sub;
-    await db.prepare(`DELETE FROM study_cheers WHERE from_user_id = ?1 OR to_user_id = ?1`).bind(uid).run();
-    await db.prepare(`DELETE FROM study_daily_logs WHERE user_id = ?1`).bind(uid).run();
+    const cleanupStatements = [
+      "DELETE FROM study_cheers WHERE from_user_id = ?1 OR to_user_id = ?1",
+      "DELETE FROM study_time_daily WHERE user_id = ?1",
+      "DELETE FROM leaderboard_scores WHERE user_id = ?1",
+      "DELETE FROM user_sync_snapshots WHERE user_id = ?1",
+      "DELETE FROM sessions WHERE user_id = ?1",
+    ];
+    for (const sql of cleanupStatements) {
+      try {
+        await db.prepare(sql).bind(uid).run();
+      } catch {
+        // Ignore optional tables absent in minimal test fixtures
+      }
+    }
     await db.prepare(`DELETE FROM users WHERE id = ?1`).bind(uid).run();
-    return jsonResponse(200, { ok: true, deleted: true });
+    invalidateLeaderboardPrivacyCache(uid);
+    return jsonResponse(200, { ok: true, deleted: true }, NO_CACHE_PRIVACY_HEADERS);
   }
 
   return jsonResponse(404, { error: "not_found" });

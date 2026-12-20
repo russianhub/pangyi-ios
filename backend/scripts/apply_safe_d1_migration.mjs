@@ -55,6 +55,8 @@ addMissingColumns("users", [
   ["current_activity", "TEXT NOT NULL DEFAULT 'idle'"],
   ["last_active_at", "TEXT"],
   ["cheers_received", "INTEGER NOT NULL DEFAULT 0"],
+  ["leaderboard_public", "INTEGER NOT NULL DEFAULT 0"],
+  ["leaderboard_public_updated_at", "TEXT"],
 ]);
 
 // 2. Safe additive Sync v2 metadata columns on legacy `user_sync_snapshots`
