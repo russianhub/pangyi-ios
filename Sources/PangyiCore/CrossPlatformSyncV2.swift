@@ -615,6 +615,20 @@ public enum CrossPlatformSyncV2Engine {
             return decoded
         }()
 
+        let wbState = WordBooksMemoryState.load(from: defaults)
+        var exportedWordbookProgress: [String: SyncWordbookProgressV2] = [:]
+        for (bookID, progress) in wbState.progressByBookID {
+            let mastered = progress.masteredWordIDs.sorted()
+            let learned = progress.masteredWordIDs.union(progress.reviewWordIDs).sorted()
+            exportedWordbookProgress[bookID] = SyncWordbookProgressV2(
+                bookId: bookID,
+                learnedIds: learned,
+                masteredIds: mastered,
+                lastIndex: learned.count,
+                updatedAtISO: nowISO
+            )
+        }
+
         let wrongIds = Array(Set(
             CaseDeclensionWrongStore.load(defaults: defaults)
             + VerbMotionWrongStore.load(defaults: defaults)
@@ -628,7 +642,7 @@ public enum CrossPlatformSyncV2Engine {
             profile: SyncProfileV2(displayName: displayName, updatedAtISO: nowISO),
             savedWords: words,
             favoriteSentences: sentences,
-            wordbookProgress: [:],
+            wordbookProgress: exportedWordbookProgress,
             examWrongIds: wrongIds,
             examScores: extraExamScores,
             readingProgress: extraReadingProgress,
@@ -742,6 +756,19 @@ public enum CrossPlatformSyncV2Engine {
         let beforeDates = Set(StudyRecordsEngine.loadCheckInDates(defaults: defaults))
         let afterDates = Set(LocalCommunityEngine.mergeCheckInDates(merged.checkInDates, defaults: defaults))
         let addedDates = max(0, afterDates.count - beforeDates.count)
+
+        // Apply merged wordbook progress back into WordBooksMemoryState
+        if !merged.wordbookProgress.isEmpty {
+            var wbState = WordBooksMemoryState.load(from: defaults)
+            for (bookID, remoteBook) in merged.wordbookProgress {
+                wbState.mergeExternalProgress(
+                    bookID: remoteBook.bookId.isEmpty ? bookID : remoteBook.bookId,
+                    learnedIDs: remoteBook.learnedIds,
+                    masteredIDs: remoteBook.masteredIds
+                )
+            }
+            wbState.save(to: defaults)
+        }
 
         // Apply tombstones & extra v2 domains
         CrossPlatformSyncAuthStore.saveTombstones(merged.tombstones, defaults: defaults)

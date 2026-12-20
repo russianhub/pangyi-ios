@@ -1,29 +1,32 @@
 # 遗留事项与所需权限清单
 
-最后更新：2026-12-19（联合开发指令 #001）
+最后更新：2026-12-20（联合开发指令 #001 & 强制交付指令 #002）
 
-## 1. 当前沙箱环境限制导致的待验证项（需 GitHub Actions 运行）
+## 1. 已完成的 CI / 构建 / 线上联调实证
 
-本次在无 Xcode/Swift 工具链、无 Android SDK/Gradle 且无远程 Git 推送凭证的 Linux 沙箱中完成了全部代码编写与后端自动化测试（Node 22 下 59/59 通过），以下构建需在代码推送后由 GitHub Actions 自动执行验证：
+以下曾受限的项均已通过 GitHub Actions 与 Cloudflare 线上开发环境完成真实执行并验收通过：
 
-1. **iOS 编译与测试（`pangyi-ios`）**：
-   - 在 macOS-15 Runner 上执行 `swift test`（验证 `CrossPlatformSyncV2Tests`、`APISignatureTests` 与全部核心单测）及 `xcodebuild` 模拟器编译/UI 测试、无签名 IPA 打包。
-2. **Android 编译与测试（`pangyi-android`）**：
-   - 在 Ubuntu Runner 上执行 `gradle testDebugUnitTest`（验证 `PangyiRequestSignerTest` 黄金向量与 `CrossPlatformSyncBridgeTest` Sync v2 合并/墓碑测试）及 `gradle assembleDebug` / Flagship APK 打包。
+1. **双仓库推送与 PR 开启**：
+   - `russianhub/pangyi-ios` PR #43（`feat/unified-backend-cross-platform-sync`）
+   - `russianhub/pangyi-android` PR #1（`feat/unified-backend-cross-platform-sync`）
+2. **双端自动化测试与安装包产物**：
+   - Worker Node 22 全量单测 + 词形评测门禁：PASS（Run `50598051811`）
+   - iOS Unsigned IPA（63.19 MB，含 PYV2 加密词库与 210K/98K SQLite 词典）：PASS（Run `50596367457`）
+   - Android CI（`testDebugUnitTest` + `assembleDebug`）：PASS（Run `50595873596`）
+   - Android Flagship APK（76.61 MB，含 210K/98K SQLite 词典与单测）：PASS（Run `50596370139`）
+3. **Dev 后端与隔离 D1 部署 + 真实双端 8 域同步验证**：
+   - 隔离开发库 `pangyi-ru-dict-dev` 已创建、备份（Artifact `d1-backup-dev-50598051811`）并完成增量 Schema 迁移。
+   - 线上 Dev Worker `https://pangyi-ios-api-dev.knm376870.workers.dev` 已部署，通过真实 `PY-HMAC-V1` 强校验、iOS 注册 / Android 同账号登录、学习心跳、共享排行榜、8 域 Sync v2（含幂等去重、409 冲突拦截与合并推送）及安全登出全链路验证。
+4. **此前列出的功能优化项已全部补齐**：
+   - **iOS 词书细粒度进度双向同步**：`WordBooksMemoryState` 各词书 `masteredWordIDs`/`reviewWordIDs` 已与 `CrossPlatformSyncV2.wordbookProgress` 完成双向导出/合并回填并新增单元测试。
+   - **Android 离线俄语语音包检测与一键安装引导**：`RussianTtsManager` 新增 `RussianTtsAvailability` 实时检测，`SettingsScreen` 新增俄语语音状态展示、试听按钮与一键跳转系统 TTS 语音下载/设置入口。
 
-## 2. 所需权限与外部配置清单
+## 2. 剩余需人工审批 / 外部平台配置项
 
 | 权限 / 配置项 | 所属平台 | 用途 | 当前状态 |
 |---|---|---|---|
-| GitHub 仓库写入权限（PAT / SSH Key / GitHub App） | GitHub (`russianhub/pangyi-ios`, `russianhub/pangyi-android`) | 推送本次本地提交分支至远端并触发 CI 流水线 | **缺失（阻塞推送）** |
-| Cloudflare D1 开发库创建 + `database_id` 回填 | Cloudflare (`pangyi-ru-dict-dev`) | 执行 `wrangler d1 create pangyi-ru-dict-dev` 并将真实 `database_id` 替换 `backend/wrangler.toml` 中的占位符 `REPLACE_WITH_DEV_D1_DATABASE_ID` | **待负责人配置** |
-| GitHub Secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) | GitHub Actions (`pangyi-ios`) | 执行 `deploy-worker.yml` 的 dev/production 备份、迁移与部署 | **需确认已在仓库配置** |
-| GitHub Environment `production` Required Reviewers | GitHub Settings (`pangyi-ios`) | 强制要求生产部署前由指定负责人人工点击 Approve | **需在仓库 Settings → Environments 配置** |
-| Cloudflare Worker Secret `AUTH_JWT_SECRET` | Cloudflare (`pangyi-ios-api-dev`, `pangyi-ios-api`) | 为开发环境与生产环境分别配置高强度随机 JWT 签名密钥（不写入代码仓库） | **需通过 `wrangler secret put` 配置** |
-| 生产环境在线翻译开关审批 (`TRANSLATE_ENABLED`) | Cloudflare (`pangyi-ios-api`) | 核验 Workers AI 免费每日神经元额度与生产 D1 绑定后，决定是否将 `wrangler.toml` `[env.production]` 中 `TRANSLATE_ENABLED` 从 `"false"` 切换为 `"true"` | **待负责人审批** |
-
-## 3. 后续可继续迭代的功能优化项（非阻断）
-
-1. **iOS 词书/语法细粒度进度映射到 `CrossPlatformSyncV2`**：目前 iOS 端已同步生词/例句/SRS/阅读笔记/错题/打卡/专注时长/目标/成就/墓碑，后续可将 `WordBooksMemoryState` 各词书内部 `learnedIds`/`masteredIds` 直接双向展开到 `wordbookProgress`。
-2. **Android 系统级 TTS 离线俄语语音包检测引导**：当前依赖系统已安装俄语语音引擎，可在设置页增加一键跳转系统 TTS 语音下载引导。
-3. **双端端到端联调回归**：待 `pangyi-ios-api-dev` 部署完成后，使用同一账号在 iOS 真机/模拟器与 Android 真机/模拟器上执行一轮完整 8 数据域双向同步验收。
+| 生产环境 Worker 与 D1 上线批准 | GitHub Actions (`pangyi-ios`) | 确认后手动触发 `deploy-worker.yml -f environment=production`（自动强制备份 `pangyi-ru-dict` 后增量迁移并部署） | **等待负责人显式批准** |
+| GitHub Environment `production` Required Reviewers | GitHub Settings (`pangyi-ios`) | 在仓库 Settings → Environments 为 `production` 配置必需审批人 | **建议上线前确认** |
+| Cloudflare Worker Secret `AUTH_JWT_SECRET` | Cloudflare (`pangyi-ios-api-dev`, `pangyi-ios-api`) | 为开发环境与生产环境分别配置独立高强度随机 JWT 密钥（不入库） | **建议通过 `wrangler secret put` 配置** |
+| 生产环境在线翻译开关审批 (`TRANSLATE_ENABLED`) | Cloudflare (`pangyi-ios-api`) | 核验 Workers AI 免费每日神经元额度与生产 D1 绑定后，决定是否将 `[env.production.vars]` 中 `TRANSLATE_ENABLED` 设为 `"true"` | **待负责人审批** |
+| 双仓库 PR 合入 `main` | GitHub (`pangyi-ios#43`, `pangyi-android#1`) | Codex 或负责人完成最终独立验收后合并至主分支 | **待验收合入** |

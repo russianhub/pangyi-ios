@@ -89,4 +89,34 @@ final class CrossPlatformSyncV2Tests: XCTestCase {
         CrossPlatformSyncAuthStore.setAuthorized(true, defaults: suite)
         XCTAssertTrue(CrossPlatformSyncAuthStore.isAuthorized(defaults: suite))
     }
+
+    func testWordbookProgressBidirectionalExportAndApply() {
+        let suite = UserDefaults(suiteName: "pangyi.test.syncv2.wb.\(UUID().uuidString)")!
+        var wb = WordBooksMemoryState()
+        wb.addBook("cet4")
+        wb.markWordKnown(bookID: "cet4", wordID: "w_1")
+        wb.markWordAgain(bookID: "cet4", wordID: "w_2")
+        wb.save(to: suite)
+
+        let store = StudyRepository(persistence: InMemoryStudyPersistence())
+        let exported = CrossPlatformSyncV2Engine.exportCurrent(store: store, defaults: suite)
+        XCTAssertEqual(exported.wordbookProgress["cet4"]?.masteredIds, ["w_1"])
+        XCTAssertEqual(exported.wordbookProgress["cet4"]?.learnedIds, ["w_1", "w_2"])
+
+        let remoteSnap = PangyiUnifiedSyncV2(
+            schemaVersion: 2,
+            platform: "android",
+            generatedAtISO: "2026-12-20T08:00:00Z",
+            wordbookProgress: [
+                "cet4": SyncWordbookProgressV2(bookId: "cet4", learnedIds: ["w_2", "w_3"], masteredIds: ["w_2"], lastIndex: 3, updatedAtISO: "2026-12-20T08:00:00Z")
+            ]
+        )
+        let raw = CrossPlatformSyncV2Engine.encodeJSON(remoteSnap)
+        let outcome = CrossPlatformSyncV2Engine.applyRemoteJSON(raw, into: store, defaults: suite)
+        XCTAssertNotNil(outcome)
+
+        let reloaded = WordBooksMemoryState.load(from: suite)
+        XCTAssertEqual(reloaded.progress(for: "cet4").masteredWordIDs, Set(["w_1", "w_2"]))
+        XCTAssertTrue(reloaded.progress(for: "cet4").reviewWordIDs.contains("w_3"))
+    }
 }

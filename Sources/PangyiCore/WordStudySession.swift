@@ -794,6 +794,28 @@ public struct WordBooksMemoryState: Hashable, Sendable {
         progressByBookID[bookID] = bookProgress
     }
 
+    public mutating func mergeExternalProgress(
+        bookID: String,
+        learnedIDs: [String],
+        masteredIDs: [String]
+    ) {
+        let trimmedBookID = bookID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedBookID.isEmpty else { return }
+        if !learnedIDs.isEmpty || !masteredIDs.isEmpty {
+            addBook(trimmedBookID)
+        }
+        var current = progress(for: trimmedBookID)
+        let masteredSet = Set(masteredIDs.filter { !$0.isEmpty })
+        let learnedSet = Set(learnedIDs.filter { !$0.isEmpty })
+        for id in masteredSet {
+            current.markKnown(wordID: id)
+        }
+        for id in learnedSet where !current.masteredWordIDs.contains(id) {
+            current.markAgain(wordID: id)
+        }
+        progressByBookID[trimmedBookID] = current
+    }
+
     public static let storageKey = "pangyi.wordbooks.progress.v1"
 
     public func save(to defaults: UserDefaults = .standard) {
