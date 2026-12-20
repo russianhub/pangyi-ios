@@ -1069,6 +1069,38 @@ private struct OfflineLexiconManagerView: View {
                 }
             }
 
+            Section(ru ? "Защита данных и целостность" : "安全加密与防篡改保护") {
+                let integrity = RuntimeIntegrityGuard.evaluate()
+                HStack {
+                    Label(ru ? "Оффлайн-хранилище PYV2" : "离线词库加密保险库 (PYV2)", systemImage: "lock.shield.fill")
+                        .font(.subheadline)
+                    Spacer()
+                    Text(integrity.isVaultActive ? (ru ? "AES-256-GCM" : "已启用 AES-256") : (ru ? "Режим разработки" : "开发模式"))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(integrity.isVaultActive ? .green : .secondary)
+                }
+                HStack {
+                    Label(ru ? "Подпись API-запросов" : "服务端防爬与防重放签名", systemImage: "signature")
+                        .font(.subheadline)
+                    Spacer()
+                    Text("PY-HMAC-V1")
+                        .font(.caption.monospaced().weight(.semibold))
+                        .foregroundStyle(.blue)
+                }
+                HStack {
+                    Label(ru ? "Целостность среды" : "运行环境与硬件完整性", systemImage: "checkmark.seal.fill")
+                        .font(.subheadline)
+                    Spacer()
+                    Text(
+                        integrity.isTampered
+                            ? (ru ? "Обнаружено вмешательство" : "检测到异常环境")
+                            : (integrity.isAppAttestSupported ? (ru ? "App Attest" : "正常 · 支持 App Attest") : (ru ? "Норма" : "正常运行"))
+                    )
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(integrity.isTampered ? .red : .green)
+                }
+            }
+
             Section(ru ? "Источники и лицензии" : "开放数据来源与许可署名") {
                 if let url = URL(string: "https://creativecommons.org/licenses/by-sa/4.0/") {
                     Link("Wiktionary / Wiktextract — CC BY-SA 4.0", destination: url)

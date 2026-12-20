@@ -4,6 +4,8 @@ import {
   computeExpectedSignature,
   verifyClientSignature,
   checkIpRateLimit,
+  checkRuntimeIntegrityHeader,
+  issueAttestationChallenge,
   applySecurityHeaders,
   resetSecurityGuardStateForTests
 } from "../src/security_guard.mjs";
@@ -110,4 +112,26 @@ test("checkIpRateLimit enforces per-IP burst cap and applySecurityHeaders sets h
   assert.equal(secured.headers.get("X-Frame-Options"), "DENY");
   assert.equal(secured.headers.get("X-Robots-Tag"), "noindex, nofollow");
   assert.ok(secured.headers.get("X-Pangyi-Copyright")?.includes("Pangyi"));
+});
+
+test("checkRuntimeIntegrityHeader blocks flagged clients when enabled and issueAttestationChallenge returns 64-hex nonce", async () => {
+  const flaggedReq = new Request("https://pangyi-ios-api.knm376870.workers.dev/v1/lookup", {
+    method: "POST",
+    headers: { "X-PY-Integrity": "v=1;env=prod;state=flagged;attest=yes;vault=on" }
+  });
+  assert.equal(checkRuntimeIntegrityHeader(flaggedReq, { BLOCK_TAMPERED_CLIENTS: "false" }).ok, true);
+  const blocked = checkRuntimeIntegrityHeader(flaggedReq, { BLOCK_TAMPERED_CLIENTS: "true" });
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.error, "client_integrity_failed");
+
+  const cleanReq = new Request("https://pangyi-ios-api.knm376870.workers.dev/v1/lookup", {
+    method: "POST",
+    headers: { "X-PY-Integrity": "v=1;env=prod;state=clean;attest=yes;vault=on" }
+  });
+  assert.equal(checkRuntimeIntegrityHeader(cleanReq, { BLOCK_TAMPERED_CLIENTS: "true" }).ok, true);
+
+  const ch = await issueAttestationChallenge(1766201600 * 1000);
+  assert.match(ch.challenge, /^[0-9a-f]{64}$/);
+  assert.equal(ch.ttlSeconds, 180);
 });
