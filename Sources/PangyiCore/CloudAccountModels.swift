@@ -49,6 +49,25 @@ public struct CloudSyncPushResponse: Codable, Equatable, Sendable {
     public let ok: Bool
     public let updatedAt: String
     public let schemaVersion: Int
+    public let revision: Int?
+    public let deduplicated: Bool?
+    public let deviceId: String?
+
+    public init(
+        ok: Bool,
+        updatedAt: String,
+        schemaVersion: Int,
+        revision: Int? = nil,
+        deduplicated: Bool? = nil,
+        deviceId: String? = nil
+    ) {
+        self.ok = ok
+        self.updatedAt = updatedAt
+        self.schemaVersion = schemaVersion
+        self.revision = revision
+        self.deduplicated = deduplicated
+        self.deviceId = deviceId
+    }
 }
 
 public struct CloudSyncPullResponse: Codable, Equatable, Sendable {
@@ -57,6 +76,64 @@ public struct CloudSyncPullResponse: Codable, Equatable, Sendable {
     public let schemaVersion: Int?
     public let platform: String?
     public let updatedAt: String?
+    public let revision: Int?
+    public let deviceId: String?
+    public let clientUpdatedAt: String?
+
+    public init(
+        found: Bool,
+        payloadJson: String? = nil,
+        schemaVersion: Int? = nil,
+        platform: String? = nil,
+        updatedAt: String? = nil,
+        revision: Int? = nil,
+        deviceId: String? = nil,
+        clientUpdatedAt: String? = nil
+    ) {
+        self.found = found
+        self.payloadJson = payloadJson
+        self.schemaVersion = schemaVersion
+        self.platform = platform
+        self.updatedAt = updatedAt
+        self.revision = revision
+        self.deviceId = deviceId
+        self.clientUpdatedAt = clientUpdatedAt
+    }
+}
+
+public struct CloudSyncConflictError: Error, Equatable, Sendable {
+    public let serverRevision: Int
+    public let serverUpdatedAt: String?
+    public let serverSchemaVersion: Int?
+    public let serverPlatform: String?
+    public let serverPayloadJson: String?
+
+    public init(
+        serverRevision: Int,
+        serverUpdatedAt: String?,
+        serverSchemaVersion: Int?,
+        serverPlatform: String?,
+        serverPayloadJson: String?
+    ) {
+        self.serverRevision = serverRevision
+        self.serverUpdatedAt = serverUpdatedAt
+        self.serverSchemaVersion = serverSchemaVersion
+        self.serverPlatform = serverPlatform
+        self.serverPayloadJson = serverPayloadJson
+    }
+}
+
+private struct CloudSyncConflictPayload: Decodable {
+    let error: String?
+    let serverRevision: Int?
+    let serverUpdatedAt: String?
+    let serverSchemaVersion: Int?
+    let serverPlatform: String?
+    let serverPayloadJson: String?
+}
+
+public struct CloudLogoutResponse: Codable, Equatable, Sendable {
+    public let ok: Bool
 }
 
 private struct CloudRegisterPayload: Encodable {
@@ -89,6 +166,10 @@ private struct CloudSyncPushPayload: Encodable {
     let payloadJson: String
     let schemaVersion: Int
     let platform: String
+    let baseRevision: Int?
+    let idempotencyKey: String?
+    let deviceId: String?
+    let clientUpdatedAt: String?
 }
 
 extension APIClient {
@@ -103,6 +184,7 @@ extension APIClient {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         request.httpBody = try JSONEncoder().encode(payload)
+        PangyiRequestSigner.sign(&request)
 
         let data: Data
         let response: URLResponse
@@ -123,7 +205,19 @@ extension APIClient {
                 throw ServiceError.invalidResponse
             }
             return decoded
-        case 400, 409, 413, 422: throw ServiceError.invalidInput
+        case 409:
+            if let conflict = try? JSONDecoder().decode(CloudSyncConflictPayload.self, from: data),
+               conflict.error == "sync_conflict" {
+                throw CloudSyncConflictError(
+                    serverRevision: conflict.serverRevision ?? 0,
+                    serverUpdatedAt: conflict.serverUpdatedAt,
+                    serverSchemaVersion: conflict.serverSchemaVersion,
+                    serverPlatform: conflict.serverPlatform,
+                    serverPayloadJson: conflict.serverPayloadJson
+                )
+            }
+            throw ServiceError.invalidInput
+        case 400, 413, 422: throw ServiceError.invalidInput
         case 401, 403: throw ServiceError.authorization
         case 408, 504, 524: throw ServiceError.timeout
         case 429: throw ServiceError.quota
@@ -157,6 +251,14 @@ extension APIClient {
         try await postAuthorized(
             "auth/login",
             payload: CloudLoginPayload(username: username, password: password, platform: platform)
+        )
+    }
+
+    public func logoutCloudSession(token: String) async throws -> CloudLogoutResponse {
+        try await postAuthorized(
+            "arena/logout",
+            payload: [String: String](),
+            bearerToken: token
         )
     }
 
@@ -197,15 +299,23 @@ extension APIClient {
     public func pushSyncSnapshot(
         token: String,
         payloadJson: String,
-        schemaVersion: Int = 1,
-        platform: String = "ios"
+        schemaVersion: Int = 2,
+        platform: String = "ios",
+        baseRevision: Int? = nil,
+        idempotencyKey: String? = nil,
+        deviceId: String? = nil,
+        clientUpdatedAt: String? = nil
     ) async throws -> CloudSyncPushResponse {
         try await postAuthorized(
             "sync/push",
             payload: CloudSyncPushPayload(
                 payloadJson: payloadJson,
                 schemaVersion: schemaVersion,
-                platform: platform
+                platform: platform,
+                baseRevision: baseRevision,
+                idempotencyKey: idempotencyKey,
+                deviceId: deviceId,
+                clientUpdatedAt: clientUpdatedAt
             ),
             bearerToken: token
         )

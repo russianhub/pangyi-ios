@@ -1,4 +1,5 @@
 const PBKDF2_ITERATIONS = 100_000;
+const LEGACY_PBKDF2_ITERATIONS = 60_000;
 const TOKEN_TTL_SECONDS = 30 * 24 * 3600; // 30 days
 const MAX_HEARTBEAT_DELTA_SECONDS = 300; // anti-cheat per heartbeat
 const MAX_DAILY_FOCUS_SECONDS = 16 * 3600; // 16h sanity ceiling per day
@@ -87,7 +88,7 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
-async function hashPassword(password, saltHex) {
+export async function hashPassword(password, saltHex, iterations = PBKDF2_ITERATIONS) {
   const enc = new TextEncoder();
   const saltBytes = saltHex ? fromHex(saltHex) : crypto.getRandomValues(new Uint8Array(16));
   const keyMaterial = await crypto.subtle.importKey(
@@ -101,7 +102,7 @@ async function hashPassword(password, saltHex) {
     {
       name: "PBKDF2",
       salt: saltBytes,
-      iterations: PBKDF2_ITERATIONS,
+      iterations,
       hash: "SHA-256"
     },
     keyMaterial,
@@ -113,11 +114,32 @@ async function hashPassword(password, saltHex) {
   };
 }
 
+/**
+ * Verifies a password against both modern (100k PBKDF2) and legacy (60k PBKDF2) hashes
+ * so accounts registered via either `/v1/arena/register` or `/v1/auth/register` interoperate.
+ */
+export async function verifyPasswordFlexible(password, saltHex, storedHashHex) {
+  if (!saltHex || !storedHashHex || storedHashHex.length % 2 !== 0) return false;
+  const storedBytes = fromHex(storedHashHex);
+  const primary = await hashPassword(password, saltHex, PBKDF2_ITERATIONS);
+  if (timingSafeEqual(fromHex(primary.hashHex), storedBytes)) {
+    return true;
+  }
+  const legacy = await hashPassword(password, saltHex, LEGACY_PBKDF2_ITERATIONS);
+  return timingSafeEqual(fromHex(legacy.hashHex), storedBytes);
+}
+
 function getAuthSecret(env) {
   return String(env?.AUTH_SECRET || "pangyi-dev-secret-change-in-prod");
 }
 
-async function signJwt(payload, env) {
+function normalizePlatform(raw, fallback = "ios") {
+  const v = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  if (v === "ios" || v === "android" || v === "web") return v;
+  return fallback;
+}
+
+export async function signJwt(payload, env) {
   const enc = new TextEncoder();
   const headerB64 = base64UrlEncode(enc.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
   const nowSec = Math.floor(Date.now() / 1000);
@@ -135,7 +157,7 @@ async function signJwt(payload, env) {
   return `${signingInput}.${base64UrlEncode(sig)}`;
 }
 
-async function verifyJwt(token, env) {
+export async function verifyJwt(token, env) {
   if (typeof token !== "string") return null;
   const parts = token.split(".");
   if (parts.length !== 3) return null;
@@ -173,7 +195,28 @@ async function authenticateRequest(request, env) {
   if (!auth.toLowerCase().startsWith("bearer ")) return null;
   const token = auth.slice(7).trim();
   if (!token) return null;
-  return await verifyJwt(token, env);
+  const jwt = await verifyJwt(token, env);
+  if (jwt) return jwt;
+
+  // Fallback: accept opaque session tokens issued by `/v1/auth/*` for seamless dual-platform auth
+  if (token.length >= 16 && env?.DB) {
+    try {
+      const nowIso = new Date().toISOString();
+      const row = await env.DB.prepare(
+        `SELECT s.user_id, u.username
+           FROM sessions s
+           JOIN users u ON u.id = s.user_id
+          WHERE s.token = ?1 AND s.expires_at > ?2
+          LIMIT 1`
+      ).bind(token, nowIso).first();
+      if (row?.user_id) {
+        return { sub: row.user_id, username: row.username };
+      }
+    } catch {
+      // Ignore if sessions table is absent in minimal test fixtures
+    }
+  }
+  return null;
 }
 
 function dayUTCFromOffset(daysBack = 0) {
@@ -187,6 +230,7 @@ function formatUserRow(row) {
     username: row.username,
     email: row.email || null,
     displayName: row.display_name,
+    platform: row.platform || "ios",
     avatarId: row.avatar_id || "matryoshka",
     studyGoal: row.study_goal || "cet4",
     mottoRu: row.motto_ru || "Терпе́ние и труд всё перетру́т",
@@ -250,7 +294,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
 
   const db = env.DB;
 
-  // 1. POST /v1/auth/register
+  // 1. POST /v1/arena/register
   if (path === "/v1/arena/register") {
     if (request.method !== "POST") return jsonResponse(405, { error: "method_not_allowed" });
     const parsed = await readJSONBody(request);
@@ -287,6 +331,9 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
     const displayName = (typeof body.displayName === "string" && body.displayName.trim())
       ? body.displayName.trim().slice(0, 24)
       : rawUsername;
+    const clientHeader = (request.headers.get("x-py-client") || "").toLowerCase();
+    const inferredPlatform = clientHeader.includes("android") ? "android" : "ios";
+    const platform = normalizePlatform(body.platform, inferredPlatform);
     const avatarId = VALID_AVATARS.has(body.avatarId) ? body.avatarId : "matryoshka";
     const studyGoal = VALID_GOALS.has(body.studyGoal) ? body.studyGoal : "cet4";
     const mottoRu = (typeof body.mottoRu === "string" && body.mottoRu.trim())
@@ -303,11 +350,21 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
         email, email_lower, avatar_id, study_goal, motto_ru,
         is_anonymous_on_board, current_activity, last_active_at, cheers_received,
         created_at, updated_at
-      ) VALUES (?1, ?2, ?3, ?4, ?5, 'ios', ?6, ?7, ?8, ?9, ?10, 0, 'general', ?11, 0, ?11, ?11)
+      ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 0, 'general', ?12, 0, ?12, ?12)
     `).bind(
-      userId, rawUsername, displayName, hashHex, saltHex,
+      userId, rawUsername, displayName, hashHex, saltHex, platform,
       rawEmail || null, emailLower, avatarId, studyGoal, mottoRu, nowIso
     ).run();
+
+    // Also seed leaderboard_scores row for cross-platform score board parity
+    try {
+      await db.prepare(`
+        INSERT OR IGNORE INTO leaderboard_scores (user_id, display_name, platform, score, saved_words, check_in_days, streak_days, updated_at)
+        VALUES (?1, ?2, ?3, 0, 0, 0, 0, ?4)
+      `).bind(userId, displayName, platform, nowIso).run();
+    } catch {
+      // Ignore if leaderboard_scores table is absent in minimal fixtures
+    }
 
     // Optional guest-to-account migration of today's locally accrued study seconds
     const guestSeconds = Math.min(
@@ -325,7 +382,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
       `).bind(userId, today, guestSeconds, hourUtc, nowIso).run();
     }
 
-    const token = await signJwt({ sub: userId, username: rawUsername }, env);
+    const token = await signJwt({ sub: userId, username: rawUsername, platform }, env);
     const createdRow = await db.prepare(`SELECT * FROM users WHERE id = ?1`).bind(userId).first();
     const stats = await fetchUserStudyStats(db, userId);
 
@@ -336,14 +393,18 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
     });
   }
 
-  // 2. POST /v1/auth/login
+  // 2. POST /v1/arena/login
   if (path === "/v1/arena/login") {
     if (request.method !== "POST") return jsonResponse(405, { error: "method_not_allowed" });
     const parsed = await readJSONBody(request);
     if (parsed.error) return jsonResponse(parsed.error, { error: "invalid_request" });
     const body = parsed.body || {};
 
-    const identifier = typeof body.identifier === "string" ? body.identifier.trim().toLowerCase() : "";
+    const rawIdentifier =
+      typeof body.identifier === "string" && body.identifier.trim() ? body.identifier :
+      typeof body.account === "string" && body.account.trim() ? body.account :
+      typeof body.username === "string" && body.username.trim() ? body.username : "";
+    const identifier = rawIdentifier.trim().toLowerCase();
     const password = typeof body.password === "string" ? body.password : "";
     if (!identifier || !password) {
       return jsonResponse(422, { error: "invalid_credentials_input" });
@@ -356,21 +417,37 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
       return jsonResponse(401, { error: "invalid_credentials" });
     }
 
-    const { hashHex } = await hashPassword(password, row.password_salt);
-    if (!timingSafeEqual(fromHex(hashHex), fromHex(row.password_hash))) {
+    const passwordOk = await verifyPasswordFlexible(password, row.password_salt, row.password_hash);
+    if (!passwordOk) {
       return jsonResponse(401, { error: "invalid_credentials" });
     }
 
-    const token = await signJwt({ sub: row.id, username: row.username }, env);
+    const platform = normalizePlatform(body.platform, row.platform || "ios");
+    const token = await signJwt({ sub: row.id, username: row.username, platform }, env);
     const stats = await fetchUserStudyStats(db, row.id);
     return jsonResponse(200, {
       token,
-      user: formatUserRow(row),
+      user: formatUserRow({ ...row, platform }),
       stats
     });
   }
 
-  // 3. GET /v1/auth/me
+  // 2b. POST /v1/arena/logout
+  if (path === "/v1/arena/logout") {
+    if (request.method !== "POST") return jsonResponse(405, { error: "method_not_allowed" });
+    const auth = request.headers.get("authorization") || "";
+    const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+    if (token) {
+      try {
+        await db.prepare("DELETE FROM sessions WHERE token = ?1").bind(token).run();
+      } catch {
+        // Ignore if sessions table is absent
+      }
+    }
+    return jsonResponse(200, { ok: true });
+  }
+
+  // 3. GET /v1/arena/me
   if (path === "/v1/arena/me") {
     if (request.method !== "GET") return jsonResponse(405, { error: "method_not_allowed" });
     const session = await authenticateRequest(request, env);
@@ -382,7 +459,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
     return jsonResponse(200, { user: formatUserRow(row), stats });
   }
 
-  // 4. PATCH /v1/auth/profile
+  // 4. PATCH /v1/arena/profile
   if (path === "/v1/arena/profile") {
     if (request.method !== "PATCH" && request.method !== "POST") {
       return jsonResponse(405, { error: "method_not_allowed" });
@@ -472,7 +549,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
     });
   }
 
-  // 6. GET /v1/leaderboard
+  // 6. GET /v1/arena/leaderboard
   if (path === "/v1/arena/leaderboard") {
     if (request.method !== "GET") return jsonResponse(405, { error: "method_not_allowed" });
     const session = await authenticateRequest(request, env);
@@ -492,6 +569,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
         u.id AS user_id,
         u.username,
         u.display_name,
+        u.platform,
         u.avatar_id,
         u.study_goal,
         u.motto_ru,
@@ -534,6 +612,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
       return {
         userId: r.user_id,
         displayName: r.display_name,
+        platform: r.platform || "ios",
         avatarId: r.avatar_id || "matryoshka",
         studyGoal: r.study_goal || "cet4",
         mottoRu: r.motto_ru || "Терпе́ние и труд всё перетру́т",
@@ -597,7 +676,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
     });
   }
 
-  // 7. POST /v1/leaderboard/cheer
+  // 7. POST /v1/arena/cheer
   if (path === "/v1/arena/cheer") {
     if (request.method !== "POST") return jsonResponse(405, { error: "method_not_allowed" });
     const session = await authenticateRequest(request, env);
@@ -607,7 +686,10 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
     if (parsed.error) return jsonResponse(parsed.error, { error: "invalid_request" });
     const body = parsed.body || {};
 
-    const toUserId = typeof body.toUserId === "string" ? body.toUserId.trim() : "";
+    const rawTarget =
+      typeof body.toUserId === "string" && body.toUserId.trim() ? body.toUserId :
+      typeof body.targetUserId === "string" && body.targetUserId.trim() ? body.targetUserId : "";
+    const toUserId = rawTarget.trim();
     const cheerType = VALID_CHEERS.has(body.cheerType) ? body.cheerType : "tea";
     if (!toUserId || toUserId === session.sub) {
       return jsonResponse(422, { error: "invalid_cheer_target" });

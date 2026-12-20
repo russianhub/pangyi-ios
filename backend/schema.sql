@@ -86,9 +86,13 @@ CREATE INDEX IF NOT EXISTS idx_leaderboard_score ON leaderboard_scores(score DES
 CREATE TABLE IF NOT EXISTS user_sync_snapshots (
     user_id TEXT PRIMARY KEY,
     payload_json TEXT NOT NULL,
-    schema_version INTEGER NOT NULL DEFAULT 1,
+    schema_version INTEGER NOT NULL DEFAULT 2,
     platform TEXT NOT NULL DEFAULT 'unknown',
     updated_at TEXT NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 1,
+    idempotency_key TEXT,
+    device_id TEXT,
+    client_updated_at TEXT,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 

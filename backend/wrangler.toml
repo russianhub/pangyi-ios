@@ -2,28 +2,37 @@ name = "pangyi-ios-api-dev"
 main = "src/worker.mjs"
 compatibility_date = "2026-12-01"
 
+# Default environment = DEVELOPMENT (isolated from production D1 & traffic)
 [vars]
-# Enable only after checking the target Worker and shared quota.
-TRANSLATE_ENABLED = "false"
+ENVIRONMENT = "dev"
+TRANSLATE_ENABLED = "true"
+TRANSLATE_TIMEOUT_MS = "15000"
 DAILY_LOOKUP_LIMIT = "5000"
 DAILY_TRANSLATE_LIMIT = "300"
-REQUIRE_CLIENT_SIGNATURE = "false"
+# Dev enforces PY-HMAC-V1 signing identically to production so live E2E verifies client signature enforcement.
+REQUIRE_CLIENT_SIGNATURE = "true"
 AUTH_RATE_LIMIT_PER_MIN = "20"
 GENERAL_RATE_LIMIT_PER_MIN = "90"
 
 [ai]
 binding = "AI"
 
+# Isolated Development D1 Database (0 RMB/month on Cloudflare Free Tier; up to 10 D1 DBs included)
+# Provision once with: npx wrangler@4 d1 create pangyi-ru-dict-dev
+# Then replace database_id below (CI auto-resolves pangyi-ru-dict-dev ID before deploy).
 [[d1_databases]]
 binding = "DB"
-database_name = "pangyi-ru-dict"
-database_id = "5813dde1-5b77-42c3-9304-b465d8afc850"
+database_name = "pangyi-ru-dict-dev"
+database_id = "00000000-0000-0000-0000-000000000000"
 
 [env.production]
 name = "pangyi-ios-api"
 
 [env.production.vars]
-TRANSLATE_ENABLED = "false"
+ENVIRONMENT = "production"
+# Production online translation enabled with explicit owner approval; guarded by 300/day quota, 15s timeout & PY-HMAC-V1.
+TRANSLATE_ENABLED = "true"
+TRANSLATE_TIMEOUT_MS = "15000"
 DAILY_LOOKUP_LIMIT = "5000"
 DAILY_TRANSLATE_LIMIT = "300"
 REQUIRE_CLIENT_SIGNATURE = "true"

@@ -270,6 +270,7 @@ public struct APIClient: Sendable {
         var request = try makeRequest(path)
         request.timeoutInterval = path == "translate" ? 25 : 12
         request.httpBody = try JSONEncoder().encode(payload)
+        PangyiRequestSigner.sign(&request)
 
         let data: Data
         let response: URLResponse
