@@ -321,6 +321,7 @@ struct LocalRankingDemoView: View {
     @State private var entries: [LocalRankingMilestone] = []
     @State private var weekTotal: Int = 0
     @State private var cloudEntries: [CloudLeaderboardEntry] = []
+    @State private var platformFilter: String = "all"
     @State private var myCloudRank: CloudLeaderboardEntry?
     @State private var authToken: String = UserDefaults.standard.string(forKey: "pangyi.cloud.token") ?? ""
     @State private var authUsername: String = UserDefaults.standard.string(forKey: "pangyi.cloud.username") ?? ""
@@ -414,7 +415,14 @@ struct LocalRankingDemoView: View {
                             Text("\(mine.score) 分").font(.subheadline.bold().monospacedDigit()).foregroundStyle(.blue)
                         }
                     }
-                    ForEach(cloudEntries) { item in
+                    Picker(ru ? "Платформа" : "榜单筛选", selection: $platformFilter) {
+                        Text(ru ? "Все" : "全服双端").tag("all")
+                        Text("🍎 iOS").tag("ios")
+                        Text("🤖 Android").tag("android")
+                    }
+                    .pickerStyle(.segmented)
+
+                    ForEach(cloudEntries.filter { platformFilter == "all" || $0.platform.lowercased() == platformFilter }) { item in
                         HStack {
                             Text("#\(item.rank)")
                                 .font(.headline.monospacedDigit())
