@@ -1366,7 +1366,7 @@ struct LeaderboardPrivacySettingsView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(user.displayName)
                                 .font(.headline)
-                            Text(ru ? "Цель: \(user.goal.titleRu)" : "学习目标：\(user.goal.titleZh)")
+                            Text(ru ? "Цель: \(user.goal.title(ru: true))" : "学习目标：\(user.goal.title(ru: false))")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Text(
