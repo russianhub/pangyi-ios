@@ -55,7 +55,9 @@ async function main() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ identifier: "nobody", password: "invalid" }),
   });
+  const unsignedJson = await unsignedRes.json().catch(() => ({}));
   assert.equal(unsignedRes.status, 401, "Unsigned request must be rejected with 401");
+  assert.equal(unsignedJson.error, "invalid_client_signature", `Expected invalid_client_signature, got ${JSON.stringify(unsignedJson)}`);
   console.log("2. PY-HMAC-V1 unsigned guard OK (401)");
 
   // 3. Register on iOS
@@ -87,7 +89,7 @@ async function main() {
   console.log("4. Android login same account OK:", login.json.user.id);
 
   // 5. Study heartbeat + Leaderboard
-  const hb = await signedPost("/v1/arena/heartbeat", {
+  const hb = await signedPost("/v1/study/heartbeat", {
     deltaSeconds: 60,
     activity: "review",
   }, iosToken, "pangyi-ios");

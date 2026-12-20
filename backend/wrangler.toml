@@ -9,8 +9,8 @@ TRANSLATE_ENABLED = "true"
 TRANSLATE_TIMEOUT_MS = "15000"
 DAILY_LOOKUP_LIMIT = "5000"
 DAILY_TRANSLATE_LIMIT = "300"
-# Dev runs in soft-verify mode: signed requests are ALWAYS verified; unsigned requests allowed for local tools.
-REQUIRE_CLIENT_SIGNATURE = "false"
+# Dev enforces PY-HMAC-V1 signing identically to production so live E2E verifies client signature enforcement.
+REQUIRE_CLIENT_SIGNATURE = "true"
 AUTH_RATE_LIMIT_PER_MIN = "20"
 GENERAL_RATE_LIMIT_PER_MIN = "90"
 
@@ -19,7 +19,7 @@ binding = "AI"
 
 # Isolated Development D1 Database (0 RMB/month on Cloudflare Free Tier; up to 10 D1 DBs included)
 # Provision once with: npx wrangler@4 d1 create pangyi-ru-dict-dev
-# Then replace database_id below (or override via CLOUDFLARE_DEV_D1_ID in CI).
+# Then replace database_id below (CI auto-resolves pangyi-ru-dict-dev ID before deploy).
 [[d1_databases]]
 binding = "DB"
 database_name = "pangyi-ru-dict-dev"

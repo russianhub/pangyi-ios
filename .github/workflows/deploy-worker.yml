@@ -104,7 +104,9 @@ jobs:
           fi
           test -n "$DEV_DB_ID"
           echo "Resolved pangyi-ru-dict-dev ID: $DEV_DB_ID"
+          sed -i "s/00000000-0000-0000-0000-000000000000/$DEV_DB_ID/g" wrangler.toml
           sed -i "s/REPLACE_WITH_DEV_D1_DATABASE_ID/$DEV_DB_ID/g" wrangler.toml
+          grep -q "$DEV_DB_ID" wrangler.toml
 
       - name: Pre-migration D1 backup (dev)
         if: ${{ inputs.apply_d1_schema && inputs.backup_before_migrate }}
@@ -124,7 +126,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@4 d1 execute pangyi-ru-dict-dev --remote --env dev --file=./schema.sql
+          npx --yes wrangler@4 d1 execute pangyi-ru-dict-dev --remote --yes --file=./schema.sql
 
       - name: Deploy Worker (dev) and capture live URL
         working-directory: backend
@@ -133,7 +135,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@4 deploy --env dev | tee /tmp/wrangler_dev_deploy.log
+          npx --yes wrangler@4 deploy | tee /tmp/wrangler_dev_deploy.log
           DEV_URL=$(grep -Eo 'https://pangyi-ios-api-dev\.[a-zA-Z0-9.-]+\.workers\.dev' /tmp/wrangler_dev_deploy.log | head -n 1 || true)
           echo "DEV_WORKER_URL=$DEV_URL" >> "$GITHUB_ENV"
           echo "Deployed dev Worker URL: $DEV_URL"
@@ -199,7 +201,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@4 d1 execute pangyi-ru-dict --remote --env production --file=./schema.sql
+          npx --yes wrangler@4 d1 execute pangyi-ru-dict --remote --env production --yes --file=./schema.sql
 
       - name: Deploy Worker (production)
         working-directory: backend
