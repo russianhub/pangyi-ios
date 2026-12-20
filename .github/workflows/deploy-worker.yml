@@ -1,0 +1,66 @@
+name: Deploy Pangyi Cloudflare Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply_d1_schema:
+        description: "Apply backend/schema.sql to remote D1 database (pangyi-ru-dict)"
+        required: false
+        default: true
+        type: boolean
+      environment:
+        description: "Target Cloudflare Worker environment"
+        required: false
+        default: "production"
+        type: choice
+        options:
+          - production
+          - dev
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run backend security & API tests
+        run: node --test backend/tests/*.test.mjs
+
+      - name: Apply D1 schema migration (optional)
+        if: ${{ inputs.apply_d1_schema }}
+        working-directory: backend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.environment }}" = "production" ]; then
+            npx --yes wrangler@4 d1 execute pangyi-ru-dict --remote --env production --file=./schema.sql
+          else
+            npx --yes wrangler@4 d1 execute pangyi-ru-dict --remote --file=./schema.sql
+          fi
+
+      - name: Deploy Worker to Cloudflare
+        working-directory: backend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.environment }}" = "production" ]; then
+            npx --yes wrangler@4 deploy --env production
+          else
+            npx --yes wrangler@4 deploy
+          fi

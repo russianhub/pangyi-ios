@@ -1,6 +1,11 @@
 import { normalizeRussian, foldYo, rankCandidatesWithContext } from "./disambiguator.mjs";
 import { isCloudAccountRoute, handleCloudAccountRoute } from "./cloud_account.mjs";
 import { handleAuthAndArenaRequest } from "./auth_arena.mjs";
+import {
+  checkIpRateLimit,
+  verifyClientSignature,
+  applySecurityHeaders
+} from "./security_guard.mjs";
 
 import grammar from "../data/grammar.json" with { type: "json" };
 import wordbooks from "../data/wordbooks.json" with { type: "json" };
@@ -42,14 +47,17 @@ function summarizeArticle(article) {
   };
 }
 
-function jsonResponse(status, body) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store"
-    }
-  });
+function jsonResponse(status, body, extraHeaders = {}) {
+  return applySecurityHeaders(
+    new Response(JSON.stringify(body), {
+      status,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        ...extraHeaders
+      }
+    })
+  );
 }
 
 function scalarLength(str) {
@@ -171,6 +179,30 @@ async function readJSONBodySafe(request) {
 
 export async function handleRequest(request, env = {}) {
   const url = new URL(request.url);
+
+  const rateResult = checkIpRateLimit(request, url.pathname, env);
+  if (!rateResult.allowed) {
+    return jsonResponse(
+      429,
+      { error: "rate_limited", retryAfterSeconds: rateResult.retryAfterSeconds },
+      { "Retry-After": String(rateResult.retryAfterSeconds) }
+    );
+  }
+
+  const shouldVerifySig =
+    String(env.REQUIRE_CLIENT_SIGNATURE || "false").toLowerCase() === "true" ||
+    request.headers.has("x-py-signature");
+  if (shouldVerifySig) {
+    const rawBodyForSig =
+      request.method === "GET" || request.method === "HEAD"
+        ? ""
+        : await request.clone().text();
+    const sigCheck = await verifyClientSignature(request, url.pathname, rawBodyForSig, env);
+    if (!sigCheck.ok) {
+      return jsonResponse(sigCheck.status, { error: sigCheck.error });
+    }
+  }
+
   const authArenaResponse = await handleAuthAndArenaRequest(
     request,
     env,
@@ -209,7 +241,8 @@ export async function handleRequest(request, env = {}) {
   }
 
   if (isCloudAccountRoute(url.pathname)) {
-    return handleCloudAccountRoute(url.pathname, request, payload, env);
+    const cloudRes = await handleCloudAccountRoute(url.pathname, request, payload, env);
+    return applySecurityHeaders(cloudRes);
   }
 
   if (url.pathname === "/v1/grammar") {

@@ -97,6 +97,7 @@ public struct APIClient: Sendable {
         var request = try makeRequest(route.rawValue)
         request.timeoutInterval = 8
         request.httpBody = Data("{}".utf8)
+        PangyiRequestSigner.sign(&request)
         do {
             let (data, response) = try await session.data(for: request)
             try Task.checkCancellation()
@@ -149,6 +150,7 @@ public struct APIClient: Sendable {
         var request = try makeRequest(path)
         request.timeoutInterval = path == "translate" ? 25 : 12
         request.httpBody = try JSONEncoder().encode(payload)
+        PangyiRequestSigner.sign(&request)
 
         let startedAt = Date()
         let data: Data
@@ -378,6 +380,7 @@ extension APIClient {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = body
         }
+        PangyiRequestSigner.sign(&request)
 
         let data: Data
         let response: URLResponse

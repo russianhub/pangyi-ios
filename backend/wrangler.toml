@@ -7,11 +7,33 @@ compatibility_date = "2026-12-01"
 TRANSLATE_ENABLED = "false"
 DAILY_LOOKUP_LIMIT = "5000"
 DAILY_TRANSLATE_LIMIT = "300"
+REQUIRE_CLIENT_SIGNATURE = "false"
+AUTH_RATE_LIMIT_PER_MIN = "20"
+GENERAL_RATE_LIMIT_PER_MIN = "90"
 
 [ai]
 binding = "AI"
 
 [[d1_databases]]
+binding = "DB"
+database_name = "pangyi-ru-dict"
+database_id = "5813dde1-5b77-42c3-9304-b465d8afc850"
+
+[env.production]
+name = "pangyi-ios-api"
+
+[env.production.vars]
+TRANSLATE_ENABLED = "false"
+DAILY_LOOKUP_LIMIT = "5000"
+DAILY_TRANSLATE_LIMIT = "300"
+REQUIRE_CLIENT_SIGNATURE = "true"
+AUTH_RATE_LIMIT_PER_MIN = "20"
+GENERAL_RATE_LIMIT_PER_MIN = "90"
+
+[env.production.ai]
+binding = "AI"
+
+[[env.production.d1_databases]]
 binding = "DB"
 database_name = "pangyi-ru-dict"
 database_id = "5813dde1-5b77-42c3-9304-b465d8afc850"
