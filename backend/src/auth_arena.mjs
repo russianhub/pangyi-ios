@@ -639,5 +639,17 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
     });
   }
 
+  // DELETE /v1/arena/account (App Store Guideline 5.1.1(v) in-app account deletion)
+  if (path === "/v1/arena/account") {
+    if (request.method !== "DELETE") return jsonResponse(405, { error: "method_not_allowed" });
+    const session = await requireSession(request, env);
+    if (!session) return jsonResponse(401, { error: "unauthorized" });
+    const uid = session.sub;
+    await db.prepare(`DELETE FROM study_cheers WHERE from_user_id = ?1 OR to_user_id = ?1`).bind(uid).run();
+    await db.prepare(`DELETE FROM study_daily_logs WHERE user_id = ?1`).bind(uid).run();
+    await db.prepare(`DELETE FROM users WHERE id = ?1`).bind(uid).run();
+    return jsonResponse(200, { ok: true, deleted: true });
+  }
+
   return jsonResponse(404, { error: "not_found" });
 }
