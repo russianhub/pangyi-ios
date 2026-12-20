@@ -265,3 +265,31 @@ export function applySecurityHeaders(response) {
     headers
   });
 }
+
+export function checkRuntimeIntegrityHeader(request, env = {}) {
+  const enforce = String(env.BLOCK_TAMPERED_CLIENTS || "false").toLowerCase() === "true";
+  const raw = request.headers.get("x-py-integrity") || "";
+  if (!enforce) return { ok: true };
+  if (raw.includes("state=flagged")) {
+    return { ok: false, status: 403, error: "client_integrity_failed" };
+  }
+  return { ok: true };
+}
+
+export async function issueAttestationChallenge(nowMs = Date.now()) {
+  const bytes = new Uint8Array(32);
+  if (globalThis.crypto?.getRandomValues) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    const mod = await import("node:crypto");
+    mod.webcrypto.getRandomValues(bytes);
+  }
+  const challenge = bytesToHex(bytes);
+  const ttlSec = 180;
+  return {
+    challenge,
+    serverTime: Math.floor(nowMs / 1000),
+    expiresAt: Math.floor(nowMs / 1000) + ttlSec,
+    ttlSeconds: ttlSec
+  };
+}
