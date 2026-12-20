@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build-ipa:
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     steps:
@@ -28,7 +28,7 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
-      - name: Build unsigned Release .app
+      - name: Build hardened unsigned Release .app
         run: |
           set -euo pipefail
           xcodebuild \
@@ -41,9 +41,22 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            DEPLOYMENT_POSTPROCESSING=YES \
+            STRIP_INSTALLED_PRODUCT=YES \
+            STRIP_STYLE=all \
+            DEAD_CODE_STRIPPING=YES \
+            DEBUG_INFORMATION_FORMAT=dwarf \
+            SWIFT_COMPILATION_MODE=wholemodule \
             build
 
-      - name: Package Pangyi.ipa
+      - name: Install Python cryptography for PYV2 vault sealing
+        run: |
+          python3 -m pip install --quiet --upgrade cryptography
+          python3 scripts/seal_vault.py --self-test
+
+      - name: Seal encrypted PYV2 vault and package Pangyi.ipa
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           APP_PATH="$RUNNER_TEMP/PangyiBuild/Build/Products/Release-iphoneos/Pangyi.app"
@@ -51,9 +64,22 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$APP_PATH" "$RUNNER_TEMP/ipa/Payload/Pangyi.app"
           mkdir -p "$RUNNER_TEMP/ipa/Payload/Pangyi.app/BundledLexiconPacks"
-          echo "Bundling pre-installed 210K offline SQLite lexicon packs (RU-ZH + ZH-RU)..."
-          curl -fSL --retry 3 "https://github.com/russianhub/pangyi-ios/releases/download/lexicon-v2/pangyi-ru-210k-v2.sqlite"             -o "$RUNNER_TEMP/ipa/Payload/Pangyi.app/BundledLexiconPacks/pangyi-ru-210k-v2.sqlite"
-          curl -fSL --retry 3 "https://github.com/russianhub/pangyi-ios/releases/download/lexicon-v2/pangyi-zh-ru-v2.sqlite"             -o "$RUNNER_TEMP/ipa/Payload/Pangyi.app/BundledLexiconPacks/pangyi-zh-ru-v2.sqlite"
+
+          echo "Downloading 210K offline SQLite lexicon packs (supports both private and public repos)..."
+          gh release download lexicon-v2 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --pattern "pangyi-ru-210k-v2.sqlite" \
+            --pattern "pangyi-zh-ru-v2.sqlite" \
+            --dir "$RUNNER_TEMP/ipa/Payload/Pangyi.app/BundledLexiconPacks" \
+            --clobber
+
+          echo "Sealing OfflineData JSONs and BundledLexiconPacks SQLite into AES-256-GCM PYV2 vaults..."
+          python3 scripts/seal_vault.py \
+            --app-path "$RUNNER_TEMP/ipa/Payload/Pangyi.app" \
+            --build-sha "${GITHUB_SHA:-local}"
+
+          echo "Final hardened bundle contents:"
+          ls -lh "$RUNNER_TEMP/ipa/Payload/Pangyi.app/vault.pyvault"
           ls -lh "$RUNNER_TEMP/ipa/Payload/Pangyi.app/BundledLexiconPacks"
           (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/Pangyi.ipa" Payload)
           ls -lh "$GITHUB_WORKSPACE/Pangyi.ipa"

@@ -186,9 +186,9 @@ public struct OfflineLexiconIndex: Sendable {
     /// Loads directly from `Bundle.main` resources (`wordbooks.json`, `lexicon.json`, optional `core-lexicon.json`)
     /// plus any SHA256-verified extension packs installed via `LexiconPackStore`.
     public static func loadFromMainBundle() -> OfflineLexiconIndex {
-        let wb = Bundle.main.url(forResource: "wordbooks", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
-        let lex = Bundle.main.url(forResource: "lexicon", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
-        let coreData = Bundle.main.url(forResource: "core-lexicon", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
+        let wb = OfflineVaultStore.shared.resourceData(named: "wordbooks", withExtension: "json")
+        let lex = OfflineVaultStore.shared.resourceData(named: "lexicon", withExtension: "json")
+        let coreData = OfflineVaultStore.shared.resourceData(named: "core-lexicon", withExtension: "json")
         let wbDecoded = wb.flatMap { try? WordBookDataset.decode(from: $0) }
         let lexDecoded = lex.flatMap { try? LexiconExtensionDataset.decode(from: $0) }
         var packs: [DownloadedLexiconPackPayload] = []
