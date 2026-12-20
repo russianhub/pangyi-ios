@@ -392,7 +392,7 @@ final class AccountSessionObservable: ObservableObject {
         session = nil
         AuthSessionStore.clear()
         syncCloudDefaults(from: nil)
-        CrossPlatformSyncAuthStore.handleAccountSwitch(newUserId: "")
+        CrossPlatformSyncAuthStore.resetAccountState()
         errorMessage = nil
         statusBanner = nil
         NotificationCenter.default.post(name: .pangyiLeaderboardPrivacyDidChange, object: false)
@@ -420,7 +420,7 @@ final class AccountSessionObservable: ObservableObject {
         session = nil
         AuthSessionStore.clear()
         syncCloudDefaults(from: nil)
-        CrossPlatformSyncAuthStore.handleAccountSwitch(newUserId: "")
+        CrossPlatformSyncAuthStore.resetAccountState()
         errorMessage = nil
         statusBanner = nil
         NotificationCenter.default.post(name: .pangyiLeaderboardPrivacyDidChange, object: false)

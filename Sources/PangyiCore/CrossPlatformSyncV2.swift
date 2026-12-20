@@ -308,6 +308,12 @@ public enum CrossPlatformSyncAuthStore {
         defaults.set(uid, forKey: lastSyncedUserIdKey)
     }
 
+    public static func resetAccountState(defaults: UserDefaults = .standard) {
+        defaults.set(false, forKey: authorizedKey)
+        defaults.set(0, forKey: revisionKey)
+        defaults.set("", forKey: lastSyncedUserIdKey)
+    }
+
     public static func deviceId(defaults: UserDefaults = .standard) -> String {
         if let existing = defaults.string(forKey: deviceIdKey), !existing.isEmpty {
             return existing

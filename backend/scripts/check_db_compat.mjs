@@ -26,7 +26,9 @@ export const REQUIRED_COLUMNS = {
     { name: "avatar_id", alterSql: "ALTER TABLE users ADD COLUMN avatar_id TEXT NOT NULL DEFAULT 'matryoshka'" },
     { name: "study_goal", alterSql: "ALTER TABLE users ADD COLUMN study_goal TEXT NOT NULL DEFAULT 'cet4'" },
     { name: "motto_ru", alterSql: "ALTER TABLE users ADD COLUMN motto_ru TEXT NOT NULL DEFAULT 'Терпе́ние и труд всё перетру́т'" },
-    { name: "is_anonymous_on_board", alterSql: "ALTER TABLE users ADD COLUMN is_anonymous_on_board INTEGER NOT NULL DEFAULT 0" },
+    { name: "is_anonymous_on_board", alterSql: "ALTER TABLE users ADD COLUMN is_anonymous_on_board INTEGER NOT NULL DEFAULT 1" },
+    { name: "leaderboard_public", alterSql: "ALTER TABLE users ADD COLUMN leaderboard_public INTEGER NOT NULL DEFAULT 0" },
+    { name: "leaderboard_public_updated_at", alterSql: "ALTER TABLE users ADD COLUMN leaderboard_public_updated_at TEXT" },
     { name: "current_activity", alterSql: "ALTER TABLE users ADD COLUMN current_activity TEXT NOT NULL DEFAULT 'idle'" },
     { name: "last_active_at", alterSql: "ALTER TABLE users ADD COLUMN last_active_at TEXT" },
     { name: "cheers_received", alterSql: "ALTER TABLE users ADD COLUMN cheers_received INTEGER NOT NULL DEFAULT 0" },
@@ -113,6 +115,7 @@ export function auditAndMigrateSqlite(db, { apply = false } = {}) {
     }
     db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower ON users(email_lower) WHERE email_lower IS NOT NULL;");
     db.exec("CREATE INDEX IF NOT EXISTS idx_users_study_goal ON users(study_goal);");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_users_leaderboard_public ON users(leaderboard_public, is_anonymous_on_board);");
   }
 
   return {
