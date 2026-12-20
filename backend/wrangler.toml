@@ -2,11 +2,14 @@ name = "pangyi-ios-api-dev"
 main = "src/worker.mjs"
 compatibility_date = "2026-12-01"
 
+# Default environment = DEVELOPMENT (isolated from production D1 & traffic)
 [vars]
-# Enable only after checking the target Worker and shared quota.
-TRANSLATE_ENABLED = "false"
+ENVIRONMENT = "dev"
+TRANSLATE_ENABLED = "true"
+TRANSLATE_TIMEOUT_MS = "15000"
 DAILY_LOOKUP_LIMIT = "5000"
 DAILY_TRANSLATE_LIMIT = "300"
+# Dev runs in soft-verify mode: signed requests are ALWAYS verified; unsigned requests allowed for local tools.
 REQUIRE_CLIENT_SIGNATURE = "false"
 AUTH_RATE_LIMIT_PER_MIN = "20"
 GENERAL_RATE_LIMIT_PER_MIN = "90"
@@ -14,16 +17,22 @@ GENERAL_RATE_LIMIT_PER_MIN = "90"
 [ai]
 binding = "AI"
 
+# Isolated Development D1 Database (0 RMB/month on Cloudflare Free Tier; up to 10 D1 DBs included)
+# Provision once with: npx wrangler@4 d1 create pangyi-ru-dict-dev
+# Then replace database_id below (or override via CLOUDFLARE_DEV_D1_ID in CI).
 [[d1_databases]]
 binding = "DB"
-database_name = "pangyi-ru-dict"
-database_id = "5813dde1-5b77-42c3-9304-b465d8afc850"
+database_name = "pangyi-ru-dict-dev"
+database_id = "00000000-0000-0000-0000-000000000000"
 
 [env.production]
 name = "pangyi-ios-api"
 
 [env.production.vars]
+ENVIRONMENT = "production"
+# Production translation toggle: keep false until manual production approval & quota verification.
 TRANSLATE_ENABLED = "false"
+TRANSLATE_TIMEOUT_MS = "15000"
 DAILY_LOOKUP_LIMIT = "5000"
 DAILY_TRANSLATE_LIMIT = "300"
 REQUIRE_CLIENT_SIGNATURE = "true"

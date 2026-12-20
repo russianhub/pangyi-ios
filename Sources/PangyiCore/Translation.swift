@@ -104,6 +104,8 @@ public struct TranslationDiagnostic: Error, Equatable, Sendable {
             switch serverCode {
             case "quota_store_unavailable", "quota_store_unconfigured":
                 return TranslationDiagnostic(category: .database, serviceError: .unavailable, httpStatus: httpStatus, serverErrorCode: serverCode)
+            case "upstream_translation_timeout":
+                return TranslationDiagnostic(category: .timeout, serviceError: .timeout, httpStatus: httpStatus, serverErrorCode: serverCode)
             case "upstream_translation_failed", "empty_upstream_translation", "provider_unconfigured":
                 return TranslationDiagnostic(category: .model, serviceError: .unavailable, httpStatus: httpStatus, serverErrorCode: serverCode)
             case "quota_exceeded":

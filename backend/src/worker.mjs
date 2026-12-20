@@ -24,6 +24,7 @@ const MAX_QUERY_SCALARS = 120;
 const MAX_CONTEXT_SCALARS = 500;
 const MAX_TRANSLATE_SCALARS = 300;
 const DAILY_LIMITS = { lookup: 5000, translate: 300 };
+const DEFAULT_TRANSLATE_TIMEOUT_MS = 15_000;
 
 function summarizeArticle(article) {
   const sentenceCount = (article.paragraphs || []).reduce(
@@ -66,6 +67,22 @@ function scalarLength(str) {
 
 function todayUTC() {
   return new Date().toISOString().slice(0, 10);
+}
+
+async function withTimeout(promise, timeoutMs) {
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new Error("upstream_translation_timeout");
+      err.code = "TRANSLATE_TIMEOUT";
+      reject(err);
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function checkAndConsumeDailyQuota(env, endpoint, limit) {
@@ -179,6 +196,18 @@ async function readJSONBodySafe(request) {
 
 export async function handleRequest(request, env = {}) {
   const url = new URL(request.url);
+
+  if (url.pathname === "/v1/health" && request.method === "GET") {
+    return jsonResponse(200, {
+      ok: true,
+      service: "pangyi-api",
+      apiVersion: "2.0",
+      environment: env.ENVIRONMENT || "dev",
+      translateEnabled: String(env.TRANSLATE_ENABLED || "false").toLowerCase() === "true",
+      requireClientSignature: String(env.REQUIRE_CLIENT_SIGNATURE || "false").toLowerCase() === "true",
+      syncProtocolVersion: 2
+    });
+  }
 
   const rateResult = checkIpRateLimit(request, url.pathname, env);
   if (!rateResult.allowed) {
@@ -396,19 +425,25 @@ export async function handleRequest(request, env = {}) {
 
     const langMap = { "zh-Hans": "zh", ru: "ru" };
     const cleanText = text.trim();
+    const configuredTimeout = Number(env.TRANSLATE_TIMEOUT_MS);
+    const timeoutMs = Number.isFinite(configuredTimeout) && configuredTimeout >= 50
+      ? Math.min(25_000, configuredTimeout)
+      : DEFAULT_TRANSLATE_TIMEOUT_MS;
+
     let translated;
     try {
-      if (provider) {
-        translated = await env.translateProvider(cleanText, source, target);
-      } else {
-        const aiResult = await env.AI.run("@cf/meta/m2m100-1.2b", {
-          text: cleanText,
-          source_lang: langMap[source],
-          target_lang: langMap[target]
-        });
-        translated = aiResult?.translated_text;
+      const translatePromise = provider
+        ? Promise.resolve(env.translateProvider(cleanText, source, target))
+        : env.AI.run("@cf/meta/m2m100-1.2b", {
+            text: cleanText,
+            source_lang: langMap[source],
+            target_lang: langMap[target]
+          }).then((res) => res?.translated_text);
+      translated = await withTimeout(translatePromise, timeoutMs);
+    } catch (err) {
+      if (err?.code === "TRANSLATE_TIMEOUT") {
+        return jsonResponse(504, { error: "upstream_translation_timeout", retryable: true });
       }
-    } catch {
       return jsonResponse(502, { error: "upstream_translation_failed" });
     }
     if (typeof translated !== "string" || !translated.trim()) {

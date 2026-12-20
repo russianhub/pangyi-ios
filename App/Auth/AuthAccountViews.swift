@@ -45,6 +45,7 @@ final class AccountSessionObservable: ObservableObject {
     init(api: APIClient) {
         self.api = api
         self.session = Self.isUITestMode ? nil : AuthSessionStore.load()
+        if let loaded = self.session { syncCloudDefaults(from: loaded) }
         refreshLocalFocusSnapshot()
         if !Self.isUITestMode {
             startHeartbeatLoop()
@@ -161,6 +162,7 @@ final class AccountSessionObservable: ObservableObject {
             )
             session = payload
             AuthSessionStore.save(payload)
+            syncCloudDefaults(from: payload)
             _ = focusTracker.consumePendingSyncSeconds()
             return true
         } catch {
@@ -214,6 +216,7 @@ final class AccountSessionObservable: ObservableObject {
             )
             session = payload
             AuthSessionStore.save(payload)
+            syncCloudDefaults(from: payload)
             await flushPendingHeartbeatIfLoggedIn()
             return true
         } catch {
@@ -299,11 +302,35 @@ final class AccountSessionObservable: ObservableObject {
         }
     }
 
+    private func syncCloudDefaults(from payload: AuthSessionPayload?) {
+        let d = UserDefaults.standard
+        guard let payload, !payload.isLocalOfflineAccount else {
+            d.removeObject(forKey: "pangyi.cloud.token")
+            d.removeObject(forKey: "pangyi.cloud.username")
+            d.removeObject(forKey: "pangyi.cloud.displayName")
+            d.removeObject(forKey: "pangyi.cloud.userId")
+            return
+        }
+        d.set(payload.token, forKey: "pangyi.cloud.token")
+        d.set(payload.user.username, forKey: "pangyi.cloud.username")
+        d.set(payload.user.displayName, forKey: "pangyi.cloud.displayName")
+        d.set(payload.user.id, forKey: "pangyi.cloud.userId")
+    }
+
     func logout() {
+        let oldToken = session?.token
+        let wasOffline = session?.isLocalOfflineAccount ?? true
         session = nil
         AuthSessionStore.clear()
+        syncCloudDefaults(from: nil)
         errorMessage = nil
         statusBanner = nil
+        if let token = oldToken, !token.isEmpty, !wasOffline {
+            let client = api
+            Task.detached {
+                _ = try? await client.logoutCloudSession(token: token)
+            }
+        }
     }
 }
 

@@ -1,0 +1,92 @@
+import XCTest
+@testable import PangyiCore
+
+final class CrossPlatformSyncV2Tests: XCTestCase {
+    func testMergeSnapshotsCombinesAll8DomainsAndRespectsTombstones() {
+        let local = PangyiUnifiedSyncV2(
+            schemaVersion: 2,
+            platform: "ios",
+            generatedAtISO: "2026-12-19T10:00:00Z",
+            profile: SyncProfileV2(displayName: "iOSName", updatedAtISO: "2026-12-19T09:00:00Z"),
+            savedWords: [
+                SyncVocabEntryV2(id: "w1", lemma: "мир", stress: "ми́р", gloss: "世界", stage: 1, nextReviewEpochDay: 20500, correctCount: 2, wrongCount: 0, updatedAtISO: "2026-12-19T08:00:00Z"),
+                SyncVocabEntryV2(id: "w2", lemma: "книга", stress: "кни́га", gloss: "书", stage: 2, nextReviewEpochDay: 20502, correctCount: 4, wrongCount: 1, updatedAtISO: "2026-12-19T08:00:00Z")
+            ],
+            favoriteSentences: [
+                SyncSentenceEntryV2(id: "s1", russianText: "Привет, мир!", chineseMeaning: "你好世界", updatedAtISO: "2026-12-19T08:00:00Z")
+            ],
+            wordbookProgress: [
+                "cet4": SyncWordbookProgressV2(bookId: "cet4", learnedIds: ["1", "2"], masteredIds: ["1"], lastIndex: 2, updatedAtISO: "2026-12-19T08:00:00Z")
+            ],
+            examWrongIds: ["q1", "q2"],
+            examScores: [SyncExamScoreV2(examId: "trki1", score: 85, total: 100, completedAtISO: "2026-12-18T12:00:00Z")],
+            readingProgress: ["art1": SyncReadingProgressV2(articleId: "art1", percent: 40, completed: false, updatedAtISO: "2026-12-19T08:00:00Z")],
+            readingNotes: [SyncReadingNoteV2(id: "n1", articleId: "art1", quote: "дом", note: "old", updatedAtISO: "2026-12-19T08:00:00Z")],
+            studyHeatmap: ["20499": 3],
+            checkInDates: ["2026-12-18"],
+            focusDailySeconds: ["2026-12-18": 900],
+            focusTotalSeconds: 900,
+            unlockedAchievements: ["first_word"],
+            recentSearches: ["мир"],
+            goals: SyncGoalsV2(dailyReviewGoal: 15, ebbinghausIntensity: "STANDARD", leaderboardScore: 100, updatedAtISO: "2026-12-19T08:00:00Z"),
+            tombstones: SyncTombstonesV2()
+        )
+
+        let remote = PangyiUnifiedSyncV2(
+            schemaVersion: 2,
+            platform: "android",
+            generatedAtISO: "2026-12-19T12:00:00Z",
+            profile: SyncProfileV2(displayName: "AndroidUpdated", updatedAtISO: "2026-12-19T11:00:00Z"),
+            savedWords: [
+                SyncVocabEntryV2(id: "w1", lemma: "мир", stress: "ми́р", gloss: "世界", stage: 3, nextReviewEpochDay: 20510, correctCount: 6, wrongCount: 0, updatedAtISO: "2026-12-19T11:00:00Z"),
+                SyncVocabEntryV2(id: "w3", lemma: "друг", stress: "дру́г", gloss: "朋友", stage: 1, nextReviewEpochDay: 20501, correctCount: 1, wrongCount: 0, updatedAtISO: "2026-12-19T11:00:00Z")
+            ],
+            favoriteSentences: [],
+            wordbookProgress: [
+                "cet4": SyncWordbookProgressV2(bookId: "cet4", learnedIds: ["2", "3"], masteredIds: ["2"], lastIndex: 5, updatedAtISO: "2026-12-19T11:00:00Z")
+            ],
+            examWrongIds: ["q3"],
+            examScores: [SyncExamScoreV2(examId: "trki1", score: 92, total: 100, completedAtISO: "2026-12-19T11:00:00Z")],
+            readingProgress: ["art1": SyncReadingProgressV2(articleId: "art1", percent: 100, completed: true, updatedAtISO: "2026-12-19T11:00:00Z")],
+            readingNotes: [SyncReadingNoteV2(id: "n1", articleId: "art1", quote: "дом", note: "updated", updatedAtISO: "2026-12-19T11:00:00Z")],
+            studyHeatmap: ["20499": 7, "20500": 2],
+            checkInDates: ["2026-12-19"],
+            focusDailySeconds: ["2026-12-19": 1200],
+            focusTotalSeconds: 2100,
+            unlockedAchievements: ["streak_7"],
+            recentSearches: ["друг"],
+            goals: SyncGoalsV2(dailyReviewGoal: 25, ebbinghausIntensity: "INTENSIVE", leaderboardScore: 220, updatedAtISO: "2026-12-19T11:00:00Z"),
+            tombstones: SyncTombstonesV2(
+                vocab: [SyncTombstoneEntry(id: "книга", deletedAtISO: "2026-12-19T10:30:00Z")],
+                examWrong: [SyncTombstoneEntry(id: "q2", deletedAtISO: "2026-12-19T10:30:00Z")]
+            )
+        )
+
+        let merged = CrossPlatformSyncV2Engine.mergeSnapshots(local: local, remote: remote)
+
+        XCTAssertEqual(merged.profile.displayName, "AndroidUpdated")
+        XCTAssertEqual(merged.savedWords.map(\.lemma).sorted(), ["друг", "мир"])
+        let mir = merged.savedWords.first(where: { $0.lemma == "мир" })
+        XCTAssertEqual(mir?.stage, 3)
+        XCTAssertEqual(mir?.nextReviewEpochDay, 20510)
+        XCTAssertEqual(merged.wordbookProgress["cet4"]?.learnedIds, ["1", "2", "3"])
+        XCTAssertEqual(merged.wordbookProgress["cet4"]?.lastIndex, 5)
+        XCTAssertEqual(merged.examWrongIds, ["q1", "q3"])
+        XCTAssertEqual(merged.examScores.count, 2)
+        XCTAssertEqual(merged.readingProgress["art1"]?.completed, true)
+        XCTAssertEqual(merged.readingNotes.first?.note, "updated")
+        XCTAssertEqual(merged.studyHeatmap["20499"], 7)
+        XCTAssertEqual(merged.checkInDates, ["2026-12-18", "2026-12-19"])
+        XCTAssertEqual(merged.focusTotalSeconds, 2100)
+        XCTAssertEqual(merged.unlockedAchievements, ["first_word", "streak_7"])
+        XCTAssertEqual(merged.goals.dailyReviewGoal, 25)
+        XCTAssertEqual(merged.goals.leaderboardScore, 220)
+    }
+
+    func testSyncAuthorizationDefaultsToFalse() {
+        let suite = UserDefaults(suiteName: "pangyi.test.syncv2.\(UUID().uuidString)")!
+        XCTAssertFalse(CrossPlatformSyncAuthStore.isAuthorized(defaults: suite))
+        CrossPlatformSyncAuthStore.setAuthorized(true, defaults: suite)
+        XCTAssertTrue(CrossPlatformSyncAuthStore.isAuthorized(defaults: suite))
+    }
+}

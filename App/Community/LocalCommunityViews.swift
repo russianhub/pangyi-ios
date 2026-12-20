@@ -29,6 +29,10 @@ struct LocalSyncDemoView: View {
     @State private var statusMessage: String?
     @State private var cloudToken: String = UserDefaults.standard.string(forKey: "pangyi.cloud.token") ?? ""
     @State private var cloudUsername: String = UserDefaults.standard.string(forKey: "pangyi.cloud.username") ?? ""
+    @State private var cloudUserId: String = UserDefaults.standard.string(forKey: "pangyi.cloud.userId") ?? ""
+    @State private var syncAuthorized: Bool = CrossPlatformSyncAuthStore.isAuthorized()
+    @State private var syncRevision: Int = CrossPlatformSyncAuthStore.revision()
+    @State private var lastSyncedUserId: String = CrossPlatformSyncAuthStore.lastSyncedUserId()
     @State private var isCloudBusy: Bool = false
 
     private static let syncCloudBaseURL = URL(string: "https://pangyi-ios-api.knm376870.workers.dev")!
@@ -45,9 +49,24 @@ struct LocalSyncDemoView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } else {
-                        Text(ru ? "Аккаунт: @\(cloudUsername) · iOS подключён" : "已登录账号：@\(cloudUsername) · 与安卓端共享云端备份")
+                        Text(ru ? "Аккаунт: @\(cloudUsername) · Sync v2 (rev \(syncRevision))" : "已登录账号：@\(cloudUsername) · Sync v2（版本 #\(syncRevision)）")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        if !lastSyncedUserId.isEmpty && !cloudUserId.isEmpty && lastSyncedUserId != cloudUserId {
+                            Text(ru ? "Обнаружена смена аккаунта: сначала проверьте или загрузите данные нового аккаунта." : "检测到已切换云端账号：本机数据来自另一账号，首次同步将自动重设版本号并增量合并。")
+                                .font(.caption2)
+                                .foregroundStyle(.orange)
+                        }
+                        Toggle(isOn: Binding(
+                            get: { syncAuthorized },
+                            set: { newVal in
+                                syncAuthorized = newVal
+                                CrossPlatformSyncAuthStore.setAuthorized(newVal)
+                            }
+                        )) {
+                            Text(ru ? "Разрешить облачную синхронизацию (8 категорий данных)" : "我已明确授权跨端云同步（生词/例句/词书/复习/错题/阅读/打卡/目标）")
+                                .font(.caption)
+                        }
                         Button {
                             Task { await smartTwoWaySync() }
                         } label: {
@@ -55,7 +74,7 @@ struct LocalSyncDemoView: View {
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent)
-                        .disabled(isCloudBusy)
+                        .disabled(isCloudBusy || !syncAuthorized)
 
                         HStack(spacing: 10) {
                             Button {
@@ -65,7 +84,7 @@ struct LocalSyncDemoView: View {
                                     .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.bordered)
-                            .disabled(isCloudBusy)
+                            .disabled(isCloudBusy || !syncAuthorized)
 
                             Button {
                                 Task { await pullFromCloud() }
@@ -74,7 +93,7 @@ struct LocalSyncDemoView: View {
                                     .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.bordered)
-                            .disabled(isCloudBusy)
+                            .disabled(isCloudBusy || !syncAuthorized)
                         }
                     }
                 }
@@ -178,6 +197,10 @@ struct LocalSyncDemoView: View {
     private func refresh() {
         cloudToken = UserDefaults.standard.string(forKey: "pangyi.cloud.token") ?? ""
         cloudUsername = UserDefaults.standard.string(forKey: "pangyi.cloud.username") ?? ""
+        cloudUserId = UserDefaults.standard.string(forKey: "pangyi.cloud.userId") ?? ""
+        syncAuthorized = CrossPlatformSyncAuthStore.isAuthorized()
+        syncRevision = CrossPlatformSyncAuthStore.revision()
+        lastSyncedUserId = CrossPlatformSyncAuthStore.lastSyncedUserId()
         let items = store.allItems()
         let dates = StudyRecordsEngine.loadCheckInDates()
         summary = LocalBackupSummary.make(items: items, checkInDates: dates)
@@ -218,15 +241,46 @@ struct LocalSyncDemoView: View {
 
     @MainActor
     private func pushToCloud() async {
-        guard !cloudToken.isEmpty else { return }
+        guard !cloudToken.isEmpty, syncAuthorized else { return }
         isCloudBusy = true
         defer { isCloudBusy = false }
         refresh()
+        let v2Json = CrossPlatformSyncV2Engine.encodeJSON(CrossPlatformSyncV2Engine.exportCurrent(store: store))
+        let baseRev: Int? = (!lastSyncedUserId.isEmpty && lastSyncedUserId != cloudUserId) ? nil : (syncRevision > 0 ? syncRevision : nil)
+        let idemKey = "ios-push-\(UUID().uuidString)"
+        let devId = CrossPlatformSyncAuthStore.deviceId()
+        let nowISO = ISO8601DateFormatter().string(from: Date())
         do {
-            let res = try await syncApi.pushSyncSnapshot(token: cloudToken, payloadJson: backupJSON, schemaVersion: 1, platform: "ios")
+            let res = try await syncApi.pushSyncSnapshot(
+                token: cloudToken,
+                payloadJson: v2Json,
+                schemaVersion: 2,
+                platform: "ios",
+                baseRevision: baseRev,
+                idempotencyKey: idemKey,
+                deviceId: devId,
+                clientUpdatedAt: nowISO
+            )
+            if let rev = res.revision {
+                syncRevision = rev
+                CrossPlatformSyncAuthStore.setRevision(rev)
+            }
+            if !cloudUserId.isEmpty {
+                lastSyncedUserId = cloudUserId
+                CrossPlatformSyncAuthStore.setLastSyncedUserId(cloudUserId)
+            }
             statusMessage = ru
-                ? "Снимок сохранён в облаке (\(res.updatedAt))."
-                : "已成功上传学习快照至旁译云端（\(res.updatedAt.prefix(19))）。"
+                ? "Снимок v2 сохранён в облаке (rev \(syncRevision))."
+                : "已成功上传 Sync v2 快照至旁译云端（版本 #\(syncRevision) · \(res.updatedAt.prefix(19))）。"
+        } catch let conflict as CloudSyncConflictError {
+            if let serverPayload = conflict.serverPayloadJson {
+                _ = CrossPlatformSyncV2Engine.applyRemoteJSON(serverPayload, into: store)
+            }
+            syncRevision = conflict.serverRevision
+            CrossPlatformSyncAuthStore.setRevision(conflict.serverRevision)
+            statusMessage = ru
+                ? "Обнаружен конфликт версий (rev \(conflict.serverRevision)), данные объединены. Нажмите «Умная синхронизация»."
+                : "检测到云端较新版本（#\(conflict.serverRevision)），已自动合并到本地，请点击「一键智能双向同步」回传。"
         } catch {
             statusMessage = ru
                 ? "Ошибка облачного сохранения: проверьте сеть и развертывание Worker."
@@ -242,17 +296,60 @@ struct LocalSyncDemoView: View {
         var addedItems = 0
         do {
             let pull = try await syncApi.pullSyncSnapshot(token: cloudToken)
+            var serverRev = pull.revision ?? 0
             if pull.found, let raw = pull.payloadJson, let data = raw.data(using: .utf8) {
                 let beforeCount = store.allItems().count
-                if let bundle = try? LocalBackupBundle.decodeValidated(from: data) {
+                if let v2Outcome = CrossPlatformSyncV2Engine.applyRemoteJSON(raw, into: store) {
+                    addedItems = v2Outcome.addedItemsCount
+                } else if let bundle = try? LocalBackupBundle.decodeValidated(from: data) {
                     LocalCommunityEngine.restoreBackup(bundle, into: store)
+                    addedItems = max(0, store.allItems().count - beforeCount)
                 } else if let androidBridge = try? JSONDecoder().decode(AndroidBackupBridgePayload.self, from: data) {
                     LocalCommunityEngine.restoreBackup(androidBridge.toLocalBackupBundle(), into: store)
+                    addedItems = max(0, store.allItems().count - beforeCount)
                 }
-                addedItems = max(0, store.allItems().count - beforeCount)
             }
             refresh()
-            let push = try await syncApi.pushSyncSnapshot(token: cloudToken, payloadJson: backupJSON, schemaVersion: 1, platform: "ios")
+            let v2Payload = CrossPlatformSyncV2Engine.encodeJSON(CrossPlatformSyncV2Engine.exportCurrent(store: store))
+            let devId = CrossPlatformSyncAuthStore.deviceId()
+            let nowISO = ISO8601DateFormatter().string(from: Date())
+            let push: CloudSyncPushResponse
+            do {
+                push = try await syncApi.pushSyncSnapshot(
+                    token: cloudToken,
+                    payloadJson: v2Payload,
+                    schemaVersion: 2,
+                    platform: "ios",
+                    baseRevision: serverRev > 0 ? serverRev : nil,
+                    idempotencyKey: "ios-smart-\(UUID().uuidString)",
+                    deviceId: devId,
+                    clientUpdatedAt: nowISO
+                )
+            } catch let conflict as CloudSyncConflictError {
+                if let srvJson = conflict.serverPayloadJson {
+                    _ = CrossPlatformSyncV2Engine.applyRemoteJSON(srvJson, into: store)
+                }
+                serverRev = conflict.serverRevision
+                let retryPayload = CrossPlatformSyncV2Engine.encodeJSON(CrossPlatformSyncV2Engine.exportCurrent(store: store))
+                push = try await syncApi.pushSyncSnapshot(
+                    token: cloudToken,
+                    payloadJson: retryPayload,
+                    schemaVersion: 2,
+                    platform: "ios",
+                    baseRevision: serverRev,
+                    idempotencyKey: "ios-smart-retry-\(UUID().uuidString)",
+                    deviceId: devId,
+                    clientUpdatedAt: ISO8601DateFormatter().string(from: Date())
+                )
+            }
+            if let rev = push.revision {
+                syncRevision = rev
+                CrossPlatformSyncAuthStore.setRevision(rev)
+            }
+            if !cloudUserId.isEmpty {
+                lastSyncedUserId = cloudUserId
+                CrossPlatformSyncAuthStore.setLastSyncedUserId(cloudUserId)
+            }
             let dates = StudyRecordsEngine.loadCheckInDates()
             let weekActs = StudyRecordsEngine.currentWeekTotal(activity: StudyRecordsEngine.loadDailyStudyActivity())
             let savedCount = store.allItems().count
@@ -285,13 +382,28 @@ struct LocalSyncDemoView: View {
 
     @MainActor
     private func pullFromCloud() async {
-        guard !cloudToken.isEmpty else { return }
+        guard !cloudToken.isEmpty, syncAuthorized else { return }
         isCloudBusy = true
         defer { isCloudBusy = false }
         do {
             let res = try await syncApi.pullSyncSnapshot(token: cloudToken)
             guard res.found, let raw = res.payloadJson, let data = raw.data(using: .utf8) else {
                 statusMessage = ru ? "В облаке пока нет сохранённого снимка." : "云端暂无备份快照，请先点击「上传到云端」。"
+                return
+            }
+            if let outcome = CrossPlatformSyncV2Engine.applyRemoteJSON(raw, into: store) {
+                if let rev = res.revision {
+                    syncRevision = rev
+                    CrossPlatformSyncAuthStore.setRevision(rev)
+                }
+                if !cloudUserId.isEmpty {
+                    lastSyncedUserId = cloudUserId
+                    CrossPlatformSyncAuthStore.setLastSyncedUserId(cloudUserId)
+                }
+                refresh()
+                statusMessage = ru
+                    ? "Синхронизация (\(outcome.detectedFormat)): +\(outcome.addedItemsCount), удалено \(outcome.deletedItemsCount), дней +\(outcome.addedCheckInDaysCount)."
+                    : "已从云端拉取合并（\(outcome.detectedFormat)）：新增 \(outcome.addedItemsCount) 条，同步删除 \(outcome.deletedItemsCount) 条，新增打卡 \(outcome.addedCheckInDaysCount) 天。"
                 return
             }
             if let bundle = try? LocalBackupBundle.decodeValidated(from: data) {

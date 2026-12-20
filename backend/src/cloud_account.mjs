@@ -1,7 +1,15 @@
 /**
  * Cross-platform (iOS + Android) Auth, Leaderboard & Cloud Sync handlers
  * backed by Cloudflare D1 + Web Crypto PBKDF2-SHA256.
+ *
+ * Supports:
+ * - Both opaque `sessions` tokens (`/v1/auth/*`) AND Arena HS256 JWT tokens (`/v1/arena/*`)
+ * - Both 100k PBKDF2 and legacy 60k PBKDF2 password hashes
+ * - Sync Protocol v2: optimistic concurrency (`baseRevision` -> 409 `sync_conflict`),
+ *   idempotency (`idempotencyKey`), device tracking, and full v1 backward compatibility.
  */
+
+import { verifyJwt, verifyPasswordFlexible, hashPassword as hashPasswordUnified } from "./auth_arena.mjs";
 
 const USERNAME_RE = /^[a-z0-9_.-]{3,32}$/;
 const SESSION_TTL_DAYS = 90;
@@ -20,49 +28,10 @@ function bytesToHex(bytes) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function hexToBytes(hex) {
-  const out = new Uint8Array(hex.length / 2);
-  for (let i = 0; i < out.length; i++) {
-    out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-  }
-  return out;
-}
-
 function randomHex(byteLength) {
   const buf = new Uint8Array(byteLength);
   crypto.getRandomValues(buf);
   return bytesToHex(buf);
-}
-
-async function hashPassword(password, saltHex) {
-  const enc = new TextEncoder();
-  const keyMaterial = await crypto.subtle.importKey(
-    "raw",
-    enc.encode(password),
-    "PBKDF2",
-    false,
-    ["deriveBits"]
-  );
-  const derivedBits = await crypto.subtle.deriveBits(
-    {
-      name: "PBKDF2",
-      salt: hexToBytes(saltHex),
-      iterations: 60000,
-      hash: "SHA-256"
-    },
-    keyMaterial,
-    256
-  );
-  return bytesToHex(new Uint8Array(derivedBits));
-}
-
-function constantTimeEqual(a, b) {
-  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
 }
 
 function normalizePlatform(raw) {
@@ -81,24 +50,54 @@ async function resolveSessionUser(request, env) {
   const token = extractBearerToken(request);
   if (!token || token.length < 16 || !env.DB) return null;
   const nowIso = new Date().toISOString();
-  const row = await env.DB.prepare(
-    `SELECT s.token, s.expires_at, u.id, u.username, u.display_name, u.platform, u.created_at
-       FROM sessions s
-       JOIN users u ON u.id = s.user_id
-      WHERE s.token = ?1 AND s.expires_at > ?2
-      LIMIT 1`
-  ).bind(token, nowIso).first();
-  if (!row) return null;
-  return {
-    token: row.token,
-    user: {
-      id: row.id,
-      username: row.username,
-      displayName: row.display_name,
-      platform: row.platform,
-      createdAt: row.created_at
+
+  // 1. Check opaque session table (`/v1/auth/*`)
+  try {
+    const row = await env.DB.prepare(
+      `SELECT s.token, s.expires_at, u.id, u.username, u.display_name, u.platform, u.created_at
+         FROM sessions s
+         JOIN users u ON u.id = s.user_id
+        WHERE s.token = ?1 AND s.expires_at > ?2
+        LIMIT 1`
+    ).bind(token, nowIso).first();
+    if (row) {
+      return {
+        token: row.token,
+        user: {
+          id: row.id,
+          username: row.username,
+          displayName: row.display_name,
+          platform: row.platform,
+          createdAt: row.created_at
+        }
+      };
     }
-  };
+  } catch {
+    // Fall through to JWT verification
+  }
+
+  // 2. Check Arena HS256 JWT (`/v1/arena/*`) so Arena-logged-in users can call `/v1/sync/*` seamlessly
+  const jwt = await verifyJwt(token, env);
+  if (jwt?.sub) {
+    const userRow = await env.DB.prepare(
+      `SELECT id, username, display_name, platform, created_at
+         FROM users WHERE id = ?1 LIMIT 1`
+    ).bind(jwt.sub).first();
+    if (userRow) {
+      return {
+        token,
+        user: {
+          id: userRow.id,
+          username: userRow.username,
+          displayName: userRow.display_name,
+          platform: jwt.platform || userRow.platform || "unknown",
+          createdAt: userRow.created_at
+        }
+      };
+    }
+  }
+
+  return null;
 }
 
 async function issueSession(env, userId, platform) {
@@ -110,6 +109,22 @@ async function issueSession(env, userId, platform) {
      VALUES (?1, ?2, ?3, ?4, ?5)`
   ).bind(token, userId, platform, now.toISOString(), expires.toISOString()).run();
   return token;
+}
+
+async function readExistingSnapshot(db, userId) {
+  try {
+    const row = await db.prepare(
+      `SELECT payload_json, schema_version, platform, updated_at, revision, idempotency_key, device_id, client_updated_at
+         FROM user_sync_snapshots WHERE user_id = ?1 LIMIT 1`
+    ).bind(userId).first();
+    return { row, supportsV2Columns: true };
+  } catch {
+    const row = await db.prepare(
+      `SELECT payload_json, schema_version, platform, updated_at
+         FROM user_sync_snapshots WHERE user_id = ?1 LIMIT 1`
+    ).bind(userId).first();
+    return { row, supportsV2Columns: false };
+  }
 }
 
 export function isCloudAccountRoute(pathname) {
@@ -146,8 +161,7 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
     }
 
     const userId = "usr_" + randomHex(12);
-    const salt = randomHex(16);
-    const hash = await hashPassword(password, salt);
+    const { saltHex: salt, hashHex: hash } = await hashPasswordUnified(password);
     const nowIso = new Date().toISOString();
 
     await env.DB.prepare(
@@ -175,7 +189,11 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
 
   // 2. POST /v1/auth/login
   if (pathname === "/v1/auth/login") {
-    const username = typeof payload.username === "string" ? payload.username.trim().toLowerCase() : "";
+    const rawUser =
+      typeof payload.username === "string" && payload.username.trim() ? payload.username :
+      typeof payload.identifier === "string" && payload.identifier.trim() ? payload.identifier :
+      typeof payload.account === "string" && payload.account.trim() ? payload.account : "";
+    const username = rawUser.trim().toLowerCase();
     const password = typeof payload.password === "string" ? payload.password : "";
     const platform = normalizePlatform(payload.platform);
 
@@ -192,8 +210,8 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
       return json(401, { error: "invalid_credentials" });
     }
 
-    const candidateHash = await hashPassword(password, user.password_salt);
-    if (!constantTimeEqual(candidateHash, user.password_hash)) {
+    const valid = await verifyPasswordFlexible(password, user.password_salt, user.password_hash);
+    if (!valid) {
       return json(401, { error: "invalid_credentials" });
     }
 
@@ -325,7 +343,7 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
     });
   }
 
-  // 7. POST /v1/sync/push
+  // 7. POST /v1/sync/push (v1 + v2 with idempotency & optimistic concurrency)
   if (pathname === "/v1/sync/push") {
     const session = await resolveSessionUser(request, env);
     if (!session) return json(401, { error: "unauthorized" });
@@ -333,40 +351,126 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
     if (!snapshotJson || snapshotJson.length > 480_000) {
       return json(422, { error: "invalid_snapshot" });
     }
+    // Validate JSON well-formedness to prevent corrupted snapshots from poisoning other devices
+    try {
+      const parsedSnap = JSON.parse(snapshotJson);
+      if (!parsedSnap || typeof parsedSnap !== "object") {
+        return json(422, { error: "invalid_snapshot_json" });
+      }
+    } catch {
+      return json(422, { error: "invalid_snapshot_json" });
+    }
+
     const schemaVersion = Math.max(1, Math.floor(Number(payload.schemaVersion) || 1));
     const platform = normalizePlatform(payload.platform || session.user.platform);
+    const idempotencyKey = typeof payload.idempotencyKey === "string"
+      ? payload.idempotencyKey.trim().slice(0, 128)
+      : null;
+    const deviceId = typeof payload.deviceId === "string"
+      ? payload.deviceId.trim().slice(0, 64)
+      : null;
+    const clientUpdatedAt = typeof payload.clientUpdatedAt === "string"
+      ? payload.clientUpdatedAt.trim().slice(0, 64)
+      : null;
+    const hasBaseRevision = Number.isInteger(payload.baseRevision) && payload.baseRevision >= 0;
+    const baseRevision = hasBaseRevision ? payload.baseRevision : null;
+
+    const { row: existing, supportsV2Columns } = await readExistingSnapshot(env.DB, session.user.id);
+    const currentRevision = existing ? Math.max(1, Number(existing.revision || 1)) : 0;
+
+    // 7a. Idempotency check: duplicate submission returns 200 without creating a new revision
+    if (idempotencyKey && existing?.idempotency_key && existing.idempotency_key === idempotencyKey) {
+      return json(200, {
+        ok: true,
+        deduplicated: true,
+        revision: currentRevision,
+        updatedAt: existing.updated_at,
+        schemaVersion: Number(existing.schema_version) || schemaVersion
+      });
+    }
+
+    // 7b. Optimistic concurrency check: if client's baseRevision is stale, return 409 + server snapshot
+    if (baseRevision !== null && existing && currentRevision > baseRevision) {
+      return json(409, {
+        error: "sync_conflict",
+        serverRevision: currentRevision,
+        payloadJson: existing.payload_json,
+        schemaVersion: Number(existing.schema_version) || 1,
+        platform: existing.platform,
+        updatedAt: existing.updated_at
+      });
+    }
+
+    const nextRevision = currentRevision + 1;
     const nowIso = new Date().toISOString();
 
-    await env.DB.prepare(
-      `INSERT INTO user_sync_snapshots (user_id, payload_json, schema_version, platform, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5)
-       ON CONFLICT(user_id) DO UPDATE SET
-         payload_json = excluded.payload_json,
-         schema_version = excluded.schema_version,
-         platform = excluded.platform,
-         updated_at = excluded.updated_at`
-    ).bind(session.user.id, snapshotJson, schemaVersion, platform, nowIso).run();
+    if (supportsV2Columns) {
+      try {
+        await env.DB.prepare(
+          `INSERT INTO user_sync_snapshots (user_id, payload_json, schema_version, platform, updated_at, revision, idempotency_key, device_id, client_updated_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+           ON CONFLICT(user_id) DO UPDATE SET
+             payload_json = excluded.payload_json,
+             schema_version = excluded.schema_version,
+             platform = excluded.platform,
+             updated_at = excluded.updated_at,
+             revision = excluded.revision,
+             idempotency_key = excluded.idempotency_key,
+             device_id = excluded.device_id,
+             client_updated_at = excluded.client_updated_at`
+        ).bind(
+          session.user.id, snapshotJson, schemaVersion, platform, nowIso,
+          nextRevision, idempotencyKey, deviceId, clientUpdatedAt || nowIso
+        ).run();
+      } catch {
+        // Fallback for legacy D1 schemas before 0002 migration
+        await env.DB.prepare(
+          `INSERT INTO user_sync_snapshots (user_id, payload_json, schema_version, platform, updated_at)
+           VALUES (?1, ?2, ?3, ?4, ?5)
+           ON CONFLICT(user_id) DO UPDATE SET
+             payload_json = excluded.payload_json,
+             schema_version = excluded.schema_version,
+             platform = excluded.platform,
+             updated_at = excluded.updated_at`
+        ).bind(session.user.id, snapshotJson, schemaVersion, platform, nowIso).run();
+      }
+    } else {
+      await env.DB.prepare(
+        `INSERT INTO user_sync_snapshots (user_id, payload_json, schema_version, platform, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT(user_id) DO UPDATE SET
+           payload_json = excluded.payload_json,
+           schema_version = excluded.schema_version,
+           platform = excluded.platform,
+           updated_at = excluded.updated_at`
+      ).bind(session.user.id, snapshotJson, schemaVersion, platform, nowIso).run();
+    }
 
-    return json(200, { ok: true, updatedAt: nowIso, schemaVersion });
+    return json(200, {
+      ok: true,
+      deduplicated: false,
+      revision: nextRevision,
+      updatedAt: nowIso,
+      schemaVersion
+    });
   }
 
   // 8. POST /v1/sync/pull
   if (pathname === "/v1/sync/pull") {
     const session = await resolveSessionUser(request, env);
     if (!session) return json(401, { error: "unauthorized" });
-    const row = await env.DB.prepare(
-      `SELECT payload_json, schema_version, platform, updated_at
-         FROM user_sync_snapshots WHERE user_id = ?1 LIMIT 1`
-    ).bind(session.user.id).first();
+    const { row } = await readExistingSnapshot(env.DB, session.user.id);
     if (!row) {
-      return json(200, { found: false });
+      return json(200, { found: false, revision: 0 });
     }
     return json(200, {
       found: true,
       payloadJson: row.payload_json,
       schemaVersion: Number(row.schema_version) || 1,
       platform: row.platform,
-      updatedAt: row.updated_at
+      updatedAt: row.updated_at,
+      revision: Math.max(1, Number(row.revision || 1)),
+      deviceId: row.device_id || null
     });
   }
 

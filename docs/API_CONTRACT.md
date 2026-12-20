@@ -1,64 +1,87 @@
-# 旁译 iOS 客户端与服务端接口契约（V1.0 对齐版）
+# 旁译统一后端 API 契约（iOS / Android 共享）
 
-- **状态**：`已验证`（基础翻译与查词契约已与 `Sources/PangyiCore/API.swift`、`Translation.swift`、`Dictionary.swift` 完全对齐）
-- **安全与隐私约定**：
-  1. 仅通过 HTTPS 通信，客户端禁用重定向、本地 URL 缓存与 Cookie，严禁内置任何服务端管理密钥。
-  2. 点击翻译或重新翻译才发送原文，输入和粘贴不会触发请求。句内点词另行确认，发送归一化俄语词元和最多 500 个 Unicode 标量的上下文。
-  3. 服务端默认不持久化存储用户私人查询内容，不将其写入公开翻译记忆库或模型训练集。
+最后更新：2026-12-19
 
-## 1. 错误状态码与客户端映射（已实现）
-- `200...299` -> 正常解码 JSON 响应
-- `400 / 413 / 422` -> `ServiceError.invalidInput`（输入为空、超长或未在白名单内）
-- `401 / 403` -> `ServiceError.authorization`（鉴权失败）
-- `429` -> `ServiceError.quota`（单用户限流或全局免费额度今日已耗尽，前端诚实提示并停止增量请求）
-- `408 / 504 / 524` 及客户端等待超时 -> `ServiceError.timeout`，保留输入，允许手动重试
-- 其他 `500...599` -> `ServiceError.unavailable`（服务暂时不可用）
+## 1. 服务基础地址
 
-## 2. 双向翻译：`POST /v1/translate`
-- **请求体**：
-```json
-{
-  "text": "Мне нужно записаться к врачу.",
-  "source": "ru",
-  "target": "zh-Hans"
-}
-```
-  - `source` / `target` 枚举值：`"zh-Hans"` | `"ru"`；单次上限 300 Unicode 标量。
-- **成功响应（HTTP 200）**：
-```json
-{
-  "translation": "我需要预约看医生。"
-}
-```
+- **生产环境（Production）**：`https://pangyi-ios-api.knm376870.workers.dev`
+- **开发环境（Dev）**：`https://pangyi-ios-api-dev.<subdomain>.workers.dev`（与独立 D1 数据库 `pangyi-ru-dict-dev` 绑定）
+- 影响边界：本 Worker 独立部署，不影响「旁译听见」「俄语星球」及「旁译 Windows」。
 
-## 3. 词典与词形查询：`POST /v1/lookup`
-- **请求体**：
-```json
-{
-  "query": "врачу",
-  "context": "Мне нужно записаться к врачу."
-}
-```
-  - `context` 可选，普通词典查询省略。客户端发送前对 `query` 自动剥离 `U+0301` 重音符号并执行 NFC 规范化；单次上限 120 Unicode 标量。
-- **成功响应（HTTP 200）**：
-```json
-{
-  "entries": [
-    {
-      "id": "ruwikt_врач",
-      "lemma": "врач",
-      "stress": "врач",
-      "gloss": "医生，医师",
-      "forms": [
-        { "surface": "врачу", "label": "与格单数" }
-      ],
-      "examples": [],
-      "source": {
-        "revisionURL": "https://ru.wiktionary.org/w/index.php?oldid=15077810",
-        "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0/"
-      }
-    }
-  ]
-}
-```
-  - 遇到歧义词（如 `стали`、`пила`、`замок`、`окна`）时，`entries` 按概率从高到低返回多个候选 `Lexeme`，客户端展示切换胶囊，不隐藏次选。
+## 2. PY-HMAC-V1 请求签名协议（双端强制）
+
+所有 `POST /v1/*` 请求在启用 `REQUIRE_CLIENT_SIGNATURE="true"` 时必须携带以下请求头：
+
+| Header | 说明 |
+|---|---|
+| `X-Pangyi-Client` | 客户端标识（如 `pangyi-ios` / `pangyi-android`） |
+| `X-Pangyi-Key-Id` | 固定为 `v1` |
+| `X-Pangyi-Timestamp` | Unix 秒级时间戳（允许 ±300 秒时钟偏移） |
+| `X-Pangyi-Nonce` | 16~64 位随机十六进制字符串（服务端防重放缓存） |
+| `X-Pangyi-Signature` | 64 位小写 Hex 的 HMAC-SHA256 签名 |
+
+### 密钥派生与签名原文
+1. 将 4 段 8 字节分片（A/B/C/D）按序拼接为 32 字节 IKM。
+2. 使用 HKDF-SHA256：`salt = "py.api.hmac.v1.salt"`，`info = "com.pangyi.ios.api.hmac.v1"`，派生 32 字节密钥 `K`。
+3. 计算请求体 UTF-8 字节的 SHA-256 小写 Hex `bodySha256`。
+4. 构造规范串：
+   ```text
+   PY-HMAC-V1\n{METHOD}\n{PATHNAME}\n{TIMESTAMP}\n{NONCE}\n{BODY_SHA256}
+   ```
+5. 计算 `HMAC-SHA256(K, canonical)` 输出小写 Hex。
+
+### 跨端黄金测试向量（Worker / iOS / Android 一致校验）
+- `method`: `POST`
+- `pathname`: `/v1/arena/register`
+- `timestamp`: `1766201600`
+- `nonce`: `0123456789abcdef0123456789abcdef`
+- `rawBody`: `{"username":"pangyi_vip"}`
+- 预期 `X-Pangyi-Signature`: `765ed66932163d494381fa428b85f688d4b8ae885bdf983d36a37e7b15725153`
+
+## 3. 核心接口清单
+
+### 3.1 健康检查
+- `GET /v1/health`（免签名）
+  - 返回 `200`: `{ ok, service, translateEnabled, signatureRequired, timestamp }`
+
+### 3.2 统一账号与自习室（Arena + Cloud 互通）
+服务端认证同时兼容 **Arena HS256 JWT** 与 **不透明 `sessions` Token**（`Authorization: Bearer <token>`），密码校验兼容 PBKDF2 100k 与历史 60k 迭代。
+
+| 接口 | 方法 | 鉴权 | 核心请求参数 | 核心响应 |
+|---|---|---|---|---|
+| `/v1/arena/register` | POST | 无 | `username`, `password`, `email?`, `displayName?`, `avatarId?`, `studyGoal?`, `mottoRu?`, `guestFocusSeconds?`, `platform` (`"ios"`/`"android"`) | `201 { token, user, stats }` |
+| `/v1/arena/login` | POST | 无 | `identifier`（兼容 `account`/`username`）, `password`, `platform?` | `200 { token, user, stats }` |
+| `/v1/arena/logout` | POST | Bearer | `{}` | `200 { ok: true }` |
+| `/v1/arena/me` | POST | Bearer | `{}` | `200 { user, stats }` |
+| `/v1/arena/profile` | POST | Bearer | `displayName?`, `avatarId?`, `studyGoal?`, `mottoRu?`, `isAnonymousOnBoard?` | `200 { user, stats }` |
+| `/v1/arena/heartbeat` | POST | Bearer | `deltaSeconds`, `activity`, `clientDate?` | `200 { ok, acceptedSeconds, stats }` |
+| `/v1/arena/leaderboard` | POST | 可选 Bearer | `scope` (`today`/`week`/`total`/`league`), `goal?`, `limit?` | `200 { entries, myEntry, totalLearners, ... }` |
+| `/v1/arena/cheer` | POST | Bearer | `toUserId`（兼容 `targetUserId`）, `kind` (`tea`/`kvass`/`molodets`) | `200 { ok, cheersReceived }` |
+| `/v1/auth/register` | POST | 无 | `username`, `password`, `displayName?`, `platform` | `201 { token, user }` |
+| `/v1/auth/login` | POST | 无 | `username`（兼容 `identifier`）, `password`, `platform?` | `200 { token, user }` |
+| `/v1/leaderboard/submit` | POST | Bearer | `score`, `savedWords`, `checkInDays`, `streakDays`, `displayName?`, `platform` | `200 { ok, rank, score, ... }` |
+| `/v1/leaderboard/top` | POST | 可选 Bearer | `limit?` | `200 { entries, myRank }` |
+
+### 3.3 云端同步（Sync v2，向后兼容 v1）
+| 接口 | 方法 | 鉴权 | 核心请求参数 | 核心响应 |
+|---|---|---|---|---|
+| `/v1/sync/pull` | POST | Bearer | `{}` | `200 { found, payloadJson, schemaVersion, platform, updatedAt, revision, deviceId, clientUpdatedAt }` |
+| `/v1/sync/push` | POST | Bearer | `payloadJson`, `schemaVersion` (`2`), `platform`, `baseRevision?`, `idempotencyKey?`, `deviceId?`, `clientUpdatedAt?` | `200 { ok, updatedAt, schemaVersion, revision, deduplicated, deviceId }` 或 `409 { error: "sync_conflict", serverRevision, serverUpdatedAt, serverPayloadJson, ... }` |
+
+### 3.4 在线翻译与词典
+| 接口 | 方法 | 说明 |
+|---|---|---|
+| `/v1/translate` | POST | 参数 `{ text, source: "ru"\|"zh-Hans", target: "zh-Hans"\|"ru" }`；支持 `TRANSLATE_TIMEOUT_MS`（默认 15000ms）超时熔断 |
+| `/v1/lookup` | POST | 词形还原与 Wiktionary 词条查询 |
+
+## 4. 统一规范错误码
+
+| HTTP 状态 | `error` 错误码 | 含义与客户端处理建议 |
+|---|---|---|
+| 400 | `invalid_json`, `invalid_username`, `invalid_password`, `invalid_email`, `invalid_payload` | 参数格式错误，提示用户修正输入 |
+| 401 | `unauthorized`, `invalid_credentials`, `missing_signature`, `invalid_signature`, `signature_expired`, `signature_replayed` | 鉴权或签名失败；登录失效时提示重新登录 |
+| 409 | `username_taken`, `email_taken`, `sync_conflict`, `already_cheered_today` | 资源冲突；`sync_conflict` 携带服务端最新快照供客户端自动合并重试 |
+| 422 | `invalid_text`, `invalid_query` | 输入为空或超出长度上限（翻译上限 300 Unicode 标量） |
+| 429 | `translate_disabled`, `quota_exceeded`, `rate_limited` | 翻译未开启、每日免费额度耗尽或单 IP 突发限流 |
+| 502 | `upstream_translation_failed`, `empty_upstream_translation` | 上游翻译模型异常，可重试 |
+| 504 | `upstream_translation_timeout` | 上游翻译超时（`retryable: true`），保留用户输入供一键重试 |
