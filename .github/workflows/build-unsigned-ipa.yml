@@ -48,8 +48,10 @@ jobs:
 
       - name: Install Python cryptography for PYV2 vault sealing
         run: |
-          python3 -m pip install --quiet --upgrade cryptography
-          python3 scripts/seal_vault.py --self-test
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/pyvenv"
+          "$RUNNER_TEMP/pyvenv/bin/pip" install --quiet --upgrade cryptography
+          "$RUNNER_TEMP/pyvenv/bin/python" scripts/seal_vault.py --self-test
 
       - name: Seal encrypted PYV2 vault and package Pangyi.ipa
         env:
@@ -74,7 +76,7 @@ jobs:
             --clobber
 
           echo "Sealing OfflineData JSONs and BundledLexiconPacks SQLite into AES-256-GCM PYV2 vaults..."
-          python3 scripts/seal_vault.py \
+          "$RUNNER_TEMP/pyvenv/bin/python" scripts/seal_vault.py \
             --app-path "$RUNNER_TEMP/ipa/Payload/Pangyi.app" \
             --build-sha "${GITHUB_SHA:-local}"
 
