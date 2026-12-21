@@ -209,7 +209,7 @@ public final class SQLiteLexiconStore: @unchecked Sendable {
                   !surface.isEmpty else { continue }
             let dedupKey = "\(label)|\(surface)"
             if seen.insert(dedupKey).inserted {
-                out.append(WordForm(label: label, surface: surface))
+                out.append(WordForm(surface: surface, label: label))
             }
         }
         return out

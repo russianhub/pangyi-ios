@@ -47,11 +47,11 @@ struct RussianMorphologySynthesizerTests {
     @Test("Real UniMorph forms are organized into structured tables and localized to Chinese")
     func parsesRealUniMorphForms() throws {
         let forms = [
-            WordForm(label: "N;INAN;FEM;SG;NOM", surface: "столица"),
-            WordForm(label: "N;INAN;FEM;SG;GEN", surface: "столицы"),
-            WordForm(label: "N;INAN;FEM;SG;DAT", surface: "столице"),
-            WordForm(label: "N;INAN;FEM;PL;NOM", surface: "столицы"),
-            WordForm(label: "N;INAN;FEM;PL;GEN", surface: "столиц")
+            WordForm(surface: "столица", label: "N;INAN;FEM;SG;NOM"),
+            WordForm(surface: "столицы", label: "N;INAN;FEM;SG;GEN"),
+            WordForm(surface: "столице", label: "N;INAN;FEM;SG;DAT"),
+            WordForm(surface: "столицы", label: "N;INAN;FEM;PL;NOM"),
+            WordForm(surface: "столиц", label: "N;INAN;FEM;PL;GEN")
         ]
         let entry = Lexeme(id: "u1", lemma: "столица", stress: "столи́ца", gloss: "名词：首都", forms: forms, examples: nil, source: nil)
         let guide = try #require(RussianMorphologySynthesizer.synthesize(for: entry))

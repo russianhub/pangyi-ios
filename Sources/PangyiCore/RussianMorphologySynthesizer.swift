@@ -220,7 +220,7 @@ public enum RussianMorphologySynthesizer {
                 ("они（他们）", [tenseTag, "3", "PL"])
             ]
             let conj: [WordForm] = personSpecs.compactMap { label, req in
-                find(req).map { WordForm(label: "\(tenseTitle) · \(label)", surface: $0) }
+                find(req).map { WordForm(surface: $0, label: "\(tenseTitle) · \(label)") }
             }
             let pastParts = [
                 find(["PST", "MASC", "SG"]).map { "阳 \($0)" },
@@ -250,16 +250,16 @@ public enum RussianMorphologySynthesizer {
                 tagged.first { item in req.allSatisfy { item.tags.contains($0) } }?.surface
             }
             let adjForms: [WordForm] = [
-                find(["MASC", "SG", "NOM"]).map { WordForm(label: "阳性单数（一格）", surface: $0) },
-                find(["FEM", "SG", "NOM"]).map { WordForm(label: "阴性单数（一格）", surface: $0) },
-                find(["NEUT", "SG", "NOM"]).map { WordForm(label: "中性单数（一格）", surface: $0) },
-                find(["PL", "NOM"]).map { WordForm(label: "复数（一格）", surface: $0) },
-                find(["MASC", "SG", "GEN"]).map { WordForm(label: "阳性二格（属格）", surface: $0) },
-                find(["FEM", "SG", "GEN"]).map { WordForm(label: "阴性二格（属格）", surface: $0) },
-                find(["MASC", "SG", "DAT"]).map { WordForm(label: "阳性三格（与格）", surface: $0) },
-                find(["FEM", "SG", "ACC"]).map { WordForm(label: "阴性四格（宾格）", surface: $0) },
-                find(["MASC", "SG", "INS"]).map { WordForm(label: "阳性五格（工具格）", surface: $0) },
-                find(["MASC", "SG", "ESS"]).map { WordForm(label: "阳性六格（前置格）", surface: $0) }
+                find(["MASC", "SG", "NOM"]).map { WordForm(surface: $0, label: "阳性单数（一格）") },
+                find(["FEM", "SG", "NOM"]).map { WordForm(surface: $0, label: "阴性单数（一格）") },
+                find(["NEUT", "SG", "NOM"]).map { WordForm(surface: $0, label: "中性单数（一格）") },
+                find(["PL", "NOM"]).map { WordForm(surface: $0, label: "复数（一格）") },
+                find(["MASC", "SG", "GEN"]).map { WordForm(surface: $0, label: "阳性二格（属格）") },
+                find(["FEM", "SG", "GEN"]).map { WordForm(surface: $0, label: "阴性二格（属格）") },
+                find(["MASC", "SG", "DAT"]).map { WordForm(surface: $0, label: "阳性三格（与格）") },
+                find(["FEM", "SG", "ACC"]).map { WordForm(surface: $0, label: "阴性四格（宾格）") },
+                find(["MASC", "SG", "INS"]).map { WordForm(surface: $0, label: "阳性五格（工具格）") },
+                find(["MASC", "SG", "ESS"]).map { WordForm(surface: $0, label: "阳性六格（前置格）") }
             ].compactMap { $0 }
 
             if adjForms.count >= 3 {
@@ -345,10 +345,10 @@ public enum RussianMorphologySynthesizer {
         ]
 
         let adjForms: [WordForm] = [
-            WordForm(label: "阳性单数", surface: mascNom),
-            WordForm(label: "阴性单数", surface: femNom),
-            WordForm(label: "中性单数", surface: neutNom),
-            WordForm(label: "复数形式", surface: plNom)
+            WordForm(surface: mascNom, label: "阳性单数"),
+            WordForm(surface: femNom, label: "阴性单数"),
+            WordForm(surface: neutNom, label: "中性单数"),
+            WordForm(surface: plNom, label: "复数形式")
         ]
 
         let ruleNote = isSeven
@@ -509,24 +509,24 @@ public enum RussianMorphologySynthesizer {
         if base.hasSuffix("овать") {
             let stem = String(base.dropLast(5))
             conj = [
-                WordForm(label: "я（我）", surface: stem + "ую" + sufV),
-                WordForm(label: "ты（你）", surface: stem + "уешь" + sufC),
-                WordForm(label: "он/она（他/她）", surface: stem + "ует" + sufC),
-                WordForm(label: "мы（我们）", surface: stem + "уем" + sufC),
-                WordForm(label: "вы（你们/您）", surface: stem + "уете" + sufV),
-                WordForm(label: "они（他们）", surface: stem + "уют" + sufC)
+                WordForm(surface: stem + "ую" + sufV, label: "я（我）"),
+                WordForm(surface: stem + "уешь" + sufC, label: "ты（你）"),
+                WordForm(surface: stem + "ует" + sufC, label: "он/она（他/她）"),
+                WordForm(surface: stem + "уем" + sufC, label: "мы（我们）"),
+                WordForm(surface: stem + "уете" + sufV, label: "вы（你们/您）"),
+                WordForm(surface: stem + "уют" + sufC, label: "они（他们）")
             ]
             imp = "单 \(stem)уй\(sufC) / 复 \(stem)уйте\(sufV)"
             summary += " · 第一变位法 (-овать)"
         } else if base.hasSuffix("евать") {
             let stem = String(base.dropLast(5))
             conj = [
-                WordForm(label: "я（我）", surface: stem + "юю" + sufV),
-                WordForm(label: "ты（你）", surface: stem + "юешь" + sufC),
-                WordForm(label: "он/она（他/她）", surface: stem + "юет" + sufC),
-                WordForm(label: "мы（我们）", surface: stem + "юем" + sufC),
-                WordForm(label: "вы（你们/您）", surface: stem + "юете" + sufV),
-                WordForm(label: "они（他们）", surface: stem + "юют" + sufC)
+                WordForm(surface: stem + "юю" + sufV, label: "я（我）"),
+                WordForm(surface: stem + "юешь" + sufC, label: "ты（你）"),
+                WordForm(surface: stem + "юет" + sufC, label: "он/она（他/她）"),
+                WordForm(surface: stem + "юем" + sufC, label: "мы（我们）"),
+                WordForm(surface: stem + "юете" + sufV, label: "вы（你们/您）"),
+                WordForm(surface: stem + "юют" + sufC, label: "они（他们）")
             ]
             imp = "单 \(stem)юй\(sufC) / 复 \(stem)юйте\(sufV)"
             summary += " · 第一变位法 (-евать)"
@@ -534,24 +534,24 @@ public enum RussianMorphologySynthesizer {
             let stem = String(base.dropLast(3))
             let sib = stem.last.map { sibilants.contains($0) } ?? false
             conj = [
-                WordForm(label: "я（我）", surface: stem + (sib ? "у" : "ю") + sufV),
-                WordForm(label: "ты（你）", surface: stem + "ишь" + sufC),
-                WordForm(label: "он/она（他/她）", surface: stem + "ит" + sufC),
-                WordForm(label: "мы（我们）", surface: stem + "им" + sufC),
-                WordForm(label: "вы（你们/您）", surface: stem + "ите" + sufV),
-                WordForm(label: "они（他们）", surface: stem + (sib ? "ат" : "ят") + sufC)
+                WordForm(surface: stem + (sib ? "у" : "ю") + sufV, label: "я（我）"),
+                WordForm(surface: stem + "ишь" + sufC, label: "ты（你）"),
+                WordForm(surface: stem + "ит" + sufC, label: "он/она（他/她）"),
+                WordForm(surface: stem + "им" + sufC, label: "мы（我们）"),
+                WordForm(surface: stem + "ите" + sufV, label: "вы（你们/您）"),
+                WordForm(surface: stem + (sib ? "ат" : "ят") + sufC, label: "они（他们）")
             ]
             imp = "单 \(stem)и\(sufV) / 复 \(stem)ите\(sufV)"
             summary += " · 第二变位法 (-ить)"
         } else if base.hasSuffix("ать") || base.hasSuffix("ять") || base.hasSuffix("еть") {
             let stem = String(base.dropLast(2))
             conj = [
-                WordForm(label: "я（我）", surface: stem + "ю" + sufV),
-                WordForm(label: "ты（你）", surface: stem + "ешь" + sufC),
-                WordForm(label: "он/она（他/她）", surface: stem + "ет" + sufC),
-                WordForm(label: "мы（我们）", surface: stem + "ем" + sufC),
-                WordForm(label: "вы（你们/您）", surface: stem + "ете" + sufV),
-                WordForm(label: "они（他们）", surface: stem + "ют" + sufC)
+                WordForm(surface: stem + "ю" + sufV, label: "я（我）"),
+                WordForm(surface: stem + "ешь" + sufC, label: "ты（你）"),
+                WordForm(surface: stem + "ет" + sufC, label: "он/она（他/她）"),
+                WordForm(surface: stem + "ем" + sufC, label: "мы（我们）"),
+                WordForm(surface: stem + "ете" + sufV, label: "вы（你们/您）"),
+                WordForm(surface: stem + "ют" + sufC, label: "они（他们）")
             ]
             imp = "单 \(stem)й\(sufC) / 复 \(stem)йте\(sufV)"
             summary += " · 第一变位法"
