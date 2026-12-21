@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import SafariServices
 import PangyiCore
 
 // MARK: - Signature Russian Stress Highlighting & POS Parsing
@@ -102,6 +103,11 @@ struct StudyHome: View {
     @StateObject private var speech = SpeechPlayer()
     @EnvironmentObject private var account: AccountSessionObservable
     @State private var dailyWordOffset = 0
+    @State private var quickTools: [QuickLookupTool] = QuickLookupEngineStore.load()
+    @State private var activeSafariDestination: QuickLookupSafariDestination?
+    @State private var showMnemonicSheet = false
+    @State private var showMorphologySheet = false
+    @State private var showEngineSettingsSheet = false
 
     private var ru: Bool { locale.language.languageCode?.identifier == "ru" }
     private var large: Bool { size.isAccessibilitySize }
@@ -156,6 +162,18 @@ struct StudyHome: View {
                 }
 
             if isSearchActive {
+                QuickLookupDockBar(
+                    tools: QuickLookupEngineStore.dockTools(from: quickTools),
+                    ru: ru,
+                    hasActiveWord: !activeLookupWord.isEmpty,
+                    onTap: handleQuickToolTap,
+                    onLongPressSettings: { showEngineSettingsSheet = true }
+                )
+                .padding(.horizontal, 14)
+                .padding(.bottom, 8)
+                .background(Color(uiColor: .systemGroupedBackground))
+                .transition(.move(edge: .top).combined(with: .opacity))
+
                 inlineSearchWorkspace
                     .transition(.opacity)
             } else {
@@ -189,6 +207,75 @@ struct StudyHome: View {
         .onDisappear {
             onlineTask?.cancel()
             speech.stop()
+        }
+        .sheet(item: $activeSafariDestination) { dest in
+            QuickLookupSafariView(url: dest.url)
+                .ignoresSafeArea()
+        }
+        .sheet(isPresented: $showMnemonicSheet) {
+            QuickLookupMnemonicSheet(
+                word: activeLookupWord,
+                entry: activeLookupEntry,
+                ru: ru,
+                speech: speech
+            )
+        }
+        .sheet(isPresented: $showMorphologySheet) {
+            QuickLookupMorphologySheet(
+                word: activeLookupWord,
+                entry: activeLookupEntry,
+                ru: ru,
+                speech: speech
+            )
+        }
+        .sheet(isPresented: $showEngineSettingsSheet) {
+            QuickLookupEngineSettingsSheet(
+                tools: $quickTools,
+                ru: ru
+            )
+        }
+    }
+
+    private var activeLookupWord: String {
+        if let entry = selectedEntry, !isEditingQuery {
+            return entry.lemma
+        }
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            return trimmed
+        }
+        return history.first?.lemma ?? ""
+    }
+
+    private var activeLookupEntry: Lexeme? {
+        if let entry = selectedEntry, !isEditingQuery {
+            return entry
+        }
+        if let first = results.first {
+            return first
+        }
+        let word = activeLookupWord
+        guard !word.isEmpty else { return nil }
+        return (offlineIndex ?? OfflineLexiconIndex.loadFromMainBundle()).search(word).first
+    }
+
+    private func handleQuickToolTap(_ tool: QuickLookupTool) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        switch tool.kind {
+        case .mnemonic:
+            searchFocused = false
+            showMnemonicSheet = true
+        case .morphology:
+            searchFocused = false
+            showMorphologySheet = true
+        case .web:
+            searchFocused = false
+            if let url = QuickLookupEngineStore.resolvedURL(for: tool, query: activeLookupWord) {
+                activeSafariDestination = QuickLookupSafariDestination(title: tool.titleZh, url: url)
+            }
+        case .settings:
+            searchFocused = false
+            showEngineSettingsSheet = true
         }
     }
 
@@ -2076,5 +2163,630 @@ private extension View {
                     .stroke(Color.primary.opacity(dark ? 0.12 : 0.045), lineWidth: 1)
             )
             .shadow(color: .black.opacity(dark ? 0.18 : 0.035), radius: 8, y: 3)
+    }
+}
+
+// MARK: - 6-Card Quick Lookup Dock & Native Sheets
+
+private struct QuickLookupSafariDestination: Identifiable {
+    let id = UUID()
+    let title: String
+    let url: URL
+}
+
+private struct QuickLookupSafariView: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> SFSafariViewController {
+        let vc = SFSafariViewController(url: url)
+        vc.dismissButtonStyle = .close
+        return vc
+    }
+
+    func updateUIViewController(_ uiViewController: SFSafariViewController, context: Context) {}
+}
+
+private extension QuickLookupPalette {
+    var gradientColors: [Color] {
+        switch self {
+        case .amber:   return [Color(red: 0.99, green: 0.72, blue: 0.16), Color(red: 0.93, green: 0.45, blue: 0.10)]
+        case .purple:  return [Color(red: 0.56, green: 0.32, blue: 0.96), Color(red: 0.37, green: 0.19, blue: 0.82)]
+        case .crimson: return [Color(red: 0.88, green: 0.22, blue: 0.28), Color(red: 0.65, green: 0.11, blue: 0.18)]
+        case .ocean:   return [Color(red: 0.10, green: 0.58, blue: 0.96), Color(red: 0.04, green: 0.42, blue: 0.78)]
+        case .indigo:  return [Color(red: 0.16, green: 0.25, blue: 0.52), Color(red: 0.07, green: 0.14, blue: 0.34)]
+        case .teal:    return [Color(red: 0.06, green: 0.70, blue: 0.68), Color(red: 0.03, green: 0.50, blue: 0.54)]
+        case .emerald: return [Color(red: 0.12, green: 0.74, blue: 0.48), Color(red: 0.05, green: 0.54, blue: 0.34)]
+        case .rose:    return [Color(red: 0.95, green: 0.30, blue: 0.48), Color(red: 0.76, green: 0.16, blue: 0.34)]
+        }
+    }
+
+    var primaryTint: Color {
+        gradientColors.first ?? .blue
+    }
+}
+
+private struct QuickLookupDockBar: View {
+    let tools: [QuickLookupTool]
+    let ru: Bool
+    let hasActiveWord: Bool
+    let onTap: (QuickLookupTool) -> Void
+    let onLongPressSettings: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 7), count: 6)
+
+    var body: some View {
+        LazyVGrid(columns: columns, spacing: 7) {
+            ForEach(tools) { tool in
+                Button {
+                    onTap(tool)
+                } label: {
+                    VStack(spacing: 5) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: tool.palette.gradientColors,
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                                .frame(width: 32, height: 32)
+                                .shadow(color: tool.palette.primaryTint.opacity(colorScheme == .dark ? 0.30 : 0.22), radius: 4, y: 2)
+
+                            if let mono = tool.monogram, !mono.isEmpty {
+                                Text(mono)
+                                    .font(.system(size: 16, weight: .heavy, design: .serif))
+                                    .foregroundStyle(.white)
+                            } else {
+                                Image(systemName: tool.iconName)
+                                    .font(.system(size: 14, weight: .bold))
+                                    .foregroundStyle(.white)
+                            }
+                        }
+
+                        Text(ru ? tool.titleRu : tool.titleZh)
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.72)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+                    .padding(.horizontal, 2)
+                    .background(
+                        colorScheme == .dark
+                            ? Color(uiColor: .secondarySystemGroupedBackground)
+                            : Color.white,
+                        in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .stroke(
+                                colorScheme == .dark
+                                    ? Color.white.opacity(0.08)
+                                    : Color.black.opacity(0.06),
+                                lineWidth: 0.8
+                            )
+                    )
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.16 : 0.04), radius: 3, y: 1.5)
+                }
+                .buttonStyle(.plain)
+                .contextMenu {
+                    Button {
+                        onTap(tool)
+                    } label: {
+                        Label(
+                            hasActiveWord ? (ru ? "Открыть для текущего слова" : "立即查询当前词") : (ru ? "Открыть" : "打开"),
+                            systemImage: tool.iconName
+                        )
+                    }
+                    Button {
+                        onLongPressSettings()
+                    } label: {
+                        Label(ru ? "Настроить панель" : "自定义 6 格工具坞", systemImage: "slider.horizontal.3")
+                    }
+                }
+                .accessibilityIdentifier("quickDock.\(tool.id)")
+            }
+        }
+    }
+}
+
+private struct QuickLookupMnemonicSheet: View {
+    let word: String
+    let entry: Lexeme?
+    let ru: Bool
+    @ObservedObject var speech: SpeechPlayer
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var copied = false
+
+    private var targetWord: String {
+        if let e = entry { return (e.stress?.isEmpty == false ? e.stress! : e.lemma) }
+        return word
+    }
+
+    private var card: RussianMnemonicCard? {
+        let clean = word.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return nil }
+        return RussianMnemonicEngine.analyze(word: clean, gloss: entry?.gloss)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let card {
+                        // Hero word header
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .firstTextBaseline) {
+                                StressedRussianText(targetWord)
+                                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                                Spacer()
+                                Button {
+                                    speech.speak(targetWord)
+                                } label: {
+                                    Image(systemName: "speaker.wave.2.fill")
+                                        .font(.subheadline.weight(.bold))
+                                        .padding(10)
+                                        .background(Color("PangyiAccent").opacity(0.14), in: Circle())
+                                        .foregroundStyle(Color("PangyiAccent"))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            if !card.gloss.isEmpty {
+                                Text(card.gloss)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                            if !card.formulaSummary.isEmpty {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "wand.and.stars")
+                                        .font(.caption.weight(.bold))
+                                    Text(card.formulaSummary)
+                                        .font(.subheadline.weight(.bold))
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(Color.orange.opacity(colorScheme == .dark ? 0.22 : 0.12), in: Capsule())
+                                .foregroundStyle(.orange)
+                            }
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+                        // Morpheme blocks
+                        if !card.pieces.isEmpty {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Label(ru ? "Разбор по составу" : "构词拆解", systemImage: "puzzlepiece.extension.fill")
+                                    .font(.headline)
+                                    .foregroundStyle(.orange)
+
+                                ForEach(card.pieces) { piece in
+                                    HStack(spacing: 10) {
+                                        Text(piece.text)
+                                            .font(.subheadline.weight(.bold))
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 5)
+                                            .background(pieceColor(piece.kind).opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                            .foregroundStyle(pieceColor(piece.kind))
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(piece.kind.labelZh)
+                                                .font(.caption2.weight(.bold))
+                                                .foregroundStyle(.secondary)
+                                            Text(piece.meaningZh)
+                                                .font(.subheadline)
+                                        }
+                                        Spacer()
+                                    }
+                                    .padding(.vertical, 2)
+                                }
+                            }
+                            .padding(16)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        }
+
+                        // Memory hook
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label(ru ? "Приём запоминания" : "核心记忆法", systemImage: "lightbulb.max.fill")
+                                .font(.headline)
+                                .foregroundStyle(.yellow)
+                            Text(card.memoryHook)
+                                .font(.subheadline)
+                                .lineSpacing(4)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+                        // Grammar cue & practice
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label(ru ? "Подсказка и практика" : "搭配与 30 秒速记", systemImage: "bolt.fill")
+                                .font(.headline)
+                                .foregroundStyle(.purple)
+                            Text(card.grammarCue)
+                                .font(.subheadline)
+                                .lineSpacing(4)
+                            Divider()
+                            Text(card.practiceTip)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .lineSpacing(3)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+                        Button {
+                            UIPasteboard.general.string = card.copyableSummary
+                            withAnimation { copied = true }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                                withAnimation { copied = false }
+                            }
+                        } label: {
+                            Label(
+                                copied ? (ru ? "Скопировано!" : "已复制记忆卡片") : (ru ? "Копировать заметку" : "一键复制记忆卡片"),
+                                systemImage: copied ? "checkmark.circle.fill" : "doc.on.doc"
+                            )
+                            .font(.subheadline.weight(.bold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .background(copied ? Color.green : Color("PangyiAccent"), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .foregroundStyle(.white)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        ContentUnavailableView(
+                            ru ? "Введите слово" : "先输入或点选一个俄语词",
+                            systemImage: "lightbulb.max",
+                            description: Text(ru ? "Мы разберём приставку, корень, суффикс и дадим совет для запоминания." : "输入任意俄语单词（如 прабабка、политический），立即离线生成词根拆解与助记口诀。")
+                        )
+                        .padding(.top, 40)
+                    }
+                }
+                .padding(16)
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle(ru ? "Мнемоника" : "AI 记忆法")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(ru ? "Готово" : "完成") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func pieceColor(_ kind: MorphemePiece.Kind) -> Color {
+        switch kind {
+        case .prefix: return .orange
+        case .root:   return .blue
+        case .suffix: return .purple
+        case .ending: return .teal
+        }
+    }
+}
+
+private struct QuickLookupMorphologySheet: View {
+    let word: String
+    let entry: Lexeme?
+    let ru: Bool
+    @ObservedObject var speech: SpeechPlayer
+    @Environment(\.dismiss) private var dismiss
+    @State private var useCursiveStyle = false
+    @State private var copiedTable = false
+
+    private var effectiveEntry: Lexeme? {
+        if let entry { return entry }
+        let clean = word.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return nil }
+        return Lexeme(id: "adhoc-\(clean)", lemma: clean, stress: clean, gloss: "")
+    }
+
+    private var grammar: LexemeGrammar? {
+        guard let e = effectiveEntry else { return nil }
+        if let profile = ProDictionaryCatalog.profile(for: e), let g = profile.grammar {
+            return g
+        }
+        return RussianMorphologySynthesizer.synthesize(for: e)?.grammar
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let e = effectiveEntry, let g = grammar {
+                        // Header + Print/Cursive toggle
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    StressedRussianText((e.stress?.isEmpty == false ? e.stress! : e.lemma))
+                                        .font(useCursiveStyle ? .system(size: 30, weight: .medium, design: .serif).italic() : .system(size: 28, weight: .bold, design: .rounded))
+                                    if let tag = g.summaryTag {
+                                        Text(tag)
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(.purple)
+                                    }
+                                }
+                                Spacer()
+                                Picker("", selection: $useCursiveStyle) {
+                                    Text(ru ? "Печат." : "印刷体").tag(false)
+                                    Text(ru ? "Курсив" : "手写体").tag(true)
+                                }
+                                .pickerStyle(.segmented)
+                                .frame(width: 136)
+                            }
+                            Text(ru ? "Нажмите на любую форму, чтобы прослушать произношение" : "点击下方任意变格/变位即可直接朗读发音")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(16)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+                        if let rows = g.nounCases, !rows.isEmpty {
+                            VStack(spacing: 0) {
+                                HStack {
+                                    Text(ru ? "Падеж" : "格").font(.caption.weight(.bold)).foregroundStyle(.secondary).frame(width: 96, alignment: .leading)
+                                    Text(ru ? "Ед. ч." : "单数").font(.caption.weight(.bold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                                    Text(ru ? "Мн. ч." : "复数").font(.caption.weight(.bold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .padding(.bottom, 8)
+                                Divider()
+                                ForEach(rows) { row in
+                                    HStack(spacing: 6) {
+                                        Text(row.caseName)
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(.secondary)
+                                            .frame(width: 96, alignment: .leading)
+                                        Button {
+                                            speech.speak(row.singular)
+                                        } label: {
+                                            StressedRussianText(row.singular)
+                                                .font(useCursiveStyle ? .subheadline.italic() : .subheadline.weight(.semibold))
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                        }
+                                        .buttonStyle(.plain)
+                                        Button {
+                                            speech.speak(row.plural)
+                                        } label: {
+                                            StressedRussianText(row.plural)
+                                                .font(useCursiveStyle ? .subheadline.italic() : .subheadline)
+                                                .foregroundStyle(.secondary)
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                    .padding(.vertical, 9)
+                                    Divider()
+                                }
+                            }
+                            .padding(16)
+                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        }
+
+                        if let forms = g.verbForms, !forms.isEmpty {
+                            VStack(spacing: 0) {
+                                ForEach(forms.indices, id: \.self) { i in
+                                    Button {
+                                        speech.speak(forms[i].surface)
+                                    } label: {
+                                        HStack {
+                                            Text(RussianMorphologySynthesizer.localizeFormLabel(forms[i].label))
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(.secondary)
+                                            Spacer()
+                                            StressedRussianText(forms[i].surface)
+                                                .font(useCursiveStyle ? .body.italic() : .body.weight(.semibold))
+                                            Image(systemName: "speaker.wave.2")
+                                                .font(.caption2)
+                                                .foregroundStyle(Color("PangyiAccent").opacity(0.75))
+                                        }
+                                        .padding(.vertical, 9)
+                                    }
+                                    .buttonStyle(.plain)
+                                    if i < forms.count - 1 { Divider() }
+                                }
+                            }
+                            .padding(16)
+                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        }
+
+                        Button {
+                            var lines = ["【\(e.lemma)】\(g.summaryTag ?? "变格变位")"]
+                            if let rows = g.nounCases {
+                                lines += rows.map { "\($0.caseName)：单 \($0.singular) / 复 \($0.plural)" }
+                            }
+                            if let forms = g.verbForms {
+                                lines += forms.map { "\(RussianMorphologySynthesizer.localizeFormLabel($0.label))：\($0.surface)" }
+                            }
+                            UIPasteboard.general.string = lines.joined(separator: "\n")
+                            withAnimation { copiedTable = true }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                                withAnimation { copiedTable = false }
+                            }
+                        } label: {
+                            Label(
+                                copiedTable ? (ru ? "Таблица скопирована" : "已复制完整变格/变位表") : (ru ? "Копировать таблицу" : "一键复制完整变格/变位表"),
+                                systemImage: copiedTable ? "checkmark.circle.fill" : "doc.on.doc"
+                            )
+                            .font(.subheadline.weight(.bold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .background(copiedTable ? Color.green : Color.purple, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .foregroundStyle(.white)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        ContentUnavailableView(
+                            ru ? "Введите русское слово" : "先输入或点选一个俄语词",
+                            systemImage: "tablecells",
+                            description: Text(ru ? "Поддерживаются существительные, прилагательные и глаголы офлайн." : "输入任意俄语名词、形容词或动词，离线秒出完整六格/六人称表，点击即可朗读。")
+                        )
+                        .padding(.top, 40)
+                    }
+                }
+                .padding(16)
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle(ru ? "Склонение и спряжение" : "变格与变位全表")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(ru ? "Готово" : "完成") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+private struct QuickLookupEngineSettingsSheet: View {
+    @Binding var tools: [QuickLookupTool]
+    let ru: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var customTitle = ""
+    @State private var customTemplate = ""
+    @State private var customPalette: QuickLookupPalette = .ocean
+
+    private var activeCount: Int {
+        tools.filter { $0.kind != .settings && $0.isEnabled }.count
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    QuickLookupDockBar(
+                        tools: QuickLookupEngineStore.dockTools(from: tools),
+                        ru: ru,
+                        hasActiveWord: true,
+                        onTap: { _ in },
+                        onLongPressSettings: {}
+                    )
+                    .padding(.vertical, 4)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10))
+                } header: {
+                    Text(ru ? "Предпросмотр 6 кнопок" : "实时预览（搜索框下方 6 格工具坞）")
+                } footer: {
+                    Text(ru ? "Отображаются первые 5 включённых инструментов + кнопка настроек." : "按顺序展示前 5 个已启用引擎 + 固定「引擎设置」入口，共 6 格；当前已启用 \(activeCount) 个。")
+                }
+
+                Section(ru ? "Встроенные и сохранённые движки" : "查词引擎与排序（支持一键开关）") {
+                    ForEach(tools.indices, id: \.self) { idx in
+                        if tools[idx].kind != .settings {
+                            HStack(spacing: 12) {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(LinearGradient(colors: tools[idx].palette.gradientColors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                                        .frame(width: 30, height: 30)
+                                    if let mono = tools[idx].monogram, !mono.isEmpty {
+                                        Text(mono).font(.system(size: 14, weight: .heavy, design: .serif)).foregroundStyle(.white)
+                                    } else {
+                                        Image(systemName: tools[idx].iconName).font(.caption.weight(.bold)).foregroundStyle(.white)
+                                    }
+                                }
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(ru ? tools[idx].titleRu : tools[idx].titleZh)
+                                        .font(.subheadline.weight(.semibold))
+                                    if !tools[idx].subtitleZh.isEmpty {
+                                        Text(tools[idx].subtitleZh)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                }
+                                Spacer()
+                                Toggle("", isOn: Binding(
+                                    get: { tools[idx].isEnabled },
+                                    set: { newVal in
+                                        tools[idx].isEnabled = newVal
+                                        QuickLookupEngineStore.save(tools)
+                                    }
+                                ))
+                                .labelsHidden()
+                            }
+                        }
+                    }
+                    .onMove { from, to in
+                        tools.move(fromOffsets: from, toOffset: to)
+                        QuickLookupEngineStore.save(tools)
+                    }
+                    .onDelete { offsets in
+                        let removable = offsets.filter { !tools[$0].isBuiltIn }
+                        guard !removable.isEmpty else { return }
+                        tools.remove(atOffsets: IndexSet(removable))
+                        QuickLookupEngineStore.save(tools)
+                    }
+                }
+
+                Section {
+                    TextField(ru ? "Название (напр. OpenCorpora)" : "名称（如：OpenCorpora、百度翻译）", text: $customTitle)
+                    TextField(ru ? "URL с {word}" : "网址模板（用 {word} 代表所查单词）", text: $customTemplate)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            ForEach(QuickLookupPalette.allCases, id: \.self) { pal in
+                                Button {
+                                    customPalette = pal
+                                } label: {
+                                    Circle()
+                                        .fill(LinearGradient(colors: pal.gradientColors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                                        .frame(width: 26, height: 26)
+                                        .overlay(
+                                            Circle()
+                                                .stroke(Color.primary, lineWidth: customPalette == pal ? 2.5 : 0)
+                                                .padding(-2)
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    Button {
+                        let newTool = QuickLookupEngineStore.makeCustomWebTool(
+                            title: customTitle,
+                            urlTemplate: customTemplate,
+                            palette: customPalette
+                        )
+                        tools.insert(newTool, at: 0)
+                        QuickLookupEngineStore.save(tools)
+                        customTitle = ""
+                        customTemplate = ""
+                    } label: {
+                        Label(ru ? "Добавить и закрепить вверху" : "添加并置顶到 6 格工具坞", systemImage: "plus.circle.fill")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .disabled(customTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || customTemplate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                } header: {
+                    Text(ru ? "Добавить свой сайт" : "添加自定义查词网址")
+                } footer: {
+                    Text(ru ? "Пример: https://ru.wiktionary.org/wiki/{word}" : "示例：https://ru.wiktionary.org/wiki/{word}（留空 {word} 时自动拼接在末尾）")
+                }
+
+                Section {
+                    Button(role: .destructive) {
+                        tools = QuickLookupEngineStore.reset()
+                    } label: {
+                        Label(ru ? "Сбросить по умолчанию" : "恢复默认 6 格配置", systemImage: "arrow.counterclockwise")
+                    }
+                }
+            }
+            .navigationTitle(ru ? "Настройка сайтов" : "查词引擎与网址设置")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    EditButton()
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(ru ? "Готово" : "完成") { dismiss() }
+                }
+            }
+        }
     }
 }
