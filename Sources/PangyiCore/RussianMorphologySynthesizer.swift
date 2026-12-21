@@ -144,13 +144,21 @@ public enum RussianMorphologySynthesizer {
         }
 
         // 2. Check explicit POS marker in gloss
-        let parsed = ParsedLexemeGloss.parse(gloss)
-        if let pos = parsed.pos {
-            if pos.contains("动") { return .verb }
-            if pos.contains("形") { return .adjective }
-            if pos.contains("名") { return .noun }
-            if pos.contains("副") { return .adverb }
-            if pos.contains("前") || pos.contains("介") { return .preposition }
+        let headGloss = String(gloss.prefix(24)).lowercased()
+        if headGloss.contains("[动]") || headGloss.contains("【动】") || headGloss.hasPrefix("动.") || headGloss.hasPrefix("v.") || headGloss.contains("动词") {
+            return .verb
+        }
+        if headGloss.contains("[形]") || headGloss.contains("【形】") || headGloss.hasPrefix("形.") || headGloss.hasPrefix("adj.") || headGloss.contains("形容词") {
+            return .adjective
+        }
+        if headGloss.contains("[副]") || headGloss.contains("【副】") || headGloss.hasPrefix("副.") || headGloss.hasPrefix("adv.") || headGloss.contains("副词") {
+            return .adverb
+        }
+        if headGloss.contains("[前]") || headGloss.contains("【前】") || headGloss.contains("[介]") || headGloss.hasPrefix("前.") || headGloss.hasPrefix("prep.") || headGloss.contains("前置词") {
+            return .preposition
+        }
+        if headGloss.contains("[名]") || headGloss.contains("【名】") || headGloss.hasPrefix("名.") || headGloss.hasPrefix("n.") || headGloss.contains("名词") {
+            return .noun
         }
 
         // 3. Check Russian ending heuristics
