@@ -1435,18 +1435,30 @@ struct ProDictionaryDetailView: View {
         ParsedLexemeGloss.parse(profile?.shortGlossZh ?? entry.gloss)
     }
 
+    private var synthesizedGuide: SynthesizedLexemeGuide? {
+        profile == nil ? RussianMorphologySynthesizer.synthesize(for: entry) : nil
+    }
+
+    private var effectiveGrammar: LexemeGrammar? {
+        profile?.grammar ?? synthesizedGuide?.grammar
+    }
+
+    private var effectiveExplanationLines: [String] {
+        profile?.structuredExplanationLines ?? synthesizedGuide?.usagePoints ?? []
+    }
+
     private var anchors: [(id: String, title: String)] {
         var items: [(String, String)] = []
         items.append(("senses", ru ? "Значения" : "释义"))
         if let p = profile, !p.allExamples.isEmpty { items.append(("examples", ru ? "Примеры" : "例句")) }
         else if let exs = entry.examples, !exs.isEmpty { items.append(("examples", ru ? "Примеры" : "例句")) }
-        if profile?.hasGrammarTable == true || (entry.forms?.isEmpty == false) {
+        if effectiveGrammar != nil || (entry.forms?.isEmpty == false) {
             items.append(("grammar", ru ? "Формы" : "变格变位"))
         }
         if let p = profile, !p.collocations.isEmpty { items.append(("collocations", ru ? "Сочетания" : "搭配")) }
         if let p = profile, !p.comparisons.isEmpty { items.append(("comparisons", ru ? "Сравнение" : "辨析")) }
         if let p = profile, !p.relations.isEmpty { items.append(("relations", ru ? "Связи" : "关联")) }
-        if profile != nil { items.append(("explain", ru ? "Разбор" : "讲解")) }
+        if !effectiveExplanationLines.isEmpty { items.append(("explain", ru ? "Разбор" : "用法讲解")) }
         return items
     }
 
@@ -1501,7 +1513,7 @@ struct ProDictionaryDetailView: View {
                             .background(tint.opacity(colorScheme == .dark ? 0.24 : 0.13), in: Capsule())
                             .foregroundStyle(tint)
                     }
-                    if let tag = profile?.grammar?.summaryTag {
+                    if let tag = effectiveGrammar?.summaryTag {
                         Text(tag)
                             .font(.caption.weight(.semibold))
                             .padding(.horizontal, 10)
@@ -1509,6 +1521,25 @@ struct ProDictionaryDetailView: View {
                             .background(Color.purple.opacity(colorScheme == .dark ? 0.24 : 0.12), in: Capsule())
                             .foregroundStyle(.purple)
                     }
+                }
+                if let baseLemma = synthesizedGuide?.suggestedBaseLemma, baseLemma != entry.lemma.lowercased() {
+                    Button {
+                        onLookupWord(baseLemma)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.uturn.left.circle.fill")
+                                .font(.caption.weight(.bold))
+                            Text(ru ? "Основная форма: \(baseLemma)" : "查看原形主词条：\(baseLemma)")
+                                .font(.caption.weight(.bold))
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.bold())
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Color("PangyiAccent").opacity(colorScheme == .dark ? 0.24 : 0.12), in: Capsule())
+                        .foregroundStyle(Color("PangyiAccent"))
+                    }
+                    .buttonStyle(.plain)
                 }
             }
 
@@ -1789,7 +1820,7 @@ struct ProDictionaryDetailView: View {
 
     @ViewBuilder
     private var grammarCard: some View {
-        if let g = profile?.grammar {
+        if let g = effectiveGrammar {
             sectionCard(id: "grammar", icon: "tablecells.fill", tint: .purple, title: ru ? "Грамматика и формы" : "变格与变位") {
                 if let rows = g.nounCases, !rows.isEmpty {
                     VStack(spacing: 0) {
@@ -1866,7 +1897,7 @@ struct ProDictionaryDetailView: View {
                 VStack(spacing: 0) {
                     ForEach(forms.indices, id: \.self) { i in
                         HStack {
-                            Text(forms[i].label).font(.caption).foregroundStyle(.secondary)
+                            Text(RussianMorphologySynthesizer.localizeFormLabel(forms[i].label)).font(.caption).foregroundStyle(.secondary)
                             Spacer()
                             StressedRussianText(forms[i].surface).font(.subheadline.weight(.semibold))
                         }
@@ -1962,9 +1993,9 @@ struct ProDictionaryDetailView: View {
 
     @ViewBuilder
     private var explanationCard: some View {
-        if let p = profile {
+        if !effectiveExplanationLines.isEmpty {
             sectionCard(id: "explain", icon: "lightbulb.fill", tint: .yellow, title: ru ? "Структурный разбор" : "用法与记忆要点") {
-                ForEach(p.structuredExplanationLines, id: \.self) { line in
+                ForEach(effectiveExplanationLines, id: \.self) { line in
                     HStack(alignment: .top, spacing: 8) {
                         Circle()
                             .fill(Color("PangyiAccent"))
