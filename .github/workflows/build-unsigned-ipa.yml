@@ -75,6 +75,9 @@ jobs:
             --dir "$RUNNER_TEMP/ipa/Payload/Pangyi.app/BundledLexiconPacks" \
             --clobber
 
+          echo "Ensuring fast entry_id index on forms table for instant declension/conjugation hydration..."
+          sqlite3 "$RUNNER_TEMP/ipa/Payload/Pangyi.app/BundledLexiconPacks/pangyi-ru-210k-v2.sqlite" "CREATE INDEX IF NOT EXISTS idx_forms_entry_id ON forms(entry_id);"
+
           echo "Sealing OfflineData JSONs and BundledLexiconPacks SQLite into AES-256-GCM PYV2 vaults..."
           "$RUNNER_TEMP/pyvenv/bin/python" scripts/seal_vault.py \
             --app-path "$RUNNER_TEMP/ipa/Payload/Pangyi.app" \
