@@ -2503,8 +2503,11 @@ private struct QuickLookupMorphologySheet: View {
                         if let rows = g.nounCases, !rows.isEmpty {
                             nounTableCard(rows: rows)
                         }
-                        if let forms = g.verbForms, !forms.isEmpty {
+                        if let forms = g.verbConjugation, !forms.isEmpty {
                             verbTableCard(forms: forms)
+                        }
+                        if let adjForms = g.adjectiveForms, !adjForms.isEmpty {
+                            verbTableCard(forms: adjForms)
                         }
                         copyButton(entry: e, grammar: g)
                     } else {
@@ -2536,8 +2539,8 @@ private struct QuickLookupMorphologySheet: View {
                 VStack(alignment: .leading, spacing: 3) {
                     StressedRussianText(displayWord)
                         .font(useCursiveStyle ? .system(size: 30, weight: .medium, design: .serif).italic() : .system(size: 28, weight: .bold, design: .rounded))
-                    if let tag = g.summaryTag {
-                        Text(tag)
+                    if !g.summaryTag.isEmpty {
+                        Text(g.summaryTag)
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.purple)
                     }
@@ -2628,12 +2631,15 @@ private struct QuickLookupMorphologySheet: View {
 
     private func copyButton(entry e: Lexeme, grammar g: LexemeGrammar) -> some View {
         Button {
-            var lines = ["【\(e.lemma)】\(g.summaryTag ?? "变格变位")"]
+            var lines = ["【\(e.lemma)】\((g.summaryTag.isEmpty ? "变格变位" : g.summaryTag))"]
             if let rows = g.nounCases {
                 lines += rows.map { "\($0.caseName)：单 \($0.singular) / 复 \($0.plural)" }
             }
-            if let forms = g.verbForms {
+            if let forms = g.verbConjugation {
                 lines += forms.map { "\(RussianMorphologySynthesizer.localizeFormLabel($0.label))：\($0.surface)" }
+            }
+            if let adjForms = g.adjectiveForms {
+                lines += adjForms.map { "\(RussianMorphologySynthesizer.localizeFormLabel($0.label))：\($0.surface)" }
             }
             UIPasteboard.general.string = lines.joined(separator: "\n")
             withAnimation { copiedTable = true }
