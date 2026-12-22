@@ -2558,7 +2558,7 @@ private struct QuickLookupMorphologySheet: View {
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    private func nounTableCard(rows: [NounCaseRow]) -> some View {
+    private func nounTableCard(rows: [LexemeCaseRow]) -> some View {
         VStack(spacing: 0) {
             HStack {
                 Text(ru ? "Падеж" : "格").font(.caption.weight(.bold)).foregroundStyle(.secondary).frame(width: 96, alignment: .leading)
