@@ -2325,7 +2325,7 @@ private struct QuickLookupMnemonicSheet: View {
                                     .font(.system(size: 30, weight: .bold, design: .rounded))
                                 Spacer()
                                 Button {
-                                    speech.speak(targetWord)
+                                    _ = speech.play(RussianTextProcessor.stripAcuteAccents(from: targetWord))
                                 } label: {
                                     Image(systemName: "speaker.wave.2.fill")
                                         .font(.subheadline.weight(.bold))
@@ -2499,126 +2499,14 @@ private struct QuickLookupMorphologySheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if let e = effectiveEntry, let g = grammar {
-                        // Header + Print/Cursive toggle
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    StressedRussianText((e.stress?.isEmpty == false ? e.stress! : e.lemma))
-                                        .font(useCursiveStyle ? .system(size: 30, weight: .medium, design: .serif).italic() : .system(size: 28, weight: .bold, design: .rounded))
-                                    if let tag = g.summaryTag {
-                                        Text(tag)
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(.purple)
-                                    }
-                                }
-                                Spacer()
-                                Picker("", selection: $useCursiveStyle) {
-                                    Text(ru ? "Печат." : "印刷体").tag(false)
-                                    Text(ru ? "Курсив" : "手写体").tag(true)
-                                }
-                                .pickerStyle(.segmented)
-                                .frame(width: 136)
-                            }
-                            Text(ru ? "Нажмите на любую форму, чтобы прослушать произношение" : "点击下方任意变格/变位即可直接朗读发音")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(16)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-
+                        headerCard(entry: e, grammar: g)
                         if let rows = g.nounCases, !rows.isEmpty {
-                            VStack(spacing: 0) {
-                                HStack {
-                                    Text(ru ? "Падеж" : "格").font(.caption.weight(.bold)).foregroundStyle(.secondary).frame(width: 96, alignment: .leading)
-                                    Text(ru ? "Ед. ч." : "单数").font(.caption.weight(.bold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                                    Text(ru ? "Мн. ч." : "复数").font(.caption.weight(.bold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                                .padding(.bottom, 8)
-                                Divider()
-                                ForEach(rows) { row in
-                                    HStack(spacing: 6) {
-                                        Text(row.caseName)
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(.secondary)
-                                            .frame(width: 96, alignment: .leading)
-                                        Button {
-                                            speech.speak(row.singular)
-                                        } label: {
-                                            StressedRussianText(row.singular)
-                                                .font(useCursiveStyle ? .subheadline.italic() : .subheadline.weight(.semibold))
-                                                .frame(maxWidth: .infinity, alignment: .leading)
-                                        }
-                                        .buttonStyle(.plain)
-                                        Button {
-                                            speech.speak(row.plural)
-                                        } label: {
-                                            StressedRussianText(row.plural)
-                                                .font(useCursiveStyle ? .subheadline.italic() : .subheadline)
-                                                .foregroundStyle(.secondary)
-                                                .frame(maxWidth: .infinity, alignment: .leading)
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                    .padding(.vertical, 9)
-                                    Divider()
-                                }
-                            }
-                            .padding(16)
-                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            nounTableCard(rows: rows)
                         }
-
                         if let forms = g.verbForms, !forms.isEmpty {
-                            VStack(spacing: 0) {
-                                ForEach(forms.indices, id: \.self) { i in
-                                    Button {
-                                        speech.speak(forms[i].surface)
-                                    } label: {
-                                        HStack {
-                                            Text(RussianMorphologySynthesizer.localizeFormLabel(forms[i].label))
-                                                .font(.caption.weight(.semibold))
-                                                .foregroundStyle(.secondary)
-                                            Spacer()
-                                            StressedRussianText(forms[i].surface)
-                                                .font(useCursiveStyle ? .body.italic() : .body.weight(.semibold))
-                                            Image(systemName: "speaker.wave.2")
-                                                .font(.caption2)
-                                                .foregroundStyle(Color("PangyiAccent").opacity(0.75))
-                                        }
-                                        .padding(.vertical, 9)
-                                    }
-                                    .buttonStyle(.plain)
-                                    if i < forms.count - 1 { Divider() }
-                                }
-                            }
-                            .padding(16)
-                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            verbTableCard(forms: forms)
                         }
-
-                        Button {
-                            var lines = ["【\(e.lemma)】\(g.summaryTag ?? "变格变位")"]
-                            if let rows = g.nounCases {
-                                lines += rows.map { "\($0.caseName)：单 \($0.singular) / 复 \($0.plural)" }
-                            }
-                            if let forms = g.verbForms {
-                                lines += forms.map { "\(RussianMorphologySynthesizer.localizeFormLabel($0.label))：\($0.surface)" }
-                            }
-                            UIPasteboard.general.string = lines.joined(separator: "\n")
-                            withAnimation { copiedTable = true }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
-                                withAnimation { copiedTable = false }
-                            }
-                        } label: {
-                            Label(
-                                copiedTable ? (ru ? "Таблица скопирована" : "已复制完整变格/变位表") : (ru ? "Копировать таблицу" : "一键复制完整变格/变位表"),
-                                systemImage: copiedTable ? "checkmark.circle.fill" : "doc.on.doc"
-                            )
-                            .font(.subheadline.weight(.bold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 13)
-                            .background(copiedTable ? Color.green : Color.purple, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .foregroundStyle(.white)
-                        }
-                        .buttonStyle(.plain)
+                        copyButton(entry: e, grammar: g)
                     } else {
                         ContentUnavailableView(
                             ru ? "Введите русское слово" : "先输入或点选一个俄语词",
@@ -2639,6 +2527,131 @@ private struct QuickLookupMorphologySheet: View {
                 }
             }
         }
+    }
+
+    private func headerCard(entry e: Lexeme, grammar g: LexemeGrammar) -> some View {
+        let displayWord = (e.stress?.isEmpty == false ? e.stress! : e.lemma)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    StressedRussianText(displayWord)
+                        .font(useCursiveStyle ? .system(size: 30, weight: .medium, design: .serif).italic() : .system(size: 28, weight: .bold, design: .rounded))
+                    if let tag = g.summaryTag {
+                        Text(tag)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.purple)
+                    }
+                }
+                Spacer()
+                Picker("", selection: $useCursiveStyle) {
+                    Text(ru ? "Печат." : "印刷体").tag(false)
+                    Text(ru ? "Курсив" : "手写体").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 136)
+            }
+            Text(ru ? "Нажмите на любую форму, чтобы прослушать произношение" : "点击下方任意变格/变位即可直接朗读发音")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(16)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private func nounTableCard(rows: [NounCaseRow]) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(ru ? "Падеж" : "格").font(.caption.weight(.bold)).foregroundStyle(.secondary).frame(width: 96, alignment: .leading)
+                Text(ru ? "Ед. ч." : "单数").font(.caption.weight(.bold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                Text(ru ? "Мн. ч." : "复数").font(.caption.weight(.bold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.bottom, 8)
+            Divider()
+            ForEach(rows) { row in
+                HStack(spacing: 6) {
+                    Text(row.caseName)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 96, alignment: .leading)
+                    Button {
+                        _ = speech.play(RussianTextProcessor.stripAcuteAccents(from: row.singular))
+                    } label: {
+                        StressedRussianText(row.singular)
+                            .font(useCursiveStyle ? .subheadline.italic() : .subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    Button {
+                        _ = speech.play(RussianTextProcessor.stripAcuteAccents(from: row.plural))
+                    } label: {
+                        StressedRussianText(row.plural)
+                            .font(useCursiveStyle ? .subheadline.italic() : .subheadline)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.vertical, 9)
+                Divider()
+            }
+        }
+        .padding(16)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private func verbTableCard(forms: [WordForm]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(forms.indices, id: \.self) { i in
+                Button {
+                    _ = speech.play(RussianTextProcessor.stripAcuteAccents(from: forms[i].surface))
+                } label: {
+                    HStack {
+                        Text(RussianMorphologySynthesizer.localizeFormLabel(forms[i].label))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        StressedRussianText(forms[i].surface)
+                            .font(useCursiveStyle ? .body.italic() : .body.weight(.semibold))
+                        Image(systemName: "speaker.wave.2")
+                            .font(.caption2)
+                            .foregroundStyle(Color("PangyiAccent").opacity(0.75))
+                    }
+                    .padding(.vertical, 9)
+                }
+                .buttonStyle(.plain)
+                if i < forms.count - 1 { Divider() }
+            }
+        }
+        .padding(16)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private func copyButton(entry e: Lexeme, grammar g: LexemeGrammar) -> some View {
+        Button {
+            var lines = ["【\(e.lemma)】\(g.summaryTag ?? "变格变位")"]
+            if let rows = g.nounCases {
+                lines += rows.map { "\($0.caseName)：单 \($0.singular) / 复 \($0.plural)" }
+            }
+            if let forms = g.verbForms {
+                lines += forms.map { "\(RussianMorphologySynthesizer.localizeFormLabel($0.label))：\($0.surface)" }
+            }
+            UIPasteboard.general.string = lines.joined(separator: "\n")
+            withAnimation { copiedTable = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                withAnimation { copiedTable = false }
+            }
+        } label: {
+            Label(
+                copiedTable ? (ru ? "Таблица скопирована" : "已复制完整变格/变位表") : (ru ? "Копировать таблицу" : "一键复制完整变格/变位表"),
+                systemImage: copiedTable ? "checkmark.circle.fill" : "doc.on.doc"
+            )
+            .font(.subheadline.weight(.bold))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 13)
+            .background(copiedTable ? Color.green : Color.purple, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .foregroundStyle(.white)
+        }
+        .buttonStyle(.plain)
     }
 }
 
