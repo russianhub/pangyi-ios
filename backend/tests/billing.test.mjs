@@ -575,5 +575,148 @@ test("Zero-Neuron translation cache serves repeated phrases without consuming Wo
   assert.equal(stats.translationCache.savedAiCalls, 2);
 });
 
+test("Admin /v1/billing/admin/codes filters batches without leaking hashes and /v1/billing/admin/grant stacks Pro & logs audit tx", async () => {
+  const { env, sqlite } = makeTestEnv();
+  const kol = await registerUser(env, "kol_russian_01", "android");
+
+  // 1. Fail-closed auth check
+  const unauthCodes = await handleRequest(
+    new Request("https://api.test/v1/billing/admin/codes", { method: "GET" }),
+    env
+  );
+  assert.equal(unauthCodes.status, 401);
+
+  const unauthGrant = await handleRequest(
+    new Request("https://api.test/v1/billing/admin/grant", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "kol_russian_01", planId: "pro_30d" })
+    }),
+    env
+  );
+  assert.equal(unauthGrant.status, 401);
+
+  // 2. Generate 2 batches, redeem 1 code, revoke 1 code
+  const g1 = await (await handleRequest(
+    new Request("https://api.test/v1/billing/admin/codes/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-billing-admin-secret": env.BILLING_ADMIN_SECRET },
+      body: JSON.stringify({ planId: "pro_30d", count: 2, batchName: "xhs_seed_1" })
+    }),
+    env
+  )).json();
+
+  await handleRequest(
+    new Request("https://api.test/v1/billing/admin/codes/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-billing-admin-secret": env.BILLING_ADMIN_SECRET },
+      body: JSON.stringify({ planId: "pro_365d", count: 1, batchName: "tb_batch_2" })
+    }),
+    env
+  );
+
+  await handleRequest(
+    new Request("https://api.test/v1/billing/redeem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${kol.token}` },
+      body: JSON.stringify({ code: g1.codes[0], platform: "android" })
+    }),
+    env
+  );
+
+  await handleRequest(
+    new Request("https://api.test/v1/billing/admin/codes/revoke", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-billing-admin-secret": env.BILLING_ADMIN_SECRET },
+      body: JSON.stringify({ code: g1.codes[1] })
+    }),
+    env
+  );
+
+  // Query active codes only -> should return 1 code from tb_batch_2 and never expose code_hash
+  const activeRes = await handleRequest(
+    new Request("https://api.test/v1/billing/admin/codes?status=active", {
+      method: "GET",
+      headers: { "x-billing-admin-secret": env.BILLING_ADMIN_SECRET }
+    }),
+    env
+  );
+  assert.equal(activeRes.status, 200);
+  const activeBody = await activeRes.json();
+  assert.equal(activeBody.count, 1);
+  assert.equal(activeBody.codes[0].batchName, "tb_batch_2");
+  assert.equal(activeBody.codes[0].remainingUses, 1);
+  assert.equal("code_hash" in activeBody.codes[0], false);
+
+  // Query batch=xhs_seed_1&status=revoked -> should return 1 revoked code
+  const revokedRes = await handleRequest(
+    new Request("https://api.test/v1/billing/admin/codes?batch=xhs_seed_1&status=revoked", {
+      method: "GET",
+      headers: { "x-billing-admin-secret": env.BILLING_ADMIN_SECRET }
+    }),
+    env
+  );
+  const revokedBody = await revokedRes.json();
+  assert.equal(revokedBody.count, 1);
+  assert.equal(revokedBody.codes[0].revoked, true);
+
+  // 3. Direct admin grant (+14 custom days) stacks onto KOL's existing 30-day Pro (~44 days total)
+  const grantRes = await handleRequest(
+    new Request("https://api.test/v1/billing/admin/grant", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-billing-admin-secret": env.BILLING_ADMIN_SECRET },
+      body: JSON.stringify({ username: "KOL_RUSSIAN_01", durationDays: 14, reason: "xhs_kol_collab" })
+    }),
+    env
+  );
+  assert.equal(grantRes.status, 200);
+  const grantBody = await grantRes.json();
+  assert.equal(grantBody.ok, true);
+  assert.equal(grantBody.durationDays, 14);
+  assert.equal(grantBody.entitlement.isPro, true);
+  assert.equal(grantBody.entitlement.source, "admin_grant");
+  const daysRemaining = (Date.parse(grantBody.entitlement.expiresAt) - Date.now()) / 86400_000;
+  assert.ok(daysRemaining > 43 && daysRemaining < 45, `Expected ~44 stacked days, got ${daysRemaining}`);
+
+  // Verify transaction audit row written
+  const txRow = sqlite.prepare("SELECT platform, product_id, environment FROM entitlement_transactions WHERE transaction_id = ?").get(grantBody.transactionId);
+  assert.equal(txRow.platform, "admin");
+  assert.equal(txRow.product_id, "pro_custom_14d");
+  assert.equal(txRow.environment, "admin:xhs_kol_collab");
+
+  // Verify admin/stats counts adminGrant=1
+  const stats = await (await handleRequest(
+    new Request("https://api.test/v1/billing/admin/stats", {
+      method: "GET",
+      headers: { "x-billing-admin-secret": env.BILLING_ADMIN_SECRET }
+    }),
+    env
+  )).json();
+  assert.equal(stats.users.proBySource.adminGrant, 1);
+
+  // 4. Granting lifetime upgrades permanently, and a subsequent 7d grant never downgrades lifetime
+  const lifeRes = await handleRequest(
+    new Request("https://api.test/v1/billing/admin/grant", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-billing-admin-secret": env.BILLING_ADMIN_SECRET },
+      body: JSON.stringify({ userId: grantBody.user.id, isLifetime: true, reason: "founder_vip" })
+    }),
+    env
+  );
+  assert.equal(lifeRes.status, 200);
+  assert.equal((await lifeRes.json()).entitlement.isLifetime, true);
+
+  const afterShort = await handleRequest(
+    new Request("https://api.test/v1/billing/admin/grant", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-billing-admin-secret": env.BILLING_ADMIN_SECRET },
+      body: JSON.stringify({ username: "kol_russian_01", planId: "pro_7d" })
+    }),
+    env
+  );
+  assert.equal(afterShort.status, 200);
+  assert.equal((await afterShort.json()).entitlement.isLifetime, true);
+});
+
 
 

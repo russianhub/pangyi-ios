@@ -2,11 +2,15 @@
  * Pangyi Cross-Platform Commercialization & Entitlement Engine
  *
  * Handles:
- * - GET/POST /v1/billing/catalog        (SKU catalog, pricing metadata, Free vs Pro quotas)
- * - GET/POST /v1/billing/entitlement    (Current user's unified iOS+Android Pro entitlement & daily quota)
- * - POST     /v1/billing/ios/sync       (Sync verified iOS StoreKit 2 transactions -> cross-platform Pro)
- * - POST     /v1/billing/redeem         (Activate Android/CN redemption codes PY-XXXX-XXXX-XXXX)
+ * - GET/POST /v1/billing/catalog              (SKU catalog, pricing metadata, Free vs Pro quotas)
+ * - GET/POST /v1/billing/entitlement          (Current user's unified iOS+Android Pro entitlement & daily quota)
+ * - POST     /v1/billing/ios/sync             (Sync verified iOS StoreKit 2 transactions -> cross-platform Pro)
+ * - POST     /v1/billing/redeem               (Activate Android/CN redemption codes PY-XXXX-XXXX-XXXX)
+ * - GET/POST /v1/billing/admin/stats          (Admin-secret guarded live KPI & translation cache metrics)
+ * - GET      /v1/billing/admin/codes          (Admin-secret guarded batch/status code metadata inspector)
  * - POST     /v1/billing/admin/codes/generate (Admin-secret guarded batch code generator)
+ * - POST     /v1/billing/admin/codes/revoke   (Admin-secret guarded single code or batch revocation)
+ * - POST     /v1/billing/admin/grant          (Admin-secret guarded direct Pro grant/extension for KOL & support)
  *
  * Also exports per-user tiered quota helpers used by `/v1/translate`.
  */
@@ -407,7 +411,8 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
          COUNT(*) AS active_pro,
          COALESCE(SUM(CASE WHEN is_lifetime = 1 THEN 1 ELSE 0 END), 0) AS lifetime_pro,
          COALESCE(SUM(CASE WHEN source = 'app_store' THEN 1 ELSE 0 END), 0) AS app_store_pro,
-         COALESCE(SUM(CASE WHEN source = 'redeem_code' THEN 1 ELSE 0 END), 0) AS redeem_pro
+         COALESCE(SUM(CASE WHEN source = 'redeem_code' THEN 1 ELSE 0 END), 0) AS redeem_pro,
+         COALESCE(SUM(CASE WHEN source = 'admin_grant' THEN 1 ELSE 0 END), 0) AS admin_grant_pro
        FROM user_entitlements
        WHERE tier = 'pro' AND status = 'active' AND (is_lifetime = 1 OR expires_at > ?1)`
     ).bind(nowIso).first();
@@ -472,7 +477,8 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
         conversionRatePct: totalUsers > 0 ? Number(((activePro / totalUsers) * 100).toFixed(2)) : 0,
         proBySource: {
           appStore: Number(proSummaryRow?.app_store_pro || 0),
-          redeemCode: Number(proSummaryRow?.redeem_pro || 0)
+          redeemCode: Number(proSummaryRow?.redeem_pro || 0),
+          adminGrant: Number(proSummaryRow?.admin_grant_pro || 0)
         }
       },
       redeemCodes: {
@@ -500,6 +506,72 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
         totalHits: cacheTotalHits,
         savedAiCalls: Math.max(0, cacheTotalHits - cacheEntries)
       }
+    }, noCacheHeaders);
+  }
+
+  // 2c. GET /v1/billing/admin/codes — Inspect issued code metadata by batch/status (never returns plaintext or hash)
+  if (url.pathname === "/v1/billing/admin/codes" && request.method === "GET") {
+    const authErr = verifyBillingAdmin();
+    if (authErr) return authErr;
+
+    const batchFilter = (url.searchParams.get("batch") || "").trim().slice(0, 64);
+    const statusFilter = (url.searchParams.get("status") || "all").trim().toLowerCase();
+    const limit = Math.max(1, Math.min(100, Math.floor(Number(url.searchParams.get("limit")) || 50)));
+
+    const whereClauses = [];
+    const binds = [];
+    if (batchFilter) {
+      whereClauses.push(`batch_name = ?${binds.length + 1}`);
+      binds.push(batchFilter);
+    }
+    if (statusFilter === "active") {
+      whereClauses.push("revoked = 0 AND used_count < max_uses");
+    } else if (statusFilter === "exhausted") {
+      whereClauses.push("revoked = 0 AND used_count >= max_uses");
+    } else if (statusFilter === "revoked") {
+      whereClauses.push("revoked = 1");
+    }
+
+    const whereSql = whereClauses.length ? `WHERE ${whereClauses.join(" AND ")}` : "";
+    const limitParamIdx = binds.length + 1;
+    binds.push(limit);
+
+    const rowsRes = await env.DB.prepare(
+      `SELECT code_prefix, plan_id, duration_days, is_lifetime, batch_name,
+              max_uses, used_count, expires_at, revoked, created_at
+         FROM redeem_codes
+         ${whereSql}
+        ORDER BY created_at DESC
+        LIMIT ?${limitParamIdx}`
+    ).bind(...binds).all();
+
+    const codes = (rowsRes?.results || []).map((row) => {
+      const maxUses = Number(row.max_uses || 1);
+      const usedCount = Number(row.used_count || 0);
+      return {
+        codePrefix: row.code_prefix || "",
+        planId: row.plan_id || "",
+        durationDays: Number(row.duration_days || 0),
+        isLifetime: Number(row.is_lifetime || 0) === 1,
+        batchName: row.batch_name || "",
+        maxUses,
+        usedCount,
+        remainingUses: Math.max(0, maxUses - usedCount),
+        expiresAt: row.expires_at || null,
+        revoked: Number(row.revoked || 0) === 1,
+        createdAt: row.created_at || null
+      };
+    });
+
+    return jsonResponse(200, {
+      ok: true,
+      filters: {
+        batch: batchFilter || null,
+        status: statusFilter,
+        limit
+      },
+      count: codes.length,
+      codes
     }, noCacheHeaders);
   }
 
@@ -853,6 +925,123 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
       revokedCount,
       target: rawCode ? "code" : "batch",
       batchName: batchName || undefined
+    }, noCacheHeaders);
+  }
+
+  // 7. POST /v1/billing/admin/grant — Direct Pro grant/extension for KOL seeding & customer support
+  if (url.pathname === "/v1/billing/admin/grant") {
+    const authErr = verifyBillingAdmin();
+    if (authErr) return authErr;
+
+    const targetUserId = typeof payload.userId === "string" ? payload.userId.trim() : "";
+    const targetUsername = typeof payload.username === "string" ? payload.username.trim() : "";
+    if (!targetUserId && !targetUsername) {
+      return jsonResponse(422, { error: "missing_target_user" }, noCacheHeaders);
+    }
+
+    const userRow = targetUserId
+      ? await env.DB.prepare(
+          `SELECT id, username, display_name FROM users WHERE id = ?1 LIMIT 1`
+        ).bind(targetUserId).first()
+      : await env.DB.prepare(
+          `SELECT id, username, display_name FROM users WHERE LOWER(username) = LOWER(?1) LIMIT 1`
+        ).bind(targetUsername).first();
+
+    if (!userRow) {
+      return jsonResponse(404, { error: "user_not_found" }, noCacheHeaders);
+    }
+
+    const rawPlanId = typeof payload.planId === "string" && payload.planId.trim()
+      ? payload.planId.trim()
+      : "";
+    const hasCustomDays = payload.durationDays !== undefined && payload.durationDays !== null;
+    const explicitLifetime = payload.isLifetime === true;
+
+    let planId = "pro_30d";
+    let grantDays = 30;
+    let grantIsLifetime = false;
+
+    if (explicitLifetime) {
+      planId = "pro_lifetime";
+      grantDays = 0;
+      grantIsLifetime = true;
+    } else if (rawPlanId) {
+      const spec = REDEEM_PLAN_SPECS[rawPlanId];
+      if (!spec) {
+        return jsonResponse(422, { error: "invalid_plan_id" }, noCacheHeaders);
+      }
+      planId = spec.planId;
+      grantDays = spec.durationDays;
+      grantIsLifetime = spec.isLifetime;
+    } else if (hasCustomDays) {
+      const parsedDays = Math.floor(Number(payload.durationDays));
+      if (!Number.isFinite(parsedDays) || parsedDays < 1 || parsedDays > 3650) {
+        return jsonResponse(422, { error: "invalid_duration_days" }, noCacheHeaders);
+      }
+      planId = `pro_custom_${parsedDays}d`;
+      grantDays = parsedDays;
+      grantIsLifetime = false;
+    }
+
+    const reason = typeof payload.reason === "string" && payload.reason.trim()
+      ? payload.reason.trim().slice(0, 64)
+      : "operator_grant";
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+
+    const current = await env.DB.prepare(
+      `SELECT tier, plan_id, source, is_lifetime, expires_at FROM user_entitlements WHERE user_id = ?1 LIMIT 1`
+    ).bind(userRow.id).first();
+
+    const currentIsLifetime = Number(current?.is_lifetime || 0) === 1;
+    const finalIsLifetime = grantIsLifetime || currentIsLifetime;
+
+    let finalExpiresIso = null;
+    if (!finalIsLifetime) {
+      const currentExpMs = parseIsoMs(current?.expires_at);
+      const baseMs = currentExpMs !== null && currentExpMs > nowMs ? currentExpMs : nowMs;
+      finalExpiresIso = new Date(baseMs + grantDays * 86400_000).toISOString();
+    }
+
+    const finalPlanId = finalIsLifetime ? "pro_lifetime" : planId;
+    const txId = `admin_grant_${crypto.randomUUID()}`;
+
+    await env.DB.prepare(
+      `INSERT INTO user_entitlements (
+         user_id, tier, plan_id, source, status, is_lifetime, expires_at, updated_at
+       ) VALUES (?1, 'pro', ?2, 'admin_grant', 'active', ?3, ?4, ?5)
+       ON CONFLICT(user_id) DO UPDATE SET
+         tier = 'pro',
+         plan_id = excluded.plan_id,
+         source = excluded.source,
+         status = 'active',
+         is_lifetime = excluded.is_lifetime,
+         expires_at = excluded.expires_at,
+         updated_at = excluded.updated_at`
+    ).bind(userRow.id, finalPlanId, finalIsLifetime ? 1 : 0, finalExpiresIso, nowIso).run();
+
+    await env.DB.prepare(
+      `INSERT INTO entitlement_transactions (
+         transaction_id, original_transaction_id, user_id, platform, product_id,
+         environment, purchased_at, expires_at, revoked_at, raw_jws_sha256, created_at
+       ) VALUES (?1, ?1, ?2, 'admin', ?3, ?4, ?5, ?6, NULL, NULL, ?5)`
+    ).bind(txId, userRow.id, finalPlanId, `admin:${reason}`, nowIso, finalExpiresIso).run();
+
+    const entitlement = await getUserEntitlement(env.DB, userRow.id, env);
+    return jsonResponse(200, {
+      ok: true,
+      user: {
+        id: userRow.id,
+        username: userRow.username,
+        displayName: userRow.display_name
+      },
+      grantedPlanId: finalPlanId,
+      durationDays: finalIsLifetime ? 0 : grantDays,
+      isLifetime: finalIsLifetime,
+      transactionId: txId,
+      reason,
+      entitlement
     }, noCacheHeaders);
   }
 

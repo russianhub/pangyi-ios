@@ -17,6 +17,8 @@ final class ProEntitlementEngineTests: XCTestCase {
         let deliveryMsg = "感谢购买旁译俄语！【兑换码】：py-ab12-cd34-ef56 请打开App激活"
         XCTAssertEqual(ProEntitlementStore.extractRedeemCode(from: deliveryMsg), "PY-AB12-CD34-EF56")
         XCTAssertEqual(ProEntitlementStore.extractRedeemCode(from: "pyab12cd34ef56"), "PY-AB12-CD34-EF56")
+        XCTAssertTrue(ProProductID.yearly.ctaTitle(displayPrice: "¥68 / 年", ru: false).contains("7 天免费试用"))
+        XCTAssertTrue(ProProductID.lifetime.ctaTitle(displayPrice: "¥148 永久", ru: false).contains("一次买断"))
     }
 
     func testEntitlementExpirationAndCustomEngineGate() {
