@@ -503,4 +503,77 @@ test("Arena & Score leaderboards expose isPro and pro_express badge exclusively 
   assert.equal(freeTop?.isPro, false);
 });
 
+test("Zero-Neuron translation cache serves repeated phrases without consuming Workers AI or global daily breaker", async () => {
+  const { env } = makeTestEnv();
+  let aiCalls = 0;
+  env.TRANSLATE_CACHE_ENABLED = "true";
+  env.DAILY_TRANSLATE_LIMIT = "1";
+  env.translateProvider = async (text) => {
+    aiCalls += 1;
+    return `RU:${text}`;
+  };
+  const { token } = await registerUser(env, "cache_u1", "ios");
+
+  // 1st call: MISS -> calls provider once, consumes global quota 1/1
+  const r1 = await handleRequest(
+    new Request("https://api.test/v1/translate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ text: "你好，请问地铁站在哪里？", source: "zh-Hans", target: "ru" })
+    }),
+    env
+  );
+  assert.equal(r1.status, 200);
+  assert.equal(r1.headers.get("X-Pangyi-Translate-Cache"), "MISS");
+  const j1 = await r1.json();
+  assert.equal(j1.cached, false);
+  assert.equal(j1.translation, "RU:你好，请问地铁站在哪里？");
+  assert.equal(aiCalls, 1);
+
+  // 2nd call with same text (even though global DAILY_TRANSLATE_LIMIT=1 is full!): HIT -> 0 AI calls!
+  const r2 = await handleRequest(
+    new Request("https://api.test/v1/translate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ text: "你好，请问地铁站在哪里？", source: "zh-Hans", target: "ru" })
+    }),
+    env
+  );
+  assert.equal(r2.status, 200);
+  assert.equal(r2.headers.get("X-Pangyi-Translate-Cache"), "HIT");
+  const j2 = await r2.json();
+  assert.equal(j2.cached, true);
+  assert.equal(j2.translation, "RU:你好，请问地铁站在哪里？");
+  assert.equal(aiCalls, 1);
+
+  // Clear in-memory LRU to verify Tier-2 D1 cache hit across isolates!
+  env._memoryTranslationCache.clear();
+  const { token: u2Token } = await registerUser(env, "cache_u2", "android");
+  const r3 = await handleRequest(
+    new Request("https://api.test/v1/translate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${u2Token}` },
+      body: JSON.stringify({ text: "你好，请问地铁站在哪里？", source: "zh-Hans", target: "ru" })
+    }),
+    env
+  );
+  assert.equal(r3.status, 200);
+  assert.equal(r3.headers.get("X-Pangyi-Translate-Cache"), "HIT");
+  assert.equal(aiCalls, 1);
+
+  // Verify admin/stats reports cache entries & savedAiCalls
+  const statsRes = await handleRequest(
+    new Request("https://api.test/v1/billing/admin/stats", {
+      method: "GET",
+      headers: { "x-billing-admin-secret": env.BILLING_ADMIN_SECRET }
+    }),
+    env
+  );
+  const stats = await statsRes.json();
+  assert.equal(stats.translationCache.cachedEntries, 1);
+  assert.equal(stats.translationCache.totalHits, 3);
+  assert.equal(stats.translationCache.savedAiCalls, 2);
+});
+
+
 

@@ -43,7 +43,7 @@ public enum ProProductID: String, CaseIterable, Codable, Sendable, Identifiable 
     public func subtitle(ru: Bool) -> String {
         switch self {
         case .monthly: return ru ? "Гибкая помесячная подписка" : "灵活按月订阅，随时可在 Apple 订阅管理中取消"
-        case .yearly: return ru ? "Экономия 53% · лучший выбор" : "折合 ¥5.7/月 · 立省 53%（最受欢迎）"
+        case .yearly: return ru ? "7 дней бесплатно · экономия 53% · лучший выбор" : "折合 ¥0.19/天 · 含 7 天免费试用 · 立省 53%"
         case .lifetime: return ru ? "Разовая покупка навсегда" : "一次买断，永久解锁全部 Pro 权益（双端通用）"
         }
     }
@@ -400,6 +400,35 @@ public enum ProEntitlementStore {
         let allowed = CharacterSet.alphanumerics
         let scalars = raw.uppercased().unicodeScalars.filter { allowed.contains($0) }
         return String(String.UnicodeScalarView(scalars))
+    }
+
+    /// Formats a normalized PY code into `PY-XXXX-XXXX-XXXX` groups for readable input.
+    public static func formatRedeemCode(_ raw: String) -> String {
+        let clean = normalizeRedeemCode(raw)
+        if clean.hasPrefix("PY"), clean.count > 2 {
+            let body = String(clean.dropFirst(2))
+            var groups: [String] = []
+            var idx = body.startIndex
+            while idx < body.endIndex {
+                let end = body.index(idx, offsetBy: 4, limitedBy: body.endIndex) ?? body.endIndex
+                groups.append(String(body[idx..<end]))
+                idx = end
+            }
+            return "PY-" + groups.joined(separator: "-")
+        }
+        return clean
+    }
+
+    /// Extracts a `PY-XXXX-XXXX-XXXX` code even when the user copies an entire auto-delivery message.
+    public static func extractRedeemCode(from raw: String) -> String {
+        let upper = raw.uppercased()
+        let pattern = #"PY[\s\-_]?[A-Z0-9]{4}[\s\-_]?[A-Z0-9]{4}[\s\-_]?[A-Z0-9]{4}"#
+        if let regex = try? NSRegularExpression(pattern: pattern),
+           let match = regex.firstMatch(in: upper, range: NSRange(upper.startIndex..., in: upper)),
+           let range = Range(match.range, in: upper) {
+            return formatRedeemCode(String(upper[range]))
+        }
+        return formatRedeemCode(raw)
     }
 
     /// Merges an offline StoreKit 2 local entitlement with a cloud entitlement without ever downgrading lifetime or longer expiry.

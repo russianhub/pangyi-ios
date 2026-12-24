@@ -7,7 +7,8 @@ import {
   verifyClientSignature,
   checkRuntimeIntegrityHeader,
   issueAttestationChallenge,
-  applySecurityHeaders
+  applySecurityHeaders,
+  sha256Hex
 } from "./security_guard.mjs";
 
 import grammar from "../data/grammar.json" with { type: "json" };
@@ -28,6 +29,84 @@ const MAX_CONTEXT_SCALARS = 500;
 const MAX_TRANSLATE_SCALARS = 300;
 const DAILY_LIMITS = { lookup: 5000, translate: 300 };
 const DEFAULT_TRANSLATE_TIMEOUT_MS = 15_000;
+const MAX_MEMORY_TRANSLATION_CACHE = 512;
+
+function getMemoryTranslationCache(env) {
+  if (!env._memoryTranslationCache) {
+    env._memoryTranslationCache = new Map();
+  }
+  return env._memoryTranslationCache;
+}
+
+function setMemoryTranslationCache(cache, key, value) {
+  if (cache.has(key)) cache.delete(key);
+  cache.set(key, value);
+  while (cache.size > MAX_MEMORY_TRANSLATION_CACHE) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+}
+
+async function readTranslationCache(env, cacheKey) {
+  const mem = getMemoryTranslationCache(env);
+  if (mem.has(cacheKey)) {
+    const val = mem.get(cacheKey);
+    setMemoryTranslationCache(mem, cacheKey, val);
+    // Best-effort hit_count bump in D1 without blocking hot path
+    if (env?.DB) {
+      try {
+        await env.DB.prepare(
+          `UPDATE translation_cache SET hit_count = hit_count + 1, updated_at = ?2 WHERE cache_key = ?1`
+        ).bind(cacheKey, new Date().toISOString()).run();
+      } catch {
+        // Ignore if table is not yet migrated
+      }
+    }
+    return val;
+  }
+  if (env?.DB) {
+    try {
+      const row = await env.DB.prepare(
+        `SELECT translation FROM translation_cache WHERE cache_key = ?1 LIMIT 1`
+      ).bind(cacheKey).first();
+      if (row && typeof row.translation === "string" && row.translation.trim()) {
+        const clean = row.translation.trim();
+        setMemoryTranslationCache(mem, cacheKey, clean);
+        try {
+          await env.DB.prepare(
+            `UPDATE translation_cache SET hit_count = hit_count + 1, updated_at = ?2 WHERE cache_key = ?1`
+          ).bind(cacheKey, new Date().toISOString()).run();
+        } catch {
+          // Ignore update failure
+        }
+        return clean;
+      }
+    } catch {
+      // Fail open to live Workers AI if translation_cache table does not exist yet
+    }
+  }
+  return null;
+}
+
+async function writeTranslationCache(env, cacheKey, source, target, translation) {
+  const mem = getMemoryTranslationCache(env);
+  setMemoryTranslationCache(mem, cacheKey, translation);
+  if (env?.DB) {
+    try {
+      await env.DB.prepare(
+        `INSERT INTO translation_cache (cache_key, source_lang, target_lang, translation, hit_count, updated_at)
+         VALUES (?1, ?2, ?3, ?4, 1, ?5)
+         ON CONFLICT(cache_key) DO UPDATE SET
+           translation = excluded.translation,
+           hit_count = hit_count + 1,
+           updated_at = excluded.updated_at`
+      ).bind(cacheKey, source, target, translation, new Date().toISOString()).run();
+    } catch {
+      // Non-fatal: cache write failure must never fail a successful translation
+    }
+  }
+}
 
 function summarizeArticle(article) {
   const sentenceCount = (article.paragraphs || []).reduce(
@@ -207,6 +286,7 @@ export async function handleRequest(request, env = {}) {
       apiVersion: "2.1",
       environment: env.ENVIRONMENT || "dev",
       translateEnabled: String(env.TRANSLATE_ENABLED || "false").toLowerCase() === "true",
+      translationCacheEnabled: String(env.TRANSLATE_CACHE_ENABLED || "false").toLowerCase() === "true",
       requireClientSignature: String(env.REQUIRE_CLIENT_SIGNATURE || "false").toLowerCase() === "true",
       syncProtocolVersion: 2,
       billingEnabled: true
@@ -450,6 +530,29 @@ export async function handleRequest(request, env = {}) {
       });
     }
 
+    const cleanText = text.trim();
+    const cacheEnabled = String(env.TRANSLATE_CACHE_ENABLED || "false").toLowerCase() === "true";
+    const cacheKey = cacheEnabled ? await sha256Hex(`${source}|${target}|${cleanText}`) : null;
+
+    if (cacheEnabled && cacheKey) {
+      const cachedTranslation = await readTranslationCache(env, cacheKey);
+      if (cachedTranslation) {
+        const responseBody = { translation: cachedTranslation, cached: true };
+        const extraHeaders = { "X-Pangyi-Translate-Cache": "HIT" };
+        if (userQuota) {
+          responseBody.quota = {
+            tier: userQuota.tier,
+            used: userQuota.used,
+            limit: userQuota.limit,
+            remaining: userQuota.remaining
+          };
+          extraHeaders["X-Pangyi-Tier"] = userQuota.tier;
+          extraHeaders["X-Pangyi-Quota-Remaining"] = String(userQuota.remaining);
+        }
+        return jsonResponse(200, responseBody, extraHeaders);
+      }
+    }
+
     let allowed;
     try {
       allowed = await checkAndConsumeDailyQuota(env, "translate", env.DAILY_TRANSLATE_LIMIT);
@@ -461,7 +564,6 @@ export async function handleRequest(request, env = {}) {
     }
 
     const langMap = { "zh-Hans": "zh", ru: "ru" };
-    const cleanText = text.trim();
     const configuredTimeout = Number(env.TRANSLATE_TIMEOUT_MS);
     const timeoutMs = Number.isFinite(configuredTimeout) && configuredTimeout >= 50
       ? Math.min(25_000, configuredTimeout)
@@ -486,8 +588,16 @@ export async function handleRequest(request, env = {}) {
     if (typeof translated !== "string" || !translated.trim()) {
       return jsonResponse(502, { error: "empty_upstream_translation" });
     }
-    const responseBody = { translation: translated.trim() };
+    const cleanTranslated = translated.trim();
+    if (cacheEnabled && cacheKey) {
+      await writeTranslationCache(env, cacheKey, source, target, cleanTranslated);
+    }
+    const responseBody = { translation: cleanTranslated };
     const extraHeaders = {};
+    if (cacheEnabled) {
+      responseBody.cached = false;
+      extraHeaders["X-Pangyi-Translate-Cache"] = "MISS";
+    }
     if (userQuota) {
       responseBody.quota = {
         tier: userQuota.tier,

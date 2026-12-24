@@ -14,6 +14,9 @@ final class ProEntitlementEngineTests: XCTestCase {
     func testRedeemCodeNormalization() {
         XCTAssertEqual(ProEntitlementStore.normalizeRedeemCode(" py-ab12-cd34-ef56 "), "PYAB12CD34EF56")
         XCTAssertEqual(ProEntitlementStore.normalizeRedeemCode("PY 9999-AAAA"), "PY9999AAAA")
+        let deliveryMsg = "感谢购买旁译俄语！【兑换码】：py-ab12-cd34-ef56 请打开App激活"
+        XCTAssertEqual(ProEntitlementStore.extractRedeemCode(from: deliveryMsg), "PY-AB12-CD34-EF56")
+        XCTAssertEqual(ProEntitlementStore.extractRedeemCode(from: "pyab12cd34ef56"), "PY-AB12-CD34-EF56")
     }
 
     func testEntitlementExpirationAndCustomEngineGate() {
