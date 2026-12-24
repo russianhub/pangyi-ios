@@ -1,6 +1,7 @@
 import { normalizeRussian, foldYo, rankCandidatesWithContext } from "./disambiguator.mjs";
 import { isCloudAccountRoute, handleCloudAccountRoute } from "./cloud_account.mjs";
 import { handleAuthAndArenaRequest } from "./auth_arena.mjs";
+import { handleBillingRequest, checkAndConsumeUserTranslateQuota } from "./billing.mjs";
 import {
   checkIpRateLimit,
   verifyClientSignature,
@@ -203,11 +204,12 @@ export async function handleRequest(request, env = {}) {
     return jsonResponse(200, {
       ok: true,
       service: "pangyi-api",
-      apiVersion: "2.0",
+      apiVersion: "2.1",
       environment: env.ENVIRONMENT || "dev",
       translateEnabled: String(env.TRANSLATE_ENABLED || "false").toLowerCase() === "true",
       requireClientSignature: String(env.REQUIRE_CLIENT_SIGNATURE || "false").toLowerCase() === "true",
-      syncProtocolVersion: 2
+      syncProtocolVersion: 2,
+      billingEnabled: true
     });
   }
 
@@ -253,6 +255,17 @@ export async function handleRequest(request, env = {}) {
   );
   if (authArenaResponse) {
     return authArenaResponse;
+  }
+
+  const billingResponse = await handleBillingRequest(
+    request,
+    env,
+    url,
+    readJSONBodySafe,
+    jsonResponse
+  );
+  if (billingResponse) {
+    return billingResponse;
   }
 
   if (request.method !== "POST") {
@@ -425,6 +438,18 @@ export async function handleRequest(request, env = {}) {
       return jsonResponse(503, { error: "quota_store_unconfigured" });
     }
 
+    const userQuota = await checkAndConsumeUserTranslateQuota(request, env);
+    if (userQuota && !userQuota.allowed) {
+      return jsonResponse(429, {
+        error: "user_quota_exceeded",
+        tier: userQuota.tier,
+        used: userQuota.used,
+        limit: userQuota.limit,
+        remaining: 0,
+        upgradeRequired: userQuota.upgradeRequired
+      });
+    }
+
     let allowed;
     try {
       allowed = await checkAndConsumeDailyQuota(env, "translate", env.DAILY_TRANSLATE_LIMIT);
@@ -461,7 +486,19 @@ export async function handleRequest(request, env = {}) {
     if (typeof translated !== "string" || !translated.trim()) {
       return jsonResponse(502, { error: "empty_upstream_translation" });
     }
-    return jsonResponse(200, { translation: translated.trim() });
+    const responseBody = { translation: translated.trim() };
+    const extraHeaders = {};
+    if (userQuota) {
+      responseBody.quota = {
+        tier: userQuota.tier,
+        used: userQuota.used,
+        limit: userQuota.limit,
+        remaining: userQuota.remaining
+      };
+      extraHeaders["X-Pangyi-Tier"] = userQuota.tier;
+      extraHeaders["X-Pangyi-Quota-Remaining"] = String(userQuota.remaining);
+    }
+    return jsonResponse(200, responseBody, extraHeaders);
   }
 
   return jsonResponse(404, { error: "not_found" });

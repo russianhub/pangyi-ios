@@ -1,0 +1,325 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import { handleRequest } from "../src/worker.mjs";
+import { auditAndMigrateSqlite } from "../scripts/check_db_compat.mjs";
+
+function createD1Adapter(db) {
+  return {
+    prepare(sql) {
+      return {
+        _params: [],
+        bind(...params) {
+          this._params = params;
+          return this;
+        },
+        async first() {
+          const stmt = db.prepare(sql);
+          return stmt.get(...this._params) || null;
+        },
+        async all() {
+          const stmt = db.prepare(sql);
+          return { results: stmt.all(...this._params) };
+        },
+        async run() {
+          const stmt = db.prepare(sql);
+          const info = stmt.run(...this._params);
+          return { meta: { changes: Number(info.changes || 0) } };
+        }
+      };
+    }
+  };
+}
+
+function makeTestEnv(extra = {}) {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(readFileSync("backend/schema.sql", "utf8"));
+  return {
+    sqlite,
+    env: {
+      ENVIRONMENT: "dev",
+      TRANSLATE_ENABLED: "true",
+      REQUIRE_CLIENT_SIGNATURE: "false",
+      AUTH_JWT_SECRET: "test-jwt-secret-billing",
+      BILLING_ADMIN_SECRET: "admin-secret-999",
+      FREE_DAILY_TRANSLATE_LIMIT: "2",
+      PRO_DAILY_TRANSLATE_LIMIT: "5",
+      DB: createD1Adapter(sqlite),
+      translateProvider: async (text) => `RU:${text}`,
+      ...extra
+    }
+  };
+}
+
+async function registerUser(env, username, platform = "android") {
+  const res = await handleRequest(
+    new Request("https://api.test/v1/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password: "Password123!", displayName: username, platform })
+    }),
+    env
+  );
+  assert.equal(res.status, 200);
+  return res.json();
+}
+
+test("Billing catalog exposes 3 iOS SKUs, Android redeem plans, quotas and legal URLs", async () => {
+  const { env } = makeTestEnv();
+  const res = await handleRequest(new Request("https://api.test/v1/billing/catalog", { method: "GET" }), env);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.iosProducts.length, 3);
+  assert.ok(body.iosProducts.some((p) => p.productId === "com.russianhub.pangyi.ios.pro.yearly"));
+  assert.ok(body.iosProducts.some((p) => p.productId === "com.russianhub.pangyi.ios.pro.lifetime" && p.isLifetime));
+  assert.ok(body.redeemPlans.some((p) => p.planId === "pro_365d"));
+  assert.equal(body.quotas.freeDailyTranslate, 2);
+  assert.equal(body.quotas.proDailyTranslate, 5);
+  assert.ok(body.legalLinks.privacyPolicy.startsWith("https://"));
+});
+
+test("Redeem code lifecycle: admin generate -> Android redeem -> stacks duration -> iOS sees same Pro -> rejects reuse", async () => {
+  const { env } = makeTestEnv();
+  const { token } = await registerUser(env, "alex_cn", "android");
+
+  // Default user is free
+  let entRes = await handleRequest(
+    new Request("https://api.test/v1/billing/entitlement", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` }
+    }),
+    env
+  );
+  assert.equal(entRes.status, 200);
+  let ent = await entRes.json();
+  assert.equal(ent.tier, "free");
+  assert.equal(ent.isPro, false);
+  assert.equal(ent.quota.translateLimit, 2);
+
+  // Reject unauthenticated admin code generation
+  const badAdmin = await handleRequest(
+    new Request("https://api.test/v1/billing/admin/codes/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-billing-admin-secret": "wrong" },
+      body: JSON.stringify({ planId: "pro_30d", count: 2 })
+    }),
+    env
+  );
+  assert.equal(badAdmin.status, 401);
+
+  // Generate 2 monthly codes + 1 lifetime code
+  const genMonth = await handleRequest(
+    new Request("https://api.test/v1/billing/admin/codes/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-billing-admin-secret": "admin-secret-999" },
+      body: JSON.stringify({ planId: "pro_30d", count: 2, batchName: "test_batch" })
+    }),
+    env
+  );
+  assert.equal(genMonth.status, 200);
+  const { codes: monthCodes } = await genMonth.json();
+  assert.equal(monthCodes.length, 2);
+  assert.match(monthCodes[0], /^PY-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+
+  // Redeem first code (case-insensitive & hyphen-stripped)
+  const r1 = await handleRequest(
+    new Request("https://api.test/v1/billing/redeem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ code: monthCodes[0].toLowerCase().replace(/-/g, ""), platform: "android" })
+    }),
+    env
+  );
+  assert.equal(r1.status, 200);
+  const r1Body = await r1.json();
+  assert.equal(r1Body.ok, true);
+  assert.equal(r1Body.entitlement.isPro, true);
+  assert.equal(r1Body.entitlement.source, "redeem_code");
+  assert.equal(r1Body.entitlement.quota.translateLimit, 5);
+  const firstExpiry = Date.parse(r1Body.entitlement.expiresAt);
+
+  // Re-using same code fails with 409
+  const dup = await handleRequest(
+    new Request("https://api.test/v1/billing/redeem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ code: monthCodes[0], platform: "android" })
+    }),
+    env
+  );
+  assert.equal(dup.status, 409);
+
+  // Redeeming second 30d code stacks +30 days on top of firstExpiry
+  const r2 = await handleRequest(
+    new Request("https://api.test/v1/billing/redeem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ code: monthCodes[1], platform: "android" })
+    }),
+    env
+  );
+  assert.equal(r2.status, 200);
+  const r2Body = await r2.json();
+  const stackedExpiry = Date.parse(r2Body.entitlement.expiresAt);
+  const diffDays = (stackedExpiry - firstExpiry) / 86400_000;
+  assert.ok(diffDays >= 29.9 && diffDays <= 30.1, `Expected +30 days stacking, got ${diffDays}`);
+
+  // Same user logging in on iOS immediately inherits Pro entitlement
+  const iosLogin = await handleRequest(
+    new Request("https://api.test/v1/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "alex_cn", password: "Password123!", platform: "ios" })
+    }),
+    env
+  );
+  assert.equal(iosLogin.status, 200);
+  const { token: iosToken } = await iosLogin.json();
+  entRes = await handleRequest(
+    new Request("https://api.test/v1/billing/entitlement", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${iosToken}` }
+    }),
+    env
+  );
+  ent = await entRes.json();
+  assert.equal(ent.isPro, true);
+  assert.equal(ent.tier, "pro");
+});
+
+test("iOS StoreKit 2 sync grants cross-platform Pro, blocks cross-account hijacking, and preserves lifetime", async () => {
+  const { env } = makeTestEnv();
+  const userA = await registerUser(env, "ios_buyer", "ios");
+  const userB = await registerUser(env, "other_user", "ios");
+
+  const payload = {
+    productId: "com.russianhub.pangyi.ios.pro.lifetime",
+    transactionId: "2000000123456789",
+    originalTransactionId: "2000000123456789",
+    bundleId: "com.russianhub.pangyi.ios",
+    environment: "sandbox",
+    purchasedAt: new Date().toISOString()
+  };
+
+  const syncA = await handleRequest(
+    new Request("https://api.test/v1/billing/ios/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${userA.token}` },
+      body: JSON.stringify(payload)
+    }),
+    env
+  );
+  assert.equal(syncA.status, 200);
+  const syncABody = await syncA.json();
+  assert.equal(syncABody.entitlement.isPro, true);
+  assert.equal(syncABody.entitlement.isLifetime, true);
+  assert.equal(syncABody.entitlement.planId, "pro_lifetime");
+
+  // Another user trying to claim the same StoreKit transaction gets 409
+  const hijack = await handleRequest(
+    new Request("https://api.test/v1/billing/ios/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${userB.token}` },
+      body: JSON.stringify(payload)
+    }),
+    env
+  );
+  assert.equal(hijack.status, 409);
+
+  // Syncing a shorter monthly subscription for userA must NOT downgrade lifetime
+  const downgradeAttempt = await handleRequest(
+    new Request("https://api.test/v1/billing/ios/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${userA.token}` },
+      body: JSON.stringify({
+        productId: "com.russianhub.pangyi.ios.pro.monthly",
+        transactionId: "2000000999999999",
+        originalTransactionId: "2000000999999999",
+        bundleId: "com.russianhub.pangyi.ios",
+        expiresAt: new Date(Date.now() + 86400_000).toISOString()
+      })
+    }),
+    env
+  );
+  assert.equal(downgradeAttempt.status, 200);
+  const after = await downgradeAttempt.json();
+  assert.equal(after.entitlement.isLifetime, true);
+});
+
+test("Tiered /v1/translate enforces Free quota (2/day), then expands immediately to Pro (5/day) after upgrade", async () => {
+  const { env } = makeTestEnv();
+  const { token } = await registerUser(env, "translator_u1", "ios");
+
+  async function callTranslate() {
+    return handleRequest(
+      new Request("https://api.test/v1/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ text: "你好", source: "zh-Hans", target: "ru" })
+      }),
+      env
+    );
+  }
+
+  // Calls 1 & 2 succeed for Free user
+  const t1 = await callTranslate();
+  assert.equal(t1.status, 200);
+  const b1 = await t1.json();
+  assert.equal(b1.quota.tier, "free");
+  assert.equal(b1.quota.remaining, 1);
+
+  const t2 = await callTranslate();
+  assert.equal(t2.status, 200);
+
+  // Call 3 hits Free personal quota -> 429 upgradeRequired: true
+  const t3 = await callTranslate();
+  assert.equal(t3.status, 429);
+  const b3 = await t3.json();
+  assert.equal(b3.error, "user_quota_exceeded");
+  assert.equal(b3.upgradeRequired, true);
+
+  // Upgrade to Pro via StoreKit sync -> Calls 3, 4, 5 succeed immediately!
+  await handleRequest(
+    new Request("https://api.test/v1/billing/ios/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        productId: "com.russianhub.pangyi.ios.pro.yearly",
+        transactionId: "tx_upgrade_1",
+        bundleId: "com.russianhub.pangyi.ios"
+      })
+    }),
+    env
+  );
+
+  const t4 = await callTranslate();
+  assert.equal(t4.status, 200);
+  const b4 = await t4.json();
+  assert.equal(b4.quota.tier, "pro");
+  assert.equal(b4.quota.limit, 5);
+  assert.equal(b4.quota.used, 3);
+});
+
+test("Legacy database without billing tables migrates cleanly via check_db_compat", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(`
+    CREATE TABLE users (
+      id TEXT PRIMARY KEY,
+      username TEXT NOT NULL UNIQUE,
+      display_name TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      password_salt TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+  `);
+  const before = auditAndMigrateSqlite(db, { apply: false });
+  assert.equal(before.compatible, false);
+  assert.ok(before.missingTables.includes("user_entitlements"));
+  assert.ok(before.missingTables.includes("redeem_codes"));
+
+  auditAndMigrateSqlite(db, { apply: true });
+  const after = auditAndMigrateSqlite(db, { apply: false });
+  assert.equal(after.compatible, true);
+});

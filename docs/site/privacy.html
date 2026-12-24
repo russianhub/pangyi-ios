@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>隐私政策 · Privacy Policy — 旁译俄语 Pangyi</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: #0f172a; background: #f8fafc; margin: 0; line-height: 1.75; }
+    main { max-width: 820px; margin: 36px auto; background: #fff; padding: 36px 28px; border-radius: 18px; border: 1px solid rgba(15,23,42,0.08); }
+    h1 { margin-top: 0; font-size: 26px; }
+    h2 { font-size: 18px; margin-top: 28px; color: #1d4ed8; }
+    .meta { color: #64748b; font-size: 13px; margin-bottom: 24px; }
+    a { color: #1d4ed8; }
+    .nav { margin-bottom: 18px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="nav"><a href="index.html">← 返回旁译俄语官网</a> · <a href="terms.html">服务条款</a> · <a href="support.html">技术支持</a></div>
+    <h1>旁译俄语（Pangyi）隐私政策 / Политика конфиденциальности</h1>
+    <div class="meta">生效日期：2026 年 12 月 24 日 · 适用应用：旁译俄语 iOS（com.russianhub.pangyi.ios）及 Android（app.pangyi.android）</div>
+
+    <h2>1. 隐私优先与零追踪承诺</h2>
+    <p>旁译俄语（Pangyi）不接入任何第三方广告 SDK，不进行跨应用追踪（iOS 隐私清单声明 <code>NSPrivacyTracking = false</code>），不向任何第三方出售或出租用户个人数据。</p>
+
+    <h2>2. 离线优先与本地数据</h2>
+    <p>无需注册或登录账号即可使用全部核心离线功能（21 万俄汉词典、9.8 万汉俄词典、词形变化表、字母、语法、词书与复习）。游客模式下，你的生词收藏、错题与学习进度仅保存在当前设备本地。</p>
+    <p><strong>语音与麦克风权限</strong>：口语跟读与发音练习仅调用系统原生离线语音识别能力（iOS <code>requiresOnDeviceRecognition = true</code>）与本地 TTS 朗读，原始音频<strong>绝不上传至任何服务器</strong>。</p>
+
+    <h2>3. 账号、云同步与排行榜隐私</h2>
+    <ul>
+      <li><strong>最小化账号信息</strong>：仅在你主动注册账号时收集用户名、加密加盐哈希后的密码（PBKDF2-SHA256，服务端不存明文密码）及可选昵称/邮箱。</li>
+      <li><strong>云同步显式授权</strong>：跨端 8 域云同步（Sync v2）需由用户明确开启，数据通过 HTTPS 与 <code>PY-HMAC-V1</code> 签名保护传输。</li>
+      <li><strong>排行榜默认隐藏</strong>：西伯利亚自习风云榜采用默认隐藏策略（<code>leaderboard_public = false</code>），未经用户主动确认，你的昵称与成绩不会在任何公开榜单中展示；你可随时在「我的 → 隐私设置」一键关闭。</li>
+      <li><strong>在线翻译零留存</strong>：调用在线翻译接口时，仅实时转发当前输入的待译文本，服务端不记录、不落盘用户翻译内容，也不用于模型训练。</li>
+    </ul>
+
+    <h2>4. 内购订阅与兑换码信息</h2>
+    <p>在 iOS 端，应用内购买由 Apple App Store（StoreKit 2）直接处理，我们不会接触或存储你的银行卡/支付账户信息，仅记录 Apple 交易编号（Transaction ID）、商品 SKU 与到期时间，以便为你提供跨端 Pro 权益同步。在 Android 端使用兑换码激活时，服务端仅保存兑换码的单向 SHA-256 哈希与对应会员有效期。</p>
+
+    <h2>5. 你的权利与永久注销账号（Apple Guideline 5.1.1(v)）</h2>
+    <p>你可随时在应用内管理、导出或清除本地学习记录。已登录用户可随时在应用内进入 <strong>我的 → 永久注销账号</strong>，一键彻底删除云端账号、同步快照、排行榜记录、会员交易关联与本机登录态，删除后不可恢复。</p>
+
+    <h2>6. Краткое изложение на русском языке</h2>
+    <p>Pangyi не использует рекламные трекеры (<code>NSPrivacyTracking = false</code>) и не загружает аудиозаписи речи на сервер. Основные словари и упражнения работают полностью оффлайн. Регистрация добровольна; участие в рейтингах скрыто по умолчанию. Вы можете навсегда удалить свой аккаунт и все связанные данные в приложении: <strong>Профиль → Удалить аккаунт навсегда</strong>.</p>
+
+    <h2>7. 联系我们</h2>
+    <p>如对本隐私政策或数据权利有任何疑问，请通过 <a href="support.html">旁译官方支持中心</a> 或 GitHub Issues 联系我们。</p>
+  </main>
+</body>
+</html>

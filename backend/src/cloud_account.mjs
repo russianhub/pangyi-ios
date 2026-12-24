@@ -279,6 +279,10 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
     if (!session) return json(401, { error: "unauthorized" });
     const uid = session.user.id;
     for (const sql of [
+      "DELETE FROM user_daily_usage WHERE user_id = ?1",
+      "DELETE FROM entitlement_transactions WHERE user_id = ?1",
+      "DELETE FROM redeem_redemptions WHERE user_id = ?1",
+      "DELETE FROM user_entitlements WHERE user_id = ?1",
       "DELETE FROM study_cheers WHERE from_user_id = ?1 OR to_user_id = ?1",
       "DELETE FROM study_time_daily WHERE user_id = ?1",
       "DELETE FROM leaderboard_scores WHERE user_id = ?1",

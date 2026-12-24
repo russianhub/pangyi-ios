@@ -74,6 +74,58 @@ export const REQUIRED_COLUMNS = {
     { name: "day_utc", alterSql: null },
     { name: "cheer_type", alterSql: null },
     { name: "created_at", alterSql: null }
+  ],
+  user_entitlements: [
+    { name: "user_id", alterSql: null },
+    { name: "tier", alterSql: null },
+    { name: "plan_id", alterSql: null },
+    { name: "source", alterSql: null },
+    { name: "status", alterSql: null },
+    { name: "is_lifetime", alterSql: null },
+    { name: "expires_at", alterSql: null },
+    { name: "original_transaction_id", alterSql: null },
+    { name: "latest_transaction_id", alterSql: null },
+    { name: "updated_at", alterSql: null }
+  ],
+  redeem_codes: [
+    { name: "code_hash", alterSql: null },
+    { name: "code_prefix", alterSql: null },
+    { name: "plan_id", alterSql: null },
+    { name: "duration_days", alterSql: null },
+    { name: "is_lifetime", alterSql: null },
+    { name: "batch_name", alterSql: null },
+    { name: "max_uses", alterSql: null },
+    { name: "used_count", alterSql: null },
+    { name: "expires_at", alterSql: null },
+    { name: "revoked", alterSql: null },
+    { name: "created_at", alterSql: null }
+  ],
+  redeem_redemptions: [
+    { name: "id", alterSql: null },
+    { name: "code_hash", alterSql: null },
+    { name: "user_id", alterSql: null },
+    { name: "platform", alterSql: null },
+    { name: "plan_id", alterSql: null },
+    { name: "redeemed_at", alterSql: null }
+  ],
+  entitlement_transactions: [
+    { name: "transaction_id", alterSql: null },
+    { name: "original_transaction_id", alterSql: null },
+    { name: "user_id", alterSql: null },
+    { name: "platform", alterSql: null },
+    { name: "product_id", alterSql: null },
+    { name: "environment", alterSql: null },
+    { name: "purchased_at", alterSql: null },
+    { name: "expires_at", alterSql: null },
+    { name: "revoked_at", alterSql: null },
+    { name: "raw_jws_sha256", alterSql: null },
+    { name: "created_at", alterSql: null }
+  ],
+  user_daily_usage: [
+    { name: "user_id", alterSql: null },
+    { name: "day_utc", alterSql: null },
+    { name: "endpoint", alterSql: null },
+    { name: "count", alterSql: null }
   ]
 };
 

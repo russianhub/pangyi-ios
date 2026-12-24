@@ -83,6 +83,7 @@ struct PangyiApp: App {
     private let api: APIClient = PangyiApp.sharedAPI
     @StateObject private var appPrefs = AppPreferencesObservable()
     @StateObject private var accountSession = AccountSessionObservable(api: PangyiApp.sharedAPI)
+    @StateObject private var proManager = ProMembershipManager(api: PangyiApp.sharedAPI)
     @State private var tab = "translate"
     @State private var routes: [String: [LearningRoute]] = [:]
 
@@ -135,6 +136,7 @@ struct PangyiApp: App {
             .dynamicTypeSize(appPrefs.dynamicTypeSize)
             .environment(\.locale, interfaceLanguage.locale)
             .environmentObject(accountSession)
+            .environmentObject(proManager)
             .onChange(of: tab) { _, newTab in
                 switch newTab {
                 case "translate": accountSession.recordActivity(.lookup)
@@ -142,9 +144,19 @@ struct PangyiApp: App {
                 default: accountSession.recordActivity(.general)
                 }
             }
+            .onChange(of: accountSession.session?.token) { _, newToken in
+                Task {
+                    if let token = newToken, !token.isEmpty {
+                        await proManager.refreshAll(bearerToken: token)
+                    } else {
+                        proManager.clearCloudOnLogout()
+                    }
+                }
+            }
             .task {
                 accountSession.recordActivity(.general)
                 await accountSession.refreshMe()
+                await proManager.refreshAll(bearerToken: accountSession.session?.token)
             }
         }
     }
@@ -211,9 +223,11 @@ struct SettingsScreen: View {
     @ObservedObject var appPrefs: AppPreferencesObservable
     @StateObject private var previewSpeech = SpeechPlayer()
     @EnvironmentObject private var account: AccountSessionObservable
+    @EnvironmentObject private var proManager: ProMembershipManager
     @State private var confirmsClear = false
     @State private var showAuthSheet = false
     @State private var showProfileEditor = false
+    @State private var showProPaywall = false
     @State private var confirmsLogout = false
     @State private var confirmsDeleteAccount = false
     @State private var lexiconTotalCount = 0
@@ -276,6 +290,49 @@ struct SettingsScreen: View {
                     }
                 }
                 .padding(.vertical, 4)
+            }
+
+            Section(language == .russian ? "Pangyi Pro" : "旁译 Pro 会员中心") {
+                Button {
+                    showProPaywall = true
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: proManager.isPro ? "crown.fill" : "sparkles")
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 40, height: 40)
+                            .background(
+                                LinearGradient(
+                                    colors: proManager.isPro
+                                        ? [Color.orange, Color.pink]
+                                        : [Color("PangyiAccent"), Color.teal],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            )
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(proManager.isPro
+                                 ? (language == .russian ? "Pangyi Pro активен" : "旁译 Pro 会员生效中")
+                                 : (language == .russian ? "Открыть Pangyi Pro" : "升级旁译 Pro · 解锁全量权益"))
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(.primary)
+                            Text(proManager.isPro
+                                 ? proManager.entitlement.formattedExpiry(ru: language == .russian)
+                                 : (language == .russian
+                                    ? "100 переводов/день · iOS ⇄ Android синхронизация"
+                                    : "每日 100 次在线翻译 · 无限词典引擎 · 双端会员互通"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 3)
+                }
+                .accessibilityIdentifier("settings.proMembership")
             }
 
             Section(language == .russian ? "Язык интерфейса" : "界面语言") {
@@ -527,6 +584,24 @@ struct SettingsScreen: View {
                     }
                 }
             }
+            Section(language == .russian ? "Правовая информация и поддержка" : "法律合规与技术支持") {
+                if let privacyURL = URL(string: BillingLegalLinks.default.privacyPolicy) {
+                    Link(destination: privacyURL) {
+                        Label(language == .russian ? "Политика конфиденциальности" : "隐私政策", systemImage: "checkmark.shield.fill")
+                    }
+                }
+                if let termsURL = URL(string: BillingLegalLinks.default.termsOfService) {
+                    Link(destination: termsURL) {
+                        Label(language == .russian ? "Условия использования и подписки" : "服务条款与自动续费说明", systemImage: "doc.text.fill")
+                    }
+                }
+                if let supportURL = URL(string: BillingLegalLinks.default.support) {
+                    Link(destination: supportURL) {
+                        Label(language == .russian ? "Центр поддержки" : "帮助中心与官方支持", systemImage: "questionmark.circle.fill")
+                    }
+                }
+            }
+
             Section {
                 Button("study.clear.all", role: .destructive) { confirmsClear = true }
                     .confirmationDialog("study.clear.all", isPresented: $confirmsClear, titleVisibility: .visible) {
@@ -555,6 +630,11 @@ struct SettingsScreen: View {
         }
         .sheet(isPresented: $showProfileEditor) {
             ProfileEditorSheetView(ru: language == .russian)
+                .environmentObject(account)
+        }
+        .sheet(isPresented: $showProPaywall) {
+            PangyiProPaywallView(ru: language == .russian)
+                .environmentObject(proManager)
                 .environmentObject(account)
         }
     }

@@ -1,0 +1,100 @@
+import XCTest
+@testable import PangyiCore
+
+final class ProEntitlementEngineTests: XCTestCase {
+    func testProductIDsAndFallbackPrices() {
+        XCTAssertEqual(ProProductID.allIdentifiers.count, 3)
+        XCTAssertTrue(ProProductID.lifetime.isLifetime)
+        XCTAssertTrue(ProProductID.yearly.isRecommended)
+        XCTAssertFalse(ProProductID.monthly.isLifetime)
+        XCTAssertFalse(ProProductID.yearly.fallbackDisplayPrice(ru: false).isEmpty)
+        XCTAssertFalse(ProProductID.yearly.fallbackDisplayPrice(ru: true).isEmpty)
+    }
+
+    func testRedeemCodeNormalization() {
+        XCTAssertEqual(ProEntitlementStore.normalizeRedeemCode(" py-ab12-cd34-ef56 "), "PYAB12CD34EF56")
+        XCTAssertEqual(ProEntitlementStore.normalizeRedeemCode("PY 9999-AAAA"), "PY9999AAAA")
+    }
+
+    func testEntitlementExpirationAndCustomEngineGate() {
+        let now = Date()
+        let futureIso = UserEntitlementSnapshot.formatISO8601(now.addingTimeInterval(86400 * 30))
+        let pastIso = UserEntitlementSnapshot.formatISO8601(now.addingTimeInterval(-3600))
+
+        let freeSnap = UserEntitlementSnapshot.free
+        XCTAssertFalse(freeSnap.isActive(at: now))
+        XCTAssertTrue(freeSnap.canAddCustomEngine(currentCustomCount: 0, now: now))
+        XCTAssertTrue(freeSnap.canAddCustomEngine(currentCustomCount: 1, now: now))
+        XCTAssertFalse(freeSnap.canAddCustomEngine(currentCustomCount: 2, now: now))
+
+        let activePro = UserEntitlementSnapshot(
+            userId: "u1",
+            tier: "pro",
+            isPro: true,
+            planId: "pro_yearly",
+            source: "app_store",
+            status: "active",
+            isLifetime: false,
+            expiresAt: futureIso,
+            updatedAt: futureIso,
+            quota: .defaultPro()
+        )
+        XCTAssertTrue(activePro.isActive(at: now))
+        XCTAssertTrue(activePro.canAddCustomEngine(currentCustomCount: 20, now: now))
+
+        let expiredPro = UserEntitlementSnapshot(
+            userId: "u1",
+            tier: "pro",
+            isPro: true,
+            planId: "pro_monthly",
+            source: "app_store",
+            status: "active",
+            isLifetime: false,
+            expiresAt: pastIso,
+            updatedAt: pastIso,
+            quota: .defaultFree()
+        )
+        XCTAssertFalse(expiredPro.isActive(at: now))
+    }
+
+    func testMergePreservesLifetimeAndLongerExpiry() {
+        let now = Date()
+        let shortIso = UserEntitlementSnapshot.formatISO8601(now.addingTimeInterval(86400 * 10))
+        let longIso = UserEntitlementSnapshot.formatISO8601(now.addingTimeInterval(86400 * 180))
+
+        let shortSnap = UserEntitlementSnapshot(
+            userId: "u1", tier: "pro", isPro: true, planId: "pro_monthly", source: "app_store",
+            status: "active", isLifetime: false, expiresAt: shortIso, updatedAt: shortIso, quota: .defaultPro()
+        )
+        let longSnap = UserEntitlementSnapshot(
+            userId: "u1", tier: "pro", isPro: true, planId: "pro_365d", source: "redeem_code",
+            status: "active", isLifetime: false, expiresAt: longIso, updatedAt: longIso, quota: .defaultPro()
+        )
+        let lifetimeSnap = UserEntitlementSnapshot(
+            userId: "u1", tier: "pro", isPro: true, planId: "pro_lifetime", source: "app_store",
+            status: "active", isLifetime: true, expiresAt: nil, updatedAt: shortIso, quota: .defaultPro()
+        )
+
+        let merged1 = ProEntitlementStore.merge(localStoreKit: shortSnap, cloud: longSnap, now: now)
+        XCTAssertEqual(merged1.planId, "pro_365d")
+
+        let merged2 = ProEntitlementStore.merge(localStoreKit: lifetimeSnap, cloud: longSnap, now: now)
+        XCTAssertTrue(merged2.isLifetime)
+    }
+
+    func testPersistenceRoundTrip() {
+        let suite = "ProEntitlementEngineTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let snap = UserEntitlementSnapshot(
+            userId: "u9", tier: "pro", isPro: true, planId: "pro_lifetime", source: "redeem_code",
+            status: "active", isLifetime: true, expiresAt: nil, updatedAt: "2026-12-24T00:00:00Z",
+            quota: .defaultPro(dayUtc: "2026-12-24")
+        )
+        ProEntitlementStore.save(snap, to: defaults)
+        XCTAssertEqual(ProEntitlementStore.load(from: defaults), snap)
+        ProEntitlementStore.clear(from: defaults)
+        XCTAssertEqual(ProEntitlementStore.load(from: defaults), .free)
+    }
+}
