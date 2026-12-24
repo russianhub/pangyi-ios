@@ -209,6 +209,7 @@ public enum StudyLiveActivity: String, CaseIterable, Codable, Sendable {
 }
 
 public enum StudyArenaBadge: String, CaseIterable, Codable, Sendable, Identifiable {
+    case proExpress = "pro_express"
     case morningOwl = "morning_owl"
     case nightOwl = "night_owl"
     case declensionCrusher = "declension_crusher"
@@ -219,6 +220,7 @@ public enum StudyArenaBadge: String, CaseIterable, Codable, Sendable, Identifiab
 
     public var emoji: String {
         switch self {
+        case .proExpress: return "🚄"
         case .morningOwl: return "🌅"
         case .nightOwl: return "🦉"
         case .declensionCrusher: return "🔥"
@@ -229,6 +231,7 @@ public enum StudyArenaBadge: String, CaseIterable, Codable, Sendable, Identifiab
 
     public func title(ru: Bool) -> String {
         switch self {
+        case .proExpress: return ru ? "Pro Экспресс" : "Pro 特快"
         case .morningOwl: return ru ? "Утро Невы" : "涅瓦晨光"
         case .nightOwl: return ru ? "Сова Москвы" : "莫斯科夜猫"
         case .declensionCrusher: return ru ? "Гроза падежей" : "变格粉碎机"
@@ -482,6 +485,7 @@ public struct LeaderboardEntry: Codable, Equatable, Sendable, Identifiable {
     public let cheersReceived: Int
     public let cheeredByMeToday: Bool
     public let isMe: Bool
+    public let isPro: Bool
 
     public init(
         rank: Int,
@@ -500,7 +504,8 @@ public struct LeaderboardEntry: Codable, Equatable, Sendable, Identifiable {
         badges: [String],
         cheersReceived: Int,
         cheeredByMeToday: Bool,
-        isMe: Bool
+        isMe: Bool,
+        isPro: Bool = false
     ) {
         self.rank = rank
         self.userId = userId
@@ -519,6 +524,36 @@ public struct LeaderboardEntry: Codable, Equatable, Sendable, Identifiable {
         self.cheersReceived = cheersReceived
         self.cheeredByMeToday = cheeredByMeToday
         self.isMe = isMe
+        self.isPro = isPro
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case rank, userId, displayName, avatarId, studyGoal, mottoRu
+        case focusSeconds, todaySeconds, weekSeconds, totalSeconds
+        case station, currentActivity, isLiveNow, badges
+        case cheersReceived, cheeredByMeToday, isMe, isPro
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        rank = try c.decode(Int.self, forKey: .rank)
+        userId = try c.decode(String.self, forKey: .userId)
+        displayName = try c.decode(String.self, forKey: .displayName)
+        avatarId = try c.decode(String.self, forKey: .avatarId)
+        studyGoal = try c.decode(String.self, forKey: .studyGoal)
+        mottoRu = try c.decode(String.self, forKey: .mottoRu)
+        focusSeconds = try c.decode(Int.self, forKey: .focusSeconds)
+        todaySeconds = try c.decode(Int.self, forKey: .todaySeconds)
+        weekSeconds = try c.decode(Int.self, forKey: .weekSeconds)
+        totalSeconds = try c.decode(Int.self, forKey: .totalSeconds)
+        station = try c.decode(AuthStationPayload.self, forKey: .station)
+        currentActivity = try c.decode(String.self, forKey: .currentActivity)
+        isLiveNow = try c.decode(Bool.self, forKey: .isLiveNow)
+        badges = try c.decodeIfPresent([String].self, forKey: .badges) ?? []
+        cheersReceived = try c.decodeIfPresent(Int.self, forKey: .cheersReceived) ?? 0
+        cheeredByMeToday = try c.decodeIfPresent(Bool.self, forKey: .cheeredByMeToday) ?? false
+        isMe = try c.decodeIfPresent(Bool.self, forKey: .isMe) ?? false
+        isPro = try c.decodeIfPresent(Bool.self, forKey: .isPro) ?? false
     }
 
     public var avatar: PangyiAvatar { PangyiAvatar.resolved(avatarId) }

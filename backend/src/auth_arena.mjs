@@ -702,6 +702,20 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
       }
     }
 
+    const activeProSet = new Set();
+    try {
+      const proRows = await db.prepare(
+        `SELECT user_id FROM user_entitlements
+          WHERE tier = 'pro' AND status = 'active'
+            AND (is_lifetime = 1 OR expires_at > ?1)`
+      ).bind(new Date(nowMs).toISOString()).all();
+      for (const r of proRows?.results || []) {
+        activeProSet.add(r.user_id);
+      }
+    } catch {
+      // Ignore if user_entitlements table is absent in legacy test fixtures
+    }
+
     const publicRows = results.filter((r) => isUserPublicOnLeaderboard(r));
 
     const enriched = publicRows.map((r) => {
@@ -717,6 +731,16 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
         (scope === "week" || scope === "league") ? weekSeconds :
         scope === "month" ? monthSeconds :
         totalSeconds;
+      const isPro = activeProSet.has(r.user_id);
+      const computedBadges = computeBadges({
+        todaySeconds,
+        firstActiveHourUtc: r.first_active_hour_utc,
+        lastActiveHourUtc: r.last_active_hour_utc,
+        cheersReceived: r.cheers_received
+      });
+      if (isPro) {
+        computedBadges.unshift("pro_express");
+      }
 
       return {
         userId: r.user_id,
@@ -727,6 +751,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
         mottoRu: r.motto_ru || "Терпе́ние и труд всё перетру́т",
         isAnonymousOnBoard: false,
         leaderboardPublic: true,
+        isPro,
         focusSeconds: metricSeconds,
         todaySeconds,
         weekSeconds,
@@ -735,12 +760,7 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
         station,
         currentActivity: isLiveNow ? (r.current_activity || "general") : "idle",
         isLiveNow,
-        badges: computeBadges({
-          todaySeconds,
-          firstActiveHourUtc: r.first_active_hour_utc,
-          lastActiveHourUtc: r.last_active_hour_utc,
-          cheersReceived: r.cheers_received
-        }),
+        badges: computedBadges,
         cheersReceived: Number(r.cheers_received || 0),
         cheeredByMeToday: cheeredTodaySet.has(r.user_id),
         isMe: viewerId !== null && r.user_id === viewerId

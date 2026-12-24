@@ -390,6 +390,20 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
       privacyDegraded = true;
     }
 
+    const activeProSet = new Set();
+    try {
+      const proRows = await env.DB.prepare(
+        `SELECT user_id FROM user_entitlements
+          WHERE tier = 'pro' AND status = 'active'
+            AND (is_lifetime = 1 OR expires_at > ?1)`
+      ).bind(new Date().toISOString()).all();
+      for (const r of proRows?.results || []) {
+        activeProSet.add(r.user_id);
+      }
+    } catch {
+      // Ignore if user_entitlements table is absent in legacy fixtures
+    }
+
     const entries = rows.map((row, idx) => ({
       rank: offset + idx + 1,
       userId: row.user_id,
@@ -400,7 +414,8 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
       checkInDays: Number(row.check_in_days) || 0,
       streakDays: Number(row.streak_days) || 0,
       updatedAt: row.updated_at,
-      isCurrentUser: Boolean(session && session.user.id === row.user_id)
+      isCurrentUser: Boolean(session && session.user.id === row.user_id),
+      isPro: activeProSet.has(row.user_id)
     }));
 
     let myRank = null;
@@ -442,7 +457,8 @@ export async function handleCloudAccountRoute(pathname, request, payload, env) {
               checkInDays: Number(mine.check_in_days) || 0,
               streakDays: Number(mine.streak_days) || 0,
               updatedAt: mine.updated_at,
-              isCurrentUser: true
+              isCurrentUser: true,
+              isPro: activeProSet.has(session.user.id)
             };
           } catch {
             myRank = null;
