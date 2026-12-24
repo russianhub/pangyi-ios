@@ -143,12 +143,23 @@ public struct APIClient: Sendable {
         return result
     }
 
-    func postDataDetailed<Input: Encodable>(_ path: String, payload: Input) async throws -> Result<Data, TranslationDiagnostic> {
+    private struct ServerErrorEnvelope: Decodable {
+        let error: String?
+    }
+
+    func postDataDetailed<Input: Encodable>(
+        _ path: String,
+        payload: Input,
+        bearerToken: String? = nil
+    ) async throws -> Result<Data, TranslationDiagnostic> {
         guard isConfigured else {
             return .failure(TranslationDiagnostic(category: .unconfigured, serviceError: .unconfigured))
         }
         var request = try makeRequest(path)
         request.timeoutInterval = path == "translate" ? 25 : 12
+        if let token = bearerToken?.trimmingCharacters(in: .whitespacesAndNewlines), !token.isEmpty {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
         request.httpBody = try JSONEncoder().encode(payload)
         PangyiRequestSigner.sign(&request)
 
@@ -180,7 +191,7 @@ public struct APIClient: Sendable {
             )
             return .success(data)
         }
-        let serverCode = (try? JSONDecoder().decode([String: String].self, from: data))?["error"]
+        let serverCode = (try? JSONDecoder().decode(ServerErrorEnvelope.self, from: data))?.error
         let diag = TranslationDiagnostic.classify(httpStatus: http.statusCode, serverErrorCode: serverCode)
         AnonymousDiagnosticsRecorder.shared.record(
             AnonymousRequestDiagnostic(route: path, durationMs: elapsedMs, httpStatus: http.statusCode, failureCategory: diag.category)

@@ -323,3 +323,115 @@ test("Legacy database without billing tables migrates cleanly via check_db_compa
   const after = auditAndMigrateSqlite(db, { apply: false });
   assert.equal(after.compatible, true);
 });
+
+test("Admin /v1/billing/admin/stats returns live KPIs and /v1/billing/admin/codes/revoke blocks redeemed codes", async () => {
+  const { env } = makeTestEnv();
+  const { token: user1Token } = await registerUser(env, "kpi_u1", "ios");
+  const { token: user2Token } = await registerUser(env, "kpi_u2", "android");
+
+  // Unauthenticated stats check -> 401
+  const unauthRes = await handleRequest(
+    new Request("https://api.test/v1/billing/admin/stats", { method: "GET" }),
+    env
+  );
+  assert.equal(unauthRes.status, 401);
+
+  // Issue 3 codes in batch "revoke_batch_1"
+  const genRes = await handleRequest(
+    new Request("https://api.test/v1/billing/admin/codes/generate", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-billing-admin-secret": env.BILLING_ADMIN_SECRET
+      },
+      body: JSON.stringify({ planId: "pro_365d", count: 3, batchName: "revoke_batch_1" })
+    }),
+    env
+  );
+  assert.equal(genRes.status, 200);
+  const { codes } = await genRes.json();
+  assert.equal(codes.length, 3);
+
+  // User 1 redeems code[0], then translates once
+  const red1 = await handleRequest(
+    new Request("https://api.test/v1/billing/redeem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${user1Token}` },
+      body: JSON.stringify({ code: codes[0], platform: "android" })
+    }),
+    env
+  );
+  assert.equal(red1.status, 200);
+
+  await handleRequest(
+    new Request("https://api.test/v1/translate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${user1Token}` },
+      body: JSON.stringify({ text: "привет", source: "ru", target: "zh-Hans" })
+    }),
+    env
+  );
+
+  // Revoke single code[1] -> user2 trying to redeem it gets 410 redeem_code_revoked
+  const revSingle = await handleRequest(
+    new Request("https://api.test/v1/billing/admin/codes/revoke", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-billing-admin-secret": env.BILLING_ADMIN_SECRET
+      },
+      body: JSON.stringify({ code: codes[1] })
+    }),
+    env
+  );
+  assert.equal(revSingle.status, 200);
+  const revSingleBody = await revSingle.json();
+  assert.equal(revSingleBody.revokedCount, 1);
+
+  const redRevoked = await handleRequest(
+    new Request("https://api.test/v1/billing/redeem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${user2Token}` },
+      body: JSON.stringify({ code: codes[1], platform: "android" })
+    }),
+    env
+  );
+  assert.equal(redRevoked.status, 410);
+  assert.equal((await redRevoked.json()).error, "redeem_code_revoked");
+
+  // Revoke remaining batch -> revokes codes[0] and codes[2] (2 remaining unrevoked)
+  const revBatch = await handleRequest(
+    new Request("https://api.test/v1/billing/admin/codes/revoke", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-billing-admin-secret": env.BILLING_ADMIN_SECRET
+      },
+      body: JSON.stringify({ batchName: "revoke_batch_1" })
+    }),
+    env
+  );
+  assert.equal(revBatch.status, 200);
+  assert.equal((await revBatch.json()).revokedCount, 2);
+
+  // Fetch live KPI stats
+  const statsRes = await handleRequest(
+    new Request("https://api.test/v1/billing/admin/stats", {
+      method: "GET",
+      headers: { "x-billing-admin-secret": env.BILLING_ADMIN_SECRET }
+    }),
+    env
+  );
+  assert.equal(statsRes.status, 200);
+  const stats = await statsRes.json();
+  assert.equal(stats.users.total, 2);
+  assert.equal(stats.users.activePro, 1);
+  assert.equal(stats.users.freeUsers, 1);
+  assert.equal(stats.users.proBySource.redeemCode, 1);
+  assert.equal(stats.redeemCodes.totalCodes, 3);
+  assert.equal(stats.redeemCodes.revokedCodes, 3);
+  assert.equal(stats.redeemCodes.totalRedeemed, 1);
+  assert.equal(stats.todayTranslate.globalCalls, 1);
+  assert.equal(stats.todayTranslate.authenticatedUsers, 1);
+});
+

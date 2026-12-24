@@ -100,6 +100,8 @@
 | `/v1/billing/ios/sync` | POST | Bearer | `{ productId, transactionId, originalTransactionId, bundleId, environment?, purchasedAt?, expiresAt?, jwsRepresentation? }` | `200 { ok: true, synced: true, entitlement }`；交易已绑定他人账号返回 `409 transaction_owned_by_another_account` |
 | `/v1/billing/redeem` | POST | Bearer | `{ code, platform? }` | `200 { ok: true, redeemedPlanId, durationDays, isLifetime, entitlement }`（支持在已有 Pro 有效期上自动顺延） |
 | `/v1/billing/admin/codes/generate` | POST | `x-billing-admin-secret` | `{ planId, count?, maxUses?, batchName?, expiresAt? }` | `200 { ok: true, batchName, planId, codes: ["PY-..."] }` |
+| `/v1/billing/admin/codes/revoke` | POST | `x-billing-admin-secret` | `{ code? \| batchName? }` | `200 { ok: true, revokedCount, target, batchName? }` |
+| `/v1/billing/admin/stats` | GET / POST | `x-billing-admin-secret` | 无 | `200 { ok: true, users: { total, activePro, lifetimePro, conversionRatePct, proBySource }, redeemCodes: { totalCodes, revokedCodes, totalRedeemed, batches }, todayTranslate }` |
 
 ## 4. 统一规范错误码
 

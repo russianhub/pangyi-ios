@@ -10,11 +10,27 @@ public enum Language: String, Codable, Sendable {
     public var opposite: Language { self == .chinese ? .russian : .chinese }
 }
 
+public struct TranslationQuotaInfo: Decodable, Equatable, Sendable {
+    public let tier: String?
+    public let used: Int?
+    public let limit: Int?
+    public let remaining: Int?
+
+    public init(tier: String? = nil, used: Int? = nil, limit: Int? = nil, remaining: Int? = nil) {
+        self.tier = tier
+        self.used = used
+        self.limit = limit
+        self.remaining = remaining
+    }
+}
+
 public struct Translation: Decodable, Equatable, Sendable {
     public let translation: String
+    public let quota: TranslationQuotaInfo?
 
-    public init(translation: String) {
+    public init(translation: String, quota: TranslationQuotaInfo? = nil) {
         self.translation = translation
+        self.quota = quota
     }
 }
 
@@ -51,6 +67,10 @@ public struct TranslationDiagnostic: Error, Equatable, Sendable {
         self.serverErrorCode = serverErrorCode
     }
 
+    public var isUserQuotaExceeded: Bool {
+        serverErrorCode == "user_quota_exceeded" || category == .quota
+    }
+
     public var isRetryable: Bool {
         switch category {
         case .dns, .connection, .timeout, .offline, .database, .model:
@@ -61,6 +81,9 @@ public struct TranslationDiagnostic: Error, Equatable, Sendable {
     }
 
     public func label(ru: Bool) -> String {
+        if serverErrorCode == "user_quota_exceeded" {
+            return ru ? "Дневной лимит бесплатных переводов исчерпан" : "今日免费在线翻译次数已用完（升级 Pro 可享每日 100 次）"
+        }
         switch category {
         case .dns: return ru ? "Ошибка DNS" : "DNS 解析失败"
         case .connection: return ru ? "Ошибка соединения" : "连接建立失败"
@@ -108,7 +131,7 @@ public struct TranslationDiagnostic: Error, Equatable, Sendable {
                 return TranslationDiagnostic(category: .timeout, serviceError: .timeout, httpStatus: httpStatus, serverErrorCode: serverCode)
             case "upstream_translation_failed", "empty_upstream_translation", "provider_unconfigured":
                 return TranslationDiagnostic(category: .model, serviceError: .unavailable, httpStatus: httpStatus, serverErrorCode: serverCode)
-            case "quota_exceeded":
+            case "quota_exceeded", "user_quota_exceeded":
                 return TranslationDiagnostic(category: .quota, serviceError: .quota, httpStatus: httpStatus, serverErrorCode: serverCode)
             case "translate_disabled":
                 return TranslationDiagnostic(category: .disabled, serviceError: .quota, httpStatus: httpStatus, serverErrorCode: serverCode)
@@ -160,14 +183,19 @@ public struct TranslationService: Sendable {
         return result
     }
 
-    public func translateDetailed(_ text: String, from source: Language) async throws -> Result<Translation, TranslationDiagnostic> {
+    public func translateDetailed(
+        _ text: String,
+        from source: Language,
+        bearerToken: String? = nil
+    ) async throws -> Result<Translation, TranslationDiagnostic> {
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !input.isEmpty, input.unicodeScalars.count <= 300 else {
             return .failure(TranslationDiagnostic(category: .api, serviceError: .invalidInput))
         }
         let outcome = try await api.postDataDetailed(
             "translate",
-            payload: Request(text: input, source: source, target: source.opposite)
+            payload: Request(text: input, source: source, target: source.opposite),
+            bearerToken: bearerToken
         )
         switch outcome {
         case .success(let data):

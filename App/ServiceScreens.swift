@@ -15,6 +15,8 @@ struct TranslationScreen: View {
 
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
+    @EnvironmentObject private var proManager: ProMembershipManager
+    @EnvironmentObject private var accountSession: AccountSessionObservable
     @State private var text = ""
     @State private var lastClearedText: String?
     @State private var source = Language.chinese
@@ -28,6 +30,8 @@ struct TranslationScreen: View {
     @State private var canRetry = false
     @State private var selectedWord: SelectedWordSheetItem?
     @State private var showingStressAnnotator = false
+    @State private var showingProPaywall = false
+    @State private var latestQuota: TranslationQuotaInfo? = nil
     @State private var copiedResult = false
     @State private var showStressedTranslation = false
     @State private var cachedStressIndex: OfflineLexiconIndex? = nil
@@ -58,10 +62,46 @@ struct TranslationScreen: View {
         self.studyRepository = studyRepository
     }
 
+    private var translateQuotaBar: some View {
+        let isPro = proManager.isPro
+        let remaining = latestQuota?.remaining ?? proManager.entitlement.quota.translateRemaining
+        let limit = latestQuota?.limit ?? (isPro ? 100 : 10)
+        return Button {
+            showingProPaywall = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: isPro ? "crown.fill" : "sparkles")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(isPro ? Color.orange : Color("PangyiAccent"))
+                Text(
+                    isPro
+                        ? (ru ? "Pro · Осталось \(remaining)/\(limit) переводов сегодня" : "Pro 会员 · 今日剩余 \(remaining)/\(limit) 次在线翻译")
+                        : (ru ? "Бесплатно · \(remaining)/\(limit) в день · Pro → 100/день" : "今日免费额度 \(remaining)/\(limit) · 升级 Pro 享 100 次/天")
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(
+                (isPro ? Color.orange : Color("PangyiAccent")).opacity(colorScheme == .dark ? 0.16 : 0.08),
+                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("translation.quotaBar")
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 languageSwitchPill
+                translateQuotaBar
                 composer
                 if !api.isConfigured {
                     Label("service.unconfigured", systemImage: "network.slash")
@@ -70,7 +110,7 @@ struct TranslationScreen: View {
                         .padding(.horizontal, 4)
                 }
                 if let error {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         Label { Text(error) } icon: {
                             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                         }
@@ -84,6 +124,24 @@ struct TranslationScreen: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .accessibilityIdentifier("translation.diagnostic")
+
+                            if diagnostic.isUserQuotaExceeded && !proManager.isPro {
+                                Button {
+                                    showingProPaywall = true
+                                } label: {
+                                    Label(
+                                        ru ? "Открыть Pro · 100 переводов в день" : "升级旁译 Pro · 立即解锁每日 100 次翻译",
+                                        systemImage: "crown.fill"
+                                    )
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(brandGradient, in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("translation.upgradePro")
+                            }
                         }
                     }
                     .padding(14)
@@ -153,6 +211,11 @@ struct TranslationScreen: View {
                 ru: ru,
                 initialText: source == .russian ? trimmedInput : (result?.translation ?? "")
             )
+        }
+        .sheet(isPresented: $showingProPaywall) {
+            PangyiProPaywallView(ru: ru)
+                .environmentObject(proManager)
+                .environmentObject(accountSession)
         }
         .sheet(item: $selectedWord, onDismiss: { speech.stop() }) { item in
             WordLookupSheet(
@@ -635,7 +698,12 @@ struct TranslationScreen: View {
                 }
             }
             do {
-                let outcome = try await TranslationService(api: api).translateDetailed(input, from: direction)
+                let bearer = accountSession.session?.token
+                let outcome = try await TranslationService(api: api).translateDetailed(
+                    input,
+                    from: direction,
+                    bearerToken: bearer
+                )
                 guard activeRequestID == requestID, !Task.isCancelled else { return }
                 switch outcome {
                 case .success(let response):
@@ -643,6 +711,9 @@ struct TranslationScreen: View {
                     diagnostic = nil
                     canRetry = false
                     result = response
+                    if let quota = response.quota {
+                        latestQuota = quota
+                    }
                     isSentenceFavorited = studyRepository.contains(id: buildSentenceFavorite(translatedText: response.translation).id)
                     studyRepository.appendSessionHistory(
                         SessionHistoryEntry(

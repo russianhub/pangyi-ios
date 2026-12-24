@@ -2665,13 +2665,24 @@ private struct QuickLookupEngineSettingsSheet: View {
     @Binding var tools: [QuickLookupTool]
     let ru: Bool
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var proManager: ProMembershipManager
+    @EnvironmentObject private var accountSession: AccountSessionObservable
 
     @State private var customTitle = ""
     @State private var customTemplate = ""
     @State private var customPalette: QuickLookupPalette = .ocean
+    @State private var showingProPaywall = false
 
     private var activeCount: Int {
         tools.filter { $0.kind != .settings && $0.isEnabled }.count
+    }
+
+    private var customCount: Int {
+        tools.filter { !$0.isBuiltIn && $0.kind != .settings }.count
+    }
+
+    private var canAddCustomEngine: Bool {
+        proManager.entitlement.canAddCustomEngine(currentCustomCount: customCount)
     }
 
     var body: some View {
@@ -2742,48 +2753,80 @@ private struct QuickLookupEngineSettingsSheet: View {
                 }
 
                 Section {
-                    TextField(ru ? "Название (напр. OpenCorpora)" : "名称（如：OpenCorpora、百度翻译）", text: $customTitle)
-                    TextField(ru ? "URL с {word}" : "网址模板（用 {word} 代表所查单词）", text: $customTemplate)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            ForEach(QuickLookupPalette.allCases, id: \.self) { pal in
-                                Button {
-                                    customPalette = pal
-                                } label: {
-                                    Circle()
-                                        .fill(LinearGradient(colors: pal.gradientColors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                                        .frame(width: 26, height: 26)
-                                        .overlay(
-                                            Circle()
-                                                .stroke(Color.primary, lineWidth: customPalette == pal ? 2.5 : 0)
-                                                .padding(-2)
-                                        )
+                    if canAddCustomEngine {
+                        TextField(ru ? "Название (напр. OpenCorpora)" : "名称（如：OpenCorpora、百度翻译）", text: $customTitle)
+                        TextField(ru ? "URL с {word}" : "网址模板（用 {word} 代表所查单词）", text: $customTemplate)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.URL)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 10) {
+                                ForEach(QuickLookupPalette.allCases, id: \.self) { pal in
+                                    Button {
+                                        customPalette = pal
+                                    } label: {
+                                        Circle()
+                                            .fill(LinearGradient(colors: pal.gradientColors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                                            .frame(width: 26, height: 26)
+                                            .overlay(
+                                                Circle()
+                                                    .stroke(Color.primary, lineWidth: customPalette == pal ? 2.5 : 0)
+                                                    .padding(-2)
+                                            )
+                                    }
+                                    .buttonStyle(.plain)
                                 }
-                                .buttonStyle(.plain)
                             }
+                            .padding(.vertical, 4)
+                        }
+                        Button {
+                            let newTool = QuickLookupEngineStore.makeCustomWebTool(
+                                title: customTitle,
+                                urlTemplate: customTemplate,
+                                palette: customPalette
+                            )
+                            tools.insert(newTool, at: 0)
+                            QuickLookupEngineStore.save(tools)
+                            customTitle = ""
+                            customTemplate = ""
+                        } label: {
+                            Label(ru ? "Добавить и закрепить вверху" : "添加并置顶到 6 格工具坞", systemImage: "plus.circle.fill")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .disabled(customTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || customTemplate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    } else {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label(
+                                ru ? "Лимит бесплатных движков (2/2)" : "免费版自定义引擎已达上限（2/2）",
+                                systemImage: "crown.fill"
+                            )
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.orange)
+                            Text(
+                                ru
+                                    ? "Откройте Pangyi Pro для безлимитного добавления словарей и AI-сайтов."
+                                    : "升级旁译 Pro 即可无上限添加自定义词典、语料库与 AI 助记网站。"
+                            )
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            Button {
+                                showingProPaywall = true
+                            } label: {
+                                Label(ru ? "Открыть Pangyi Pro" : "升级旁译 Pro 解锁无限引擎", systemImage: "sparkles")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            .buttonStyle(.borderedProminent)
                         }
                         .padding(.vertical, 4)
                     }
-                    Button {
-                        let newTool = QuickLookupEngineStore.makeCustomWebTool(
-                            title: customTitle,
-                            urlTemplate: customTemplate,
-                            palette: customPalette
-                        )
-                        tools.insert(newTool, at: 0)
-                        QuickLookupEngineStore.save(tools)
-                        customTitle = ""
-                        customTemplate = ""
-                    } label: {
-                        Label(ru ? "Добавить и закрепить вверху" : "添加并置顶到 6 格工具坞", systemImage: "plus.circle.fill")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .disabled(customTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || customTemplate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 } header: {
-                    Text(ru ? "Добавить свой сайт" : "添加自定义查词网址")
+                    HStack {
+                        Text(ru ? "Добавить свой сайт" : "添加自定义查词网址")
+                        Spacer()
+                        Text(proManager.isPro ? (ru ? "Pro ∞" : "Pro 无限") : (ru ? "Бесплатно \(customCount)/2" : "免费 \(customCount)/2"))
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(proManager.isPro ? .orange : .secondary)
+                    }
                 } footer: {
                     Text(ru ? "Пример: https://ru.wiktionary.org/wiki/{word}" : "示例：https://ru.wiktionary.org/wiki/{word}（留空 {word} 时自动拼接在末尾）")
                 }
@@ -2798,6 +2841,11 @@ private struct QuickLookupEngineSettingsSheet: View {
             }
             .navigationTitle(ru ? "Настройка сайтов" : "查词引擎与网址设置")
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showingProPaywall) {
+                PangyiProPaywallView(ru: ru)
+                    .environmentObject(proManager)
+                    .environmentObject(accountSession)
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     EditButton()
