@@ -1,0 +1,18 @@
+{
+  "versionCode": 29,
+  "versionName": "3.9.2",
+  "publishedAt": "2026-12-24T07:20:00Z",
+  "downloadUrl": "https://github.com/russianhub/pangyi-android/releases/latest/download/Pangyi-Android-Flagship.apk",
+  "releasePageUrl": "https://github.com/russianhub/pangyi-android/releases/tag/v3.9.2",
+  "sha256": "2868aa85c94dfdcfc8b71128e05b1fac1212e82deda81f907f5f9b9649415504",
+  "highlightsZh": [
+    "新增「关于旁译与版本更新」零限流一键检查官方新版 APK 与 SHA-256 校验",
+    "付费墙新增一键智能粘贴自动提取 PY-XXXX-XXXX-XXXX 兑换码与三项信任背书",
+    "内置 21 万俄汉 + 9.8 万汉俄全离线大词库、Anki 导出与西伯利亚风云榜 Pro 铭牌"
+  ],
+  "highlightsRu": [
+    "Добавлена встроенная проверка обновлений официального APK с проверкой SHA-256",
+    "Умная вставка кода активации PY-XXXX-XXXX-XXXX из сообщений доставки",
+    "Полный офлайн-словарь 210K/98K, экспорт в Anki и бейдж PRO в рейтинге"
+  ]
+}

@@ -63,6 +63,18 @@ public enum ProProductID: String, CaseIterable, Codable, Sendable, Identifiable 
         case .lifetime: return ru ? "$29.99" : "¥148 永久"
         }
     }
+
+    /// Clear, Apple Guideline 3.1.2 compliant purchase CTA button copy surfacing trial-to-paid pricing.
+    public func ctaTitle(displayPrice: String, ru: Bool) -> String {
+        switch self {
+        case .yearly:
+            return ru ? "7 дней бесплатно · далее \(displayPrice)" : "开始 7 天免费试用 · 之后 \(displayPrice)"
+        case .lifetime:
+            return ru ? "Купить навсегда · \(displayPrice)" : "一次买断 · \(displayPrice)"
+        case .monthly:
+            return ru ? "Оформить · \(displayPrice)" : "立即开通 · \(displayPrice)"
+        }
+    }
 }
 
 public enum ProTier: String, Codable, Sendable, Equatable {
@@ -280,6 +292,8 @@ public struct BillingLegalLinks: Codable, Equatable, Sendable {
         termsOfService: "https://russianhub.github.io/pangyi-ios/terms.html",
         support: "https://russianhub.github.io/pangyi-ios/support.html"
     )
+
+    public static let appleManageSubscriptions = "https://apps.apple.com/account/subscriptions"
 }
 
 public struct BillingCatalogResponse: Codable, Equatable, Sendable {

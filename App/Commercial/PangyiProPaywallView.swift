@@ -251,13 +251,17 @@ struct PangyiProPaywallView: View {
                     if proManager.isPurchasing {
                         ProgressView().tint(.white)
                     }
-                    Text(ru
-                         ? "Продолжить · \(proManager.displayPrice(for: selectedSKU, ru: true))"
-                         : "立即开通 · \(proManager.displayPrice(for: selectedSKU, ru: false))")
+                    Text(selectedSKU.ctaTitle(
+                        displayPrice: proManager.displayPrice(for: selectedSKU, ru: ru),
+                        ru: ru
+                    ))
                         .font(.headline.weight(.bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
+                .padding(.horizontal, 12)
                 .background(goldGradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .foregroundStyle(.white)
             }
@@ -378,13 +382,17 @@ struct PangyiProPaywallView: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
 
-            HStack(spacing: 16) {
+            HStack(spacing: 14) {
                 if let privacyURL = URL(string: BillingLegalLinks.default.privacyPolicy) {
                     Link(ru ? "Политика конфиденциальности" : "隐私政策", destination: privacyURL)
                         .font(.caption.weight(.medium))
                 }
                 if let termsURL = URL(string: BillingLegalLinks.default.termsOfService) {
-                    Link(ru ? "Условия использования" : "服务条款与订阅协议", destination: termsURL)
+                    Link(ru ? "Условия" : "服务条款", destination: termsURL)
+                        .font(.caption.weight(.medium))
+                }
+                if let manageURL = URL(string: BillingLegalLinks.appleManageSubscriptions) {
+                    Link(ru ? "Подписки Apple" : "管理 Apple 订阅", destination: manageURL)
                         .font(.caption.weight(.medium))
                 }
             }
