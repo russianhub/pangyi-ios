@@ -4,6 +4,7 @@ import PangyiCore
 
 struct StudyArenaView: View {
     @EnvironmentObject private var account: AccountSessionObservable
+    @EnvironmentObject private var proManager: ProMembershipManager
     let ru: Bool
     let api: APIClient
     let store: StudyRepository
@@ -15,6 +16,7 @@ struct StudyArenaView: View {
     @State private var showAuthSheet = false
     @State private var showProfileEditor = false
     @State private var showBattleCard = false
+    @State private var showingProPaywall = false
     @State private var selectedCheerType: StudyCheerType = .tea
     @State private var toastMessage: String?
     @State private var localCheeredIds: Set<String> = []
@@ -23,6 +25,29 @@ struct StudyArenaView: View {
         ScrollView {
             VStack(spacing: 16) {
                 stationHeroCard
+                if !proManager.isPro {
+                    Button {
+                        showingProPaywall = true
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "crown.fill")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.orange)
+                            Text(ru ? "Откройте Pro — значок «Pro Экспресс» в рейтинге и 100 переводов/день" : "开通旁译 Pro · 点亮西伯利亚榜单「Pro 特快」专属铭牌")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 9)
+                        .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
                 scopeAndGoalBar
 
                 if let board {
@@ -107,6 +132,11 @@ struct StudyArenaView: View {
         }
         .sheet(isPresented: $showProfileEditor) {
             ProfileEditorSheetView(ru: ru)
+                .environmentObject(account)
+        }
+        .sheet(isPresented: $showingProPaywall) {
+            PangyiProPaywallView(ru: ru)
+                .environmentObject(proManager)
                 .environmentObject(account)
         }
         .sheet(isPresented: $showBattleCard) {
@@ -427,6 +457,21 @@ struct StudyArenaView: View {
                             Text(entry.displayName)
                                 .font(.subheadline.weight(.semibold))
                                 .lineLimit(1)
+                            if entry.isPro || (entry.isMe && proManager.isPro) {
+                                Text("PRO")
+                                    .font(.system(size: 9, weight: .heavy))
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1.5)
+                                    .background(
+                                        LinearGradient(
+                                            colors: [Color.orange, Color.pink],
+                                            startPoint: .leading,
+                                            endPoint: .trailing
+                                        ),
+                                        in: Capsule()
+                                    )
+                                    .foregroundStyle(.white)
+                            }
                             if entry.isMe {
                                 Text(ru ? "Вы" : "我")
                                     .font(.caption2.weight(.bold))

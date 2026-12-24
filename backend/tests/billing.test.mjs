@@ -435,3 +435,72 @@ test("Admin /v1/billing/admin/stats returns live KPIs and /v1/billing/admin/code
   assert.equal(stats.todayTranslate.authenticatedUsers, 1);
 });
 
+test("Arena & Score leaderboards expose isPro and pro_express badge exclusively for active Pro learners", async () => {
+  const { env } = makeTestEnv();
+  const { token: proToken } = await registerUser(env, "arena_pro_1", "ios");
+  const { token: freeToken } = await registerUser(env, "arena_free_1", "android");
+
+  // Opt both users into public leaderboard
+  for (const tk of [proToken, freeToken]) {
+    const pub = await handleRequest(
+      new Request("https://api.test/v1/privacy/leaderboard", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${tk}` },
+        body: JSON.stringify({ leaderboardPublic: true })
+      }),
+      env
+    );
+    assert.equal(pub.status, 200);
+  }
+
+  // Upgrade proToken via StoreKit lifetime sync
+  const syncRes = await handleRequest(
+    new Request("https://api.test/v1/billing/ios/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${proToken}` },
+      body: JSON.stringify({
+        productId: "com.russianhub.pangyi.ios.pro.lifetime",
+        transactionId: "tx_arena_badge_1",
+        bundleId: "com.russianhub.pangyi.ios"
+      })
+    }),
+    env
+  );
+  assert.equal(syncRes.status, 200);
+
+  // Check /v1/arena/leaderboard
+  const arenaRes = await handleRequest(
+    new Request("https://api.test/v1/arena/leaderboard?scope=today", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${proToken}` }
+    }),
+    env
+  );
+  assert.equal(arenaRes.status, 200);
+  const arena = await arenaRes.json();
+  const proEntry = arena.entries.find((e) => e.displayName === "arena_pro_1");
+  const freeEntry = arena.entries.find((e) => e.displayName === "arena_free_1");
+  assert.equal(proEntry?.isPro, true);
+  assert.ok(proEntry?.badges?.includes("pro_express"));
+  assert.equal(freeEntry?.isPro, false);
+  assert.ok(!freeEntry?.badges?.includes("pro_express"));
+
+  // Check /v1/leaderboard/top
+  const topRes = await handleRequest(
+    new Request("https://api.test/v1/leaderboard/top", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${proToken}` },
+      body: JSON.stringify({ limit: 20 })
+    }),
+    env
+  );
+  assert.equal(topRes.status, 200);
+  const top = await topRes.json();
+  const proTop = top.entries.find((e) => e.displayName === "arena_pro_1");
+  const freeTop = top.entries.find((e) => e.displayName === "arena_free_1");
+  assert.equal(proTop?.isPro, true);
+  assert.equal(top.myRank?.isPro, true);
+  assert.equal(freeTop?.isPro, false);
+});
+
+
