@@ -116,6 +116,38 @@
       border-radius: var(--radius); padding: 26px;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
     }
+    .matrix-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
+      margin-top: 28px;
+    }
+    table.matrix { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 560px; }
+    table.matrix th, table.matrix td {
+      padding: 14px 18px; text-align: left; border-bottom: 1px solid var(--line);
+    }
+    table.matrix th { background: #f8fafc; font-weight: 700; color: var(--ink); }
+    table.matrix tr:last-child td { border-bottom: none; }
+    .tag-pro {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      background: #fef3c7; color: #b45309; font-weight: 700; font-size: 12px;
+    }
+    .faq-list { display: grid; gap: 12px; margin-top: 20px; }
+    details.faq-item {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: 16px; padding: 16px 20px;
+    }
+    details.faq-item summary {
+      cursor: pointer; font-weight: 700; font-size: 15px; list-style: none;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    details.faq-item summary::after { content: "+"; font-size: 18px; color: var(--brand-1); }
+    details.faq-item[open] summary::after { content: "−"; }
+    details.faq-item p { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+    .dl-meta { font-size: 12px; color: rgba(255,255,255,0.82); margin-top: 10px; }
+    .dl-meta a { color: #e0f2fe; text-decoration: underline; }
     footer {
       border-top: 1px solid var(--line);
       padding: 36px 0 48px; color: var(--muted); font-size: 13px;
@@ -138,7 +170,8 @@
       <nav class="nav-links">
         <a href="#features">核心功能</a>
         <a href="#pricing">Pro 方案</a>
-        <a href="support.html">兑换与帮助</a>
+        <a href="#faq">常见问题</a>
+        <a href="support.html#redeem">兑换与帮助</a>
         <a href="privacy.html">隐私政策</a>
         <a href="terms.html">服务条款</a>
       </nav>
@@ -148,15 +181,21 @@
   <section class="hero">
     <div class="container hero-grid">
       <div>
-        <div class="pill">🍎 iOS App Store · 🤖 Android 双端互通 · 无广告</div>
+        <div class="pill">🍎 iOS App Store · 🤖 Android v3.9 旗舰版 · 双端互通 · 零广告</div>
         <h1>21 万全离线俄语词典，<br />一站式攻克变格、重音与考级。</h1>
         <p>
           专为中文俄语学习者、考研 202、专四/专八、ТРКИ 与留俄同学打造的旗舰级俄语学习与查词应用。
           无网秒查 21 万俄汉 + 9.8 万汉俄大词典，离线生成完整六格变格/变位表，同一账号 iOS ⇄ Android 权益与进度全自动同步。
         </p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="#pricing">查看 iOS / Android 方案</a>
-          <a class="btn btn-ghost" href="https://github.com/russianhub/pangyi-android/releases">下载 Android 官方安装包</a>
+          <a class="btn btn-primary" href="https://github.com/russianhub/pangyi-android/releases/latest/download/Pangyi-Android-Flagship.apk">⬇ 直接下载 Android 官方 APK</a>
+          <a class="btn btn-ghost" href="#pricing">查看 iOS / Android Pro 方案</a>
+        </div>
+        <div class="dl-meta">
+          内置 210K/98K 全离线 SQLite 词库 ·
+          <a href="https://github.com/russianhub/pangyi-android/releases/latest">版本说明</a> ·
+          <a href="https://github.com/russianhub/pangyi-android/releases/latest/download/Pangyi-Android-Flagship.apk.sha256">SHA-256 校验</a> ·
+          <a href="support.html#redeem">兑换码激活教程</a>
         </div>
       </div>
       <div class="hero-card">
@@ -284,12 +323,81 @@
         </div>
       </div>
 
+      <div class="matrix-wrap">
+        <table class="matrix">
+          <thead>
+            <tr>
+              <th>功能维度</th>
+              <th>永久免费版</th>
+              <th>旁译 Pro <span class="tag-pro">双端互通</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>21 万俄汉 + 9.8 万汉俄全离线词典</strong></td>
+              <td>✓ 永久免费 · 无广告</td>
+              <td>✓ 永久包含</td>
+            </tr>
+            <tr>
+              <td><strong>全词库离线六格变格 &amp; 动词变位</strong></td>
+              <td>✓ 永久免费 · 一键朗读</td>
+              <td>✓ 永久包含</td>
+            </tr>
+            <tr>
+              <td><strong>每日在线神经翻译（/v1/translate）</strong></td>
+              <td>10 次 / 天（登录账号）</td>
+              <td><strong>100 次 / 天（优先配额）</strong></td>
+            </tr>
+            <tr>
+              <td><strong>6 格快捷查词坞自定义外部 / AI 引擎</strong></td>
+              <td>内置全开 + 最多 2 个自定义</td>
+              <td><strong>无上限自定义词典与 AI 站点</strong></td>
+            </tr>
+            <tr>
+              <td><strong>生词本 / 错题本导出（Anki .tsv / CSV）</strong></td>
+              <td>试导出前 20 条</td>
+              <td><strong>全量无上限导出（Anki / Excel）</strong></td>
+            </tr>
+            <tr>
+              <td><strong>iOS ⇄ Android 8 域云同步与会员互通</strong></td>
+              <td>基础云同步与本地 JSON 备份</td>
+              <td><strong>跨端自动同步 + 双端共享 Pro</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
       <div class="callout" style="margin-top:28px;">
         <div>
           <strong style="font-size:16px;">已经有 Android / 活动兑换码（PY-XXXX-XXXX-XXXX）？</strong>
           <div style="font-size:13px;color:var(--muted);margin-top:4px;">打开旁译 App →「我的」→「旁译 Pro 会员中心」登录账号后输入卡密，立即激活并自动同步至双端设备。</div>
         </div>
-        <a class="btn" style="background:var(--brand-1);color:#fff;" href="support.html#redeem">查看兑换教程</a>
+        <a class="btn" style="background:var(--brand-1);color:#fff;" href="support.html#redeem">查看 3 步兑换教程</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" style="padding-top: 8px;">
+    <div class="container">
+      <h2 class="section-title">常见问题（FAQ）</h2>
+      <p class="section-sub">关于离线词库、双端会员互通、隐私安全与订阅管理的常见说明。</p>
+      <div class="faq-list">
+        <details class="faq-item" open>
+          <summary>在 Android 兑换 Pro 后，我的 iPhone / iPad 也能直接用吗？</summary>
+          <p>可以。只要在 iOS 和 Android 两端登录同一个旁译账号，云端会自动同步你的 Pro 会员状态、到期时间与学习进度；反之在 iOS App Store 购买后点击一次「同步云端会员状态」，Android 端也会立即解锁。</p>
+        </details>
+        <details class="faq-item">
+          <summary>不联网（比如坐飞机、地铁或在俄罗斯宿舍断网）还能查词和看变格吗？</summary>
+          <p>完全可以。21 万俄汉词典、9.8 万汉俄词典、红字重音标注、离线六格变格/变位引擎、AI 构词拆解与艾宾浩斯复习全部打包在本地 SQLite 中，飞行模式零延迟使用，且零广告。</p>
+        </details>
+        <details class="faq-item">
+          <summary>重复兑换多张时长卡（如月卡 + 季卡 + 年卡）会覆盖原有时间吗？</summary>
+          <p>不会。系统会在你当前未过期的 Pro 到期时间基础上自动顺延累加天数；若兑换终身买断卡，账号将直接升级为永久有效，永不降级。</p>
+        </details>
+        <details class="faq-item">
+          <summary>iOS 自动续费订阅如何随时取消？</summary>
+          <p>iOS 订阅完全由 Apple App Store 托管。你可以在 iPhone「设置 → Apple 账户 → 订阅 → 旁译俄语」中随时关闭自动续费，已付费周期内权益持续有效。</p>
+        </details>
       </div>
     </div>
   </section>

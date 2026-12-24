@@ -30,9 +30,12 @@ struct ReviewScreen: View {
     @State private var confirmsRefresh = false
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
+    @EnvironmentObject private var proManager: ProMembershipManager
+    @EnvironmentObject private var accountSession: AccountSessionObservable
     @State private var lastRatedSummary: String?
     @State private var showingWordBooks = false
     @State private var showingFlashBlitz = false
+    @State private var showingExportSheet = false
     @State private var sourceArticleToOpen: String? = nil
     @StateObject private var readingSession = ReadingSession()
     @StateObject private var speech = SpeechPlayer()
@@ -95,6 +98,16 @@ struct ReviewScreen: View {
         .background(Color(.systemGroupedBackground))
         .accessibilityIdentifier("review.screen")
         .navigationTitle("tab.review")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showingExportSheet = true
+                } label: {
+                    Label(ru ? "Экспорт" : "导出", systemImage: "square.and.arrow.up")
+                }
+                .accessibilityIdentifier("review.exportButton")
+            }
+        }
         .sheet(isPresented: $showingWordBooks, onDismiss: reload) {
             NavigationStack {
                 WordBookCourse(
@@ -114,6 +127,11 @@ struct ReviewScreen: View {
         }
         .sheet(isPresented: $showingFlashBlitz, onDismiss: reload) {
             ReviewFlashBlitzSheet(ru: ru, items: allItems, speech: speech)
+        }
+        .sheet(isPresented: $showingExportSheet) {
+            VocabExportSheet(items: allItems, ru: ru)
+                .environmentObject(proManager)
+                .environmentObject(accountSession)
         }
         .searchable(text: $searchText, prompt: Text("study.search"))
         .onAppear(perform: reload)
@@ -1079,3 +1097,133 @@ private struct ReviewFlashBlitzSheet: View {
         timer = nil
     }
 }
+
+private struct VocabExportSheet: View {
+    let items: [StudyItem]
+    let ru: Bool
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var proManager: ProMembershipManager
+    @EnvironmentObject private var accountSession: AccountSessionObservable
+
+    @State private var format: VocabExportFormatter.Format = .ankiTSV
+    @State private var copiedBanner = false
+    @State private var showingProPaywall = false
+
+    private var exportResult: VocabExportFormatter.ExportResult {
+        VocabExportFormatter.export(items: items, format: format, isPro: proManager.isPro)
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if items.isEmpty {
+                    Section {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label(
+                                ru ? "Словарь пока пуст" : "生词本暂无词条",
+                                systemImage: "tray"
+                            )
+                            .font(.headline)
+                            Text(
+                                ru
+                                    ? "Сохраняйте слова из словаря или чтения, чтобы экспортировать их в Anki (.tsv) или таблицу (.csv)."
+                                    : "在查词、阅读或翻译中点击收藏加入生词本后，即可一键导出至 Anki（.tsv）或 Excel/Numbers 表格（.csv）。"
+                            )
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 6)
+                    }
+                } else {
+                    Section(ru ? "Формат экспорта" : "选择导出格式") {
+                        Picker(ru ? "Формат" : "格式", selection: $format) {
+                            Text(ru ? "Anki карточки (.tsv)" : "Anki 记忆卡片 (.tsv)")
+                                .tag(VocabExportFormatter.Format.ankiTSV)
+                            Text(ru ? "Таблица CSV (.csv)" : "Excel / 表格 (.csv)")
+                                .tag(VocabExportFormatter.Format.csv)
+                        }
+                        .pickerStyle(.segmented)
+
+                        HStack {
+                            Text(ru ? "Будет экспортировано" : "本次导出词条数")
+                            Spacer()
+                            Text("\(exportResult.exportedCount) / \(exportResult.totalCount)")
+                                .font(.subheadline.weight(.bold).monospacedDigit())
+                                .foregroundStyle(exportResult.wasTruncatedForFree ? .orange : Color("PangyiAccent"))
+                        }
+                    }
+
+                    if exportResult.wasTruncatedForFree {
+                        Section {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Label(
+                                    ru ? "Бесплатный предпросмотр: до \(VocabExportFormatter.freeExportLimit) слов" : "免费版支持试导出前 \(VocabExportFormatter.freeExportLimit) 条",
+                                    systemImage: "crown.fill"
+                                )
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(.orange)
+                                Text(
+                                    ru
+                                        ? "Откройте Pangyi Pro, чтобы экспортировать все \(exportResult.totalCount) слов без ограничений."
+                                        : "升级旁译 Pro 即可无上限一键导出全部 \(exportResult.totalCount) 条生词与例句。"
+                                )
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                Button {
+                                    showingProPaywall = true
+                                } label: {
+                                    Label(ru ? "Открыть Pangyi Pro" : "升级旁译 Pro 解锁全量导出", systemImage: "sparkles")
+                                        .font(.subheadline.weight(.semibold))
+                                }
+                                .buttonStyle(.borderedProminent)
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
+
+                    Section(ru ? "Действия" : "导出与分享") {
+                        ShareLink(
+                            item: exportResult.content,
+                            subject: Text(ru ? "Словарь Pangyi (\(exportResult.suggestedFilename))" : "旁译生词本导出（\(exportResult.suggestedFilename)）")
+                        ) {
+                            Label(
+                                ru ? "Поделиться / Сохранить (\(exportResult.suggestedFilename))" : "分享 / 存入文件（\(exportResult.suggestedFilename)）",
+                                systemImage: "square.and.arrow.up"
+                            )
+                            .font(.subheadline.weight(.semibold))
+                        }
+
+                        Button {
+                            #if canImport(UIKit)
+                            UIPasteboard.general.string = exportResult.content
+                            #endif
+                            copiedBanner = true
+                        } label: {
+                            Label(
+                                copiedBanner
+                                    ? (ru ? "Скопировано в буфер обмена" : "已复制全部导出内容到剪贴板")
+                                    : (ru ? "Скопировать текст экспорта" : "复制导出文本到剪贴板"),
+                                systemImage: copiedBanner ? "checkmark.circle.fill" : "doc.on.doc"
+                            )
+                        }
+                    }
+                }
+            }
+            .navigationTitle(ru ? "Экспорт словаря" : "生词本导出（Anki / CSV）")
+            .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showingProPaywall) {
+                PangyiProPaywallView(ru: ru)
+                    .environmentObject(proManager)
+                    .environmentObject(accountSession)
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(ru ? "Готово" : "完成") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}
+

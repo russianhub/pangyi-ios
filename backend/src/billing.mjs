@@ -373,12 +373,117 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
     return jsonResponse(503, { error: "database_unavailable" }, noCacheHeaders);
   }
 
+  const verifyBillingAdmin = () => {
+    const configuredSecret = String(env.BILLING_ADMIN_SECRET || "").trim();
+    if (!configuredSecret) {
+      return jsonResponse(503, { error: "admin_billing_unconfigured" }, noCacheHeaders);
+    }
+    const providedSecret = request.headers.get("x-billing-admin-secret") || "";
+    if (!timingSafeStringEqual(providedSecret, configuredSecret)) {
+      return jsonResponse(401, { error: "unauthorized" }, noCacheHeaders);
+    }
+    return null;
+  };
+
   // 2. GET or POST /v1/billing/entitlement
   if (url.pathname === "/v1/billing/entitlement" && (request.method === "GET" || request.method === "POST")) {
     const user = await resolveAuthenticatedUser(request, env);
     if (!user) return jsonResponse(401, { error: "unauthorized" }, noCacheHeaders);
     const entitlement = await getUserEntitlement(env.DB, user.id, env);
     return jsonResponse(200, entitlement, noCacheHeaders);
+  }
+
+  // 2b. GET or POST /v1/billing/admin/stats — Live operator KPI snapshot
+  if (url.pathname === "/v1/billing/admin/stats" && (request.method === "GET" || request.method === "POST")) {
+    const authErr = verifyBillingAdmin();
+    if (authErr) return authErr;
+
+    const nowIso = new Date().toISOString();
+    const day = todayUTC();
+
+    const totalUsersRow = await env.DB.prepare(`SELECT COUNT(*) AS cnt FROM users`).first();
+    const proSummaryRow = await env.DB.prepare(
+      `SELECT
+         COUNT(*) AS active_pro,
+         COALESCE(SUM(CASE WHEN is_lifetime = 1 THEN 1 ELSE 0 END), 0) AS lifetime_pro,
+         COALESCE(SUM(CASE WHEN source = 'app_store' THEN 1 ELSE 0 END), 0) AS app_store_pro,
+         COALESCE(SUM(CASE WHEN source = 'redeem_code' THEN 1 ELSE 0 END), 0) AS redeem_pro
+       FROM user_entitlements
+       WHERE tier = 'pro' AND status = 'active' AND (is_lifetime = 1 OR expires_at > ?1)`
+    ).bind(nowIso).first();
+
+    const codeSummaryRow = await env.DB.prepare(
+      `SELECT
+         COUNT(*) AS total_codes,
+         COALESCE(SUM(CASE WHEN revoked = 1 THEN 1 ELSE 0 END), 0) AS revoked_codes,
+         COALESCE(SUM(max_uses), 0) AS total_capacity,
+         COALESCE(SUM(used_count), 0) AS total_redeemed
+       FROM redeem_codes`
+    ).first();
+
+    const batchRowsRes = await env.DB.prepare(
+      `SELECT
+         batch_name,
+         plan_id,
+         COUNT(*) AS code_count,
+         COALESCE(SUM(used_count), 0) AS used_sum,
+         COALESCE(SUM(max_uses), 0) AS capacity_sum,
+         COALESCE(SUM(CASE WHEN revoked = 1 THEN 1 ELSE 0 END), 0) AS revoked_count
+       FROM redeem_codes
+       GROUP BY batch_name, plan_id
+       ORDER BY MAX(created_at) DESC
+       LIMIT 20`
+    ).all();
+
+    const globalTranslateRow = await env.DB.prepare(
+      `SELECT COALESCE(count, 0) AS cnt FROM daily_usage WHERE day_utc = ?1 AND endpoint = 'translate' LIMIT 1`
+    ).bind(day).first();
+
+    const userTranslateRow = await env.DB.prepare(
+      `SELECT COUNT(*) AS active_users, COALESCE(SUM(count), 0) AS total_calls
+       FROM user_daily_usage
+       WHERE day_utc = ?1 AND endpoint = 'translate'`
+    ).bind(day).first();
+
+    const totalUsers = Number(totalUsersRow?.cnt || 0);
+    const activePro = Number(proSummaryRow?.active_pro || 0);
+
+    return jsonResponse(200, {
+      ok: true,
+      generatedAt: nowIso,
+      dayUtc: day,
+      users: {
+        total: totalUsers,
+        activePro,
+        lifetimePro: Number(proSummaryRow?.lifetime_pro || 0),
+        freeUsers: Math.max(0, totalUsers - activePro),
+        conversionRatePct: totalUsers > 0 ? Number(((activePro / totalUsers) * 100).toFixed(2)) : 0,
+        proBySource: {
+          appStore: Number(proSummaryRow?.app_store_pro || 0),
+          redeemCode: Number(proSummaryRow?.redeem_pro || 0)
+        }
+      },
+      redeemCodes: {
+        totalCodes: Number(codeSummaryRow?.total_codes || 0),
+        revokedCodes: Number(codeSummaryRow?.revoked_codes || 0),
+        totalCapacity: Number(codeSummaryRow?.total_capacity || 0),
+        totalRedeemed: Number(codeSummaryRow?.total_redeemed || 0),
+        batches: (batchRowsRes?.results || []).map((row) => ({
+          batchName: row.batch_name || "",
+          planId: row.plan_id || "",
+          codeCount: Number(row.code_count || 0),
+          usedCount: Number(row.used_sum || 0),
+          capacity: Number(row.capacity_sum || 0),
+          revokedCount: Number(row.revoked_count || 0)
+        }))
+      },
+      todayTranslate: {
+        dayUtc: day,
+        globalCalls: Number(globalTranslateRow?.cnt || 0),
+        authenticatedUsers: Number(userTranslateRow?.active_users || 0),
+        authenticatedCalls: Number(userTranslateRow?.total_calls || 0)
+      }
+    }, noCacheHeaders);
   }
 
   // Remaining routes require POST JSON
@@ -640,14 +745,8 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
 
   // 5. POST /v1/billing/admin/codes/generate — Operator batch code issuance
   if (url.pathname === "/v1/billing/admin/codes/generate") {
-    const configuredSecret = String(env.BILLING_ADMIN_SECRET || "").trim();
-    if (!configuredSecret) {
-      return jsonResponse(503, { error: "admin_billing_unconfigured" }, noCacheHeaders);
-    }
-    const providedSecret = request.headers.get("x-billing-admin-secret") || "";
-    if (!timingSafeStringEqual(providedSecret, configuredSecret)) {
-      return jsonResponse(401, { error: "unauthorized" }, noCacheHeaders);
-    }
+    const authErr = verifyBillingAdmin();
+    if (authErr) return authErr;
 
     const planId = typeof payload.planId === "string" ? payload.planId.trim() : "pro_365d";
     const spec = REDEEM_PLAN_SPECS[planId];
@@ -699,6 +798,44 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
       maxUses,
       expiresAt,
       codes: generatedCodes
+    }, noCacheHeaders);
+  }
+
+  // 6. POST /v1/billing/admin/codes/revoke — Revoke a specific code or entire batch
+  if (url.pathname === "/v1/billing/admin/codes/revoke") {
+    const authErr = verifyBillingAdmin();
+    if (authErr) return authErr;
+
+    const rawCode = typeof payload.code === "string" ? payload.code.trim() : "";
+    const batchName = typeof payload.batchName === "string" ? payload.batchName.trim() : "";
+
+    if (!rawCode && !batchName) {
+      return jsonResponse(422, { error: "missing_revoke_target" }, noCacheHeaders);
+    }
+
+    let revokedCount = 0;
+    if (rawCode) {
+      const canonical = normalizeRedeemCode(rawCode);
+      if (canonical.length < 8) {
+        return jsonResponse(422, { error: "invalid_redeem_code" }, noCacheHeaders);
+      }
+      const codeHash = await sha256Hex(canonical);
+      const res = await env.DB.prepare(
+        `UPDATE redeem_codes SET revoked = 1 WHERE code_hash = ?1 AND revoked = 0`
+      ).bind(codeHash).run();
+      revokedCount = Number(res?.meta?.changes || 0);
+    } else {
+      const res = await env.DB.prepare(
+        `UPDATE redeem_codes SET revoked = 1 WHERE batch_name = ?1 AND revoked = 0`
+      ).bind(batchName).run();
+      revokedCount = Number(res?.meta?.changes || 0);
+    }
+
+    return jsonResponse(200, {
+      ok: true,
+      revokedCount,
+      target: rawCode ? "code" : "batch",
+      batchName: batchName || undefined
     }, noCacheHeaders);
   }
 
