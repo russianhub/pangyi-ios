@@ -90,14 +90,28 @@
 
 > **防旧客户端绕过规则**：`PATCH /v1/arena/profile` 仅接受显式 `leaderboardPublic: true` 开启公开；旧版客户端仅发送 `isAnonymousOnBoard: false` 时不会自动开启公开（但 `isAnonymousOnBoard: true` 仍可随时关闭公开）。
 
+### 3.6 商业化权益、StoreKit 2 同步与兑换码（Commercialization v1）
+所有账单与权益接口均要求 `PY-HMAC-V1` 请求签名，其中用户态接口需同时携带 Bearer Token（兼容 `/v1/auth/*` 与 `/v1/arena/*` 令牌），并支持 iOS ⇄ Android 跨端权益自动共享。
+
+| 接口 | 方法 | 鉴权 | 核心请求参数 | 核心响应 |
+|---|---|---|---|---|
+| `/v1/billing/catalog` | GET / POST | 签名 | 无 / `{}` | `200 { version, iosBundleId, quotas, iosProducts, redeemPlans, legalLinks, proBenefits }` |
+| `/v1/billing/entitlement` | GET / POST | Bearer | 无 / `{}` | `200 { userId, tier, isPro, planId, source, status, isLifetime, expiresAt, quota: { dayUtc, translateUsed, translateLimit, translateRemaining, customEngineLimit } }` |
+| `/v1/billing/ios/sync` | POST | Bearer | `{ productId, transactionId, originalTransactionId, bundleId, environment?, purchasedAt?, expiresAt?, jwsRepresentation? }` | `200 { ok: true, synced: true, entitlement }`；交易已绑定他人账号返回 `409 transaction_owned_by_another_account` |
+| `/v1/billing/redeem` | POST | Bearer | `{ code, platform? }` | `200 { ok: true, redeemedPlanId, durationDays, isLifetime, entitlement }`（支持在已有 Pro 有效期上自动顺延） |
+| `/v1/billing/admin/codes/generate` | POST | `x-billing-admin-secret` | `{ planId, count?, maxUses?, batchName?, expiresAt? }` | `200 { ok: true, batchName, planId, codes: ["PY-..."] }` |
+
 ## 4. 统一规范错误码
 
 | HTTP 状态 | `error` 错误码 | 含义与客户端处理建议 |
 |---|---|---|
 | 400 | `invalid_json`, `invalid_username`, `invalid_password`, `invalid_email`, `invalid_payload` | 参数格式错误，提示用户修正输入 |
 | 401 | `unauthorized`, `invalid_credentials`, `missing_signature`, `invalid_signature`, `signature_expired`, `signature_replayed` | 鉴权或签名失败；登录失效时提示重新登录 |
-| 409 | `username_taken`, `email_taken`, `sync_conflict`, `already_cheered_today` | 资源冲突；`sync_conflict` 携带服务端最新快照供客户端自动合并重试 |
-| 422 | `invalid_text`, `invalid_query` | 输入为空或超出长度上限（翻译上限 300 Unicode 标量） |
-| 429 | `translate_disabled`, `quota_exceeded`, `rate_limited` | 翻译未开启、每日免费额度耗尽或单 IP 突发限流 |
+| 404 | `invalid_redeem_code`, `article_not_found`, `target_not_found` | 兑换码不存在或目标资源不存在 |
+| 409 | `username_taken`, `email_taken`, `sync_conflict`, `already_cheered_today`, `redeem_code_exhausted`, `redeem_code_already_used_by_user`, `transaction_owned_by_another_account` | 资源冲突、兑换码已用完或交易已绑定其他账号 |
+| 410 | `redeem_code_revoked`, `redeem_code_expired` | 兑换码已作废或已过期 |
+| 422 | `invalid_text`, `invalid_query`, `invalid_product_id`, `invalid_redeem_code_format` | 输入或商品/兑换码格式不合法 |
+| 429 | `translate_disabled`, `quota_exceeded`, `user_quota_exceeded`, `rate_limited` | 翻译未开启、全局/个人分层日配额耗尽（`upgradeRequired: true` 引导升级 Pro）或单 IP 突发限流 |
 | 502 | `upstream_translation_failed`, `empty_upstream_translation` | 上游翻译模型异常，可重试 |
 | 504 | `upstream_translation_timeout` | 上游翻译超时（`retryable: true`），保留用户输入供一键重试 |
+

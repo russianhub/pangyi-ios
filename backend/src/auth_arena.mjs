@@ -845,6 +845,10 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
     if (!session) return jsonResponse(401, { error: "unauthorized" }, NO_CACHE_PRIVACY_HEADERS);
     const uid = session.sub;
     const cleanupStatements = [
+      "DELETE FROM user_daily_usage WHERE user_id = ?1",
+      "DELETE FROM entitlement_transactions WHERE user_id = ?1",
+      "DELETE FROM redeem_redemptions WHERE user_id = ?1",
+      "DELETE FROM user_entitlements WHERE user_id = ?1",
       "DELETE FROM study_cheers WHERE from_user_id = ?1 OR to_user_id = ?1",
       "DELETE FROM study_time_daily WHERE user_id = ?1",
       "DELETE FROM leaderboard_scores WHERE user_id = ?1",

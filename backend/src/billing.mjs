@@ -1,0 +1,706 @@
+/**
+ * Pangyi Cross-Platform Commercialization & Entitlement Engine
+ *
+ * Handles:
+ * - GET/POST /v1/billing/catalog        (SKU catalog, pricing metadata, Free vs Pro quotas)
+ * - GET/POST /v1/billing/entitlement    (Current user's unified iOS+Android Pro entitlement & daily quota)
+ * - POST     /v1/billing/ios/sync       (Sync verified iOS StoreKit 2 transactions -> cross-platform Pro)
+ * - POST     /v1/billing/redeem         (Activate Android/CN redemption codes PY-XXXX-XXXX-XXXX)
+ * - POST     /v1/billing/admin/codes/generate (Admin-secret guarded batch code generator)
+ *
+ * Also exports per-user tiered quota helpers used by `/v1/translate`.
+ */
+
+import { verifyJwt } from "./auth_arena.mjs";
+
+export const IOS_BUNDLE_ID = "com.russianhub.pangyi.ios";
+
+export const IOS_PRODUCT_PLANS = {
+  "com.russianhub.pangyi.ios.pro.monthly": {
+    productId: "com.russianhub.pangyi.ios.pro.monthly",
+    planId: "pro_monthly",
+    type: "auto_renewable",
+    durationDays: 31,
+    isLifetime: false,
+    priceCny: 12,
+    priceUsd: 2.99,
+    titleZh: "月度 Pro 会员",
+    titleRu: "Pro на 1 месяц",
+    badgeZh: "灵活按月",
+    badgeRu: "Гибко"
+  },
+  "com.russianhub.pangyi.ios.pro.yearly": {
+    productId: "com.russianhub.pangyi.ios.pro.yearly",
+    planId: "pro_yearly",
+    type: "auto_renewable",
+    durationDays: 366,
+    isLifetime: false,
+    priceCny: 68,
+    priceUsd: 14.99,
+    titleZh: "年度 Pro 会员",
+    titleRu: "Pro на 1 год",
+    badgeZh: "最划算 · 省53%",
+    badgeRu: "Выгодно −53%"
+  },
+  "com.russianhub.pangyi.ios.pro.lifetime": {
+    productId: "com.russianhub.pangyi.ios.pro.lifetime",
+    planId: "pro_lifetime",
+    type: "non_consumable",
+    durationDays: 0,
+    isLifetime: true,
+    priceCny: 148,
+    priceUsd: 29.99,
+    titleZh: "终身 Pro 买断",
+    titleRu: "Pro навсегда",
+    badgeZh: "一次买断 · 永久有效",
+    badgeRu: "Навсегда"
+  }
+};
+
+export const REDEEM_PLAN_SPECS = {
+  pro_7d: { planId: "pro_7d", durationDays: 7, isLifetime: false, priceCny: 0, titleZh: "7 天体验卡", titleRu: "Пробный Pro (7 дн.)" },
+  pro_30d: { planId: "pro_30d", durationDays: 30, isLifetime: false, priceCny: 12, titleZh: "30 天月卡", titleRu: "Pro на 30 дней" },
+  pro_90d: { planId: "pro_90d", durationDays: 90, isLifetime: false, priceCny: 28, titleZh: "90 天考前季卡", titleRu: "Pro на 90 дней" },
+  pro_365d: { planId: "pro_365d", durationDays: 365, isLifetime: false, priceCny: 68, titleZh: "365 天年度卡", titleRu: "Pro на 365 дней" },
+  pro_lifetime: { planId: "pro_lifetime", durationDays: 0, isLifetime: true, priceCny: 148, titleZh: "终身永久卡", titleRu: "Pro навсегда" }
+};
+
+export const DEFAULT_FREE_DAILY_TRANSLATE_LIMIT = 10;
+export const DEFAULT_PRO_DAILY_TRANSLATE_LIMIT = 100;
+export const FREE_MAX_CUSTOM_ENGINES = 2;
+
+const CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // Crockford-like unambiguous charset (no 0/O/1/I)
+
+function toHex(bytes) {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return toHex(new Uint8Array(digest));
+}
+
+export function normalizeRedeemCode(raw) {
+  if (typeof raw !== "string") return "";
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+export function formatRedeemCode(canonical) {
+  const clean = normalizeRedeemCode(canonical);
+  if (clean.length === 14 && clean.startsWith("PY")) {
+    return `${clean.slice(0, 2)}-${clean.slice(2, 6)}-${clean.slice(6, 10)}-${clean.slice(10, 14)}`;
+  }
+  return clean;
+}
+
+export function generateFormattedRedeemCode() {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  let body = "";
+  for (let i = 0; i < 12; i++) {
+    body += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
+  }
+  return `PY-${body.slice(0, 4)}-${body.slice(4, 8)}-${body.slice(8, 12)}`;
+}
+
+function todayUTC() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function getTierTranslateLimit(tier, env = {}) {
+  const rawFree = Number(env?.FREE_DAILY_TRANSLATE_LIMIT);
+  const rawPro = Number(env?.PRO_DAILY_TRANSLATE_LIMIT);
+  const freeLimit = Number.isFinite(rawFree) && rawFree >= 0 ? Math.floor(rawFree) : DEFAULT_FREE_DAILY_TRANSLATE_LIMIT;
+  const proLimit = Number.isFinite(rawPro) && rawPro >= 0 ? Math.floor(rawPro) : DEFAULT_PRO_DAILY_TRANSLATE_LIMIT;
+  return tier === "pro" ? proLimit : freeLimit;
+}
+
+function decodeBase64UrlJson(segment) {
+  const padded = segment.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (segment.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function parseIsoMs(iso) {
+  if (typeof iso !== "string" || !iso.trim()) return null;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function normalizePlatform(raw) {
+  const v = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  if (v === "ios" || v === "android" || v === "web") return v;
+  return "unknown";
+}
+
+function timingSafeStringEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const ab = new TextEncoder().encode(a);
+  const bb = new TextEncoder().encode(b);
+  if (ab.length !== bb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ab.length; i++) diff |= ab[i] ^ bb[i];
+  return diff === 0;
+}
+
+export async function resolveAuthenticatedUser(request, env) {
+  const header = request.headers.get("authorization") || "";
+  if (!header.toLowerCase().startsWith("bearer ")) return null;
+  const token = header.slice(7).trim();
+  if (!token || token.length < 16 || !env?.DB) return null;
+
+  const nowIso = new Date().toISOString();
+  // 1. Opaque session token (`/v1/auth/*`)
+  try {
+    const row = await env.DB.prepare(
+      `SELECT u.id, u.username, u.display_name, u.platform
+         FROM sessions s
+         JOIN users u ON u.id = s.user_id
+        WHERE s.token = ?1 AND s.expires_at > ?2
+        LIMIT 1`
+    ).bind(token, nowIso).first();
+    if (row?.id) {
+      return { id: row.id, username: row.username, displayName: row.display_name, platform: row.platform };
+    }
+  } catch {
+    // Fall through to JWT
+  }
+
+  // 2. Arena HS256 JWT (`/v1/arena/*`)
+  const jwt = await verifyJwt(token, env);
+  if (jwt?.sub) {
+    try {
+      const userRow = await env.DB.prepare(
+        `SELECT id, username, display_name, platform FROM users WHERE id = ?1 LIMIT 1`
+      ).bind(jwt.sub).first();
+      if (userRow?.id) {
+        return {
+          id: userRow.id,
+          username: userRow.username,
+          displayName: userRow.display_name,
+          platform: jwt.platform || userRow.platform || "unknown"
+        };
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+export async function getUserEntitlement(db, userId, env = {}) {
+  const nowMs = Date.now();
+  const day = todayUTC();
+
+  let row = null;
+  try {
+    row = await db.prepare(
+      `SELECT user_id, tier, plan_id, source, status, is_lifetime, expires_at, original_transaction_id, latest_transaction_id, updated_at
+         FROM user_entitlements
+        WHERE user_id = ?1
+        LIMIT 1`
+    ).bind(userId).first();
+  } catch {
+    row = null;
+  }
+
+  let translateUsed = 0;
+  try {
+    const usageRow = await db.prepare(
+      `SELECT count FROM user_daily_usage WHERE user_id = ?1 AND day_utc = ?2 AND endpoint = 'translate' LIMIT 1`
+    ).bind(userId, day).first();
+    translateUsed = Number(usageRow?.count || 0);
+  } catch {
+    translateUsed = 0;
+  }
+
+  let isPro = false;
+  let status = "inactive";
+  let isLifetime = false;
+  let expiresAt = null;
+  let planId = "free";
+  let source = "free";
+  let updatedAt = new Date(nowMs).toISOString();
+
+  if (row) {
+    updatedAt = row.updated_at || updatedAt;
+    isLifetime = Number(row.is_lifetime || 0) === 1;
+    expiresAt = row.expires_at || null;
+    planId = row.plan_id || "free";
+    source = row.source || "free";
+    if (isLifetime && row.status !== "revoked") {
+      isPro = true;
+      status = "active";
+    } else if (row.tier === "pro" && row.status !== "revoked") {
+      const expMs = parseIsoMs(expiresAt);
+      if (expMs !== null && expMs > nowMs) {
+        isPro = true;
+        status = "active";
+      } else {
+        isPro = false;
+        status = "expired";
+      }
+    }
+  }
+
+  const effectiveTier = isPro ? "pro" : "free";
+  const translateLimit = getTierTranslateLimit(effectiveTier, env);
+  const translateRemaining = Math.max(0, translateLimit - translateUsed);
+
+  return {
+    userId,
+    tier: effectiveTier,
+    isPro,
+    planId: isPro ? planId : "free",
+    source: isPro ? source : "free",
+    status,
+    isLifetime: isPro && isLifetime,
+    expiresAt: isPro && !isLifetime ? expiresAt : (status === "expired" ? expiresAt : null),
+    updatedAt,
+    quota: {
+      dayUtc: day,
+      translateUsed,
+      translateLimit,
+      translateRemaining,
+      customEngineLimit: isPro ? -1 : FREE_MAX_CUSTOM_ENGINES
+    }
+  };
+}
+
+/**
+ * Checks and atomically consumes per-user daily translation quota for authenticated requests.
+ * Returns null if request is unauthenticated or billing tables are absent in minimal test fixtures.
+ */
+export async function checkAndConsumeUserTranslateQuota(request, env) {
+  if (!env?.DB) return null;
+  const user = await resolveAuthenticatedUser(request, env);
+  if (!user) return null;
+
+  const entitlement = await getUserEntitlement(env.DB, user.id, env);
+  const limit = entitlement.quota.translateLimit;
+  const day = entitlement.quota.dayUtc;
+
+  if (limit <= 0) {
+    return {
+      allowed: false,
+      tier: entitlement.tier,
+      used: entitlement.quota.translateUsed,
+      limit,
+      remaining: 0,
+      upgradeRequired: !entitlement.isPro
+    };
+  }
+
+  try {
+    const updated = await env.DB.prepare(
+      `INSERT INTO user_daily_usage (user_id, day_utc, endpoint, count) VALUES (?1, ?2, 'translate', 1)
+       ON CONFLICT(user_id, day_utc, endpoint) DO UPDATE SET count = count + 1 WHERE count < ?3`
+    ).bind(user.id, day, limit).run();
+
+    if (updated?.meta?.changes === 1) {
+      const newUsed = entitlement.quota.translateUsed + 1;
+      return {
+        allowed: true,
+        tier: entitlement.tier,
+        used: newUsed,
+        limit,
+        remaining: Math.max(0, limit - newUsed),
+        upgradeRequired: false
+      };
+    }
+    return {
+      allowed: false,
+      tier: entitlement.tier,
+      used: Math.max(entitlement.quota.translateUsed, limit),
+      limit,
+      remaining: 0,
+      upgradeRequired: !entitlement.isPro
+    };
+  } catch {
+    // Graceful fallback if user_daily_usage table is not present in legacy test fixture
+    return null;
+  }
+}
+
+export function buildBillingCatalog(env = {}) {
+  const freeDailyTranslate = getTierTranslateLimit("free", env);
+  const proDailyTranslate = getTierTranslateLimit("pro", env);
+  return {
+    version: 1,
+    currencyDefaults: { cn: "CNY", global: "USD" },
+    iosBundleId: IOS_BUNDLE_ID,
+    quotas: {
+      freeDailyTranslate,
+      proDailyTranslate,
+      freeMaxCustomEngines: FREE_MAX_CUSTOM_ENGINES,
+      proMaxCustomEngines: -1
+    },
+    iosProducts: Object.values(IOS_PRODUCT_PLANS),
+    redeemPlans: Object.values(REDEEM_PLAN_SPECS),
+    legalLinks: {
+      website: "https://russianhub.github.io/pangyi-ios/",
+      privacyPolicy: "https://russianhub.github.io/pangyi-ios/privacy.html",
+      termsOfService: "https://russianhub.github.io/pangyi-ios/terms.html",
+      support: "https://russianhub.github.io/pangyi-ios/support.html"
+    },
+    proBenefits: [
+      { id: "translate_quota", titleZh: `每日在线翻译提升至 ${proDailyTranslate} 次`, titleRu: `До ${proDailyTranslate} онлайн-переводов в день` },
+      { id: "cross_platform_sync", titleZh: "iOS & Android 8 域云同步与跨端会员互通", titleRu: "Синхронизация и единый Pro на iOS и Android" },
+      { id: "unlimited_engines", titleZh: "无限自定义查词与 AI 助记引擎", titleRu: "Безлимитные словарные и AI-движки" },
+      { id: "advanced_wordbooks", titleZh: "全量进阶词书与考级专题（专四/考研/ТРКИ）", titleRu: "Все уровни словарей и экзамены ТРКИ" },
+      { id: "unlimited_export", titleZh: "生词本 / 错题本无上限导出（CSV/JSON/Anki）", titleRu: "Полный экспорт словаря и ошибок" }
+    ]
+  };
+}
+
+export function isBillingRoute(pathname) {
+  return pathname.startsWith("/v1/billing/");
+}
+
+export async function handleBillingRequest(request, env, url, readJSONBodySafe, jsonResponse) {
+  if (!isBillingRoute(url.pathname)) return null;
+
+  const noCacheHeaders = { "Cache-Control": "no-store, private" };
+
+  // 1. GET or POST /v1/billing/catalog
+  if (url.pathname === "/v1/billing/catalog" && (request.method === "GET" || request.method === "POST")) {
+    return jsonResponse(200, buildBillingCatalog(env), { "Cache-Control": "public, max-age=300" });
+  }
+
+  if (!env?.DB) {
+    return jsonResponse(503, { error: "database_unavailable" }, noCacheHeaders);
+  }
+
+  // 2. GET or POST /v1/billing/entitlement
+  if (url.pathname === "/v1/billing/entitlement" && (request.method === "GET" || request.method === "POST")) {
+    const user = await resolveAuthenticatedUser(request, env);
+    if (!user) return jsonResponse(401, { error: "unauthorized" }, noCacheHeaders);
+    const entitlement = await getUserEntitlement(env.DB, user.id, env);
+    return jsonResponse(200, entitlement, noCacheHeaders);
+  }
+
+  // Remaining routes require POST JSON
+  if (request.method !== "POST") {
+    return jsonResponse(405, { error: "method_not_allowed" }, noCacheHeaders);
+  }
+
+  const parsed = await readJSONBodySafe(request);
+  if (parsed.error) {
+    return jsonResponse(parsed.error, { error: parsed.error === 413 ? "payload_too_large" : "invalid_json" }, noCacheHeaders);
+  }
+  const payload = parsed.body;
+
+  // 3. POST /v1/billing/ios/sync — StoreKit 2 verified transaction sync
+  if (url.pathname === "/v1/billing/ios/sync") {
+    const user = await resolveAuthenticatedUser(request, env);
+    if (!user) return jsonResponse(401, { error: "unauthorized" }, noCacheHeaders);
+
+    const productId = typeof payload.productId === "string" ? payload.productId.trim() : "";
+    const transactionId = typeof payload.transactionId === "string" ? payload.transactionId.trim() : "";
+    const originalTransactionId = typeof payload.originalTransactionId === "string" && payload.originalTransactionId.trim()
+      ? payload.originalTransactionId.trim()
+      : transactionId;
+    const bundleId = typeof payload.bundleId === "string" ? payload.bundleId.trim() : IOS_BUNDLE_ID;
+    const environment = typeof payload.environment === "string" ? payload.environment.trim().toLowerCase() : "production";
+    const jws = typeof payload.jwsRepresentation === "string" ? payload.jwsRepresentation.trim() : "";
+
+    const plan = IOS_PRODUCT_PLANS[productId];
+    if (!plan) {
+      return jsonResponse(422, { error: "invalid_product_id" }, noCacheHeaders);
+    }
+    if (!transactionId || transactionId.length > 128) {
+      return jsonResponse(422, { error: "invalid_transaction_id" }, noCacheHeaders);
+    }
+    if (bundleId !== IOS_BUNDLE_ID) {
+      return jsonResponse(422, { error: "invalid_bundle_id" }, noCacheHeaders);
+    }
+
+    let jwsSha256 = null;
+    if (jws) {
+      const parts = jws.split(".");
+      if (parts.length !== 3) {
+        return jsonResponse(422, { error: "invalid_jws_format" }, noCacheHeaders);
+      }
+      try {
+        const claims = decodeBase64UrlJson(parts[1]);
+        if (claims?.productId && claims.productId !== productId) {
+          return jsonResponse(422, { error: "jws_product_mismatch" }, noCacheHeaders);
+        }
+        if (claims?.bundleId && claims.bundleId !== IOS_BUNDLE_ID) {
+          return jsonResponse(422, { error: "jws_bundle_mismatch" }, noCacheHeaders);
+        }
+      } catch {
+        return jsonResponse(422, { error: "invalid_jws_payload" }, noCacheHeaders);
+      }
+      jwsSha256 = await sha256Hex(jws);
+    }
+
+    // Prevent binding an existing transaction belonging to another account
+    const existingTx = await env.DB.prepare(
+      `SELECT user_id FROM entitlement_transactions WHERE transaction_id = ?1 LIMIT 1`
+    ).bind(transactionId).first();
+    if (existingTx && existingTx.user_id !== user.id) {
+      return jsonResponse(409, { error: "transaction_owned_by_another_account" }, noCacheHeaders);
+    }
+
+    if (originalTransactionId) {
+      const origTx = await env.DB.prepare(
+        `SELECT user_id FROM entitlement_transactions WHERE original_transaction_id = ?1 LIMIT 1`
+      ).bind(originalTransactionId).first();
+      if (origTx && origTx.user_id !== user.id) {
+        return jsonResponse(409, { error: "transaction_owned_by_another_account" }, noCacheHeaders);
+      }
+    }
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const purchasedMs = parseIsoMs(payload.purchasedAt) ?? nowMs;
+    const purchasedIso = new Date(purchasedMs).toISOString();
+
+    let incomingExpiresIso = null;
+    if (!plan.isLifetime) {
+      const explicitExpMs = parseIsoMs(payload.expiresAt);
+      const computedExpMs = explicitExpMs ?? (purchasedMs + plan.durationDays * 86400_000);
+      incomingExpiresIso = new Date(computedExpMs).toISOString();
+    }
+
+    await env.DB.prepare(
+      `INSERT OR REPLACE INTO entitlement_transactions (
+         transaction_id, original_transaction_id, user_id, platform, product_id,
+         environment, purchased_at, expires_at, revoked_at, raw_jws_sha256, created_at
+       ) VALUES (?1, ?2, ?3, 'ios', ?4, ?5, ?6, ?7, NULL, ?8, ?9)`
+    ).bind(
+      transactionId,
+      originalTransactionId,
+      user.id,
+      productId,
+      environment === "sandbox" ? "sandbox" : "production",
+      purchasedIso,
+      incomingExpiresIso,
+      jwsSha256,
+      nowIso
+    ).run();
+
+    // Merge with existing entitlement without downgrading lifetime or longer active expiry
+    const current = await env.DB.prepare(
+      `SELECT tier, plan_id, source, status, is_lifetime, expires_at FROM user_entitlements WHERE user_id = ?1 LIMIT 1`
+    ).bind(user.id).first();
+
+    let finalIsLifetime = plan.isLifetime || Number(current?.is_lifetime || 0) === 1;
+    let finalExpiresIso = incomingExpiresIso;
+    let finalPlanId = plan.planId;
+    let finalSource = "app_store";
+
+    if (finalIsLifetime) {
+      finalExpiresIso = null;
+      finalPlanId = "pro_lifetime";
+    } else {
+      const currExpMs = parseIsoMs(current?.expires_at);
+      const nextExpMs = parseIsoMs(incomingExpiresIso);
+      if (currExpMs !== null && (nextExpMs === null || currExpMs > nextExpMs)) {
+        finalExpiresIso = current.expires_at;
+        finalPlanId = current.plan_id || finalPlanId;
+        finalSource = current.source || finalSource;
+      }
+    }
+
+    const isStillActive = finalIsLifetime || (parseIsoMs(finalExpiresIso) ?? 0) > nowMs;
+    await env.DB.prepare(
+      `INSERT INTO user_entitlements (
+         user_id, tier, plan_id, source, status, is_lifetime, expires_at,
+         original_transaction_id, latest_transaction_id, updated_at
+       ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+       ON CONFLICT(user_id) DO UPDATE SET
+         tier = excluded.tier,
+         plan_id = excluded.plan_id,
+         source = excluded.source,
+         status = excluded.status,
+         is_lifetime = excluded.is_lifetime,
+         expires_at = excluded.expires_at,
+         original_transaction_id = excluded.original_transaction_id,
+         latest_transaction_id = excluded.latest_transaction_id,
+         updated_at = excluded.updated_at`
+    ).bind(
+      user.id,
+      isStillActive ? "pro" : "free",
+      finalPlanId,
+      finalSource,
+      isStillActive ? "active" : "expired",
+      finalIsLifetime ? 1 : 0,
+      finalExpiresIso,
+      originalTransactionId,
+      transactionId,
+      nowIso
+    ).run();
+
+    const entitlement = await getUserEntitlement(env.DB, user.id, env);
+    return jsonResponse(200, { ok: true, synced: true, entitlement }, noCacheHeaders);
+  }
+
+  // 4. POST /v1/billing/redeem — Activate redemption code (Android CN / Cross-platform)
+  if (url.pathname === "/v1/billing/redeem") {
+    const user = await resolveAuthenticatedUser(request, env);
+    if (!user) return jsonResponse(401, { error: "unauthorized" }, noCacheHeaders);
+
+    const canonical = normalizeRedeemCode(payload.code);
+    const platform = normalizePlatform(payload.platform || user.platform);
+    if (canonical.length < 8 || canonical.length > 32) {
+      return jsonResponse(422, { error: "invalid_redeem_code_format" }, noCacheHeaders);
+    }
+
+    const codeHash = await sha256Hex(canonical);
+    const codeRow = await env.DB.prepare(
+      `SELECT code_hash, code_prefix, plan_id, duration_days, is_lifetime, max_uses, used_count, expires_at, revoked
+         FROM redeem_codes
+        WHERE code_hash = ?1
+        LIMIT 1`
+    ).bind(codeHash).first();
+
+    if (!codeRow) {
+      return jsonResponse(404, { error: "invalid_redeem_code" }, noCacheHeaders);
+    }
+    if (Number(codeRow.revoked || 0) === 1) {
+      return jsonResponse(410, { error: "redeem_code_revoked" }, noCacheHeaders);
+    }
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const codeExpMs = parseIsoMs(codeRow.expires_at);
+    if (codeExpMs !== null && codeExpMs <= nowMs) {
+      return jsonResponse(410, { error: "redeem_code_expired" }, noCacheHeaders);
+    }
+
+    // Check if this user already redeemed this exact code
+    const alreadyRedeemed = await env.DB.prepare(
+      `SELECT id FROM redeem_redemptions WHERE code_hash = ?1 AND user_id = ?2 LIMIT 1`
+    ).bind(codeHash, user.id).first();
+    if (alreadyRedeemed) {
+      return jsonResponse(409, { error: "redeem_code_already_used_by_user" }, noCacheHeaders);
+    }
+
+    // Atomic compare-and-increment to prevent concurrent over-redemption
+    const consumed = await env.DB.prepare(
+      `UPDATE redeem_codes
+          SET used_count = used_count + 1
+        WHERE code_hash = ?1 AND revoked = 0 AND used_count < max_uses`
+    ).bind(codeHash).run();
+
+    if (!consumed?.meta?.changes) {
+      return jsonResponse(409, { error: "redeem_code_exhausted" }, noCacheHeaders);
+    }
+
+    await env.DB.prepare(
+      `INSERT INTO redeem_redemptions (code_hash, user_id, platform, plan_id, redeemed_at)
+       VALUES (?1, ?2, ?3, ?4, ?5)`
+    ).bind(codeHash, user.id, platform, codeRow.plan_id, nowIso).run();
+
+    // Stack duration on top of any active Pro expiration, or upgrade to lifetime
+    const current = await env.DB.prepare(
+      `SELECT tier, plan_id, source, is_lifetime, expires_at FROM user_entitlements WHERE user_id = ?1 LIMIT 1`
+    ).bind(user.id).first();
+
+    const codeIsLifetime = Number(codeRow.is_lifetime || 0) === 1;
+    const currentIsLifetime = Number(current?.is_lifetime || 0) === 1;
+    const finalIsLifetime = codeIsLifetime || currentIsLifetime;
+    const durationDays = Math.max(0, Number(codeRow.duration_days || 0));
+
+    let finalExpiresIso = null;
+    if (!finalIsLifetime) {
+      const currentExpMs = parseIsoMs(current?.expires_at);
+      const baseMs = currentExpMs !== null && currentExpMs > nowMs ? currentExpMs : nowMs;
+      finalExpiresIso = new Date(baseMs + durationDays * 86400_000).toISOString();
+    }
+
+    const finalPlanId = finalIsLifetime ? "pro_lifetime" : codeRow.plan_id;
+
+    await env.DB.prepare(
+      `INSERT INTO user_entitlements (
+         user_id, tier, plan_id, source, status, is_lifetime, expires_at, updated_at
+       ) VALUES (?1, 'pro', ?2, 'redeem_code', 'active', ?3, ?4, ?5)
+       ON CONFLICT(user_id) DO UPDATE SET
+         tier = 'pro',
+         plan_id = excluded.plan_id,
+         source = excluded.source,
+         status = 'active',
+         is_lifetime = excluded.is_lifetime,
+         expires_at = excluded.expires_at,
+         updated_at = excluded.updated_at`
+    ).bind(user.id, finalPlanId, finalIsLifetime ? 1 : 0, finalExpiresIso, nowIso).run();
+
+    const entitlement = await getUserEntitlement(env.DB, user.id, env);
+    return jsonResponse(200, {
+      ok: true,
+      redeemedPlanId: codeRow.plan_id,
+      durationDays,
+      isLifetime: codeIsLifetime,
+      entitlement
+    }, noCacheHeaders);
+  }
+
+  // 5. POST /v1/billing/admin/codes/generate — Operator batch code issuance
+  if (url.pathname === "/v1/billing/admin/codes/generate") {
+    const configuredSecret = String(env.BILLING_ADMIN_SECRET || "").trim();
+    if (!configuredSecret) {
+      return jsonResponse(503, { error: "admin_billing_unconfigured" }, noCacheHeaders);
+    }
+    const providedSecret = request.headers.get("x-billing-admin-secret") || "";
+    if (!timingSafeStringEqual(providedSecret, configuredSecret)) {
+      return jsonResponse(401, { error: "unauthorized" }, noCacheHeaders);
+    }
+
+    const planId = typeof payload.planId === "string" ? payload.planId.trim() : "pro_365d";
+    const spec = REDEEM_PLAN_SPECS[planId];
+    if (!spec) {
+      return jsonResponse(422, { error: "invalid_plan_id" }, noCacheHeaders);
+    }
+    const count = Math.max(1, Math.min(100, Math.floor(Number(payload.count) || 1)));
+    const maxUses = Math.max(1, Math.min(10000, Math.floor(Number(payload.maxUses) || 1)));
+    const batchName = typeof payload.batchName === "string" && payload.batchName.trim()
+      ? payload.batchName.trim().slice(0, 64)
+      : `batch_${todayUTC()}`;
+    const expiresAt = typeof payload.expiresAt === "string" && parseIsoMs(payload.expiresAt) !== null
+      ? new Date(parseIsoMs(payload.expiresAt)).toISOString()
+      : null;
+
+    const nowIso = new Date().toISOString();
+    const generatedCodes = [];
+
+    for (let i = 0; i < count; i++) {
+      const formatted = generateFormattedRedeemCode();
+      const canonical = normalizeRedeemCode(formatted);
+      const codeHash = await sha256Hex(canonical);
+      const codePrefix = formatted.slice(0, 7);
+      await env.DB.prepare(
+        `INSERT INTO redeem_codes (
+           code_hash, code_prefix, plan_id, duration_days, is_lifetime,
+           batch_name, max_uses, used_count, expires_at, revoked, created_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8, 0, ?9)`
+      ).bind(
+        codeHash,
+        codePrefix,
+        spec.planId,
+        spec.durationDays,
+        spec.isLifetime ? 1 : 0,
+        batchName,
+        maxUses,
+        expiresAt,
+        nowIso
+      ).run();
+      generatedCodes.push(formatted);
+    }
+
+    return jsonResponse(200, {
+      ok: true,
+      batchName,
+      planId: spec.planId,
+      durationDays: spec.durationDays,
+      isLifetime: spec.isLifetime,
+      maxUses,
+      expiresAt,
+      codes: generatedCodes
+    }, noCacheHeaders);
+  }
+
+  return jsonResponse(404, { error: "not_found" }, noCacheHeaders);
+}

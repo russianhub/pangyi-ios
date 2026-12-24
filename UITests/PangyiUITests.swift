@@ -75,7 +75,11 @@ final class PangyiUITests: XCTestCase {
         app.launchEnvironment["PANGYI_TEST_GRAMMAR"] = "1"
         app.launch()
         let entry = app.buttons["quick.grammar"].firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: 12))
+        for _ in 0..<3 {
+            if entry.waitForExistence(timeout: 4) && entry.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(entry.waitForExistence(timeout: 8))
         entry.tap()
         let start = app.buttons["grammar.start"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 10))
@@ -132,7 +136,11 @@ final class PangyiUITests: XCTestCase {
         app.launchEnvironment["PANGYI_TEST_ALPHABET"] = "1"
         app.launch()
         let alphabet = app.buttons["quick.alphabet"].firstMatch
-        XCTAssertTrue(alphabet.waitForExistence(timeout: 12))
+        for _ in 0..<3 {
+            if alphabet.waitForExistence(timeout: 4) && alphabet.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(alphabet.waitForExistence(timeout: 8))
         alphabet.tap()
         let first = app.buttons["alphabet.letter.1"].firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 10))

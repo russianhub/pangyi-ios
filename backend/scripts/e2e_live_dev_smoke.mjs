@@ -251,6 +251,40 @@ async function main() {
   assert.equal(pushAndroid.json.revision, 2);
   console.log("6. 8-domain Sync v2 (iOS -> Android, idempotency, 409 conflict, merged push) OK!");
 
+  // 6b. Cross-platform Commercialization & Billing E2E (catalog -> free entitlement -> iOS StoreKit sync -> Android inherits Pro -> invalid redeem 404)
+  assert.equal(health.billingEnabled, true, "GET /v1/health should advertise billingEnabled=true");
+  const catalogRes = await signedReq("GET", "/v1/billing/catalog", null, null, "pangyi-ios");
+  assert.equal(catalogRes.status, 200, `Billing catalog failed: ${catalogRes.status} ${catalogRes.text}`);
+  assert.equal(catalogRes.json.iosProducts.length, 3);
+
+  const freeEnt = await signedReq("GET", "/v1/billing/entitlement", null, androidToken, "pangyi-android");
+  assert.equal(freeEnt.status, 200, `Free entitlement failed: ${freeEnt.status} ${freeEnt.text}`);
+  assert.equal(freeEnt.json.tier, "free");
+  assert.equal(freeEnt.json.isPro, false);
+
+  const iosSyncPro = await signedPost("/v1/billing/ios/sync", {
+    productId: "com.russianhub.pangyi.ios.pro.yearly",
+    transactionId: `e2e_tx_${suffix}`,
+    originalTransactionId: `e2e_tx_${suffix}`,
+    bundleId: "com.russianhub.pangyi.ios",
+    environment: "sandbox",
+    purchasedAt: new Date().toISOString(),
+  }, iosToken, "pangyi-ios");
+  assert.equal(iosSyncPro.status, 200, `iOS StoreKit sync failed: ${iosSyncPro.status} ${iosSyncPro.text}`);
+  assert.equal(iosSyncPro.json.entitlement.isPro, true);
+
+  const androidProEnt = await signedReq("GET", "/v1/billing/entitlement", null, androidToken, "pangyi-android");
+  assert.equal(androidProEnt.status, 200);
+  assert.equal(androidProEnt.json.isPro, true, "Android must immediately inherit Pro synced from iOS");
+  assert.equal(androidProEnt.json.quota.translateLimit, 100);
+
+  const badRedeem = await signedPost("/v1/billing/redeem", {
+    code: "PY-ZZZZ-ZZZZ-ZZZZ",
+    platform: "android",
+  }, androidToken, "pangyi-android");
+  assert.equal(badRedeem.status, 404, `Invalid redeem code must return 404, got ${badRedeem.status}`);
+  console.log("6b. Cross-platform Commercialization (catalog, StoreKit sync -> Android Pro, redeem guard) OK!");
+
   // 7. Logout & Account Deletion cleanup (keeps dev DB clean & verifies DELETE /v1/arena/account)
   const logoutRes = await signedPost("/v1/arena/logout", {}, androidToken, "pangyi-android");
   assert.equal(logoutRes.status, 200);

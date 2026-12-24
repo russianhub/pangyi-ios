@@ -48,3 +48,41 @@
 ```bash
 python3 scripts/generate_copyright_code_doc.py --output Pangyi_V1.0_软著源程序鉴别材料.txt
 ```
+
+---
+
+## 5. StoreKit 2 商业化内购配置（App Store Connect）
+
+在 App Store Connect → 你的 App →「订阅」与「App 内购买项目」中创建以下 3 个商品（与仓库内置 `App/Pangyi.storekit` 与后端 `backend/src/billing.mjs` 100% 一致）：
+
+| Product ID | 类型 | 订阅组 | 推荐定价（CNY / USD） |
+| --- | --- | --- | --- |
+| `com.russianhub.pangyi.ios.pro.monthly` | Auto-Renewable Subscription（1 个月） | `Pangyi Pro` | ¥12 / \$2.99 |
+| `com.russianhub.pangyi.ios.pro.yearly` | Auto-Renewable Subscription（1 年，可配 7 天免费试用） | `Pangyi Pro` | ¥68 / \$14.99 |
+| `com.russianhub.pangyi.ios.pro.lifetime` | Non-Consumable（一次性买断） | — | ¥148 / \$29.99 |
+
+### App Store 托管 URL（在仓库 Settings → Pages 开启 `docs/site` 或部署至 Cloudflare Pages）
+- **官网 / 营销 URL**：`https://russianhub.github.io/pangyi-ios/`
+- **隐私政策 URL**：`https://russianhub.github.io/pangyi-ios/privacy.html`
+- **服务条款（EULA）URL**：`https://russianhub.github.io/pangyi-ios/terms.html`
+- **技术支持 URL**：`https://russianhub.github.io/pangyi-ios/support.html`
+
+### 补充审核备注（Guideline 3.1.1 & 3.1.2）
+> 5. **In-App Purchases & Subscriptions**: Pangyi offers optional Pro subscriptions (Monthly / Yearly) and a Lifetime Non-Consumable unlock via StoreKit 2 under **我的 → 旁译 Pro 会员中心**. All subscription terms, pricing, auto-renewal disclosures, Restore Purchases, Privacy Policy, and Terms of Service links are clearly displayed on the paywall.
+
+---
+
+## 6. Android 国内渠道与兑换码运营清单
+
+1. **生成线上兑换码批次**（不把明文卡密入库）：
+   ```bash
+   node backend/scripts/generate_redeem_codes.mjs --plan pro_365d --count 50 --batch launch_2026 --sql-out /tmp/codes.sql --csv-out /tmp/codes.csv
+   ```
+2. **导入哈希 SQL 至 Cloudflare D1**：
+   ```bash
+   npx wrangler@4 d1 execute pangyi-ru-dict --remote --file=/tmp/codes.sql
+   ```
+3. **国内商店上架前置**：
+   - 使用上述脚本完成软著登记（华为、小米、OPPO、vivo、应用宝必需）
+   - 若面向大陆商店分发，按工信部要求完成 App ICP 备案并签署 Release keystore APK
+
