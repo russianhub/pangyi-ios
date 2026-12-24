@@ -34,6 +34,7 @@ struct PangyiProPaywallView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     heroHeader
+                    trustBadgesStrip
                     quotaSummaryCard
                     benefitsCard
                     planPickerSection
@@ -96,6 +97,29 @@ struct PangyiProPaywallView: View {
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(goldGradient, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private var trustBadgesStrip: some View {
+        let items: [(String, String)] = ru
+            ? [("checkmark.shield.fill", "Apple Pay"), ("nosign", "0 рекламы"), ("arrow.triangle.2.circlepath", "iOS ⇄ Android")]
+            : [("checkmark.shield.fill", "随时可取消"), ("nosign", "纯净零广告"), ("arrow.triangle.2.circlepath", "iOS ⇄ Android 互通")]
+        return HStack(spacing: 8) {
+            ForEach(items, id: \.1) { icon, label in
+                HStack(spacing: 4) {
+                    Image(systemName: icon)
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(Color("PangyiAccent"))
+                    Text(label)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
+                .padding(.horizontal, 6)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+        }
     }
 
     private var quotaSummaryCard: some View {
@@ -282,15 +306,42 @@ struct PangyiProPaywallView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
-                    TextField(ru ? "Например: PY-XXXX-XXXX-XXXX" : "输入兑换码（如 PY-XXXX-XXXX-XXXX）", text: $redeemCodeInput)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .padding(10)
-                        .background(Color(uiColor: .tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    HStack(spacing: 8) {
+                        TextField(ru ? "Например: PY-XXXX-XXXX-XXXX" : "输入兑换码（如 PY-XXXX-XXXX-XXXX）", text: $redeemCodeInput)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .onChange(of: redeemCodeInput) { _, newValue in
+                                if newValue.count > 22 {
+                                    let extracted = ProEntitlementStore.extractRedeemCode(from: newValue)
+                                    if extracted != newValue {
+                                        redeemCodeInput = extracted
+                                    }
+                                }
+                            }
+                            .padding(10)
+                            .background(Color(uiColor: .tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                        Button {
+                            #if canImport(UIKit)
+                            if let clip = UIPasteboard.general.string, !clip.isEmpty {
+                                redeemCodeInput = ProEntitlementStore.extractRedeemCode(from: clip)
+                            }
+                            #endif
+                        } label: {
+                            Label(ru ? "Вставить" : "粘贴", systemImage: "doc.on.clipboard")
+                                .font(.caption.weight(.bold))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 10)
+                                .background(Color("PangyiAccent").opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .foregroundStyle(Color("PangyiAccent"))
+                        }
+                        .buttonStyle(.plain)
+                    }
 
                     Button {
                         Task {
-                            let ok = await proManager.redeemCode(redeemCodeInput, bearerToken: activeBearerToken, ru: ru)
+                            let cleaned = ProEntitlementStore.extractRedeemCode(from: redeemCodeInput)
+                            let ok = await proManager.redeemCode(cleaned, bearerToken: activeBearerToken, ru: ru)
                             if ok { redeemCodeInput = "" }
                         }
                     } label: {

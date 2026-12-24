@@ -445,6 +445,18 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
        WHERE day_utc = ?1 AND endpoint = 'translate'`
     ).bind(day).first();
 
+    let cacheEntries = 0;
+    let cacheTotalHits = 0;
+    try {
+      const cacheRow = await env.DB.prepare(
+        `SELECT COUNT(*) AS entries, COALESCE(SUM(hit_count), 0) AS total_hits FROM translation_cache`
+      ).first();
+      cacheEntries = Number(cacheRow?.entries || 0);
+      cacheTotalHits = Number(cacheRow?.total_hits || 0);
+    } catch {
+      // Ignore if translation_cache is absent in older fixtures
+    }
+
     const totalUsers = Number(totalUsersRow?.cnt || 0);
     const activePro = Number(proSummaryRow?.active_pro || 0);
 
@@ -482,6 +494,11 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
         globalCalls: Number(globalTranslateRow?.cnt || 0),
         authenticatedUsers: Number(userTranslateRow?.active_users || 0),
         authenticatedCalls: Number(userTranslateRow?.total_calls || 0)
+      },
+      translationCache: {
+        cachedEntries: cacheEntries,
+        totalHits: cacheTotalHits,
+        savedAiCalls: Math.max(0, cacheTotalHits - cacheEntries)
       }
     }, noCacheHeaders);
   }

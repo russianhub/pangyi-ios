@@ -130,6 +130,9 @@ async function main() {
     console.log(`Pro Source : AppStore=${json.users.proBySource.appStore}, RedeemCode=${json.users.proBySource.redeemCode}`);
     console.log(`Codes      : issued=${json.redeemCodes.totalCodes}, revoked=${json.redeemCodes.revokedCodes}, redeemed=${json.redeemCodes.totalRedeemed}/${json.redeemCodes.totalCapacity}`);
     console.log(`Translate  : globalToday=${json.todayTranslate.globalCalls}/300, authUsers=${json.todayTranslate.authenticatedUsers}, authCalls=${json.todayTranslate.authenticatedCalls}`);
+    if (json.translationCache) {
+      console.log(`AI Cache   : entries=${json.translationCache.cachedEntries}, totalHits=${json.translationCache.totalHits}, savedAiCalls=${json.translationCache.savedAiCalls}`);
+    }
     if (json.redeemCodes.batches?.length) {
       console.log("\nRecent Batches:");
       for (const b of json.redeemCodes.batches) {

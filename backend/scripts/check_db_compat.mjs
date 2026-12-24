@@ -126,6 +126,14 @@ export const REQUIRED_COLUMNS = {
     { name: "day_utc", alterSql: null },
     { name: "endpoint", alterSql: null },
     { name: "count", alterSql: null }
+  ],
+  translation_cache: [
+    { name: "cache_key", alterSql: null },
+    { name: "source_lang", alterSql: null },
+    { name: "target_lang", alterSql: null },
+    { name: "translation", alterSql: null },
+    { name: "hit_count", alterSql: null },
+    { name: "updated_at", alterSql: null }
   ]
 };
 
