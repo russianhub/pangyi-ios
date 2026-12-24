@@ -80,6 +80,11 @@ final class ProMembershipManager: ObservableObject {
     }
 
     func refreshAll(bearerToken: String?) async {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["PANGYI_UI_TEST_MODE"] == "1" {
+            return
+        }
+        #endif
         await loadProductsIfNeeded()
         await refreshStoreKitEntitlements(bearerToken: bearerToken)
         if let token = bearerToken, !token.isEmpty {
