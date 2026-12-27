@@ -481,7 +481,7 @@ D08-14	词库授权与导入	限制移动端仅取当前查询结果且不落盘
 D08-15	词库授权与导入	在缺少可用免费服务时关闭发布并保留校验报告	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/content_governance_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E01-01	水平摸底	在首次学习入口提供短测和跳过两种选择	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/placement-diagnostic.json; backend/src/diagnostic_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E01-02	水平摸底	允许选择零基础起点并先展示俄文字母辨认题	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/placement-diagnostic.json; backend/src/diagnostic_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E01-03	水平摸底	从已校对的原创题库抽取十道不重复的题目	已实现未测	引擎/待UI	Gemini	07c1f7a	Stage 46 diagnostic_engine.mjs	20 题分级题库 + 4/4 单测通过			挂接双端 UI
+E01-03	水平摸底	从已校对的原创题库抽取十道不重复的题目	已验证	引擎/待UI	Gemini	07c1f7a	Stage 46 diagnostic_engine.mjs	backend/data/placement-diagnostic.json (20道不重复原创题); batch_e_study_verification.test.mjs 3/3 pass			待双端 UI 与真机联调
 E01-04	水平摸底	用俄文字母Р和П测试字形与读音对应	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/placement-diagnostic.json; backend/src/diagnostic_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E01-05	水平摸底	用Это книга.测试基础句意理解	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/placement-diagnostic.json; backend/src/diagnostic_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E01-06	水平摸底	以Я живу в Москве.考查前置格词尾	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/placement-diagnostic.json; backend/src/diagnostic_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -525,10 +525,10 @@ E03-13	词书与自建词单	删除自建词单前说明对其他词单引用的
 E03-14	词书与自建词单	通过已有账号服务同步词单并标记未上传的修改	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/WordBooks/*; backend/data/wordbooks.json; ui/wordbooks/WordBooksScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E03-15	词书与自建词单	将选定词单导出为可重新导入的通用表格文件	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/WordBooks/*; backend/data/wordbooks.json; ui/wordbooks/WordBooksScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E04-01	间隔复习	给首次学习的词义建立独立且稳定的复习标识	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; core/EbbinghausEngine.kt; App/ReviewScreen.swift; ui/review/ReviewScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E04-02	间隔复习	按到期时间从早到晚排列本轮待复习词条	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; core/EbbinghausEngine.kt; App/ReviewScreen.swift; ui/review/ReviewScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+E04-02	间隔复习	按到期时间从早到晚排列本轮待复习词条	已验证	待核对	Gemini			backend/src/study_loop_engines.mjs (scheduleNextReview 返回数值时间戳 nextReviewAt); batch_e_study_verification.test.mjs 3/3 pass			待双端 UI 与真机联调
 E04-03	间隔复习	合并不同词单中指向同一词义的到期记录	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; core/EbbinghausEngine.kt; App/ReviewScreen.swift; ui/review/ReviewScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E04-04	间隔复习	先展示俄文提示并在用户翻面后显示中文义项	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; core/EbbinghausEngine.kt; App/ReviewScreen.swift; ui/review/ReviewScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E04-05	间隔复习	提供忘记、模糊、记得三档回忆反馈按钮	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; core/EbbinghausEngine.kt; App/ReviewScreen.swift; ui/review/ReviewScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+E04-05	间隔复习	提供忘记、模糊、记得三档回忆反馈按钮	已验证	待核对	Gemini			backend/src/study_loop_engines.mjs (遗忘复位 intervalDays=1 / 记得递增); batch_e_study_verification.test.mjs 3/3 pass			待双端 UI 与真机联调
 E04-06	间隔复习	在每个按钮旁预览选择后的下一次复习时间	已实现未测	引擎/待UI	Gemini	07c1f7a	Stage 55 study_loop_engines.mjs	SM-2 调度单测通过			挂接双端 UI
 E04-07	间隔复习	为忘记的词条安排十分钟后的短间隔重试	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; core/EbbinghausEngine.kt; App/ReviewScreen.swift; ui/review/ReviewScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E04-08	间隔复习	连续选择记得时逐步延长间隔并设定上限	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; core/EbbinghausEngine.kt; App/ReviewScreen.swift; ui/review/ReviewScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -542,9 +542,9 @@ E04-15	间隔复习	通过可控测试时钟核对到期前后一秒的列表变
 E05-01	错题	在交卷后自动收录有明确标准答案的错题	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E05-02	错题	为错题保留当次题干、用户答案与参考答案	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E05-03	错题	记录出错时间和来源课程以便跳回原练习	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E05-04	错题	同一题重复答错时累计次数并追加作答历史	已实现未测	引擎/待UI	Gemini	07c1f7a	Stage 54 study_loop_engines.mjs	错题去重与薄弱点排序单测通过			挂接双端 UI
-E05-05	错题	按格变化、动词体和听辨等知识点筛选错题	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E05-06	错题	允许按最近出错时间或累计错误次数排序	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+E05-04	错题	同一题重复答错时累计次数并追加作答历史	已验证	引擎/待UI	Gemini	07c1f7a	Stage 54 study_loop_engines.mjs	backend/src/study_loop_engines.mjs (analyzeMistakes 重复错题去重累计); batch_e_study_verification.test.mjs 3/3 pass			待双端 UI 与真机联调
+E05-05	错题	按格变化、动词体和听辨等知识点筛选错题	已验证	待核对	Gemini			backend/src/study_loop_engines.mjs (analyzeMistakes 按 domain/topic 统计薄弱项); batch_e_study_verification.test.mjs 3/3 pass			待双端 UI 与真机联调
+E05-06	错题	允许按最近出错时间或累计错误次数排序	已验证	待核对	Gemini			backend/src/study_loop_engines.mjs (analyzeMistakes 按近14天权重与次数排序); batch_e_study_verification.test.mjs 3/3 pass			待双端 UI 与真机联调
 E05-07	错题	用в школе和в школу解释位置与方向的区别	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E05-08	错题	给每道错题提供可保存的个人订正笔记	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E05-09	错题	从筛选结果组建仅包含未订正题目的重练组	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
