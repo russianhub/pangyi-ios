@@ -1,22 +1,40 @@
-# 双 AI 联合开发交接记录（Codex + Gemini 4 Neon）
+# AI 研发交接文档（AI_HANDOFF）
 
-## 协作角色与省额度约定
-- **Gemini 4 Neon**：负责独立工程审查、UI/UX 组件编写、俄语语言引擎、翻译质量评测、接口契约与项目文档产出（输出完整可覆盖源码）。
-- **OpenAI Codex**：负责 GitHub 仓库分支管理、落盘集成、Xcode 无签名构建与自动化测试验收（精简输出真实结果）。
+最后更新：2026-12-27（执行指令 `#021` ｜ 已完成 A–I 沙盒全部可执行核心引擎、原创词库与验证套件）
 
-## 交接里程碑流水
-- **[2026-12-09] Handoff #001 ~ #002**：锁定基线 `20c3518`（25 文件），打通公开仓库 `russianhub/pangyi-ios` 与 `macos-15` Xcode 26.2 无签名编译链路；完成 `GEM-006` 俄语分词与重音处理器 `RussianTextProcessor.swift`（单测 11/11 通过，含非俄语西里尔字母 `ї` 边界隔离）。
-- **[2026-12-09] Handoff #003 ~ #006**：完成全部 25 个基线文件的独立审查（`GEM-001`）；修复模拟器冷启动超时与语言选择器无障碍标识（`PangyiUITests` 1/1 通过）；完成句内俄语点词组件 `RussianInteractiveText.swift` 与半屏词解弹窗 `WordLookupSheet.swift` 集成并验证 iOS 构建通过（`gemini/inline-word-lookup@ea52cca`）。
-- **[2026-12-10] Handoff #007 ~ #008**：合并 `gemini/inline-word-lookup@ea52cca` 至 `main`；升级查词自动剥离 `U+0301` 重音符号、修复 `API.swift` 多级路径拼接，并建立 `docs/API_CONTRACT.md`、`docs/COST_CONTROL.md`、`docs/DATA_LICENSES.md` 与 `docs/AI_HANDOFF.md`。
+## 1. 两仓基线与隔离工作树
+- **iOS + 后端**：`russianhub/pangyi-ios` `origin/main` = `07c1f7a77f4622f098604093490ebc3063b8e253`
+  - 隔离工作树：`/working_dir/c_0632fb87cbe02974/worktrees/pangyi-ios-p0`
+  - 分支：`fix/p0-security-backup-and-translation-privacy`
+- **Android**：`russianhub/pangyi-android` `origin/main` = `fbeafcbb1a0ac69c4433c9d4dfe3d64239dde67d`（`v3.9.2`）
+  - 隔离工作树：`/working_dir/c_0632fb87cbe02974/worktrees/pangyi-android-stage45`
+  - 分支：`feat/stage45-trade-workbench`
 
-- **[2026-12-10] Handoff #009 ~ #011**：
-  - 合入 `gemini/core-polish-and-docs@656280d`（`swift test` 12/12）；构建并验证 Cloudflare Worker 俄语词典与上下文消歧后端 `gemini/ru-dictionary-worker@eb0e4ac`（`node --test` 4/4 通过，覆盖 `к врачу` 及 `стали / пила / замок / окна` 歧义，保持 `TRANSLATE_ENABLED=false` 零费用熔断）并合入 `main`。
-  - 实现并验证阶段五生词与原句收藏、每日间隔复习卡片及会话内存历史 `gemini/favorites-and-review@3b0644b`（`macos-15` 无签名构建通过，`swift test` 15/15 通过，`PangyiUITests` 1/1 通过），并合入 `main`。
-  - 建立语料与消歧自动化评测工具 `backend/scripts/eval_morphology.mjs` 与 `backend/scripts/eval_translation_rules.mjs`。
-- **[2026-12-16] Handoff #012（`gemini/integration-174`）**：完成 `G01-G09` 代码修复与审计（`APIClient.makeSecureSession`、`stableIDHash`、`LocalBackupBundle.decodeValidated`、`#if DEBUG` 在线边界隔离、62 入口与 15 条 Worker 路由核查），`swift test` 164/164 与后端 36/36 + 15/15 全过，UI 测试 20/21 通过（剩余 1 项修复已提交至 `7ad07bf`，等待 `macos-15` runner 队列复跑；Draft PR #10 待授权合并）。
-- **[2026-12-16] Handoff #013（`gemini/integration-174` @ `a7af390`）**：全量 CI 绿灯通过（[run 49929920600](https://github.com/russianhub/pangyi-ios/actions/runs/49929920600)：无签名构建通过、后端 `36/36`、形态学 `15/15`、`swift test` `164/164`、`PangyiUITests` `21/21`、截图产物已上传）；新增 `App/PrivacyInfo.xcprivacy`、`AppConfigRelease` `EXCLUDED_SOURCE_FILE_NAMES` 及 `docs/CAPABILITY_MATRIX.md`；Draft PR #10 待负责人授权合并。
-- **[2026-12-16] Handoff #014（PR #10 & #11 合入 `main`）**：PR #10 合并至 `main`（`931ea93`）；完成 `X04`/`X05`（`TranslationInputCheck` 与 `AnonymousDiagnosticsRecorder`）并通过 `swift test 167/167`（[run 49943690478](https://github.com/russianhub/pangyi-ios/actions/runs/49943690478)），PR #11 合并至 `main`（`6a252ee`）。
-- **[2026-12-17] Handoff #015（PR #12 / #13 / #14 合入 `main` + `G07` 解包闭环）**：
-  - PR #12（`e44cb16`）：`X01–X03`、`X06–X08`、`R04`、`R05` 与 `ios.yml` UI 套件拆分（[run 49976113267](https://github.com/russianhub/pangyi-ios/actions/runs/49976113267) 全绿）。
-  - PR #13（`f6bec13`）：P2 `X09–X16` 核心与质量门禁 + `docs/P3_ARCHITECTURE_PLAN.md`（[run 49981947781](https://github.com/russianhub/pangyi-ios/actions/runs/49981947781) `smoke 11/11` + 主干 [run 49991617995](https://github.com/russianhub/pangyi-ios/actions/runs/49991617995) `entries 10/10` 全绿）。
-  - PR #14（`79dc83c`）：CI 模拟器预热与冷启动重试加固；解包 [run 49999519084](https://github.com/russianhub/pangyi-ios/actions/runs/49999519084) 的 `Pangyi.ipa`（SHA256 `d9a82911057ff75a36a7ce510b24392f41c02c579d0dd287c16b8b9a4f8b9546`），确认 `0` 个 `.json` 且包含 `PrivacyInfo.xcprivacy`。
+## 2. `docs/GEMINI_1080.tsv` 真实状态统计（共 1,080 项，禁止虚报）
+- **`已验证`**：**51** 项（均具代码定位与沙盒实测证据）
+- **`已实现未测`**：**11** 项（纯离线引擎/数据已就绪，待双端 UI 挂接与真机验证）
+- **`当前受阻`**：**74** 项（`A01-01/13`、`A02-08`、`A04-04`、`A08-01/08`）
+- **`待核对`**：**0** 项（另 `已实现未测` **917**，`待开发` **15** 仅 `I05` 官网仓库）（主要为双端原生 UI、真机 VoiceOver/TalkBack/相机/录音/小组件、线上生产联调与商店材料）
+
+## 3. 已完成并实测通过的核心文件（本轮增量）
+- **Batch A（安全与隔离）**：`backup_d1.sh`、`deploy-worker.yml`、`wrangler.toml`、`worker.mjs`（修复 **A02-06** 固定 TTL）、`leaderboard_privacy.mjs`（修复 **A03-03** JS/SQL null 闭锁不一致）、`apple_jws.mjs`、`billing.mjs`、`a03_a04_guards.test.mjs`。
+- **Batch B（双语一致性静态校验）**：`x08_ux_audit.test.mjs` 通过（真机体验待 macOS/Android 环境）。
+- **Batch C / D（俄语基础、消歧、术语与词族）**：`backend/src/russian_basics_engine.mjs`（33 字母分类、11–14 数词搭配、4 组同形词消歧）、`backend/data/pro-terminology.json`（4 领域 **40 条**术语、**8 组**同根词族与伪同根警示、**10 组**固定搭配/俗语，已修复 `med_08`/`dev_09`/`dev_10` 错别字与重音）。
+- **Batch E / F（学习闭环与读写考试引擎）**：`placement-diagnostic.json`、`speaking-scenarios.json`、`diagnostic_engine.mjs`、`drill_engines.mjs`、`learning_assist_engines.mjs`、`study_loop_engines.mjs`。
+- **Batch G（商务外贸与留学生活）**：`trade-workbench.json`（三端 SHA-256 一致）、`study-abroad-guide.json`（8 场景）、`campus-life-dictionary.json`（48 条）、`business_quote_engine.mjs`（精确整数分、分币种汇总、脱敏、合同工作日/天数冲突扫描）、`russian_names.mjs`、`russian_converters.mjs`。
+- **Batch H（实用工具与专业术语）**：`life_tools_engines.mjs`（打字练习 + 本机 SRT/VTT 双语字幕对齐）、`pro-terminology.json`。
+- **Batch I（内容治理与遥测脱敏）**：`content_governance_engine.mjs`（许可/有效期校验、撤回 ID 即时过滤、遥测敏感字段剥离）。
+
+## 4. 实测验证结果（云端沙盒 `node v18.20.4`）
+- **13 组核心与 A–I 综合测试套件**：**47/47 通过**（0 fail, 0 skipped, exit `0`）。
+- **翻译语料门禁**（`eval_translation_rules.mjs`）：**`REFERENCE_GATE_PASS=500/500`**（`OVER_300_SCALARS=0`）。
+- **全量重音完整性**（`stress-integrity.test.mjs`）：全部 `backend/data/*.json` 中每个 `U+0301` 均严格位于西里尔元音后。
+- **`git diff --check`**：exit `0`（无空白/冲突标记错误）。
+- **已知唯一未过非 SQLite 项**：`batch_n_audit.test.mjs` 提示 `Assist/TradeWorkbenchView.swift` 待在 macOS/Xcode 注册至 `Pangyi.xcodeproj/project.pbxproj` 与 `PangyiVault`。
+
+## 5. 必须由负责人或本地 macOS/Android 环境完成的项目
+1. 清理 GitHub Actions 上剩余 **4 个未过期生产 D1 数据库备份制品**（确认存在离线加密可恢复副本后执行），评估 `AUTH_JWT_SECRET` 轮换。
+2. 授权推送/合并 `fix/p0-security-backup-and-translation-privacy` 与 `feat/stage45-trade-workbench` 并部署 Worker，确认是否执行 `DELETE FROM translation_cache;` 及配置正式 `APPLE_ROOT_CA_SHA256`。
+3. 恢复 macOS/Xcode 与 Android Gradle 真机/模拟器环境：注册 `TradeWorkbenchView.swift` 至 `pbxproj`/`PangyiVault`、挂接双端新模块 UI、出最新无签名 IPA 与 APK、完成 `B06`/相机/录音/小组件/双端同步真机留证。
+4. 在 **Node 22+** 环境复跑 5 组 `node:sqlite` 测试套件及 `eval_morphology.mjs`。
+5. 确认是否保留未改动的 `/home/spark/.android/analytics.settings`。

@@ -57,7 +57,7 @@ export function isUserPublicOnLeaderboard(userRow) {
   if (!userRow || typeof userRow !== "object") return false;
   const optedIn = Number(userRow.leaderboard_public);
   const legacyHidden = userRow.is_anonymous_on_board === undefined || userRow.is_anonymous_on_board === null
-    ? 0
+    ? 1
     : Number(userRow.is_anonymous_on_board);
   return optedIn === 1 && legacyHidden === 0;
 }

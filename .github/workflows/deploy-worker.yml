@@ -108,15 +108,22 @@ jobs:
           sed -i "s/REPLACE_WITH_DEV_D1_DATABASE_ID/$DEV_DB_ID/g" wrangler.toml
           grep -q "$DEV_DB_ID" wrangler.toml
 
-      - name: Pre-migration D1 backup (dev)
+      - name: Pre-migration D1 backup (dev, local or encrypted-only)
         if: ${{ inputs.apply_d1_schema && inputs.backup_before_migrate }}
         working-directory: backend
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         run: |
           set -euo pipefail
-          bash scripts/backup_d1.sh dev || echo "Dev DB newly provisioned; skipping initial export."
+          if bash scripts/backup_d1.sh dev; then
+            if ls backups/*.sql.enc >/dev/null 2>&1; then
+              echo "DEV_ENCRYPTED_BACKUP_READY=true" >> "$GITHUB_ENV"
+            fi
+          else
+            echo "Dev DB newly provisioned; skipping initial export."
+          fi
 
       - name: Apply safe additive D1 migration to dev database (pangyi-ru-dict-dev)
         if: ${{ inputs.apply_d1_schema }}
@@ -161,14 +168,18 @@ jobs:
           sleep 3
           node backend/scripts/e2e_live_dev_smoke.mjs "$DEV_WORKER_URL"
 
-      - name: Upload D1 backup artifact (if created)
-        if: ${{ inputs.apply_d1_schema && inputs.backup_before_migrate }}
+      # P0-5.1: NEVER upload plaintext *.sql backups to public GitHub Actions artifacts.
+      # Only opt-in encrypted (*.sql.enc + .sha256) uploads are permitted.
+      - name: Upload encrypted D1 backup artifact (dev, opt-in only)
+        if: ${{ inputs.apply_d1_schema && inputs.backup_before_migrate && vars.ENABLE_ENCRYPTED_BACKUP_ARTIFACT == 'true' && env.DEV_ENCRYPTED_BACKUP_READY == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: d1-backup-dev-${{ github.run_id }}
-          path: backend/backups/*.sql
+          name: d1-backup-dev-encrypted-${{ github.run_id }}
+          path: |
+            backend/backups/*.sql.enc
+            backend/backups/*.sql.enc.sha256
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 7
 
   deploy-production:
     name: Deploy to Production (Manual Approval Required)
@@ -188,24 +199,32 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Mandatory pre-migration D1 backup (production)
+      - name: Mandatory pre-migration D1 backup (production, local or encrypted-only)
         if: ${{ inputs.apply_d1_schema }}
         working-directory: backend
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         run: |
           set -euo pipefail
           bash scripts/backup_d1.sh production
+          if ls backups/*.sql.enc >/dev/null 2>&1; then
+            echo "PROD_ENCRYPTED_BACKUP_READY=true" >> "$GITHUB_ENV"
+          fi
 
-      - name: Upload Production D1 backup artifact
-        if: ${{ inputs.apply_d1_schema }}
+      # P0-5.1: NEVER upload plaintext *.sql backups to public GitHub Actions artifacts.
+      # Requires BOTH vars.ENABLE_ENCRYPTED_BACKUP_ARTIFACT == 'true' and BACKUP_ENCRYPTION_PASSPHRASE secret.
+      - name: Upload encrypted Production D1 backup artifact (opt-in only)
+        if: ${{ inputs.apply_d1_schema && vars.ENABLE_ENCRYPTED_BACKUP_ARTIFACT == 'true' && env.PROD_ENCRYPTED_BACKUP_READY == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: d1-backup-production-${{ github.run_id }}
-          path: backend/backups/*.sql
+          name: d1-backup-production-encrypted-${{ github.run_id }}
+          path: |
+            backend/backups/*.sql.enc
+            backend/backups/*.sql.enc.sha256
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
 
       - name: Apply safe additive D1 migration to production database (pangyi-ru-dict)
         if: ${{ inputs.apply_d1_schema }}

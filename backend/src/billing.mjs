@@ -16,6 +16,7 @@
  */
 
 import { verifyJwt } from "./auth_arena.mjs";
+import { verifyAppleStoreKitJws } from "./apple_jws.mjs";
 
 export const IOS_BUNDLE_ID = "com.russianhub.pangyi.ios";
 
@@ -611,24 +612,31 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
       return jsonResponse(422, { error: "invalid_bundle_id" }, noCacheHeaders);
     }
 
+    const allowUnsignedNonProd =
+      env.ALLOW_UNSIGNED_IOS_SYNC === "true" &&
+      String(env.ENVIRONMENT || "").toLowerCase() !== "production";
+
     let jwsSha256 = null;
-    if (jws) {
-      const parts = jws.split(".");
-      if (parts.length !== 3) {
-        return jsonResponse(422, { error: "invalid_jws_format" }, noCacheHeaders);
+    let verifiedClaims = null;
+    let verifiedEnvironment = environment === "sandbox" ? "sandbox" : "production";
+
+    if (!jws) {
+      if (!allowUnsignedNonProd) {
+        return jsonResponse(422, { error: "missing_jws_representation" }, noCacheHeaders);
       }
-      try {
-        const claims = decodeBase64UrlJson(parts[1]);
-        if (claims?.productId && claims.productId !== productId) {
-          return jsonResponse(422, { error: "jws_product_mismatch" }, noCacheHeaders);
-        }
-        if (claims?.bundleId && claims.bundleId !== IOS_BUNDLE_ID) {
-          return jsonResponse(422, { error: "jws_bundle_mismatch" }, noCacheHeaders);
-        }
-      } catch {
-        return jsonResponse(422, { error: "invalid_jws_payload" }, noCacheHeaders);
+    } else {
+      const check = await verifyAppleStoreKitJws(jws, {
+        expectedProductId: productId,
+        expectedBundleId: IOS_BUNDLE_ID,
+        expectedTransactionId: transactionId,
+        env
+      });
+      if (!check.ok) {
+        return jsonResponse(check.status, { error: check.error }, noCacheHeaders);
       }
-      jwsSha256 = await sha256Hex(jws);
+      jwsSha256 = check.jwsSha256;
+      verifiedClaims = check.claims;
+      verifiedEnvironment = check.verifiedEnvironment;
     }
 
     // Prevent binding an existing transaction belonging to another account
@@ -650,12 +658,18 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
 
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const purchasedMs = parseIsoMs(payload.purchasedAt) ?? nowMs;
+    const claimPurchaseMs = Number.isFinite(Number(verifiedClaims?.purchaseDate))
+      ? Number(verifiedClaims.purchaseDate)
+      : null;
+    const purchasedMs = claimPurchaseMs ?? parseIsoMs(payload.purchasedAt) ?? nowMs;
     const purchasedIso = new Date(purchasedMs).toISOString();
 
     let incomingExpiresIso = null;
     if (!plan.isLifetime) {
-      const explicitExpMs = parseIsoMs(payload.expiresAt);
+      const claimExpMs = Number.isFinite(Number(verifiedClaims?.expiresDate))
+        ? Number(verifiedClaims.expiresDate)
+        : null;
+      const explicitExpMs = claimExpMs ?? parseIsoMs(payload.expiresAt);
       const computedExpMs = explicitExpMs ?? (purchasedMs + plan.durationDays * 86400_000);
       incomingExpiresIso = new Date(computedExpMs).toISOString();
     }
@@ -670,7 +684,7 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
       originalTransactionId,
       user.id,
       productId,
-      environment === "sandbox" ? "sandbox" : "production",
+      verifiedEnvironment,
       purchasedIso,
       incomingExpiresIso,
       jwsSha256,

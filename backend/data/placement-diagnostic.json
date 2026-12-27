@@ -1,0 +1,313 @@
+{
+  "version": 1,
+  "module": "stage46_placement_diagnostic",
+  "domains": [
+    {
+      "id": "alphabet_stress",
+      "titleZh": "字母与重音",
+      "targetModule": "alphabet"
+    },
+    {
+      "id": "cases",
+      "titleZh": "名词六格",
+      "targetModule": "grammar"
+    },
+    {
+      "id": "verbs",
+      "titleZh": "动词体与运动动词",
+      "targetModule": "morphology"
+    },
+    {
+      "id": "vocab_reading",
+      "titleZh": "高频词汇与阅读",
+      "targetModule": "reading"
+    },
+    {
+      "id": "trade",
+      "titleZh": "外贸与商务俄语",
+      "targetModule": "trade_workbench"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q01",
+      "domain": "alphabet_stress",
+      "level": "A0",
+      "weight": 1,
+      "promptZh": "单词 «молоко́» 中重音落在哪个音节上？",
+      "options": [
+        "мо-",
+        "ло-",
+        "-ко́"
+      ],
+      "correctIndex": 2,
+      "explanationZh": "重音在最后一个音节 -ко́；前两个非重读 о 弱化读接近 [а]。"
+    },
+    {
+      "id": "q02",
+      "domain": "alphabet_stress",
+      "level": "A1",
+      "weight": 2,
+      "promptZh": "下面哪个单词的 «ё» 永远重读？",
+      "options": [
+        "окно́",
+        "телефо́н",
+        "самолёт"
+      ],
+      "correctIndex": 2,
+      "explanationZh": "俄语中含 ё 的单词重音恒在 ё 上（例外极少的外来复合词除外）。"
+    },
+    {
+      "id": "q03",
+      "domain": "alphabet_stress",
+      "level": "A2",
+      "weight": 3,
+      "promptZh": "「城堡」与「锁」拼写均为 «замок»，下面哪项表示「城堡」？",
+      "options": [
+        "замо́к",
+        "за́мок",
+        "замк"
+      ],
+      "correctIndex": 1,
+      "explanationZh": "за́мок（重音第一音节）= 城堡；замо́к（重音第二音节）= 锁。"
+    },
+    {
+      "id": "q04",
+      "domain": "alphabet_stress",
+      "level": "B1",
+      "weight": 4,
+      "promptZh": "在句子 «Эта улица у́же, чем проспект.» 中，«у́же» 的词性与意义是？",
+      "options": [
+        "副词：已经",
+        "形容词比较级：更窄",
+        "名词：蛇"
+      ],
+      "correctIndex": 1,
+      "explanationZh": "у́же（重音在前）是 узкий 的比较级；уже́（重音在后）是副词「已经」。"
+    },
+    {
+      "id": "q05",
+      "domain": "cases",
+      "level": "A1",
+      "weight": 1,
+      "promptZh": "选出正确的填空：Я живу́ в ___ (Москва).",
+      "options": [
+        "Москву́",
+        "Москве́",
+        "Москвы́"
+      ],
+      "correctIndex": 1,
+      "explanationZh": "在静态地点表达中，介词 в 后接前置格（第六格）：в Москве́。"
+    },
+    {
+      "id": "q06",
+      "domain": "cases",
+      "level": "A1",
+      "weight": 2,
+      "promptZh": "选出正确的填空：У меня́ нет ___ (время).",
+      "options": [
+        "вре́мя",
+        "вре́мени",
+        "вре́менем"
+      ],
+      "correctIndex": 1,
+      "explanationZh": "нет 后接属格（第二格）；-мя 中性名词变格为 вре́мени。"
+    },
+    {
+      "id": "q07",
+      "domain": "cases",
+      "level": "A2",
+      "weight": 3,
+      "promptZh": "选出正确的填空：Он горди́тся свои́м ___ (друг).",
+      "options": [
+        "дру́га",
+        "дру́гу",
+        "дру́гом"
+      ],
+      "correctIndex": 2,
+      "explanationZh": "动词 горди́ться 支配工具格（第五格）：свои́м дру́гом。"
+    },
+    {
+      "id": "q08",
+      "domain": "cases",
+      "level": "B1",
+      "weight": 4,
+      "promptZh": "选出正确的填空：Мы встре́тились в ___ (аэропорт).",
+      "options": [
+        "аэропо́рте",
+        "аэропорту́",
+        "аэропо́рту"
+      ],
+      "correctIndex": 1,
+      "explanationZh": "аэропорт 的地点意义采用第二前置格（-у）：в аэропорту́。"
+    },
+    {
+      "id": "q09",
+      "domain": "verbs",
+      "level": "A1",
+      "weight": 1,
+      "promptZh": "选出正确的填空：Завтра я ___ (написать) письмо́.",
+      "options": [
+        "напишу́",
+        "напи́сал",
+        "пишу́"
+      ],
+      "correctIndex": 0,
+      "explanationZh": "完成体动词 написать 表示明天将完成的一次性动作：напишу́。"
+    },
+    {
+      "id": "q10",
+      "domain": "verbs",
+      "level": "A2",
+      "weight": 2,
+      "promptZh": "表达「我现在正步行去办公室」，最准确的是？",
+      "options": [
+        "Я хожу́ в о́фис.",
+        "Я иду́ в о́фис.",
+        "Я е́зжу в о́фис."
+      ],
+      "correctIndex": 1,
+      "explanationZh": "此时此刻单向步行使用定向运动动词 идти́：Я иду́。"
+    },
+    {
+      "id": "q11",
+      "domain": "verbs",
+      "level": "B1",
+      "weight": 3,
+      "promptZh": "表达「读完信后她笑了」，应选哪个副动词？",
+      "options": [
+        "Чита́я письмо́",
+        "Прочита́в письмо́",
+        "Чита́ющий письмо́"
+      ],
+      "correctIndex": 1,
+      "explanationZh": "完成体副动词 Прочита́в 表示先完成「读完」动作，再发生主句动作。"
+    },
+    {
+      "id": "q12",
+      "domain": "verbs",
+      "level": "B2",
+      "weight": 4,
+      "promptZh": "选出语法正确的被动形动词表达：«已核验的词典»。",
+      "options": [
+        "проверя́я слова́рь",
+        "прове́ренный слова́рь",
+        "прове́рив слова́рь"
+      ],
+      "correctIndex": 1,
+      "explanationZh": "完成体过去时被动形动词修饰被核验对象：прове́ренный слова́рь。"
+    },
+    {
+      "id": "q13",
+      "domain": "vocab_reading",
+      "level": "A0",
+      "weight": 1,
+      "promptZh": "«Подскажи́те, где ближа́йшая апте́ка?» 的中文意思是？",
+      "options": [
+        "请问最近的药店在哪里？",
+        "请问最近的车站几点关门？",
+        "请问这里可以刷卡吗？"
+      ],
+      "correctIndex": 0,
+      "explanationZh": "апте́ка = 药店；ближа́йшая = 最近的。"
+    },
+    {
+      "id": "q14",
+      "domain": "vocab_reading",
+      "level": "A2",
+      "weight": 2,
+      "promptZh": "«Он ещё не пришёл, наве́рное, уже́ в пути́.» 最符合语境的翻译是？",
+      "options": [
+        "他已经到了，正在等我们。",
+        "他还没到，大概已经在路上了。",
+        "他决定明天再出发。"
+      ],
+      "correctIndex": 1,
+      "explanationZh": "в пути́ = 在路上；наве́рное = 大概、可能。"
+    },
+    {
+      "id": "q15",
+      "domain": "vocab_reading",
+      "level": "B1",
+      "weight": 3,
+      "promptZh": "阅读句 «Недоста́ток свобо́дного вре́мени меша́ет регуля́рной пра́ктике.» 的核心含义是？",
+      "options": [
+        "时间充裕有助于复习。",
+        "空闲时间不足影响了规律练习。",
+        "练习过于频繁导致疲劳。"
+      ],
+      "correctIndex": 1,
+      "explanationZh": "недоста́ток = 缺乏/不足；меша́ть + 与格 = 妨碍。"
+    },
+    {
+      "id": "q16",
+      "domain": "vocab_reading",
+      "level": "B2",
+      "weight": 4,
+      "promptZh": "«Недействи́тельность одного́ пу́нкта не отменя́ет остальны́е положе́ния.» 指的是？",
+      "options": [
+        "一条无效即整份作废。",
+        "单个条款无效不影响其余条款的效力。",
+        "所有条款必须重新签署。"
+      ],
+      "correctIndex": 1,
+      "explanationZh": "典型的法律/合同可分割性（severability）表达。"
+    },
+    {
+      "id": "q17",
+      "domain": "trade",
+      "level": "A2",
+      "weight": 1,
+      "promptZh": "外贸单据中 «упако́вочный лист» 指的是？",
+      "options": [
+        "商业发票",
+        "装箱单",
+        "原产地证"
+      ],
+      "correctIndex": 1,
+      "explanationZh": "инво́йс = 商业发票；упако́вочный лист = 装箱单（Packing List）。"
+    },
+    {
+      "id": "q18",
+      "domain": "trade",
+      "level": "B1",
+      "weight": 2,
+      "promptZh": "付款条款 «предопла́та 30%» 的意思是？",
+      "options": [
+        "货到付 30%",
+        "预付款 30%",
+        "折扣 30%"
+      ],
+      "correctIndex": 1,
+      "explanationZh": "предопла́та = 预付款；оста́ток = 尾款；постопла́та = 货后付款。"
+    },
+    {
+      "id": "q19",
+      "domain": "trade",
+      "level": "B1",
+      "weight": 3,
+      "promptZh": "俄语合同中 «неусто́йка не должна́ превыша́ть 5%» 的作用是？",
+      "options": [
+        "豁免全部交期责任",
+        "限定违约金累计上限不超过 5%",
+        "自动提高报价 5%"
+      ],
+      "correctIndex": 1,
+      "explanationZh": "签署合同时务必核查 неусто́йка / пе́ня 是否设置上限。"
+    },
+    {
+      "id": "q20",
+      "domain": "trade",
+      "level": "B2",
+      "weight": 4,
+      "promptZh": "关于 DDP 与 EXW 交货术语，以下哪项描述正确？",
+      "options": [
+        "DDP 下卖方通常须承担进口清关与税费",
+        "EXW 下卖方负责目的港卸货",
+        "两者风险转移点相同"
+      ],
+      "correctIndex": 0,
+      "explanationZh": "DDP 卖方责任最大（含目的国清关与关税）；EXW 卖方责任最小。"
+    }
+  ]
+}

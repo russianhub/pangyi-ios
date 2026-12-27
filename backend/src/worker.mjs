@@ -30,6 +30,48 @@ const MAX_TRANSLATE_SCALARS = 300;
 const DAILY_LIMITS = { lookup: 5000, translate: 300 };
 const DEFAULT_TRANSLATE_TIMEOUT_MS = 15_000;
 const MAX_MEMORY_TRANSLATION_CACHE = 512;
+const MAX_CACHE_PHRASE_SCALARS = 40;
+const DEFAULT_CACHE_TTL_DAYS = 7;
+const MAX_DB_TRANSLATION_CACHE_ROWS = 5000;
+
+const PRIVATE_CACHE_PATTERNS = [
+  /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i, // email
+  /(?:https?:\/\/|www\.)/i, // URL
+  /\d{5,}/, // phone, ID, passport, card, order numbers, large numeric identifiers
+  /(?:合同|协议|违约|身份证|护照|签证|银行卡|卡号|账户|账号|密码|验证码|电话|手机|住址|地址|汇款|转账|发票|报价单|税号|营业执照)/,
+  /(?:договор|контракт|паспорт|снилс|инн|огрн|парол|счет|счёт|карта|телефон|адрес|перевод денег|код подтверждения)/i,
+  /(?:password|passport|contract|agreement|invoice|secret|token|bearer|api[_-]?key)/i
+];
+
+function getTranslationCacheTtlMs(env) {
+  const raw = Number(env?.TRANSLATE_CACHE_TTL_DAYS);
+  const days = Number.isFinite(raw) && raw >= 1 ? Math.min(30, Math.floor(raw)) : DEFAULT_CACHE_TTL_DAYS;
+  return days * 86400_000;
+}
+
+function getTranslationCacheMaxRows(env) {
+  const raw = Number(env?.TRANSLATE_CACHE_MAX_ROWS);
+  return Number.isFinite(raw) && raw >= 1 ? Math.min(50_000, Math.floor(raw)) : MAX_DB_TRANSLATION_CACHE_ROWS;
+}
+
+export function isSafeForPublicTranslationCache(sourceText, translatedText = "") {
+  if (typeof sourceText !== "string") return false;
+  const s = sourceText.trim();
+  if (!s || Array.from(s).length > MAX_CACHE_PHRASE_SCALARS) return false;
+  if (/[\r\n]/.test(s)) return false;
+  for (const re of PRIVATE_CACHE_PATTERNS) {
+    if (re.test(s)) return false;
+  }
+  if (typeof translatedText === "string" && translatedText.trim()) {
+    const t = translatedText.trim();
+    if (Array.from(t).length > MAX_CACHE_PHRASE_SCALARS * 3) return false;
+    if (/[\r\n]/.test(t)) return false;
+    for (const re of PRIVATE_CACHE_PATTERNS) {
+      if (re.test(t)) return false;
+    }
+  }
+  return true;
+}
 
 function getMemoryTranslationCache(env) {
   if (!env._memoryTranslationCache) {
@@ -38,9 +80,9 @@ function getMemoryTranslationCache(env) {
   return env._memoryTranslationCache;
 }
 
-function setMemoryTranslationCache(cache, key, value) {
+function setMemoryTranslationCache(cache, key, value, expiresAtMs = Date.now() + DEFAULT_CACHE_TTL_DAYS * 86400_000) {
   if (cache.has(key)) cache.delete(key);
-  cache.set(key, value);
+  cache.set(key, { value, expiresAtMs });
   while (cache.size > MAX_MEMORY_TRANSLATION_CACHE) {
     const oldest = cache.keys().next().value;
     if (oldest === undefined) break;
@@ -49,34 +91,47 @@ function setMemoryTranslationCache(cache, key, value) {
 }
 
 async function readTranslationCache(env, cacheKey) {
+  const nowMs = Date.now();
+  const ttlMs = getTranslationCacheTtlMs(env);
+  const cutoffIso = new Date(nowMs - ttlMs).toISOString();
   const mem = getMemoryTranslationCache(env);
   if (mem.has(cacheKey)) {
-    const val = mem.get(cacheKey);
-    setMemoryTranslationCache(mem, cacheKey, val);
-    // Best-effort hit_count bump in D1 without blocking hot path
-    if (env?.DB) {
-      try {
-        await env.DB.prepare(
-          `UPDATE translation_cache SET hit_count = hit_count + 1, updated_at = ?2 WHERE cache_key = ?1`
-        ).bind(cacheKey, new Date().toISOString()).run();
-      } catch {
-        // Ignore if table is not yet migrated
+    const entry = mem.get(cacheKey);
+    const val = typeof entry === "string" ? entry : entry?.value;
+    const exp = typeof entry === "string" ? Infinity : Number(entry?.expiresAtMs || 0);
+    if (val && exp > nowMs) {
+      // A02-06: Fixed TTL — cache hits must NOT extend expiration indefinitely.
+      setMemoryTranslationCache(mem, cacheKey, val, exp);
+      if (env?.DB) {
+        try {
+          await env.DB.prepare(
+            `UPDATE translation_cache SET hit_count = hit_count + 1 WHERE cache_key = ?1 AND updated_at >= ?2`
+          ).bind(cacheKey, cutoffIso).run();
+        } catch {
+          // Ignore if table is not yet migrated
+        }
       }
+      return val;
     }
-    return val;
+    mem.delete(cacheKey);
   }
   if (env?.DB) {
     try {
       const row = await env.DB.prepare(
-        `SELECT translation FROM translation_cache WHERE cache_key = ?1 LIMIT 1`
-      ).bind(cacheKey).first();
+        `SELECT translation, updated_at FROM translation_cache WHERE cache_key = ?1 AND updated_at >= ?2 LIMIT 1`
+      ).bind(cacheKey, cutoffIso).first();
       if (row && typeof row.translation === "string" && row.translation.trim()) {
         const clean = row.translation.trim();
-        setMemoryTranslationCache(mem, cacheKey, clean);
+        if (!isSafeForPublicTranslationCache("ok", clean)) {
+          return null;
+        }
+        const rowCreatedMs = Date.parse(row.updated_at);
+        const remainingExp = Number.isFinite(rowCreatedMs) ? rowCreatedMs + ttlMs : nowMs + ttlMs;
+        setMemoryTranslationCache(mem, cacheKey, clean, remainingExp);
         try {
           await env.DB.prepare(
-            `UPDATE translation_cache SET hit_count = hit_count + 1, updated_at = ?2 WHERE cache_key = ?1`
-          ).bind(cacheKey, new Date().toISOString()).run();
+            `UPDATE translation_cache SET hit_count = hit_count + 1 WHERE cache_key = ?1`
+          ).bind(cacheKey).run();
         } catch {
           // Ignore update failure
         }
@@ -90,8 +145,12 @@ async function readTranslationCache(env, cacheKey) {
 }
 
 async function writeTranslationCache(env, cacheKey, source, target, translation) {
+  const nowMs = Date.now();
+  const ttlMs = getTranslationCacheTtlMs(env);
+  const cutoffIso = new Date(nowMs - ttlMs).toISOString();
+  const maxRows = getTranslationCacheMaxRows(env);
   const mem = getMemoryTranslationCache(env);
-  setMemoryTranslationCache(mem, cacheKey, translation);
+  setMemoryTranslationCache(mem, cacheKey, translation, nowMs + ttlMs);
   if (env?.DB) {
     try {
       await env.DB.prepare(
@@ -101,7 +160,17 @@ async function writeTranslationCache(env, cacheKey, source, target, translation)
            translation = excluded.translation,
            hit_count = hit_count + 1,
            updated_at = excluded.updated_at`
-      ).bind(cacheKey, source, target, translation, new Date().toISOString()).run();
+      ).bind(cacheKey, source, target, translation, new Date(nowMs).toISOString()).run();
+      // Opportunistic TTL expiry & capacity cap cleanup
+      await env.DB.prepare(
+        `DELETE FROM translation_cache WHERE updated_at < ?1`
+      ).bind(cutoffIso).run();
+      await env.DB.prepare(
+        `DELETE FROM translation_cache
+          WHERE cache_key NOT IN (
+            SELECT cache_key FROM translation_cache ORDER BY updated_at DESC LIMIT ?1
+          )`
+      ).bind(maxRows).run();
     } catch {
       // Non-fatal: cache write failure must never fail a successful translation
     }
@@ -532,7 +601,8 @@ export async function handleRequest(request, env = {}) {
 
     const cleanText = text.trim();
     const cacheEnabled = String(env.TRANSLATE_CACHE_ENABLED || "false").toLowerCase() === "true";
-    const cacheKey = cacheEnabled ? await sha256Hex(`${source}|${target}|${cleanText}`) : null;
+    const sourceCacheable = cacheEnabled && isSafeForPublicTranslationCache(cleanText);
+    const cacheKey = sourceCacheable ? await sha256Hex(`${source}|${target}|${cleanText}`) : null;
 
     if (cacheEnabled && cacheKey) {
       const cachedTranslation = await readTranslationCache(env, cacheKey);
@@ -589,14 +659,15 @@ export async function handleRequest(request, env = {}) {
       return jsonResponse(502, { error: "empty_upstream_translation" });
     }
     const cleanTranslated = translated.trim();
-    if (cacheEnabled && cacheKey) {
+    const outputCacheable = sourceCacheable && isSafeForPublicTranslationCache(cleanText, cleanTranslated);
+    if (outputCacheable && cacheKey) {
       await writeTranslationCache(env, cacheKey, source, target, cleanTranslated);
     }
     const responseBody = { translation: cleanTranslated };
     const extraHeaders = {};
     if (cacheEnabled) {
       responseBody.cached = false;
-      extraHeaders["X-Pangyi-Translate-Cache"] = "MISS";
+      extraHeaders["X-Pangyi-Translate-Cache"] = outputCacheable ? "MISS" : "BYPASS-PRIVATE";
     }
     if (userQuota) {
       responseBody.quota = {
