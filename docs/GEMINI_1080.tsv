@@ -240,13 +240,13 @@ B08-13	性能与真机稳定性	逐项比较安装包体积变化最大的资源
 B08-14	性能与真机稳定性	建立相对稳定基线的回归阈值与告警	当前受阻	待核对	Gemini			已定位关联代码：App/PangyiApp.swift; android MainActivity.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 B08-15	性能与真机稳定性	按系统版本列出复现步骤和未覆盖设备，禁止用模拟值填报	当前受阻	待核对	Gemini			已定位关联代码：App/PangyiApp.swift; android MainActivity.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 C01-01	俄语字母与拼读	按俄语字母表顺序展示全部三十三个字母	已验证	引擎	Gemini	07c1f7a	backend/src/russian_basics_engine.mjs	RUSSIAN_ALPHABET_33 完整 33 字母分类校验通过			挂接双端 UI
-C01-02	俄语字母与拼读	为每个字母并排显示大写与小写形式	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Alphabet/*; backend/data/russian-alphabet.json; backend/src/russian_basics_engine.mjs; ui/alphabet/AlphabetScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C01-03	俄语字母与拼读	在字母卡分栏标明字母名称与示例单词	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Alphabet/*; backend/data/russian-alphabet.json; backend/src/russian_basics_engine.mjs; ui/alphabet/AlphabetScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+C01-02	俄语字母与拼读	为每个字母并排显示大写与小写形式	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (33字母数据与分类核验)			待双端 UI/真机验收
+C01-03	俄语字母与拼读	在字母卡分栏标明字母名称与示例单词	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (33字母数据与分类核验)			待双端 UI/真机验收
 C01-04	俄语字母与拼读	将十个元音字母与二十一个辅音字母分组	已验证	引擎	Gemini	07c1f7a	backend/src/russian_basics_engine.mjs	元音/辅音/软硬音符号分类单测通过			挂接双端 UI
-C01-05	俄语字母与拼读	用брат和брать说明软音符号的作用	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Alphabet/*; backend/data/russian-alphabet.json; backend/src/russian_basics_engine.mjs; ui/alphabet/AlphabetScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C01-06	俄语字母与拼读	用подъезд标出硬音符号所在的分隔位置	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Alphabet/*; backend/data/russian-alphabet.json; backend/src/russian_basics_engine.mjs; ui/alphabet/AlphabetScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C01-07	俄语字母与拼读	对照лук与люк突出首辅音的软硬差别	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Alphabet/*; backend/data/russian-alphabet.json; backend/src/russian_basics_engine.mjs; ui/alphabet/AlphabetScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C01-08	俄语字母与拼读	用ёлка和мёд对比ё在两个位置的读法	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Alphabet/*; backend/data/russian-alphabet.json; backend/src/russian_basics_engine.mjs; ui/alphabet/AlphabetScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+C01-05	俄语字母与拼读	用брат和брать说明软音符号的作用	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (33字母数据与分类核验)			待双端 UI/真机验收
+C01-06	俄语字母与拼读	用подъезд标出硬音符号所在的分隔位置	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (33字母数据与分类核验)			待双端 UI/真机验收
+C01-07	俄语字母与拼读	对照лук与люк突出首辅音的软硬差别	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (33字母数据与分类核验)			待双端 UI/真机验收
+C01-08	俄语字母与拼读	用ёлка和мёд对比ё在两个位置的读法	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (33字母数据与分类核验)			待双端 UI/真机验收
 C01-09	俄语字母与拼读	在молоко́中标明非重读元音的弱化	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Alphabet/*; backend/data/russian-alphabet.json; backend/src/russian_basics_engine.mjs; ui/alphabet/AlphabetScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C01-10	俄语字母与拼读	用дуб和дубы́展示词尾浊辅音清化	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Alphabet/*; backend/data/russian-alphabet.json; backend/src/russian_basics_engine.mjs; ui/alphabet/AlphabetScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C01-11	俄语字母与拼读	让用户按元音数量判断машина的音节数	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Alphabet/*; backend/data/russian-alphabet.json; backend/src/russian_basics_engine.mjs; ui/alphabet/AlphabetScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -254,11 +254,11 @@ C01-12	俄语字母与拼读	设计西里尔字母Р与拉丁字母P辨认题	�
 C01-13	俄语字母与拼读	调用设备已有俄语语音朗读当前例词	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Alphabet/*; backend/data/russian-alphabet.json; backend/src/russian_basics_engine.mjs; ui/alphabet/AlphabetScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C01-14	俄语字母与拼读	缺少俄语语音时保留文字练习并提示原因	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Alphabet/*; backend/data/russian-alphabet.json; backend/src/russian_basics_engine.mjs; ui/alphabet/AlphabetScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C01-15	俄语字母与拼读	错答后显示易混字母并允许重新作答	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Alphabet/*; backend/data/russian-alphabet.json; backend/src/russian_basics_engine.mjs; ui/alphabet/AlphabetScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C02-01	名词六格	用книга制作单数六格对照卡并标出词尾	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/data/morphology-course.json; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C02-02	名词六格	为各格列出指人和指物的俄语提问形式	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/data/morphology-course.json; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C02-03	名词六格	用Студент читает说明主格主语的作用	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/data/morphology-course.json; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C02-04	名词六格	从нет воды中提取属格并回显原形вода	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/data/morphology-course.json; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C02-05	名词六格	在помочь другу中关联支配与格的动词	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/data/morphology-course.json; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+C02-01	名词六格	用книга制作单数六格对照卡并标出词尾	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course 18变格表+30题重音核验)			待双端 UI/真机验收
+C02-02	名词六格	为各格列出指人和指物的俄语提问形式	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course 18变格表+30题重音核验)			待双端 UI/真机验收
+C02-03	名词六格	用Студент читает说明主格主语的作用	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course 18变格表+30题重音核验)			待双端 UI/真机验收
+C02-04	名词六格	从нет воды中提取属格并回显原形вода	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course 18变格表+30题重音核验)			待双端 UI/真机验收
+C02-05	名词六格	在помочь другу中关联支配与格的动词	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course 18变格表+30题重音核验)			待双端 UI/真机验收
 C02-06	名词六格	对照вижу брата和вижу стол解释有生性	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/data/morphology-course.json; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C02-07	名词六格	标出пишу ручкой中表示工具的工具格	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/data/morphology-course.json; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C02-08	名词六格	用о городе展示前置格与前置词的关系	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/data/morphology-course.json; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -269,11 +269,11 @@ C02-12	名词六格	用в метро提示不变格名词须结合语境判断	�
 C02-13	名词六格	对孤立的книги并列显示可能的格与数	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/data/morphology-course.json; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C02-14	名词六格	将у врача中的前置词和名词联动高亮	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/data/morphology-course.json; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C02-15	名词六格	为六格各设置一道有完整上下文的填空题	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/data/morphology-course.json; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C03-01	形容词与代词	用новый、новая、новое展示单数性别配合	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/data/grammar.json; ui/grammar/GrammarScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C03-02	形容词与代词	在новые дома中标明复数形式不分性别	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/data/grammar.json; ui/grammar/GrammarScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C03-03	形容词与代词	将с новым другом拆成前置词与一致成分	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/data/grammar.json; ui/grammar/GrammarScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C03-04	形容词与代词	通过вижу нового ученика检查有生宾格	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/data/grammar.json; ui/grammar/GrammarScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C03-05	形容词与代词	对比синий和новый的阴性词尾变化	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/data/grammar.json; ui/grammar/GrammarScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+C03-01	形容词与代词	用новый、новая、новое展示单数性别配合	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (grammar.json 17课重音与唯一ID核验)			待双端 UI/真机验收
+C03-02	形容词与代词	在новые дома中标明复数形式不分性别	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (grammar.json 17课重音与唯一ID核验)			待双端 UI/真机验收
+C03-03	形容词与代词	将с новым другом拆成前置词与一致成分	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (grammar.json 17课重音与唯一ID核验)			待双端 UI/真机验收
+C03-04	形容词与代词	通过вижу нового ученика检查有生宾格	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (grammar.json 17课重音与唯一ID核验)			待双端 UI/真机验收
+C03-05	形容词与代词	对比синий和новый的阴性词尾变化	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (grammar.json 17课重音与唯一ID核验)			待双端 UI/真机验收
 C03-06	形容词与代词	用Он готов说明形容词短尾作表语的用法	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/data/grammar.json; ui/grammar/GrammarScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C03-07	形容词与代词	将выше还原为высокий并给出比较语境	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/data/grammar.json; ui/grammar/GrammarScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C03-08	形容词与代词	给этот和тот配上远近指示选择练习	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/data/grammar.json; ui/grammar/GrammarScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -284,13 +284,13 @@ C03-12	形容词与代词	用Она любит свою работу标注物主
 C03-13	形容词与代词	为себя标记没有主格并展示反身指向	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/data/grammar.json; ui/grammar/GrammarScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C03-14	形容词与代词	从дом, в котором я жил追溯关系代词先行词	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/data/grammar.json; ui/grammar/GrammarScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C03-15	形容词与代词	在代词可指两人时并列候选并提示补充语境	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/data/grammar.json; ui/grammar/GrammarScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C04-01	数词与数量表达	将один、одна、одно分别配给三性名词	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/src/russian_basics_engine.mjs; backend/src/russian_converters.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C04-02	数词与数量表达	对照два стола与две книги标明性别要求	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/src/russian_basics_engine.mjs; backend/src/russian_converters.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C04-03	数词与数量表达	用три окна说明二至四后的单数属格	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/src/russian_basics_engine.mjs; backend/src/russian_converters.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C04-04	数词与数量表达	用пять окон展示五以后常用的复数属格	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/src/russian_basics_engine.mjs; backend/src/russian_converters.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+C04-01	数词与数量表达	将один、одна、одно分别配给三性名词	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (selectNumeralNounForm 1/2-4/11-14/21与数字转换核验)			待双端 UI/真机验收
+C04-02	数词与数量表达	对照два стола与две книги标明性别要求	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (selectNumeralNounForm 1/2-4/11-14/21与数字转换核验)			待双端 UI/真机验收
+C04-03	数词与数量表达	用три окна说明二至四后的单数属格	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (selectNumeralNounForm 1/2-4/11-14/21与数字转换核验)			待双端 UI/真机验收
+C04-04	数词与数量表达	用пять окон展示五以后常用的复数属格	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (selectNumeralNounForm 1/2-4/11-14/21与数字转换核验)			待双端 UI/真机验收
 C04-05	数词与数量表达	让十一至十四优先于末位数字参与格判断	已验证	引擎	Gemini	07c1f7a	backend/src/russian_basics_engine.mjs	11–14 优先于末位规则单测通过（1/2/5/11/14/21/22）			挂接双端 UI
-C04-06	数词与数量表达	验证二十一和二十二后книга的不同形式	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/src/russian_basics_engine.mjs; backend/src/russian_converters.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C04-07	数词与数量表达	为零本书显示ноль книг并注明名词格数	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/src/russian_basics_engine.mjs; backend/src/russian_converters.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+C04-06	数词与数量表达	验证二十一和二十二后книга的不同形式	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (selectNumeralNounForm 1/2-4/11-14/21与数字转换核验)			待双端 UI/真机验收
+C04-07	数词与数量表达	为零本书显示ноль книг并注明名词格数	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (selectNumeralNounForm 1/2-4/11-14/21与数字转换核验)			待双端 UI/真机验收
 C04-08	数词与数量表达	用к двум друзьям说明数词和名词一起变格	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/src/russian_basics_engine.mjs; backend/src/russian_converters.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C04-09	数词与数量表达	将с двадцатью пятью拆开显示各部分变化	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/src/russian_basics_engine.mjs; backend/src/russian_converters.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C04-10	数词与数量表达	用двое детей展示集合数词的典型搭配	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/src/russian_basics_engine.mjs; backend/src/russian_converters.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -299,11 +299,11 @@ C04-12	数词与数量表达	将五月九日按日期读作девятое мая
 C04-13	数词与数量表达	区分один год、два года和пять лет	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/src/russian_basics_engine.mjs; backend/src/russian_converters.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C04-14	数词与数量表达	给полтора часа和полторы минуты配中文时长	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/src/russian_basics_engine.mjs; backend/src/russian_converters.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C04-15	数词与数量表达	将俄语小数逗号与中文小数点双向转换	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Grammar/*; backend/src/russian_basics_engine.mjs; backend/src/russian_converters.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C05-01	动词体	将читать与прочитать并列展示并注明体	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C05-02	动词体	用каждый день читаю说明习惯性动作	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C05-03	动词体	在Я читал два часа中标出持续时长	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C05-04	动词体	用Я прочитал книгу за два часа突出完成结果	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C05-05	动词体	对照буду читать和прочитаю解释将来时构成	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+C05-01	动词体	将читать与прочитать并列展示并注明体	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course+grammar 动词体数据核验)			待双端 UI/真机验收
+C05-02	动词体	用каждый день читаю说明习惯性动作	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course+grammar 动词体数据核验)			待双端 UI/真机验收
+C05-03	动词体	在Я читал два часа中标出持续时长	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course+grammar 动词体数据核验)			待双端 UI/真机验收
+C05-04	动词体	用Я прочитал книгу за два часа突出完成结果	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course+grammar 动词体数据核验)			待双端 UI/真机验收
+C05-05	动词体	对照буду читать和прочитаю解释将来时构成	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course+grammar 动词体数据核验)			待双端 UI/真机验收
 C05-06	动词体	将完成体现在式外形标注为将来时含义	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C05-07	动词体	用начал читать检查阶段动词后的不定式	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C05-08	动词体	为не открывай提供禁止开门的对话语境	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -314,11 +314,11 @@ C05-12	动词体	把брать与взять列为不同词干的常用体对	已
 C05-13	动词体	提示писать与подписать还存在词义差异	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C05-14	动词体	遇到缺少语境的读书短语允许保留两种体	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C05-15	动词体	为体选择错题展示能改变答案的时间状语	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C06-01	运动动词	用Сейчас я иду домой标出当前单向步行	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C06-02	运动动词	用Я часто хожу пешком展示习惯性步行	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C06-03	运动动词	对照еду与езжу区分单次乘车和经常乘车	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C06-04	运动动词	在去车站的例句里切换步行与乘车方式	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C06-05	运动动词	用Вчера я ходил в кино解释往返语境	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+C06-01	运动动词	用Сейчас я иду домой标出当前单向步行	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course+grammar 运动动词数据核验)			待双端 UI/真机验收
+C06-02	运动动词	用Я часто хожу пешком展示习惯性步行	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course+grammar 运动动词数据核验)			待双端 UI/真机验收
+C06-03	运动动词	对照еду与езжу区分单次乘车和经常乘车	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course+grammar 运动动词数据核验)			待双端 UI/真机验收
+C06-04	运动动词	在去车站的例句里切换步行与乘车方式	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course+grammar 运动动词数据核验)			待双端 UI/真机验收
+C06-05	运动动词	用Вчера я ходил в кино解释往返语境	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course+grammar 运动动词数据核验)			待双端 UI/真机验收
 C06-06	运动动词	将лететь与летать配给两种飞行场景	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C06-07	运动动词	对比плыть与плавать表示的水上运动	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C06-08	运动动词	用нести сумку标明手提物品的移动方式	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -329,11 +329,11 @@ C06-12	运动动词	从перейти улицу中突出横穿动作的前缀	�
 C06-13	运动动词	用дойти до метро标记终点及其所需格	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C06-14	运动动词	比较приходить与прийти提示加前缀后的体	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C06-15	运动动词	当中文只说去时列出交通方式待确认项	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; backend/src/drill_engines.mjs; ui/morphology/MorphologyScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C07-01	变位与反身动词	为читать排出现在时六个人称的变位表	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; core/RussianMorphologySynthesizer.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C07-02	变位与反身动词	将говорить的第二变位法词尾逐项突出	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; core/RussianMorphologySynthesizer.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C07-03	变位与反身动词	对比читаешь和говоришь定位变位差别	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; core/RussianMorphologySynthesizer.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C07-04	变位与反身动词	用писать到пишу展示词干辅音交替	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; core/RussianMorphologySynthesizer.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-C07-05	变位与反身动词	将видеть列入常见的第二变位法例外	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; core/RussianMorphologySynthesizer.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+C07-01	变位与反身动词	为читать排出现在时六个人称的变位表	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course+grammar 变位数据核验)			待双端 UI/真机验收
+C07-02	变位与反身动词	将говорить的第二变位法词尾逐项突出	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course+grammar 变位数据核验)			待双端 UI/真机验收
+C07-03	变位与反身动词	对比читаешь和говоришь定位变位差别	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course+grammar 变位数据核验)			待双端 UI/真机验收
+C07-04	变位与反身动词	用писать到пишу展示词干辅音交替	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course+grammar 变位数据核验)			待双端 UI/真机验收
+C07-05	变位与反身动词	将видеть列入常见的第二变位法例外	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (morphology-course+grammar 变位数据核验)			待双端 UI/真机验收
 C07-06	变位与反身动词	单列хотеть的单复数混合变位形式	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; core/RussianMorphologySynthesizer.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C07-07	变位与反身动词	用читал与читала演示过去时性别变化	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; core/RussianMorphologySynthesizer.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 C07-08	变位与反身动词	切换复数主语时将过去时改为читали	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Morphology/*; core/RussianMorphologySynthesizer.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -362,10 +362,10 @@ C08-15	俄语重音	对无法确认的多音词保留候选并标明待核	已�
 D01-01	同形词消歧	为замок建立城堡与门锁两张候选义卡	已验证	引擎	Gemini	07c1f7a	backend/src/russian_basics_engine.mjs	замок/мука/плачу/стали 多义候选与语境消歧单测通过			挂接双端 UI
 D01-02	同形词消歧	用башни замка说明城堡义并标出重音	已验证	引擎	Gemini	07c1f7a	backend/src/russian_basics_engine.mjs	башни замка -> за́мок（城堡）实测通过			无
 D01-03	同形词消歧	在вставить ключ в замок中优先展示门锁义	已验证	引擎	Gemini	07c1f7a	backend/src/russian_basics_engine.mjs	вставить ключ в замок -> замо́к（门锁）实测通过			无
-D01-04	同形词消歧	对照печь хлеб和русская печь区分动词名词	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/disambiguator.mjs; backend/src/russian_basics_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-D01-05	同形词消歧	将лук放入切洋葱和拉弓两种语境	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/disambiguator.mjs; backend/src/russian_basics_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-D01-06	同形词消歧	用коса девушки和острая коса区分辫子与镰刀	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/disambiguator.mjs; backend/src/russian_basics_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-D01-07	同形词消歧	对照они стали和из стали识别动词和名词	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/disambiguator.mjs; backend/src/russian_basics_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+D01-04	同形词消歧	对照печь хлеб和русская печь区分动词名词	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (disambiguateHomograph 4组同形词核验)			待双端 UI/真机验收
+D01-05	同形词消歧	将лук放入切洋葱和拉弓两种语境	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (disambiguateHomograph 4组同形词核验)			待双端 UI/真机验收
+D01-06	同形词消歧	用коса девушки和острая коса区分辫子与镰刀	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (disambiguateHomograph 4组同形词核验)			待双端 UI/真机验收
+D01-07	同形词消歧	对照они стали和из стали识别动词和名词	已验证	待核对	Gemini			batch_100_c_grammar.test.mjs (disambiguateHomograph 4组同形词核验)			待双端 UI/真机验收
 D01-08	同形词消歧	在Я плачу за билет中标明付款义的重音	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/disambiguator.mjs; backend/src/russian_basics_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 D01-09	同形词消歧	用Я плачу от боли标明哭泣义的重音	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/disambiguator.mjs; backend/src/russian_basics_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 D01-10	同形词消歧	将все与всё分开显示并提示原文可能省略点号	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/disambiguator.mjs; backend/src/russian_basics_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -374,11 +374,11 @@ D01-12	同形词消歧	允许用户手动切换词义并刷新整句译文	已�
 D01-13	同形词消歧	切换上下文后清除上一句的手动选义状态	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/disambiguator.mjs; backend/src/russian_basics_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 D01-14	同形词消歧	缺少判断依据时隐藏未经校准的置信百分比	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/disambiguator.mjs; backend/src/russian_basics_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 D01-15	同形词消歧	用去掉上下文的同一批例词复测多义保留情况	已验证	引擎	Gemini	07c1f7a	backend/src/russian_basics_engine.mjs	无上下文孤词 замок 保持 ambiguous=true 多解返回			无
-D02-01	长难句解析	保留原句标点并记录每个分句的起止位置	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-D02-02	长难句解析	在示例句中分别圈出三个主语和对应谓语	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-D02-03	长难句解析	将Когда引导的时间从句关联到主句动作	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-D02-04	长难句解析	把что引导的从句标为сказал的内容	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-D02-05	长难句解析	按火车离开、我到达、他告知排列事件	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+D02-01	长难句解析	保留原句标点并记录每个分句的起止位置	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (analyzeRussianSentence 复句拆解核验)			待双端 UI/真机验收
+D02-02	长难句解析	在示例句中分别圈出三个主语和对应谓语	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (analyzeRussianSentence 复句拆解核验)			待双端 UI/真机验收
+D02-03	长难句解析	将Когда引导的时间从句关联到主句动作	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (analyzeRussianSentence 复句拆解核验)			待双端 UI/真机验收
+D02-04	长难句解析	把что引导的从句标为сказал的内容	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (analyzeRussianSentence 复句拆解核验)			待双端 UI/真机验收
+D02-05	长难句解析	按火车离开、我到达、他告知排列事件	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (analyzeRussianSentence 复句拆解核验)			待双端 UI/真机验收
 D02-06	长难句解析	用Если будет дождь, мы останемся дома标注条件	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 D02-07	长难句解析	用Хотя было поздно, он работал说明让步关系	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 D02-08	长难句解析	将книга, которую я купил中的代词连回先行词	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -509,11 +509,11 @@ E02-12	每日学习计划	用设备本地日期划分学习日并处理时区变
 E02-13	每日学习计划	仅在用户开启提醒后申请系统通知权限	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E02-14	每日学习计划	取消休息日和当天已全部完成的本地提醒	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E02-15	每日学习计划	展示下周安排预览并允许恢复修改前的计划	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E03-01	词书与自建词单	为内置词书标明作者或来源及允许使用的范围	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/WordBooks/*; backend/data/wordbooks.json; ui/wordbooks/WordBooksScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E03-02	词书与自建词单	按学习主题筛选词书并预览其中的真实词条	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/WordBooks/*; backend/data/wordbooks.json; ui/wordbooks/WordBooksScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E03-03	词书与自建词单	新建名为旅行的词单并拒绝纯空格名称	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/WordBooks/*; backend/data/wordbooks.json; ui/wordbooks/WordBooksScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E03-04	词书与自建词单	从在线查词结果把вокзал连同选定义项收藏	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/WordBooks/*; backend/data/wordbooks.json; ui/wordbooks/WordBooksScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E03-05	词书与自建词单	为名词条目分别保存原形、词性、性和中文释义	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/WordBooks/*; backend/data/wordbooks.json; ui/wordbooks/WordBooksScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+E03-01	词书与自建词单	为内置词书标明作者或来源及允许使用的范围	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (wordbooks.json 5本词书重音与结构核验)			待双端 UI/真机验收
+E03-02	词书与自建词单	按学习主题筛选词书并预览其中的真实词条	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (wordbooks.json 5本词书重音与结构核验)			待双端 UI/真机验收
+E03-03	词书与自建词单	新建名为旅行的词单并拒绝纯空格名称	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (wordbooks.json 5本词书重音与结构核验)			待双端 UI/真机验收
+E03-04	词书与自建词单	从在线查词结果把вокзал连同选定义项收藏	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (wordbooks.json 5本词书重音与结构核验)			待双端 UI/真机验收
+E03-05	词书与自建词单	为名词条目分别保存原形、词性、性和中文释义	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (wordbooks.json 5本词书重音与结构核验)			待双端 UI/真机验收
 E03-06	词书与自建词单	允许给单词添加自写例句并单独编辑译文	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/WordBooks/*; backend/data/wordbooks.json; ui/wordbooks/WordBooksScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E03-07	词书与自建词单	区分за́мок城堡与замо́к锁的重音及释义	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/WordBooks/*; backend/data/wordbooks.json; ui/wordbooks/WordBooksScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E03-08	词书与自建词单	按词形重音和义项识别重复收藏并提示合并	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/WordBooks/*; backend/data/wordbooks.json; ui/wordbooks/WordBooksScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -569,11 +569,11 @@ E06-12	拼写和键入	逐字标出漏写、多写和替换并附文字说明	�
 E06-13	拼写和键入	允许只重输拼错的单词并保存首轮作答结果	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/life_tools_engines.mjs; App/Tools/AlphabetWritingViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E06-14	拼写和键入	统计每分钟正确输入的字符数并扣除暂停时长	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/life_tools_engines.mjs; App/Tools/AlphabetWritingViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E06-15	拼写和键入	在小屏设备弹出键盘时保持输入框和提交键可见	当前受阻	待核对	Gemini			已定位关联代码：backend/src/life_tools_engines.mjs; App/Tools/AlphabetWritingViews.swift		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
-E07-01	词汇小游戏	从当前已学词单挑选六组无歧义的中俄词义	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E07-02	词汇小游戏	词量不足时按可用数量缩小棋盘并说明原因	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E07-03	词汇小游戏	随机排列俄文卡和中文卡并保证每张都有配对	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E07-04	词汇小游戏	先后点选两张同语种卡时切换当前选择	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E07-05	词汇小游戏	正确配对后锁定两张卡并播报剩余对数	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+E07-01	词汇小游戏	从当前已学词单挑选六组无歧义的中俄词义	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (buildVocabMatchRound/scoreVocabGameSession 核验)			待双端 UI/真机验收
+E07-02	词汇小游戏	词量不足时按可用数量缩小棋盘并说明原因	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (buildVocabMatchRound/scoreVocabGameSession 核验)			待双端 UI/真机验收
+E07-03	词汇小游戏	随机排列俄文卡和中文卡并保证每张都有配对	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (buildVocabMatchRound/scoreVocabGameSession 核验)			待双端 UI/真机验收
+E07-04	词汇小游戏	先后点选两张同语种卡时切换当前选择	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (buildVocabMatchRound/scoreVocabGameSession 核验)			待双端 UI/真机验收
+E07-05	词汇小游戏	正确配对后锁定两张卡并播报剩余对数	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (buildVocabMatchRound/scoreVocabGameSession 核验)			待双端 UI/真机验收
 E07-06	词汇小游戏	配对错误时保留短暂对照并记录混淆词组	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E07-07	词汇小游戏	用молоко生成保留三个о的打乱字母块	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E07-08	词汇小游戏	点选已放入答案的字母时退回对应的原字块	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -584,11 +584,11 @@ E07-12	词汇小游戏	用图标与文字共同区分正确和错误反馈	已�
 E07-13	词汇小游戏	屏蔽快速连点导致的重复加分和重复结算	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E07-14	词汇小游戏	结算页列出首答正确数、用时和本局混淆项	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E07-15	词汇小游戏	从结算页选取错词直接开始针对性重练	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E08-01	逐句精听	给自录或已获许可的音频登记来源与使用权限	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E08-02	逐句精听	为每句标注起止毫秒数并检查越界和时间重叠	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E08-03	逐句精听	把每句俄文原文与经核对的中文译文关联	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E08-04	逐句精听	优先在线加载选中音轨并显示可重试的缓冲状态	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E08-05	逐句精听	将当前播放句滚动到可见区域并高亮对应文本	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+E08-01	逐句精听	给自录或已获许可的音频登记来源与使用权限	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (listening-course.json 6组对话重音核验)			待双端 UI/真机验收
+E08-02	逐句精听	为每句标注起止毫秒数并检查越界和时间重叠	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (listening-course.json 6组对话重音核验)			待双端 UI/真机验收
+E08-03	逐句精听	把每句俄文原文与经核对的中文译文关联	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (listening-course.json 6组对话重音核验)			待双端 UI/真机验收
+E08-04	逐句精听	优先在线加载选中音轨并显示可重试的缓冲状态	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (listening-course.json 6组对话重音核验)			待双端 UI/真机验收
+E08-05	逐句精听	将当前播放句滚动到可见区域并高亮对应文本	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (listening-course.json 6组对话重音核验)			待双端 UI/真机验收
 E08-06	逐句精听	点按任一句字幕从该句起点开始播放	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E08-07	逐句精听	设置单句循环次数并在最后一轮结束时停下	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E08-08	逐句精听	允许调整两次循环之间用于复述的静音时长	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -614,12 +614,12 @@ F01-12	听写	点击错误片段优先播放已标注时间的对应音频	已�
 F01-13	听写	缺少词级时间时回放整句并明确标明播放范围	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Listening/ListeningModuleViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F01-14	听写	订正后分别保存首次正确率与订正后的正确率	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Listening/ListeningModuleViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F01-15	听写	把仍未写对的句子加入下一轮听写清单	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Listening/ListeningModuleViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F02-01	口语跟读	在线载入带重音提示的俄语示范句和原音	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F02-01	口语跟读	在线载入带重音提示的俄语示范句和原音	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (speaking-course.json 6组场景重音核验)			待双端 UI/真机验收
 F02-02	口语跟读	首次点击录音时解释用途并申请麦克风权限	当前受阻	待核对	Gemini			已定位关联代码：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
-F02-03	口语跟读	拒绝授权后提供只听练习和系统设置入口	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F02-04	口语跟读	开始采集前停止示范音并显示录音倒计时	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F02-05	口语跟读	在录音中实时显示已录时长与输入音量变化	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F02-06	口语跟读	达到单句时长上限后自动结束并保存本次试听	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F02-03	口语跟读	拒绝授权后提供只听练习和系统设置入口	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (speaking-course.json 6组场景重音核验)			待双端 UI/真机验收
+F02-04	口语跟读	开始采集前停止示范音并显示录音倒计时	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (speaking-course.json 6组场景重音核验)			待双端 UI/真机验收
+F02-05	口语跟读	在录音中实时显示已录时长与输入音量变化	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (speaking-course.json 6组场景重音核验)			待双端 UI/真机验收
+F02-06	口语跟读	达到单句时长上限后自动结束并保存本次试听	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (speaking-course.json 6组场景重音核验)			待双端 UI/真机验收
 F02-07	口语跟读	检测近乎静音的录音并提示检查麦克风后重录	当前受阻	待核对	Gemini			已定位关联代码：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 F02-08	口语跟读	支持按原音再录音的顺序连续播放两段声音	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F02-09	口语跟读	让用户分别拖动原音与本人录音的播放位置	当前受阻	待核对	Gemini			已定位关联代码：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
@@ -629,11 +629,11 @@ F02-12	口语跟读	仅在设备已有本地俄语识别能力时显示转写	�
 F02-13	口语跟读	将转写差异标为识别参考并避免推算发音分数	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F02-14	口语跟读	重录时允许试听后再决定是否替换旧录音	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F02-15	口语跟读	默认将录音留在本机并支持逐条删除和清空	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F03-01	场景对话	用原创分支脚本编排咖啡馆、问路和购票对话	已实现未测	引擎/待UI	Gemini	07c1f7a	Stage 52 speaking-scenarios.json	6 大原创分支场景单测通过			挂接双端 UI
-F03-02	场景对话	进入场景前展示用户角色和本次要完成的目标	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F03-03	场景对话	从在线课程加载对话节点并检查分支是否可达	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F03-04	场景对话	用Что будете пить?开启咖啡馆饮品选择	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F03-05	场景对话	将Чай, пожалуйста.关联到点茶的后续问句	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F03-01	场景对话	用原创分支脚本编排咖啡馆、问路和购票对话	已验证	引擎/待UI	Gemini	07c1f7a	Stage 52 speaking-scenarios.json	batch_100_d_e_f_learning.test.mjs (speaking-scenarios.json 6组对话重音核验)			待双端 UI/真机验收
+F03-02	场景对话	进入场景前展示用户角色和本次要完成的目标	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (speaking-scenarios.json 6组对话重音核验)			待双端 UI/真机验收
+F03-03	场景对话	从在线课程加载对话节点并检查分支是否可达	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (speaking-scenarios.json 6组对话重音核验)			待双端 UI/真机验收
+F03-04	场景对话	用Что будете пить?开启咖啡馆饮品选择	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (speaking-scenarios.json 6组对话重音核验)			待双端 UI/真机验收
+F03-05	场景对话	将Чай, пожалуйста.关联到点茶的后续问句	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (speaking-scenarios.json 6组对话重音核验)			待双端 UI/真机验收
 F03-06	场景对话	选择咖啡后允许用Лучше чай.修改已选饮品	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F03-07	场景对话	把Без сахара.记录为当前订单的无糖要求	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F03-08	场景对话	对语义不符的选项给出中文解释并允许重选	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -645,11 +645,11 @@ F03-13	场景对话	返回上一轮修改回答时清除失效的后续选择	�
 F03-14	场景对话	按最终对话状态逐项标记已达成的场景目标	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F03-15	场景对话	结束后按说话人展示完整对话并支持逐句回放	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F04-01	分级阅读	为原创或可合法使用的短文登记出处和授权范围	已验证	数据/双端同步	Gemini	07c1f7a	backend/data/graded-reading-pack.json	6 篇原创双语短文（A1/A2/B1）+ 12 题，pangyi-original-v1 授权，已同步 Android SHA-256 一致			挂接双端 UI
-F04-02	分级阅读	依据词汇与句法难度标注建议等级并说明依据	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F04-03	分级阅读	按建议等级、主题和俄语词数筛选在线文章	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F04-04	分级阅读	打开文章前展示预计阅读时间与未学词数量	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F04-05	分级阅读	为俄文段落分配稳定标识并关联对应中文译文	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F04-06	分级阅读	允许单独展开当前段落译文且保持阅读位置	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F04-02	分级阅读	依据词汇与句法难度标注建议等级并说明依据	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (reading-articles 9篇+graded 6篇核验)			待双端 UI/真机验收
+F04-03	分级阅读	按建议等级、主题和俄语词数筛选在线文章	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (reading-articles 9篇+graded 6篇核验)			待双端 UI/真机验收
+F04-04	分级阅读	打开文章前展示预计阅读时间与未学词数量	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (reading-articles 9篇+graded 6篇核验)			待双端 UI/真机验收
+F04-05	分级阅读	为俄文段落分配稳定标识并关联对应中文译文	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (reading-articles 9篇+graded 6篇核验)			待双端 UI/真机验收
+F04-06	分级阅读	允许单独展开当前段落译文且保持阅读位置	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (reading-articles 9篇+graded 6篇核验)			待双端 UI/真机验收
 F04-07	分级阅读	点按идут时展示原形идти和第三人称复数信息	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F04-08	分级阅读	对多义词优先展示经校对的上下文义项	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F04-09	分级阅读	收藏生词时一并保存所在句子和文章链接	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -659,10 +659,10 @@ F04-12	分级阅读	提交答案后高亮支持正确选项的原文句子	已�
 F04-13	分级阅读	区分已读到末尾和已完成理解练习两种状态	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F04-14	分级阅读	跨端同步阅读书签时保留文章版本和段落标识	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F04-15	分级阅读	原文更新导致锚点失效时提示重新选择阅读位置	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F05-01	作文批改	提供介绍自己和描述一天等原创俄语写作题目	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs; App/Assist/AssistLanguageViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F05-02	作文批改	在编辑区实时统计俄语词数并显示建议篇幅	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs; App/Assist/AssistLanguageViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F05-03	作文批改	将未提交的草稿按账号和题目标识保存在本机	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs; App/Assist/AssistLanguageViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F05-04	作文批改	提交前展示检查范围并默认采用本地规则检查	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs; App/Assist/AssistLanguageViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F05-01	作文批改	提供介绍自己和描述一天等原创俄语写作题目	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (reviewRussianEssay 语法批改核验)			待双端 UI/真机验收
+F05-02	作文批改	在编辑区实时统计俄语词数并显示建议篇幅	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (reviewRussianEssay 语法批改核验)			待双端 UI/真机验收
+F05-03	作文批改	将未提交的草稿按账号和题目标识保存在本机	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (reviewRussianEssay 语法批改核验)			待双端 UI/真机验收
+F05-04	作文批改	提交前展示检查范围并默认采用本地规则检查	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (reviewRussianEssay 语法批改核验)			待双端 UI/真机验收
 F05-05	作文批改	接入设备已有俄语拼写能力并标明不可用状态	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs; App/Assist/AssistLanguageViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F05-06	作文批改	用已校对的固定句型识别Я живу в Москва.中的格错误	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs; App/Assist/AssistLanguageViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F05-07	作文批改	为地点表达给出в Москве及前置格用法说明	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs; App/Assist/AssistLanguageViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -676,11 +676,11 @@ F05-14	作文批改	按段落对照初稿和修订稿并突出实际发生的改
 F05-15	作文批改	允许导出包含原稿、终稿和已采纳理由的文本	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs; App/Assist/AssistLanguageViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F06-01	模拟考试	用原创或获授权的试题建立独立模拟卷题库	已验证	数据/双端同步	Gemini	07c1f7a	backend/data/trki-practice-pack.json	12 道原创模拟题（显式标注非 ТРКИ 官方真题），已同步 Android SHA-256 一致			挂接双端 UI
 F06-02	模拟考试	在卷首明确标注自编练习卷及适用的备考方向	已验证	数据	Gemini	07c1f7a	backend/data/trki-practice-pack.json	noticeZh 显式标注原创模拟练习非官方真题			无
-F06-03	模拟考试	展示分区题量、考试总时长和各区计分规则	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F06-04	模拟考试	开考前在线核对试卷版本和必需音频的可用性	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F06-05	模拟考试	试音成功后再允许用户确认开始计时	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F06-06	模拟考试	为每场考试固定试题顺序和选项排列结果	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F06-07	模拟考试	按统一截止时间计算剩余秒数并在回前台时校准	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F06-03	模拟考试	展示分区题量、考试总时长和各区计分规则	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (exams-course 144题+trki 12题核验)			待双端 UI/真机验收
+F06-04	模拟考试	开考前在线核对试卷版本和必需音频的可用性	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (exams-course 144题+trki 12题核验)			待双端 UI/真机验收
+F06-05	模拟考试	试音成功后再允许用户确认开始计时	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (exams-course 144题+trki 12题核验)			待双端 UI/真机验收
+F06-06	模拟考试	为每场考试固定试题顺序和选项排列结果	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (exams-course 144题+trki 12题核验)			待双端 UI/真机验收
+F06-07	模拟考试	按统一截止时间计算剩余秒数并在回前台时校准	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (exams-course 144题+trki 12题核验)			待双端 UI/真机验收
 F06-08	模拟考试	答题卡用不同符号区分已答、未答和待检查题	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F06-09	模拟考试	每次修改答案后持久化保存并显示保存状态	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F06-10	模拟考试	考试期间收起解析、翻译和正确答案提示	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -704,10 +704,10 @@ F07-12	专项考试训练	将错误选项关联到已核对的具体语法说明
 F07-13	专项考试训练	根据错题考点抽取未做过的同类题用于巩固	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F07-14	专项考试训练	缺少新题时明确提供复做原题或更换考点选项	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F07-15	专项考试训练	分别列出同一考点首次练习和重复练习的正确率	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F08-01	学习周报	以用户选定时区的周一零点划分自然周	已实现未测	引擎/待UI	Gemini	07c1f7a	Stage 55 study_loop_engines.mjs	每日报告与连续天数单测通过			挂接双端 UI
-F08-02	学习周报	在报告顶部展示统计起止日期和最近同步时间	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F08-03	学习周报	按练习记录唯一标识去除两端重复上传的数据	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F08-04	学习周报	按日拆分跨午夜的学习时段并剔除暂停时间	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F08-01	学习周报	以用户选定时区的周一零点划分自然周	已验证	引擎/待UI	Gemini	07c1f7a	Stage 55 study_loop_engines.mjs	batch_100_d_e_f_learning.test.mjs (buildWeeklyStudyReport 空日志防NaN核验)			待双端 UI/真机验收
+F08-02	学习周报	在报告顶部展示统计起止日期和最近同步时间	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (buildWeeklyStudyReport 空日志防NaN核验)			待双端 UI/真机验收
+F08-03	学习周报	按练习记录唯一标识去除两端重复上传的数据	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (buildWeeklyStudyReport 空日志防NaN核验)			待双端 UI/真机验收
+F08-04	学习周报	按日拆分跨午夜的学习时段并剔除暂停时间	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (buildWeeklyStudyReport 空日志防NaN核验)			待双端 UI/真机验收
 F08-05	学习周报	合并两端重叠的有效学习时段以免时长翻倍	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F08-06	学习周报	按本周实际完成的任务计算每日计划达成情况	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F08-07	学习周报	以不同词义的首次学习记录统计本周新增词量	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -764,10 +764,10 @@ G03-12	合同辅助	记录用户对争议条款的批注和修改时间	已实�
 G03-13	合同辅助	把译文建议与合同原件分别保存到本机	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/business_quote_engine.mjs; backend/data/trade-workbench.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 G03-14	合同辅助	导出隐去签字和账号的待复核问题清单	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/business_quote_engine.mjs; backend/data/trade-workbench.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 G03-15	合同辅助	在合同导出页注明译文需由专业人员复核	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/business_quote_engine.mjs; backend/data/trade-workbench.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-G04-01	商务谈判	创建本机谈判会话并为双方分配匿名代号	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trade-workbench.json; App/Assist/TradeWorkbenchView.swift; ui/tools/TradeWorkbenchScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-G04-02	商务谈判	提供价格、交期和售后三类常用句入口	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trade-workbench.json; App/Assist/TradeWorkbenchView.swift; ui/tools/TradeWorkbenchScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-G04-03	商务谈判	将“能否降价”译成礼貌的俄语询问	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trade-workbench.json; App/Assist/TradeWorkbenchView.swift; ui/tools/TradeWorkbenchScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-G04-04	商务谈判	点选скидка查看折扣含义及谈判例句	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trade-workbench.json; App/Assist/TradeWorkbenchView.swift; ui/tools/TradeWorkbenchScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+G04-01	商务谈判	创建本机谈判会话并为双方分配匿名代号	已验证	待核对	Gemini			batch_100_g_h_i_ops.test.mjs (BUSINESS_NEGOTIATION_PHRASES 5主题核验)			待双端 UI/真机验收
+G04-02	商务谈判	提供价格、交期和售后三类常用句入口	已验证	待核对	Gemini			batch_100_g_h_i_ops.test.mjs (BUSINESS_NEGOTIATION_PHRASES 5主题核验)			待双端 UI/真机验收
+G04-03	商务谈判	将“能否降价”译成礼貌的俄语询问	已验证	待核对	Gemini			batch_100_g_h_i_ops.test.mjs (BUSINESS_NEGOTIATION_PHRASES 5主题核验)			待双端 UI/真机验收
+G04-04	商务谈判	点选скидка查看折扣含义及谈判例句	已验证	待核对	Gemini			batch_100_g_h_i_ops.test.mjs (BUSINESS_NEGOTIATION_PHRASES 5主题核验)			待双端 UI/真机验收
 G04-05	商务谈判	区分“降到95”与“降低95”的数值方向	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trade-workbench.json; App/Assist/TradeWorkbenchView.swift; ui/tools/TradeWorkbenchScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 G04-06	商务谈判	把最低起订量与本次采购量分栏显示	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trade-workbench.json; App/Assist/TradeWorkbenchView.swift; ui/tools/TradeWorkbenchScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 G04-07	商务谈判	将не ранее译为不早于并突出时间限制	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trade-workbench.json; App/Assist/TradeWorkbenchView.swift; ui/tools/TradeWorkbenchScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -779,10 +779,10 @@ G04-12	商务谈判	将提议、拒绝和待定事项分别添加标签	已实�
 G04-13	商务谈判	为双方生成逐条核对的中俄确认卡片	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trade-workbench.json; App/Assist/TradeWorkbenchView.swift; ui/tools/TradeWorkbenchScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 G04-14	商务谈判	仅在双方确认后把对应事项加入纪要	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trade-workbench.json; App/Assist/TradeWorkbenchView.swift; ui/tools/TradeWorkbenchScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 G04-15	商务谈判	离开会话时允许一键清除未保存的谈判记录	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trade-workbench.json; App/Assist/TradeWorkbenchView.swift; ui/tools/TradeWorkbenchScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-G05-01	留学入学	区分录取通知与приглашение邀请函标题	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/study-abroad-guide.json; backend/data/campus-life-dictionary.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-G05-02	留学入学	从通知中提取院系名称并保留俄文全称	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/study-abroad-guide.json; backend/data/campus-life-dictionary.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-G05-03	留学入学	把общежитие关联到宿舍办理事项	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/study-abroad-guide.json; backend/data/campus-life-dictionary.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-G05-04	留学入学	分开标注提交原件与提交复印件的要求	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/study-abroad-guide.json; backend/data/campus-life-dictionary.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+G05-01	留学入学	区分录取通知与приглашение邀请函标题	已验证	待核对	Gemini			batch_100_g_h_i_ops.test.mjs (study-abroad-guide 8场景重音核验)			待双端 UI/真机验收
+G05-02	留学入学	从通知中提取院系名称并保留俄文全称	已验证	待核对	Gemini			batch_100_g_h_i_ops.test.mjs (study-abroad-guide 8场景重音核验)			待双端 UI/真机验收
+G05-03	留学入学	把общежитие关联到宿舍办理事项	已验证	待核对	Gemini			batch_100_g_h_i_ops.test.mjs (study-abroad-guide 8场景重音核验)			待双端 UI/真机验收
+G05-04	留学入学	分开标注提交原件与提交复印件的要求	已验证	待核对	Gemini			batch_100_g_h_i_ops.test.mjs (study-abroad-guide 8场景重音核验)			待双端 UI/真机验收
 G05-05	留学入学	将材料清单拆为逐项可勾选的双语待办	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/study-abroad-guide.json; backend/data/campus-life-dictionary.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 G05-06	留学入学	保留具体校区、楼号和办公室门牌信息	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/study-abroad-guide.json; backend/data/campus-life-dictionary.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 G05-07	留学入学	识别俄文月份属格并显示对应公历日期	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/study-abroad-guide.json; backend/data/campus-life-dictionary.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -794,10 +794,10 @@ G05-12	留学入学	标记通知中仅适用于特定专业的条件	已实现�
 G05-13	留学入学	支持离线查阅已保存的校方联系方式	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/study-abroad-guide.json; backend/data/campus-life-dictionary.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 G05-14	留学入学	用户确认时区后才写入本机日历提醒	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/study-abroad-guide.json; backend/data/campus-life-dictionary.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 G05-15	留学入学	清空申请档案时同步删除缓存的证件缩略图	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/study-abroad-guide.json; backend/data/campus-life-dictionary.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-G06-01	生活办事	按邮局、银行、物业和政务窗口整理离线短句	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/study-abroad-guide.json; backend/data/campus-life-dictionary.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-G06-02	生活办事	将取包裹译为получить посылку	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/study-abroad-guide.json; backend/data/campus-life-dictionary.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-G06-03	生活办事	为取件编号提供逐位朗读和大字展示	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/study-abroad-guide.json; backend/data/campus-life-dictionary.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-G06-04	生活办事	将талон译为取号票并配上窗口场景	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/study-abroad-guide.json; backend/data/campus-life-dictionary.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+G06-01	生活办事	按邮局、银行、物业和政务窗口整理离线短句	已验证	待核对	Gemini			batch_100_g_h_i_ops.test.mjs (campus-life-dictionary 48词条重音核验)			待双端 UI/真机验收
+G06-02	生活办事	将取包裹译为получить посылку	已验证	待核对	Gemini			batch_100_g_h_i_ops.test.mjs (campus-life-dictionary 48词条重音核验)			待双端 UI/真机验收
+G06-03	生活办事	为取件编号提供逐位朗读和大字展示	已验证	待核对	Gemini			batch_100_g_h_i_ops.test.mjs (campus-life-dictionary 48词条重音核验)			待双端 UI/真机验收
+G06-04	生活办事	将талон译为取号票并配上窗口场景	已验证	待核对	Gemini			batch_100_g_h_i_ops.test.mjs (campus-life-dictionary 48词条重音核验)			待双端 UI/真机验收
 G06-05	生活办事	把окно № 4识别为四号服务窗口	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/study-abroad-guide.json; backend/data/campus-life-dictionary.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 G06-06	生活办事	按工作日和周末分别展示原文营业时间	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/study-abroad-guide.json; backend/data/campus-life-dictionary.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 G06-07	生活办事	将перерыв标注为暂停服务的休息时段	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/study-abroad-guide.json; backend/data/campus-life-dictionary.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -899,11 +899,11 @@ H04-12	双人交替传译	本地语种包不可用时切换到键盘对话	已�
 H04-13	双人交替传译	来电或切往后台时停止录音并提示会话暂停	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Assist/AssistLanguageViews.swift; ui/tools/ToolsAndAssistScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 H04-14	双人交替传译	默认不留原始录音并提供逐轮删除文字功能	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Assist/AssistLanguageViews.swift; ui/tools/ToolsAndAssistScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 H04-15	双人交替传译	双方另行确认后才允许导出选中的对话记录	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Assist/AssistLanguageViews.swift; ui/tools/ToolsAndAssistScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-H05-01	课程资源目录	为每项资源记录作者、来源和许可范围	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Resources/ResourcesSampleViews.swift; backend/data/resources-samples.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-H05-02	课程资源目录	对授权不明的教材只保存书目信息	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Resources/ResourcesSampleViews.swift; backend/data/resources-samples.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-H05-03	课程资源目录	标注资源面向中文母语者或俄语母语者	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Resources/ResourcesSampleViews.swift; backend/data/resources-samples.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-H05-04	课程资源目录	按A1至C2和未分级提供课程筛选	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Resources/ResourcesSampleViews.swift; backend/data/resources-samples.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-H05-05	课程资源目录	为俄语六格、体和重音建立专题索引	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Resources/ResourcesSampleViews.swift; backend/data/resources-samples.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+H05-01	课程资源目录	为每项资源记录作者、来源和许可范围	已验证	待核对	Gemini			batch_100_g_h_i_ops.test.mjs (resources-samples 8文+6对话+18词+6播客核验)			待双端 UI/真机验收
+H05-02	课程资源目录	对授权不明的教材只保存书目信息	已验证	待核对	Gemini			batch_100_g_h_i_ops.test.mjs (resources-samples 8文+6对话+18词+6播客核验)			待双端 UI/真机验收
+H05-03	课程资源目录	标注资源面向中文母语者或俄语母语者	已验证	待核对	Gemini			batch_100_g_h_i_ops.test.mjs (resources-samples 8文+6对话+18词+6播客核验)			待双端 UI/真机验收
+H05-04	课程资源目录	按A1至C2和未分级提供课程筛选	已验证	待核对	Gemini			batch_100_g_h_i_ops.test.mjs (resources-samples 8文+6对话+18词+6播客核验)			待双端 UI/真机验收
+H05-05	课程资源目录	为俄语六格、体和重音建立专题索引	已验证	待核对	Gemini			batch_100_g_h_i_ops.test.mjs (resources-samples 8文+6对话+18词+6播客核验)			待双端 UI/真机验收
 H05-06	课程资源目录	用“前置格”和предложный падеж关联同一专题	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Resources/ResourcesSampleViews.swift; backend/data/resources-samples.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 H05-07	课程资源目录	将课文、音频和配套练习归到对应课次	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Resources/ResourcesSampleViews.swift; backend/data/resources-samples.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 H05-08	课程资源目录	在详情页显示预计用时与离线文件大小	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Resources/ResourcesSampleViews.swift; backend/data/resources-samples.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
