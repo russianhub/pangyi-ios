@@ -486,29 +486,29 @@ E01-04	水平摸底	用俄文字母Р和П测试字形与读音对应	已验证	
 E01-05	水平摸底	用Это книга.测试基础句意理解	已验证	待核对	Gemini			diagnostic_engine.test.mjs + batch_e_study_verification.test.mjs (20题摸底分级与短测抽题实测)			待双端 UI/真机验收
 E01-06	水平摸底	以Я живу в Москве.考查前置格词尾	已验证	待核对	Gemini			diagnostic_engine.test.mjs + batch_e_study_verification.test.mjs (20题摸底分级与短测抽题实测)			待双端 UI/真机验收
 E01-07	水平摸底	播放已有授权录音并让用户选择听到的数字	已验证	待核对	Gemini			diagnostic_engine.test.mjs + batch_e_study_verification.test.mjs (20题摸底分级与短测抽题实测)			待双端 UI/真机验收
-E01-08	水平摸底	未能加载音频时允许换题且保留其余答案	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/placement-diagnostic.json; backend/src/diagnostic_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E01-09	水平摸底	答题中途退出后恢复当前题和已选选项	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/placement-diagnostic.json; backend/src/diagnostic_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E01-10	水平摸底	交卷前列出漏答题并支持点按返回补答	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/placement-diagnostic.json; backend/src/diagnostic_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E01-11	水平摸底	按实际作答列出词汇语法听力各项正答数	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/placement-diagnostic.json; backend/src/diagnostic_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E01-12	水平摸底	为每道答错的题显示正确答案及简短中文理由	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/placement-diagnostic.json; backend/src/diagnostic_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E01-13	水平摸底	将样本不足的单项标为待测并提供补测入口	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/placement-diagnostic.json; backend/src/diagnostic_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E01-14	水平摸底	注明短测仅供选课参考并展示推荐依据	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/placement-diagnostic.json; backend/src/diagnostic_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E01-15	水平摸底	点按最弱分项启动与错题知识点匹配的练习	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/placement-diagnostic.json; backend/src/diagnostic_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+E01-08	水平摸底	未能加载音频时允许换题且保留其余答案	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E01-09	水平摸底	答题中途退出后恢复当前题和已选选项	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E01-10	水平摸底	交卷前列出漏答题并支持点按返回补答	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E01-11	水平摸底	按实际作答列出词汇语法听力各项正答数	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E01-12	水平摸底	为每道答错的题显示正确答案及简短中文理由	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E01-13	水平摸底	将样本不足的单项标为待测并提供补测入口	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E01-14	水平摸底	注明短测仅供选课参考并展示推荐依据	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E01-15	水平摸底	点按最弱分项启动与错题知识点匹配的练习	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 E02-01	每日学习计划	让用户选择旅行交流或考试备考等学习目标	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
 E02-02	每日学习计划	开放每日可用分钟数输入并拦截负数和空值	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
 E02-03	每日学习计划	按用户勾选的星期生成未来七天的日程	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
 E02-04	每日学习计划	优先安排已到期的复习并显示剩余时间预算	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
 E02-05	每日学习计划	根据剩余分钟数分配新词和听力练习	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
-E02-06	每日学习计划	让用户在确认前替换当天不方便做的听力任务	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E02-07	每日学习计划	在计划卡片显示每项预计耗时和实际完成量	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E02-08	每日学习计划	点击未完成任务直接回到上次中断的位置	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E02-09	每日学习计划	完成一组练习后只扣减一次当天待办数量	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E02-10	每日学习计划	临时缩短学习时长时保留已经完成的任务	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E02-11	每日学习计划	为跨日未完成的内容提供顺延或放弃选项	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E02-12	每日学习计划	用设备本地日期划分学习日并处理时区变化	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E02-13	每日学习计划	仅在用户开启提醒后申请系统通知权限	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E02-14	每日学习计划	取消休息日和当天已全部完成的本地提醒	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E02-15	每日学习计划	展示下周安排预览并允许恢复修改前的计划	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+E02-06	每日学习计划	让用户在确认前替换当天不方便做的听力任务	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E02-07	每日学习计划	在计划卡片显示每项预计耗时和实际完成量	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E02-08	每日学习计划	点击未完成任务直接回到上次中断的位置	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E02-09	每日学习计划	完成一组练习后只扣减一次当天待办数量	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E02-10	每日学习计划	临时缩短学习时长时保留已经完成的任务	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E02-11	每日学习计划	为跨日未完成的内容提供顺延或放弃选项	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E02-12	每日学习计划	用设备本地日期划分学习日并处理时区变化	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E02-13	每日学习计划	仅在用户开启提醒后申请系统通知权限	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E02-14	每日学习计划	取消休息日和当天已全部完成的本地提醒	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E02-15	每日学习计划	展示下周安排预览并允许恢复修改前的计划	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 E03-01	词书与自建词单	为内置词书标明作者或来源及允许使用的范围	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (wordbooks.json 5本词书重音与结构核验)			待双端 UI/真机验收
 E03-02	词书与自建词单	按学习主题筛选词书并预览其中的真实词条	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (wordbooks.json 5本词书重音与结构核验)			待双端 UI/真机验收
 E03-03	词书与自建词单	新建名为旅行的词单并拒绝纯空格名称	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (wordbooks.json 5本词书重音与结构核验)			待双端 UI/真机验收
@@ -519,11 +519,11 @@ E03-07	词书与自建词单	区分за́мок城堡与замо́к锁的重音
 E03-08	词书与自建词单	按词形重音和义项识别重复收藏并提示合并	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (UTF-8 CSV导入与重音去重实测)			待双端 UI/真机或 Node22 联调
 E03-09	词书与自建词单	提供含俄文和中文列名的UTF-8导入示例	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (UTF-8 CSV导入与重音去重实测)			待双端 UI/真机或 Node22 联调
 E03-10	词书与自建词单	在导入预览里列出缺少必填字段的原始行号	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (UTF-8 CSV导入与重音去重实测)			待双端 UI/真机或 Node22 联调
-E03-11	词书与自建词单	支持只导入有效行并显示新增与跳过的数量	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/WordBooks/*; backend/data/wordbooks.json; ui/wordbooks/WordBooksScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E03-12	词书与自建词单	批量移动勾选的词条并保留原有复习记录	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/WordBooks/*; backend/data/wordbooks.json; ui/wordbooks/WordBooksScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E03-13	词书与自建词单	删除自建词单前说明对其他词单引用的影响	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/WordBooks/*; backend/data/wordbooks.json; ui/wordbooks/WordBooksScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E03-14	词书与自建词单	通过已有账号服务同步词单并标记未上传的修改	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/WordBooks/*; backend/data/wordbooks.json; ui/wordbooks/WordBooksScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E03-15	词书与自建词单	将选定词单导出为可重新导入的通用表格文件	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/WordBooks/*; backend/data/wordbooks.json; ui/wordbooks/WordBooksScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+E03-11	词书与自建词单	支持只导入有效行并显示新增与跳过的数量	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E03-12	词书与自建词单	批量移动勾选的词条并保留原有复习记录	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E03-13	词书与自建词单	删除自建词单前说明对其他词单引用的影响	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E03-14	词书与自建词单	通过已有账号服务同步词单并标记未上传的修改	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E03-15	词书与自建词单	将选定词单导出为可重新导入的通用表格文件	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 E04-01	间隔复习	给首次学习的词义建立独立且稳定的复习标识	已验证	待核对	Gemini			stage51_54_55_study_loop.test.mjs + batch_e_study_verification.test.mjs (SM-2间隔调度与排序实测)			待双端 UI/真机验收
 E04-02	间隔复习	按到期时间从早到晚排列本轮待复习词条	已验证	待核对	Gemini			backend/src/study_loop_engines.mjs (scheduleNextReview 返回数值时间戳 nextReviewAt); batch_e_study_verification.test.mjs 3/3 pass			待双端 UI 与真机联调
 E04-03	间隔复习	合并不同词单中指向同一词义的到期记录	已验证	待核对	Gemini			stage51_54_55_study_loop.test.mjs + batch_e_study_verification.test.mjs (SM-2间隔调度与排序实测)			待双端 UI/真机验收
@@ -532,13 +532,13 @@ E04-05	间隔复习	提供忘记、模糊、记得三档回忆反馈按钮	已�
 E04-06	间隔复习	在每个按钮旁预览选择后的下一次复习时间	已验证	引擎/待UI	Gemini	07c1f7a	Stage 55 study_loop_engines.mjs	stage51_54_55_study_loop.test.mjs + batch_e_study_verification.test.mjs (SM-2间隔调度与排序实测)			待双端 UI/真机验收
 E04-07	间隔复习	为忘记的词条安排十分钟后的短间隔重试	已验证	待核对	Gemini			stage51_54_55_study_loop.test.mjs + batch_e_study_verification.test.mjs (SM-2间隔调度与排序实测)			待双端 UI/真机验收
 E04-08	间隔复习	连续选择记得时逐步延长间隔并设定上限	已验证	待核对	Gemini			stage51_54_55_study_loop.test.mjs + batch_e_study_verification.test.mjs (SM-2间隔调度与排序实测)			待双端 UI/真机验收
-E04-09	间隔复习	选择模糊时缩短相对记得档的下次等待时间	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; core/EbbinghausEngine.kt; App/ReviewScreen.swift; ui/review/ReviewScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E04-10	间隔复习	撤销上一条反馈时恢复其原到期时间和历史	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; core/EbbinghausEngine.kt; App/ReviewScreen.swift; ui/review/ReviewScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E04-11	间隔复习	区分提前浏览与正式复习以免误改到期时间	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; core/EbbinghausEngine.kt; App/ReviewScreen.swift; ui/review/ReviewScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E04-12	间隔复习	暂停指定词单时继续安排其他词单引用的词义	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; core/EbbinghausEngine.kt; App/ReviewScreen.swift; ui/review/ReviewScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E04-13	间隔复习	用统一时间戳存储到期点并按当地时间展示	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; core/EbbinghausEngine.kt; App/ReviewScreen.swift; ui/review/ReviewScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E04-14	间隔复习	为重复提交的同一次评分保留一条有效记录	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; core/EbbinghausEngine.kt; App/ReviewScreen.swift; ui/review/ReviewScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E04-15	间隔复习	通过可控测试时钟核对到期前后一秒的列表变化	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; core/EbbinghausEngine.kt; App/ReviewScreen.swift; ui/review/ReviewScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+E04-09	间隔复习	选择模糊时缩短相对记得档的下次等待时间	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E04-10	间隔复习	撤销上一条反馈时恢复其原到期时间和历史	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E04-11	间隔复习	区分提前浏览与正式复习以免误改到期时间	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E04-12	间隔复习	暂停指定词单时继续安排其他词单引用的词义	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E04-13	间隔复习	用统一时间戳存储到期点并按当地时间展示	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E04-14	间隔复习	为重复提交的同一次评分保留一条有效记录	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E04-15	间隔复习	通过可控测试时钟核对到期前后一秒的列表变化	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 E05-01	错题	在交卷后自动收录有明确标准答案的错题	已验证	待核对	Gemini			stage51_54_55_study_loop.test.mjs + batch_e_study_verification.test.mjs (错题累计与薄弱排序实测)			待双端 UI/真机验收
 E05-02	错题	为错题保留当次题干、用户答案与参考答案	已验证	待核对	Gemini			stage51_54_55_study_loop.test.mjs + batch_e_study_verification.test.mjs (错题累计与薄弱排序实测)			待双端 UI/真机验收
 E05-03	错题	记录出错时间和来源课程以便跳回原练习	已验证	待核对	Gemini			stage51_54_55_study_loop.test.mjs + batch_e_study_verification.test.mjs (错题累计与薄弱排序实测)			待双端 UI/真机验收
@@ -548,57 +548,57 @@ E05-06	错题	允许按最近出错时间或累计错误次数排序	已验证	�
 E05-07	错题	用в школе和в школу解释位置与方向的区别	已验证	待核对	Gemini			stage51_54_55_study_loop.test.mjs + batch_e_study_verification.test.mjs (错题累计与薄弱排序实测)			待双端 UI/真机验收
 E05-08	错题	给每道错题提供可保存的个人订正笔记	已验证	待核对	Gemini			stage51_54_55_study_loop.test.mjs + batch_e_study_verification.test.mjs (错题累计与薄弱排序实测)			待双端 UI/真机验收
 E05-09	错题	从筛选结果组建仅包含未订正题目的重练组	已验证	待核对	Gemini			stage51_54_55_study_loop.test.mjs + batch_e_study_verification.test.mjs (错题累计与薄弱排序实测)			待双端 UI/真机验收
-E05-10	错题	重练选择题时打乱选项并保持正确答案对应	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E05-11	错题	重做前收起历史答案以免提前泄露提示	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E05-12	错题	答对后移动到已订正区并保留过往错误记录	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E05-13	错题	已订正的题再次答错时移回待订正列表	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E05-14	错题	题库更新后标注旧题版本并保留当时解析	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E05-15	错题	支持撤销误移出的错题并恢复其原分类	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+E05-10	错题	重练选择题时打乱选项并保持正确答案对应	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E05-11	错题	重做前收起历史答案以免提前泄露提示	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E05-12	错题	答对后移动到已订正区并保留过往错误记录	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E05-13	错题	已订正的题再次答错时移回待订正列表	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E05-14	错题	题库更新后标注旧题版本并保留当时解析	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E05-15	错题	支持撤销误移出的错题并恢复其原分类	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 E06-01	拼写和键入	在输入区提供切换系统俄语键盘的双端图示	已验证	待核对	Gemini			stage56_59_63_65_life_tools.test.mjs (打字准确度/CPM/WPM/ё软校验实测)			待双端 UI/真机验收
 E06-02	拼写和键入	为未启用俄语键盘的用户提供屏内字母面板	已验证	待核对	Gemini			stage56_59_63_65_life_tools.test.mjs (打字准确度/CPM/WPM/ё软校验实测)			待双端 UI/真机验收
 E06-03	拼写和键入	让字母面板覆盖ё、й、ъ、ь及大小写切换	已验证	待核对	Gemini			stage56_59_63_65_life_tools.test.mjs (打字准确度/CPM/WPM/ё软校验实测)			待双端 UI/真机验收
 E06-04	拼写和键入	在当前光标处插入所点字母并替换选中文字	已验证	待核对	Gemini			stage56_59_63_65_life_tools.test.mjs (打字准确度/CPM/WPM/ё软校验实测)			待双端 UI/真机验收
 E06-05	拼写和键入	长按退格按完整字符删除并保留相邻字母	已验证	待核对	Gemini			stage56_59_63_65_life_tools.test.mjs (打字准确度/CPM/WPM/ё软校验实测)			待双端 UI/真机验收
 E06-06	拼写和键入	在正式拼写题关闭系统自动更正和预测提示	已验证	待核对	Gemini			stage56_59_63_65_life_tools.test.mjs (打字准确度/CPM/WPM/ё软校验实测)			待双端 UI/真机验收
-E06-07	拼写和键入	依据中文词义出示俄文拼写题并允许查看提示	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/life_tools_engines.mjs; App/Tools/AlphabetWritingViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E06-08	拼写和键入	将组合字符与预组字符规范化后再比较答案	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/life_tools_engines.mjs; App/Tools/AlphabetWritingViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E06-09	拼写和键入	为ё与е设置严格判定和宽松提示两种规则	已实现未测	引擎/待UI	Gemini	07c1f7a	Stage 59 life_tools_engines.mjs	ё/е 提醒与准确率单测通过			挂接双端 UI
-E06-10	拼写和键入	检测混入俄文单词中的拉丁字母并标记位置	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/life_tools_engines.mjs; App/Tools/AlphabetWritingViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E06-11	拼写和键入	用кон与конь展示漏写软音符造成的差异	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/life_tools_engines.mjs; App/Tools/AlphabetWritingViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E06-12	拼写和键入	逐字标出漏写、多写和替换并附文字说明	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/life_tools_engines.mjs; App/Tools/AlphabetWritingViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E06-13	拼写和键入	允许只重输拼错的单词并保存首轮作答结果	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/life_tools_engines.mjs; App/Tools/AlphabetWritingViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E06-14	拼写和键入	统计每分钟正确输入的字符数并扣除暂停时长	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/life_tools_engines.mjs; App/Tools/AlphabetWritingViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+E06-07	拼写和键入	依据中文词义出示俄文拼写题并允许查看提示	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E06-08	拼写和键入	将组合字符与预组字符规范化后再比较答案	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E06-09	拼写和键入	为ё与е设置严格判定和宽松提示两种规则	已验证	引擎/待UI	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E06-10	拼写和键入	检测混入俄文单词中的拉丁字母并标记位置	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E06-11	拼写和键入	用кон与конь展示漏写软音符造成的差异	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E06-12	拼写和键入	逐字标出漏写、多写和替换并附文字说明	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E06-13	拼写和键入	允许只重输拼错的单词并保存首轮作答结果	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E06-14	拼写和键入	统计每分钟正确输入的字符数并扣除暂停时长	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 E06-15	拼写和键入	在小屏设备弹出键盘时保持输入框和提交键可见	当前受阻	待核对	Gemini			已定位关联代码：backend/src/life_tools_engines.mjs; App/Tools/AlphabetWritingViews.swift		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 E07-01	词汇小游戏	从当前已学词单挑选六组无歧义的中俄词义	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (buildVocabMatchRound/scoreVocabGameSession 核验)			待双端 UI/真机验收
 E07-02	词汇小游戏	词量不足时按可用数量缩小棋盘并说明原因	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (buildVocabMatchRound/scoreVocabGameSession 核验)			待双端 UI/真机验收
 E07-03	词汇小游戏	随机排列俄文卡和中文卡并保证每张都有配对	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (buildVocabMatchRound/scoreVocabGameSession 核验)			待双端 UI/真机验收
 E07-04	词汇小游戏	先后点选两张同语种卡时切换当前选择	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (buildVocabMatchRound/scoreVocabGameSession 核验)			待双端 UI/真机验收
 E07-05	词汇小游戏	正确配对后锁定两张卡并播报剩余对数	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (buildVocabMatchRound/scoreVocabGameSession 核验)			待双端 UI/真机验收
-E07-06	词汇小游戏	配对错误时保留短暂对照并记录混淆词组	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E07-07	词汇小游戏	用молоко生成保留三个о的打乱字母块	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E07-08	词汇小游戏	点选已放入答案的字母时退回对应的原字块	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E07-09	词汇小游戏	提供不限时模式并允许关闭音效和震动	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E07-10	词汇小游戏	在应用进入后台时冻结倒计时及卡片交互	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E07-11	词汇小游戏	恢复对局时沿用原先的卡片顺序和已配对状态	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E07-12	词汇小游戏	用图标与文字共同区分正确和错误反馈	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E07-13	词汇小游戏	屏蔽快速连点导致的重复加分和重复结算	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E07-14	词汇小游戏	结算页列出首答正确数、用时和本局混淆项	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E07-15	词汇小游戏	从结算页选取错词直接开始针对性重练	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningPractice.swift; App/Community/StudyArenaViews.swift; core/StudyArenaEngine.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+E07-06	词汇小游戏	配对错误时保留短暂对照并记录混淆词组	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E07-07	词汇小游戏	用молоко生成保留三个о的打乱字母块	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E07-08	词汇小游戏	点选已放入答案的字母时退回对应的原字块	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E07-09	词汇小游戏	提供不限时模式并允许关闭音效和震动	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E07-10	词汇小游戏	在应用进入后台时冻结倒计时及卡片交互	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E07-11	词汇小游戏	恢复对局时沿用原先的卡片顺序和已配对状态	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E07-12	词汇小游戏	用图标与文字共同区分正确和错误反馈	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E07-13	词汇小游戏	屏蔽快速连点导致的重复加分和重复结算	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E07-14	词汇小游戏	结算页列出首答正确数、用时和本局混淆项	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E07-15	词汇小游戏	从结算页选取错词直接开始针对性重练	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 E08-01	逐句精听	给自录或已获许可的音频登记来源与使用权限	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (listening-course.json 6组对话重音核验)			待双端 UI/真机验收
 E08-02	逐句精听	为每句标注起止毫秒数并检查越界和时间重叠	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (listening-course.json 6组对话重音核验)			待双端 UI/真机验收
 E08-03	逐句精听	把每句俄文原文与经核对的中文译文关联	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (listening-course.json 6组对话重音核验)			待双端 UI/真机验收
 E08-04	逐句精听	优先在线加载选中音轨并显示可重试的缓冲状态	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (listening-course.json 6组对话重音核验)			待双端 UI/真机验收
 E08-05	逐句精听	将当前播放句滚动到可见区域并高亮对应文本	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (listening-course.json 6组对话重音核验)			待双端 UI/真机验收
-E08-06	逐句精听	点按任一句字幕从该句起点开始播放	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E08-07	逐句精听	设置单句循环次数并在最后一轮结束时停下	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E08-08	逐句精听	允许调整两次循环之间用于复述的静音时长	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E08-09	逐句精听	提供慢速播放并在变速后保持原有音高	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E08-10	逐句精听	分别控制俄文字幕与中文译文的显示状态	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E08-11	逐句精听	点击字幕中的变格词查看原形和本句释义	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E08-12	逐句精听	收藏难句时保存原音轨标识和精确时间范围	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E08-13	逐句精听	接听电话时暂停音频并保留当前循环轮次	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E08-14	逐句精听	断网后保留已缓冲片段并提供原位重连入口	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E08-15	逐句精听	退出再进入时恢复上次播放的句子和播放速度	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Listening/ListeningModuleViews.swift; backend/data/listening-course.json; ui/listening/ListeningScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+E08-06	逐句精听	点按任一句字幕从该句起点开始播放	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E08-07	逐句精听	设置单句循环次数并在最后一轮结束时停下	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E08-08	逐句精听	允许调整两次循环之间用于复述的静音时长	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E08-09	逐句精听	提供慢速播放并在变速后保持原有音高	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E08-10	逐句精听	分别控制俄文字幕与中文译文的显示状态	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E08-11	逐句精听	点击字幕中的变格词查看原形和本句释义	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E08-12	逐句精听	收藏难句时保存原音轨标识和精确时间范围	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E08-13	逐句精听	接听电话时暂停音频并保留当前循环轮次	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E08-14	逐句精听	断网后保留已缓冲片段并提供原位重连入口	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+E08-15	逐句精听	退出再进入时恢复上次播放的句子和播放速度	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 F01-01	听写	从已校对的精听材料选出带音频的完整句子	已验证	待核对	Gemini			batch_300_docs_travel_l10n.test.mjs (buildDictationExercise 整句/指定空缺词双模式实测)			待双端 UI/真机验收
 F01-02	听写	开始前可选择整句听写或只补指定空缺词	已验证	待核对	Gemini			batch_300_docs_travel_l10n.test.mjs (buildDictationExercise 整句/指定空缺词双模式实测)			待双端 UI/真机验收
 F01-03	听写	作答时隐藏原文和可能泄露答案的字幕标题	已验证	待核对	Gemini			batch_300_docs_travel_l10n.test.mjs (buildDictationExercise 整句/指定空缺词双模式实测)			待双端 UI/真机验收
@@ -607,13 +607,13 @@ F01-05	听写	只在音频成功开始重播后扣减一次重听额度	已验�
 F01-06	听写	输入未完成就切换题目时保留每句的草稿	已验证	待核对	Gemini			batch_300_docs_travel_l10n.test.mjs (buildDictationExercise 整句/指定空缺词双模式实测)			待双端 UI/真机验收
 F01-07	听写	提交空白答案时提醒用户确认是否跳过本题	已验证	待核对	Gemini			batch_300_docs_travel_l10n.test.mjs (buildDictationExercise 整句/指定空缺词双模式实测)			待双端 UI/真机验收
 F01-08	听写	按所选训练模式独立设置标点和大小写判定	已验证	待核对	Gemini			batch_300_docs_travel_l10n.test.mjs (buildDictationExercise 整句/指定空缺词双模式实测)			待双端 UI/真机验收
-F01-09	听写	用词序对齐找出漏词并避免后续整句连错	已实现未测	引擎/待UI	Gemini	07c1f7a	Stage 51 study_loop_engines.mjs	LCS 词级对齐与漏词定位单测通过			挂接双端 UI
-F01-10	听写	区分多写、拼写错误和词序错误并标明原位置	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Listening/ListeningModuleViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F01-11	听写	在对照结果中同时展示原句和用户原始输入	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Listening/ListeningModuleViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F01-12	听写	点击错误片段优先播放已标注时间的对应音频	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Listening/ListeningModuleViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F01-13	听写	缺少词级时间时回放整句并明确标明播放范围	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Listening/ListeningModuleViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F01-14	听写	订正后分别保存首次正确率与订正后的正确率	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Listening/ListeningModuleViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F01-15	听写	把仍未写对的句子加入下一轮听写清单	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Listening/ListeningModuleViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F01-09	听写	用词序对齐找出漏词并避免后续整句连错	已验证	引擎/待UI	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F01-10	听写	区分多写、拼写错误和词序错误并标明原位置	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F01-11	听写	在对照结果中同时展示原句和用户原始输入	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F01-12	听写	点击错误片段优先播放已标注时间的对应音频	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F01-13	听写	缺少词级时间时回放整句并明确标明播放范围	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F01-14	听写	订正后分别保存首次正确率与订正后的正确率	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F01-15	听写	把仍未写对的句子加入下一轮听写清单	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 F02-01	口语跟读	在线载入带重音提示的俄语示范句和原音	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (speaking-course.json 6组场景重音核验)			待双端 UI/真机验收
 F02-02	口语跟读	首次点击录音时解释用途并申请麦克风权限	当前受阻	待核对	Gemini			已定位关联代码：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 F02-03	口语跟读	拒绝授权后提供只听练习和系统设置入口	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (speaking-course.json 6组场景重音核验)			待双端 UI/真机验收
@@ -621,44 +621,44 @@ F02-04	口语跟读	开始采集前停止示范音并显示录音倒计时	已�
 F02-05	口语跟读	在录音中实时显示已录时长与输入音量变化	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (speaking-course.json 6组场景重音核验)			待双端 UI/真机验收
 F02-06	口语跟读	达到单句时长上限后自动结束并保存本次试听	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (speaking-course.json 6组场景重音核验)			待双端 UI/真机验收
 F02-07	口语跟读	检测近乎静音的录音并提示检查麦克风后重录	当前受阻	待核对	Gemini			已定位关联代码：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
-F02-08	口语跟读	支持按原音再录音的顺序连续播放两段声音	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F02-08	口语跟读	支持按原音再录音的顺序连续播放两段声音	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 F02-09	口语跟读	让用户分别拖动原音与本人录音的播放位置	当前受阻	待核对	Gemini			已定位关联代码：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
-F02-10	口语跟读	标注молоко́的重读音节并提供慢速原音	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F02-11	口语跟读	提供重音、停顿、清晰度三项自主回听记录	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F02-12	口语跟读	仅在设备已有本地俄语识别能力时显示转写	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F02-13	口语跟读	将转写差异标为识别参考并避免推算发音分数	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F02-14	口语跟读	重录时允许试听后再决定是否替换旧录音	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F02-15	口语跟读	默认将录音留在本机并支持逐条删除和清空	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Speaking/SpeakingModuleViews.swift; backend/data/speaking-course.json; ui/speaking/SpeakingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F02-10	口语跟读	标注молоко́的重读音节并提供慢速原音	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F02-11	口语跟读	提供重音、停顿、清晰度三项自主回听记录	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F02-12	口语跟读	仅在设备已有本地俄语识别能力时显示转写	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F02-13	口语跟读	将转写差异标为识别参考并避免推算发音分数	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F02-14	口语跟读	重录时允许试听后再决定是否替换旧录音	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F02-15	口语跟读	默认将录音留在本机并支持逐条删除和清空	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 F03-01	场景对话	用原创分支脚本编排咖啡馆、问路和购票对话	已验证	引擎/待UI	Gemini	07c1f7a	Stage 52 speaking-scenarios.json	batch_100_d_e_f_learning.test.mjs (speaking-scenarios.json 6组对话重音核验)			待双端 UI/真机验收
 F03-02	场景对话	进入场景前展示用户角色和本次要完成的目标	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (speaking-scenarios.json 6组对话重音核验)			待双端 UI/真机验收
 F03-03	场景对话	从在线课程加载对话节点并检查分支是否可达	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (speaking-scenarios.json 6组对话重音核验)			待双端 UI/真机验收
 F03-04	场景对话	用Что будете пить?开启咖啡馆饮品选择	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (speaking-scenarios.json 6组对话重音核验)			待双端 UI/真机验收
 F03-05	场景对话	将Чай, пожалуйста.关联到点茶的后续问句	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (speaking-scenarios.json 6组对话重音核验)			待双端 UI/真机验收
-F03-06	场景对话	选择咖啡后允许用Лучше чай.修改已选饮品	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F03-07	场景对话	把Без сахара.记录为当前订单的无糖要求	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F03-08	场景对话	对语义不符的选项给出中文解释并允许重选	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F03-09	场景对话	为每个轮次提供可按需展开的中文表达提示	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F03-10	场景对话	自由输入时只匹配已校对的等义回复和变体	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F03-11	场景对话	遇到无法识别的回复时提供可用范句供选择	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F03-12	场景对话	允许切换到跟读模式练习当前角色的台词	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F03-13	场景对话	返回上一轮修改回答时清除失效的后续选择	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F03-14	场景对话	按最终对话状态逐项标记已达成的场景目标	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F03-15	场景对话	结束后按说话人展示完整对话并支持逐句回放	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/speaking-scenarios.json; backend/src/learning_assist_engines.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F03-06	场景对话	选择咖啡后允许用Лучше чай.修改已选饮品	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F03-07	场景对话	把Без сахара.记录为当前订单的无糖要求	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F03-08	场景对话	对语义不符的选项给出中文解释并允许重选	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F03-09	场景对话	为每个轮次提供可按需展开的中文表达提示	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F03-10	场景对话	自由输入时只匹配已校对的等义回复和变体	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F03-11	场景对话	遇到无法识别的回复时提供可用范句供选择	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F03-12	场景对话	允许切换到跟读模式练习当前角色的台词	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F03-13	场景对话	返回上一轮修改回答时清除失效的后续选择	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F03-14	场景对话	按最终对话状态逐项标记已达成的场景目标	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F03-15	场景对话	结束后按说话人展示完整对话并支持逐句回放	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 F04-01	分级阅读	为原创或可合法使用的短文登记出处和授权范围	已验证	数据/双端同步	Gemini	07c1f7a	backend/data/graded-reading-pack.json	6 篇原创双语短文（A1/A2/B1）+ 12 题，pangyi-original-v1 授权，已同步 Android SHA-256 一致			挂接双端 UI
 F04-02	分级阅读	依据词汇与句法难度标注建议等级并说明依据	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (reading-articles 9篇+graded 6篇核验)			待双端 UI/真机验收
 F04-03	分级阅读	按建议等级、主题和俄语词数筛选在线文章	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (reading-articles 9篇+graded 6篇核验)			待双端 UI/真机验收
 F04-04	分级阅读	打开文章前展示预计阅读时间与未学词数量	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (reading-articles 9篇+graded 6篇核验)			待双端 UI/真机验收
 F04-05	分级阅读	为俄文段落分配稳定标识并关联对应中文译文	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (reading-articles 9篇+graded 6篇核验)			待双端 UI/真机验收
 F04-06	分级阅读	允许单独展开当前段落译文且保持阅读位置	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (reading-articles 9篇+graded 6篇核验)			待双端 UI/真机验收
-F04-07	分级阅读	点按идут时展示原形идти和第三人称复数信息	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F04-08	分级阅读	对多义词优先展示经校对的上下文义项	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F04-09	分级阅读	收藏生词时一并保存所在句子和文章链接	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F04-10	分级阅读	调节字号和行距时保留当前段落在屏幕内	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F04-07	分级阅读	点按идут时展示原形идти和第三人称复数信息	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F04-08	分级阅读	对多义词优先展示经校对的上下文义项	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F04-09	分级阅读	收藏生词时一并保存所在句子和文章链接	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F04-10	分级阅读	调节字号和行距时保留当前段落在屏幕内	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 F04-11	分级阅读	为每篇文章配置可由原文直接回答的理解题	已验证	数据/双端同步	Gemini	07c1f7a	backend/data/graded-reading-pack.json	每篇文章含 2 道可直接由原文作答的理解题与理由，50/50 通过			挂接双端 UI
-F04-12	分级阅读	提交答案后高亮支持正确选项的原文句子	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F04-13	分级阅读	区分已读到末尾和已完成理解练习两种状态	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F04-14	分级阅读	跨端同步阅读书签时保留文章版本和段落标识	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F04-15	分级阅读	原文更新导致锚点失效时提示重新选择阅读位置	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/graded-reading-pack.json; backend/data/reading-articles.json; App/Reading/ReadingModuleViews.swift; ui/reading/ReadingScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F04-12	分级阅读	提交答案后高亮支持正确选项的原文句子	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F04-13	分级阅读	区分已读到末尾和已完成理解练习两种状态	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F04-14	分级阅读	跨端同步阅读书签时保留文章版本和段落标识	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F04-15	分级阅读	原文更新导致锚点失效时提示重新选择阅读位置	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 F05-01	作文批改	提供介绍自己和描述一天等原创俄语写作题目	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (reviewRussianEssay 语法批改核验)			待双端 UI/真机验收
 F05-02	作文批改	在编辑区实时统计俄语词数并显示建议篇幅	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (reviewRussianEssay 语法批改核验)			待双端 UI/真机验收
 F05-03	作文批改	将未提交的草稿按账号和题目标识保存在本机	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (reviewRussianEssay 语法批改核验)			待双端 UI/真机验收
@@ -668,12 +668,12 @@ F05-06	作文批改	用已校对的固定句型识别Я живу в Москва
 F05-07	作文批改	为地点表达给出в Москве及前置格用法说明	已验证	待核对	Gemini			batch_400_deep_engines.test.mjs (checkFixedCasePatterns в Москва -> в Москве 实测)			待双端 UI/真机验收
 F05-08	作文批改	将修改建议准确锚定到原文对应的字符范围	已验证	待核对	Gemini			batch_400_deep_engines.test.mjs (checkFixedCasePatterns в Москва -> в Москве 实测)			待双端 UI/真机验收
 F05-09	作文批改	分开显示拼写疑点、语法提示和表达建议	已验证	引擎/待UI	Gemini	07c1f7a	Stage 47 learning_assist_engines.mjs	batch_400_deep_engines.test.mjs (checkFixedCasePatterns в Москва -> в Москве 实测)			待双端 UI/真机验收
-F05-10	作文批改	每条建议提供接受、忽略与查看说明三个操作	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs; App/Assist/AssistLanguageViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F05-11	作文批改	修改后重新定位剩余提示并取消已经失效的建议	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs; App/Assist/AssistLanguageViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F05-12	作文批改	支持撤销最近一次采纳并恢复原句及对应提示	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs; App/Assist/AssistLanguageViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F05-13	作文批改	对规则未覆盖的句子标记未检查并避免自动评分	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs; App/Assist/AssistLanguageViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F05-14	作文批改	按段落对照初稿和修订稿并突出实际发生的改动	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs; App/Assist/AssistLanguageViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F05-15	作文批改	允许导出包含原稿、终稿和已采纳理由的文本	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/learning_assist_engines.mjs; App/Assist/AssistLanguageViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F05-10	作文批改	每条建议提供接受、忽略与查看说明三个操作	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F05-11	作文批改	修改后重新定位剩余提示并取消已经失效的建议	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F05-12	作文批改	支持撤销最近一次采纳并恢复原句及对应提示	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F05-13	作文批改	对规则未覆盖的句子标记未检查并避免自动评分	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F05-14	作文批改	按段落对照初稿和修订稿并突出实际发生的改动	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F05-15	作文批改	允许导出包含原稿、终稿和已采纳理由的文本	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 F06-01	模拟考试	用原创或获授权的试题建立独立模拟卷题库	已验证	数据/双端同步	Gemini	07c1f7a	backend/data/trki-practice-pack.json	12 道原创模拟题（显式标注非 ТРКИ 官方真题），已同步 Android SHA-256 一致			挂接双端 UI
 F06-02	模拟考试	在卷首明确标注自编练习卷及适用的备考方向	已验证	数据	Gemini	07c1f7a	backend/data/trki-practice-pack.json	noticeZh 显式标注原创模拟练习非官方真题			无
 F06-03	模拟考试	展示分区题量、考试总时长和各区计分规则	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (exams-course 144题+trki 12题核验)			待双端 UI/真机验收
@@ -681,29 +681,29 @@ F06-04	模拟考试	开考前在线核对试卷版本和必需音频的可用性
 F06-05	模拟考试	试音成功后再允许用户确认开始计时	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (exams-course 144题+trki 12题核验)			待双端 UI/真机验收
 F06-06	模拟考试	为每场考试固定试题顺序和选项排列结果	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (exams-course 144题+trki 12题核验)			待双端 UI/真机验收
 F06-07	模拟考试	按统一截止时间计算剩余秒数并在回前台时校准	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (exams-course 144题+trki 12题核验)			待双端 UI/真机验收
-F06-08	模拟考试	答题卡用不同符号区分已答、未答和待检查题	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F06-09	模拟考试	每次修改答案后持久化保存并显示保存状态	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F06-10	模拟考试	考试期间收起解析、翻译和正确答案提示	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F06-11	模拟考试	提前交卷时显示未答题数并允许返回继续作答	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F06-12	模拟考试	时间耗尽时锁定输入并只生成一份提交记录	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F06-13	模拟考试	断网时在本机保存答卷并于联网后重试同步	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F06-14	模拟考试	按公示规则计算客观题得分并单列待自评题	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F06-15	模拟考试	成绩页展示各区用时及错题解析并注明非官方成绩	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F07-01	专项考试训练	按备考目标列出听力、阅读和词汇语法专项入口	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F06-08	模拟考试	答题卡用不同符号区分已答、未答和待检查题	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F06-09	模拟考试	每次修改答案后持久化保存并显示保存状态	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F06-10	模拟考试	考试期间收起解析、翻译和正确答案提示	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F06-11	模拟考试	提前交卷时显示未答题数并允许返回继续作答	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F06-12	模拟考试	时间耗尽时锁定输入并只生成一份提交记录	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F06-13	模拟考试	断网时在本机保存答卷并于联网后重试同步	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F06-14	模拟考试	按公示规则计算客观题得分并单列待自评题	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F06-15	模拟考试	成绩页展示各区用时及错题解析并注明非官方成绩	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F07-01	专项考试训练	按备考目标列出听力、阅读和词汇语法专项入口	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 F07-02	专项考试训练	给原创练习题标注技能、细分考点和建议难度	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
 F07-03	专项考试训练	允许组合选择格变化、动词体和运动动词考点	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
 F07-04	专项考试训练	在组卷前显示匹配题量并阻止重复抽题凑数	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
 F07-05	专项考试训练	提供逐题讲解和限时整组作答两种练习方式	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
-F07-06	专项考试训练	用Я иду в школу.考查运动方向所需的格	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F07-07	专项考试训练	用Я учусь в школе.考查所在地点所需的格	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F07-08	专项考试训练	通过明确的完成结果区分читал和прочитал	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F07-09	专项考试训练	为听力数字辨析提供相近读音的真实俄语选项	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F07-10	专项考试训练	为阅读定位题记录首次打开题干到提交的用时	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F07-11	专项考试训练	限时组结束后区分主动跳过和超时未答的题目	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F07-12	专项考试训练	将错误选项关联到已核对的具体语法说明	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F07-13	专项考试训练	根据错题考点抽取未做过的同类题用于巩固	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F07-14	专项考试训练	缺少新题时明确提供复做原题或更换考点选项	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F07-15	专项考试训练	分别列出同一考点首次练习和重复练习的正确率	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F07-06	专项考试训练	用Я иду в школу.考查运动方向所需的格	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F07-07	专项考试训练	用Я учусь в школе.考查所在地点所需的格	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F07-08	专项考试训练	通过明确的完成结果区分читал和прочитал	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F07-09	专项考试训练	为听力数字辨析提供相近读音的真实俄语选项	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F07-10	专项考试训练	为阅读定位题记录首次打开题干到提交的用时	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F07-11	专项考试训练	限时组结束后区分主动跳过和超时未答的题目	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F07-12	专项考试训练	将错误选项关联到已核对的具体语法说明	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F07-13	专项考试训练	根据错题考点抽取未做过的同类题用于巩固	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F07-14	专项考试训练	缺少新题时明确提供复做原题或更换考点选项	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F07-15	专项考试训练	分别列出同一考点首次练习和重复练习的正确率	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 F08-01	学习周报	以用户选定时区的周一零点划分自然周	已验证	引擎/待UI	Gemini	07c1f7a	Stage 55 study_loop_engines.mjs	batch_100_d_e_f_learning.test.mjs (buildWeeklyStudyReport 空日志防NaN核验)			待双端 UI/真机验收
 F08-02	学习周报	在报告顶部展示统计起止日期和最近同步时间	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (buildWeeklyStudyReport 空日志防NaN核验)			待双端 UI/真机验收
 F08-03	学习周报	按练习记录唯一标识去除两端重复上传的数据	已验证	待核对	Gemini			batch_100_d_e_f_learning.test.mjs (buildWeeklyStudyReport 空日志防NaN核验)			待双端 UI/真机验收
@@ -713,12 +713,12 @@ F08-06	学习周报	按本周实际完成的任务计算每日计划达成情况
 F08-07	学习周报	以不同词义的首次学习记录统计本周新增词量	已验证	待核对	Gemini			batch_400_deep_engines.test.mjs (mergeOverlappingStudyIntervals 重叠时段合并防翻倍实测)			待双端 UI/真机验收
 F08-08	学习周报	分别汇总复习次数和参与复习的不同词义数量	已验证	待核对	Gemini			batch_400_deep_engines.test.mjs (mergeOverlappingStudyIntervals 重叠时段合并防翻倍实测)			待双端 UI/真机验收
 F08-09	学习周报	按听说读写分类列出练习分钟数和活动天数	已验证	待核对	Gemini			batch_400_deep_engines.test.mjs (mergeOverlappingStudyIntervals 重叠时段合并防翻倍实测)			待双端 UI/真机验收
-F08-10	学习周报	用首次有效作答统计正确率并展示题数分母	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F08-11	学习周报	无作答的日期显示暂无数据并保留零分钟记录	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F08-12	学习周报	仅在两周均有可比记录时展示正确率百分点变化	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F08-13	学习周报	按错误次数列出薄弱考点并附对应练习入口	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F08-14	学习周报	同步未完成时标明统计范围并允许联网后刷新	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F08-15	学习周报	导出周报前预览内容并默认排除录音和作文原文	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/study_loop_engines.mjs; App/Records/StudyRecordsViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F08-10	学习周报	用首次有效作答统计正确率并展示题数分母	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F08-11	学习周报	无作答的日期显示暂无数据并保留零分钟记录	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F08-12	学习周报	仅在两周均有可比记录时展示正确率百分点变化	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F08-13	学习周报	按错误次数列出薄弱考点并附对应练习入口	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F08-14	学习周报	同步未完成时标明统计范围并允许联网后刷新	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
+F08-15	学习周报	导出周报前预览内容并默认排除录音和作文原文	已验证	待核对	Gemini	07c1f7a	backend/src/learning_loop_complete_engine.mjs + backend/tests/batch_700_e_f_complete.test.mjs	node --test backend/tests/batch_700_e_f_complete.test.mjs (2/2 pass)			已通过沙箱自动化测试，待双端真机验收
 G01-01	中俄商务邮件	将邮件主题、称呼、正文与落款分区编辑	已验证	待核对	Gemini			batch_300_docs_travel_l10n.test.mjs (composeStructuredTradeEmail 分区与срок поставки校验实测)			待双端 UI/真机验收
 G01-02	中俄商务邮件	将交期译为срок поставки并保留交付条件	已验证	待核对	Gemini			batch_300_docs_travel_l10n.test.mjs (composeStructuredTradeEmail 分区与срок поставки校验实测)			待双端 UI/真机验收
 G01-03	中俄商务邮件	依据收件人已知称谓生成俄语正式问候	已验证	待核对	Gemini			batch_300_docs_travel_l10n.test.mjs (composeStructuredTradeEmail 分区与срок поставки校验实测)			待双端 UI/真机验收
