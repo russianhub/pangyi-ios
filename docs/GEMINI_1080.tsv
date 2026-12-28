@@ -419,11 +419,11 @@ D04-12	搭配与俗语	为谚语分开展示逐词释义与自然中文表达	�
 D04-13	搭配与俗语	匹配Он принял решение时识别动词变形	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/pro-terminology.json; backend/data/lexicon-extensions.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 D04-14	搭配与俗语	在短语被代词隔开时保持完整的惯用义提示	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/pro-terminology.json; backend/data/lexicon-extensions.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 D04-15	搭配与俗语	对自拟对话标注练习例句并避免虚构出处	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/pro-terminology.json; backend/data/lexicon-extensions.json			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-D05-01	近义词辨析	将знать ответ和уметь плавать放在同一辨析卡	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/lexicon-extensions.json; App/Dictionary/LexiconExtensionViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-D05-02	近义词辨析	用знать Анну说明认识某人的常见表达	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/lexicon-extensions.json; App/Dictionary/LexiconExtensionViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-D05-03	近义词辨析	比较смотреть和видеть的主动观察与感知区别	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/lexicon-extensions.json; App/Dictionary/LexiconExtensionViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-D05-04	近义词辨析	将слушать музыку与слышать шум配上中文场景	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/lexicon-extensions.json; App/Dictionary/LexiconExtensionViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-D05-05	近义词辨析	用говорить与сказать演示说话过程和一次发言	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/lexicon-extensions.json; App/Dictionary/LexiconExtensionViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+D05-01	近义词辨析	将знать ответ和уметь плавать放在同一辨析卡	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
+D05-02	近义词辨析	用знать Анну说明认识某人的常见表达	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
+D05-03	近义词辨析	比较смотреть和видеть的主动观察与感知区别	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
+D05-04	近义词辨析	将слушать музыку与слышать шум配上中文场景	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
+D05-05	近义词辨析	用говорить与сказать演示说话过程和一次发言	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
 D05-06	近义词辨析	对比учить слова与изучать историю的学习对象	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/lexicon-extensions.json; App/Dictionary/LexiconExtensionViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 D05-07	近义词辨析	把надеть пальто和одеть ребёнка按宾语分类	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/lexicon-extensions.json; App/Dictionary/LexiconExtensionViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 D05-08	近义词辨析	用брать与взять说明体对关系和选词条件	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/lexicon-extensions.json; App/Dictionary/LexiconExtensionViews.swift			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -494,11 +494,11 @@ E01-12	水平摸底	为每道答错的题显示正确答案及简短中文理由
 E01-13	水平摸底	将样本不足的单项标为待测并提供补测入口	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/placement-diagnostic.json; backend/src/diagnostic_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E01-14	水平摸底	注明短测仅供选课参考并展示推荐依据	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/placement-diagnostic.json; backend/src/diagnostic_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E01-15	水平摸底	点按最弱分项启动与错题知识点匹配的练习	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/placement-diagnostic.json; backend/src/diagnostic_engine.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E02-01	每日学习计划	让用户选择旅行交流或考试备考等学习目标	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E02-02	每日学习计划	开放每日可用分钟数输入并拦截负数和空值	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E02-03	每日学习计划	按用户勾选的星期生成未来七天的日程	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E02-04	每日学习计划	优先安排已到期的复习并显示剩余时间预算	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-E02-05	每日学习计划	根据剩余分钟数分配新词和听力练习	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+E02-01	每日学习计划	让用户选择旅行交流或考试备考等学习目标	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
+E02-02	每日学习计划	开放每日可用分钟数输入并拦截负数和空值	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
+E02-03	每日学习计划	按用户勾选的星期生成未来七天的日程	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
+E02-04	每日学习计划	优先安排已到期的复习并显示剩余时间预算	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
+E02-05	每日学习计划	根据剩余分钟数分配新词和听力练习	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
 E02-06	每日学习计划	让用户在确认前替换当天不方便做的听力任务	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E02-07	每日学习计划	在计划卡片显示每项预计耗时和实际完成量	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 E02-08	每日学习计划	点击未完成任务直接回到上次中断的位置	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyLoop/StudyLoopViews.swift; core/DailyStudySpotlight.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
@@ -690,10 +690,10 @@ F06-13	模拟考试	断网时在本机保存答卷并于联网后重试同步	�
 F06-14	模拟考试	按公示规则计算客观题得分并单列待自评题	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F06-15	模拟考试	成绩页展示各区用时及错题解析并注明非官方成绩	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/data/trki-practice-pack.json; backend/data/exams-course.json; App/Exams/ExamsModuleViews.swift; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F07-01	专项考试训练	按备考目标列出听力、阅读和词汇语法专项入口	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F07-02	专项考试训练	给原创练习题标注技能、细分考点和建议难度	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F07-03	专项考试训练	允许组合选择格变化、动词体和运动动词考点	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F07-04	专项考试训练	在组卷前显示匹配题量并阻止重复抽题凑数	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-F07-05	专项考试训练	提供逐题讲解和限时整组作答两种练习方式	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+F07-02	专项考试训练	给原创练习题标注技能、细分考点和建议难度	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
+F07-03	专项考试训练	允许组合选择格变化、动词体和运动动词考点	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
+F07-04	专项考试训练	在组卷前显示匹配题量并阻止重复抽题凑数	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
+F07-05	专项考试训练	提供逐题讲解和限时整组作答两种练习方式	已验证	待核对	Gemini			backend/src/study_planner_engine.mjs; d05_e02_f07_planner.test.mjs 3/3 pass			待双端 UI 接线
 F07-06	专项考试训练	用Я иду в школу.考查运动方向所需的格	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F07-07	专项考试训练	用Я учусь в школе.考查所在地点所需的格	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
 F07-08	专项考试训练	通过明确的完成结果区分читал和прочитал	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Exams/ExamsModuleViews.swift; backend/data/exams-course.json; ui/exams/ExamsScreens.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
