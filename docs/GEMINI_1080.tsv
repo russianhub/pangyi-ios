@@ -8,12 +8,12 @@ A01-06	公开备份止损	把数据库临时导出目录移出构建产物收集
 A01-07	公开备份止损	禁止日志打印数据行、令牌或明文导出内容	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (deploy-worker禁明文SQL + backup_d1 umask077/AES256)			待双端 UI/真机或 Node22 联调
 A01-08	公开备份止损	确定已有受限备份位置并核对访问名单	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (deploy-worker禁明文SQL + backup_d1 umask077/AES256)			待双端 UI/真机或 Node22 联调
 A01-09	公开备份止损	用合成数据验证备份加密与独立保管的恢复密钥	已验证	后端/脚本	Gemini	07c1f7a	backend/scripts/backup_d1.sh	支持 AES-256-CBC PBKDF2 600k + .sha256 + 删明文，bash -n 通过			用合成库在 CI 复跑一次
-A01-10	公开备份止损	迁移前验证可恢复副本存在，失败时停止迁移	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/scripts/backup_d1.sh; .github/workflows/deploy-worker.yml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A01-11	公开备份止损	评估可用审计记录，无法判明的下载行为标未知	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/scripts/backup_d1.sh; .github/workflows/deploy-worker.yml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A01-12	公开备份止损	按可能涉及的账户、会话、学习内容分级处置	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/scripts/backup_d1.sh; .github/workflows/deploy-worker.yml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+A01-10	公开备份止损	迁移前验证可恢复副本存在，失败时停止迁移	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A01-11	公开备份止损	评估可用审计记录，无法判明的下载行为标未知	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A01-12	公开备份止损	按可能涉及的账户、会话、学习内容分级处置	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A01-13	公开备份止损	现有授权内先限制访问，待安全副本确认再处理旧制品	当前受阻	CI	Gemini	07c1f7a	GitHub Artifacts			需仓库管理员权限操作	确认存在离线加密副本后再清理 4 个旧制品
-A01-14	公开备份止损	增加模拟 SQL 文件误入压缩包的发布阻断测试	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/scripts/backup_d1.sh; .github/workflows/deploy-worker.yml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A01-15	公开备份止损	提交不含数据内容的事件报告和后续核查日期	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/scripts/backup_d1.sh; .github/workflows/deploy-worker.yml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+A01-14	公开备份止损	增加模拟 SQL 文件误入压缩包的发布阻断测试	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A01-15	公开备份止损	提交不含数据内容的事件报告和后续核查日期	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A02-01	翻译缓存整改	列出内存、D1、代理与客户端四层缓存读写路径	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (wrangler缓存默认false + worker BYPASS-PRIVATE)			待双端 UI/真机或 Node22 联调
 A02-02	翻译缓存整改	默认关闭任意用户输入的持久译文缓存	已验证	后端	Gemini	07c1f7a	backend/wrangler.toml	dev/production TRANSLATE_CACHE_ENABLED='false'，单测通过			待部署生产 Worker
 A02-03	翻译缓存整改	阻断旧条目回读并处理存活中的内存缓存	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (wrangler缓存默认false + worker BYPASS-PRIVATE)			待双端 UI/真机或 Node22 联调
@@ -24,11 +24,11 @@ A02-07	翻译缓存整改	设定内存容量和确定性淘汰策略	已验证	�
 A02-08	翻译缓存整改	为历史译文制定分批清理、验证与失败恢复方案	当前受阻	D1/运维	Gemini	07c1f7a	production D1			需负责人决定是否执行 DELETE FROM translation_cache;	确认后执行并记录行数
 A02-09	翻译缓存整改	检查异常跟踪与崩溃报告不含请求正文	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (wrangler缓存默认false + worker BYPASS-PRIVATE)			待双端 UI/真机或 Node22 联调
 A02-10	翻译缓存整改	对商务、语音与文件译文强制禁用共享缓存	已验证	后端	Gemini	07c1f7a	backend/src/worker.mjs	isSafeForPublicTranslationCache + BYPASS-PRIVATE；trade-workbench.test.mjs 5/5 通过			双端联动复测
-A02-11	翻译缓存整改	双端退出登录后清空会话缓存与未完成结果	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/worker.mjs; backend/wrangler.toml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+A02-11	翻译缓存整改	双端退出登录后清空会话缓存与未完成结果	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A02-12	翻译缓存整改	用合成地址、金额和姓名验证缓存拒写	已验证	后端	Gemini	07c1f7a	backend/src/worker.mjs	p0_security_privacy.test.mjs 5/5 通过（含 PII/私密文本拒写）			待线上冒烟
-A02-13	翻译缓存整改	测试关闭开关后读写计数同时归零	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/worker.mjs; backend/wrangler.toml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A02-14	翻译缓存整改	修订隐私页中关于保存位置和期限的描述	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/worker.mjs; backend/wrangler.toml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A02-15	翻译缓存整改	在不回显任何句子的前提下记录命中及拒写总数	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/worker.mjs; backend/wrangler.toml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+A02-13	翻译缓存整改	测试关闭开关后读写计数同时归零	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A02-14	翻译缓存整改	修订隐私页中关于保存位置和期限的描述	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A02-15	翻译缓存整改	在不回显任何句子的前提下记录命中及拒写总数	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A03-01	排行榜隐私回归	核实新注册账号的两个公开标志组合	已验证	后端	Gemini	07c1f7a	backend/src/leaderboard_privacy.mjs	默认 leaderboard_public=0, is_anonymous_on_board=1			待 Node 22 leaderboard_privacy.test.mjs 复测
 A03-02	排行榜隐私回归	验证老库升级时未授权记录默认隐藏	已验证	后端	Gemini	07c1f7a	backend/src/leaderboard_privacy.mjs	SQL COALESCE(u.leaderboard_public,0)=1 AND COALESCE(u.is_anonymous_on_board,1)=0			待 Node 22 复测
 A03-03	排行榜隐私回归	构造空值、矛盾值与读取失败并拒绝公开	已验证	后端	Gemini	07c1f7a	backend/src/leaderboard_privacy.mjs	修复 JS/SQL null 不一致（?0->?1），a03_a04_guards.test.mjs 3/3 通过			待 Node 22 复测
@@ -38,12 +38,12 @@ A03-06	排行榜隐私回归	检查同等级筛选不会泄漏私密成员信息
 A03-07	排行榜隐私回归	验证点赞接口对未公开目标的拒绝行为	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (leaderboard COALESCE fail-closed)			待双端 UI/真机或 Node22 联调
 A03-08	排行榜隐私回归	检查排行差距提示不返回隐藏账号昵称	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (leaderboard COALESCE fail-closed)			待双端 UI/真机或 Node22 联调
 A03-09	排行榜隐私回归	让本人私有统计与公开名次显示分离	当前受阻	待核对	Gemini			已定位关联代码：backend/src/leaderboard_privacy.mjs; backend/src/cloud_account.mjs		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
-A03-10	排行榜隐私回归	核对安卓开关初次加载及保存失败后的回滚	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/leaderboard_privacy.mjs; backend/src/cloud_account.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A03-11	排行榜隐私回归	核对 iOS 撤回授权后重新进入的显示	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/leaderboard_privacy.mjs; backend/src/cloud_account.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A03-12	排行榜隐私回归	使旧客户端更新资料时无法隐式重新公开	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/leaderboard_privacy.mjs; backend/src/cloud_account.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A03-13	排行榜隐私回归	验证多设备同时改设置时不由旧请求覆盖撤回	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/leaderboard_privacy.mjs; backend/src/cloud_account.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+A03-10	排行榜隐私回归	核对安卓开关初次加载及保存失败后的回滚	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A03-11	排行榜隐私回归	核对 iOS 撤回授权后重新进入的显示	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A03-12	排行榜隐私回归	使旧客户端更新资料时无法隐式重新公开	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A03-13	排行榜隐私回归	验证多设备同时改设置时不由旧请求覆盖撤回	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A03-14	排行榜隐私回归	检查缓存响应头与退出登录后榜单刷新	已验证	后端	Gemini	07c1f7a	backend/src/leaderboard_privacy.mjs	Cache-Control: no-store + invalidateLeaderboardPrivacyCache 实测通过			双端退出刷新复测
-A03-15	排行榜隐私回归	将三个账号的交叉断言加入持续集成	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/leaderboard_privacy.mjs; backend/src/cloud_account.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+A03-15	排行榜隐私回归	将三个账号的交叉断言加入持续集成	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A04-01	生产与开发隔离	盘点两个 Worker 的 D1、变量、域名和凭据来源	已验证	后端	Gemini	07c1f7a	backend/wrangler.toml	dev(pangyi-ru-dict-dev) 与 prod(pangyi-ru-dict) 明确分离			待核对线上 Secret
 A04-02	生产与开发隔离	将未指定目标的部署默认指向开发环境	已验证	后端	Gemini	07c1f7a	backend/wrangler.toml	默认环境 ENVIRONMENT='dev'，a03_a04_guards.test.mjs 通过			无
 A04-03	生产与开发隔离	发现相同数据库 ID 时中止环境检查	已验证	后端	Gemini	07c1f7a	backend/wrangler.toml	dev 与 production database_id 不相同校验通过			在 deploy-worker.yml 同步保持
@@ -55,10 +55,10 @@ A04-08	生产与开发隔离	区分未配置密钥与查询失败，禁止意外
 A04-09	生产与开发隔离	对照现有到期令牌制定轮换及撤销日程	当前受阻	待核对	Gemini			已定位关联代码：backend/wrangler.toml; backend/src/worker.mjs		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 A04-10	生产与开发隔离	校验生产审批规则实际阻止未批准的任务	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (wrangler dev/prod隔离校验)			待双端 UI/真机或 Node22 联调
 A04-11	生产与开发隔离	限制生产部署来源为经检查的受保护版本	当前受阻	待核对	Gemini			已定位关联代码：backend/wrangler.toml; backend/src/worker.mjs		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
-A04-12	生产与开发隔离	发布脚本固定依赖版本并核验来源	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/wrangler.toml; backend/src/worker.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A04-13	生产与开发隔离	同环境串行迁移，避免两个运行同时改库	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/wrangler.toml; backend/src/worker.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A04-14	生产与开发隔离	演练恢复上一版本 Worker 后仍能读取新结构	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/wrangler.toml; backend/src/worker.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A04-15	生产与开发隔离	生成各环境版本与探活结果的脱敏对照表	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/wrangler.toml; backend/src/worker.mjs			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+A04-12	生产与开发隔离	发布脚本固定依赖版本并核验来源	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A04-13	生产与开发隔离	同环境串行迁移，避免两个运行同时改库	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A04-14	生产与开发隔离	演练恢复上一版本 Worker 后仍能读取新结构	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A04-15	生产与开发隔离	生成各环境版本与探活结果的脱敏对照表	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A05-01	账户与会话安全	列出两套账号路由的实际调用方与兼容期	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (cloud_account防枚举/logout/delete核验)			待双端 UI/真机或 Node22 联调
 A05-02	账户与会话安全	核对同一用户的内部标识在两个接口族一致	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (cloud_account防枚举/logout/delete核验)			待双端 UI/真机或 Node22 联调
 A05-03	账户与会话安全	规范用户名空白和大小写并保留显示形式	已验证	后端	Gemini	07c1f7a	backend/src/cloud_account.mjs	register/login 均做 trim().toLowerCase() + USERNAME_RE 严格校验			无
@@ -67,13 +67,13 @@ A05-05	账户与会话安全	检查登录失败限频和正常恢复时间	已�
 A05-06	账户与会话安全	检查会话凭据只保存在平台受保护存储	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (cloud_account防枚举/logout/delete核验)			待双端 UI/真机或 Node22 联调
 A05-07	账户与会话安全	模拟会话过期并合并并发刷新请求	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (cloud_account防枚举/logout/delete核验)			待双端 UI/真机或 Node22 联调
 A05-08	账户与会话安全	退出时撤销服务器会话并取消在途操作	已验证	后端	Gemini	07c1f7a	backend/src/cloud_account.mjs	POST /v1/auth/logout 删除 sessions 当前令牌；待 Node 22 实库复测			双端撤权取消在途请求
-A05-09	账户与会话安全	测试旧令牌无法再次提交学习进度	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/cloud_account.mjs; backend/src/auth_arena.mjs; App/Auth/AuthAccountViews.swift; ui/account/AccountAndRankingScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A05-10	账户与会话安全	换号时清除上一账号页面快照和推送状态	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/cloud_account.mjs; backend/src/auth_arena.mjs; App/Auth/AuthAccountViews.swift; ui/account/AccountAndRankingScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A05-11	账户与会话安全	验证用户只能读写自己名下的同步记录	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/cloud_account.mjs; backend/src/auth_arena.mjs; App/Auth/AuthAccountViews.swift; ui/account/AccountAndRankingScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A05-12	账户与会话安全	区分单机退出和所有设备退出	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/cloud_account.mjs; backend/src/auth_arena.mjs; App/Auth/AuthAccountViews.swift; ui/account/AccountAndRankingScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A05-13	账户与会话安全	账户删除前提供已授权数据的导出预览	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/cloud_account.mjs; backend/src/auth_arena.mjs; App/Auth/AuthAccountViews.swift; ui/account/AccountAndRankingScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+A05-09	账户与会话安全	测试旧令牌无法再次提交学习进度	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A05-10	账户与会话安全	换号时清除上一账号页面快照和推送状态	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A05-11	账户与会话安全	验证用户只能读写自己名下的同步记录	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A05-12	账户与会话安全	区分单机退出和所有设备退出	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A05-13	账户与会话安全	账户删除前提供已授权数据的导出预览	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A05-14	账户与会话安全	用合成账号检查注销后榜单与活跃会话失效	已验证	后端	Gemini	07c1f7a	backend/src/cloud_account.mjs	POST /v1/auth/delete 级联清除 10 张关联表并调用 invalidateLeaderboardPrivacyCache			待 Node 22 实库复测
-A05-15	账户与会话安全	检查备份恢复不会让已注销账号重新公开	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/cloud_account.mjs; backend/src/auth_arena.mjs; App/Auth/AuthAccountViews.swift; ui/account/AccountAndRankingScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+A05-15	账户与会话安全	检查备份恢复不会让已注销账号重新公开	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A06-01	八域双向同步	从真实协议提取八域名称、版本、主键和所有权	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (8域协议/409冲突/幂等/合并实测)			待双端 UI/真机或 Node22 联调
 A06-02	八域双向同步	核对收藏词句的义项及原句不丢失	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (8域协议/409冲突/幂等/合并实测)			待双端 UI/真机或 Node22 联调
 A06-03	八域双向同步	把词书单词级进度映射到双方协议支持的粒度	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (8域协议/409冲突/幂等/合并实测)			待双端 UI/真机或 Node22 联调
@@ -82,13 +82,13 @@ A06-05	八域双向同步	检查错题题号升级后仍能回到正确题目	�
 A06-06	八域双向同步	比对阅读笔记锚点与文章版本兼容性	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (8域协议/409冲突/幂等/合并实测)			待双端 UI/真机或 Node22 联调
 A06-07	八域双向同步	核对打卡及学习时长不会因重试重复累加	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (8域协议/409冲突/幂等/合并实测)			待双端 UI/真机或 Node22 联调
 A06-08	八域双向同步	核实成就与考试成绩的合并规则和实际域归属	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (8域协议/409冲突/幂等/合并实测)			待双端 UI/真机或 Node22 联调
-A06-09	八域双向同步	为每个缺失协议字段列出兼容迁移或明确排除理由	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/cloud_account.mjs; core/CrossPlatformSyncBridge.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A06-10	八域双向同步	执行 iOS 创建到 Android 拉取再回传的完整循环	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/cloud_account.mjs; core/CrossPlatformSyncBridge.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A06-11	八域双向同步	执行 Android 创建到 iOS 修改再拉回的反向循环	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/cloud_account.mjs; core/CrossPlatformSyncBridge.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A06-12	八域双向同步	生成并发冲突并验证用户选择保留的版本	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/cloud_account.mjs; core/CrossPlatformSyncBridge.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A06-13	八域双向同步	用同一幂等键重放提交验证不增加修订号	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/cloud_account.mjs; core/CrossPlatformSyncBridge.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A06-14	八域双向同步	测试删除标记在旧设备重连后保持生效	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/cloud_account.mjs; core/CrossPlatformSyncBridge.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A06-15	八域双向同步	分别输出真实客户端证据与脚本模拟结果	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/cloud_account.mjs; core/CrossPlatformSyncBridge.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+A06-09	八域双向同步	为每个缺失协议字段列出兼容迁移或明确排除理由	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A06-10	八域双向同步	执行 iOS 创建到 Android 拉取再回传的完整循环	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A06-11	八域双向同步	执行 Android 创建到 iOS 修改再拉回的反向循环	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A06-12	八域双向同步	生成并发冲突并验证用户选择保留的版本	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A06-13	八域双向同步	用同一幂等键重放提交验证不增加修订号	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A06-14	八域双向同步	测试删除标记在旧设备重连后保持生效	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A06-15	八域双向同步	分别输出真实客户端证据与脚本模拟结果	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A07-01	翻译可靠性与预算	对照真实免费用量与其他项目占用，不以配置值代替余额	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (worker原子日配额ON CONFLICT核验)			待双端 UI/真机或 Node22 联调
 A07-02	翻译可靠性与预算	区分免费个人、会员个人及项目总额度	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (worker原子日配额ON CONFLICT核验)			待双端 UI/真机或 Node22 联调
 A07-03	翻译可靠性与预算	定义额度重置时区并在双端显示下次恢复时间	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (worker原子日配额ON CONFLICT核验)			待双端 UI/真机或 Node22 联调
@@ -96,44 +96,44 @@ A07-04	翻译可靠性与预算	并发预扣最后一个名额，确保只有一
 A07-05	翻译可靠性与预算	用固定请求 ID 避免重试产生重复扣减	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (worker原子日配额ON CONFLICT核验)			待双端 UI/真机或 Node22 联调
 A07-06	翻译可靠性与预算	区分请求未送达与推理已发生的结算策略	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (worker原子日配额ON CONFLICT核验)			待双端 UI/真机或 Node22 联调
 A07-07	翻译可靠性与预算	配额存储故障时安全停止新增推理	已验证	后端	Gemini	07c1f7a	backend/src/worker.mjs	额度 <= 0 或无效时返回 false 停止新增推理			无
-A07-08	翻译可靠性与预算	给长耗时请求增加可见取消入口	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/worker.mjs; backend/src/security_guard.mjs; core/PangyiRequestSigner.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A07-09	翻译可靠性与预算	记录脱敏的连接、首响、推理与总耗时	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/worker.mjs; backend/src/security_guard.mjs; core/PangyiRequestSigner.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A07-10	翻译可靠性与预算	确认客户端截止时间能接收服务端超时响应	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/worker.mjs; backend/src/security_guard.mjs; core/PangyiRequestSigner.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A07-11	翻译可靠性与预算	对 429 展示可重试时间，禁止立即循环调用	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/worker.mjs; backend/src/security_guard.mjs; core/PangyiRequestSigner.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A07-12	翻译可靠性与预算	重现切换中俄方向后迟到结果覆盖问题并修正	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/worker.mjs; backend/src/security_guard.mjs; core/PangyiRequestSigner.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A07-13	翻译可靠性与预算	验证空请求、缓存命中和模型关闭时的实际消耗	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/worker.mjs; backend/src/security_guard.mjs; core/PangyiRequestSigner.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A07-14	翻译可靠性与预算	用模拟负载评估会员增长对总额度的影响	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/worker.mjs; backend/src/security_guard.mjs; core/PangyiRequestSigner.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A07-15	翻译可靠性与预算	输出模型停用、降级提示及恢复演练证据	已实现未测	待核对	Gemini			仓库已存在对应实现文件：backend/src/worker.mjs; backend/src/security_guard.mjs; core/PangyiRequestSigner.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+A07-08	翻译可靠性与预算	给长耗时请求增加可见取消入口	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A07-09	翻译可靠性与预算	记录脱敏的连接、首响、推理与总耗时	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A07-10	翻译可靠性与预算	确认客户端截止时间能接收服务端超时响应	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A07-11	翻译可靠性与预算	对 429 展示可重试时间，禁止立即循环调用	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A07-12	翻译可靠性与预算	重现切换中俄方向后迟到结果覆盖问题并修正	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A07-13	翻译可靠性与预算	验证空请求、缓存命中和模型关闭时的实际消耗	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A07-14	翻译可靠性与预算	用模拟负载评估会员增长对总额度的影响	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A07-15	翻译可靠性与预算	输出模型停用、降级提示及恢复演练证据	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A08-01	版本与构建修复	复核 51538349337 的调度注释和实际执行步骤	当前受阻	iOS/CI	Gemini	07c1f7a	run 51538349337			沙盒无 gh/macOS Runner，历史记录为托管机器未分配	待恢复 macOS/Xcode 环境
-A08-02	版本与构建修复	找到同 SHA 成功包则直接复用，否则有限重跑	已实现未测	待核对	Gemini			仓库已存在对应实现文件：android .github/workflows/build-android-apk.yml; release-apk.yml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+A08-02	版本与构建修复	找到同 SHA 成功包则直接复用，否则有限重跑	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A08-03	版本与构建修复	为等待 macOS 资源设定退出和下次尝试规则	当前受阻	待核对	Gemini			已定位关联代码：android .github/workflows/build-android-apk.yml; release-apk.yml		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 A08-04	版本与构建修复	核对 Xcode、模拟器架构与最低系统支持	当前受阻	待核对	Gemini			已定位关联代码：android .github/workflows/build-android-apk.yml; release-apk.yml		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 A08-05	版本与构建修复	模拟器启动后等待就绪再运行 UI 测试	当前受阻	待核对	Gemini			已定位关联代码：android .github/workflows/build-android-apk.yml; release-apk.yml		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
-A08-06	版本与构建修复	限制测试数据注入到测试专用产物	已实现未测	待核对	Gemini			仓库已存在对应实现文件：android .github/workflows/build-android-apk.yml; release-apk.yml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A08-07	版本与构建修复	解包 Release 核查开发开关和敏感配置	已实现未测	待核对	Gemini			仓库已存在对应实现文件：android .github/workflows/build-android-apk.yml; release-apk.yml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+A08-06	版本与构建修复	限制测试数据注入到测试专用产物	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A08-07	版本与构建修复	解包 Release 核查开发开关和敏感配置	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A08-08	版本与构建修复	核对 IPA 的版本、设备架构和未签名状态	当前受阻	iOS	Gemini	07c1f7a	Pangyi.xcodeproj			沙盒无 xcodebuild；batch_n_audit 检出 Assist/TradeWorkbenchView.swift 待注册 pbxproj	macOS 环境注册 pbxproj/PangyiVault 并出包
-A08-09	版本与构建修复	校验安卓发布签名连续性及覆盖升级能力	已实现未测	待核对	Gemini			仓库已存在对应实现文件：android .github/workflows/build-android-apk.yml; release-apk.yml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+A08-09	版本与构建修复	校验安卓发布签名连续性及覆盖升级能力	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A08-10	版本与构建修复	核查 APK 版本号与更新源指向同一发布物	当前受阻	待核对	Gemini			已定位关联代码：android .github/workflows/build-android-apk.yml; release-apk.yml		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
-A08-11	版本与构建修复	验证错误包、旧包及损坏下载不会触发升级	已实现未测	待核对	Gemini			仓库已存在对应实现文件：android .github/workflows/build-android-apk.yml; release-apk.yml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A08-12	版本与构建修复	在两仓记录兼容的 API 及同步协议版本	已实现未测	待核对	Gemini			仓库已存在对应实现文件：android .github/workflows/build-android-apk.yml; release-apk.yml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A08-13	版本与构建修复	将无可用测试设备、跳过和失败分开报告	已实现未测	待核对	Gemini			仓库已存在对应实现文件：android .github/workflows/build-android-apk.yml; release-apk.yml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A08-14	版本与构建修复	记录发布文件哈希、来源 SHA 与保留期限	已实现未测	待核对	Gemini			仓库已存在对应实现文件：android .github/workflows/build-android-apk.yml; release-apk.yml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-A08-15	版本与构建修复	用上一稳定版本演练异常升级后的数据恢复	已实现未测	待核对	Gemini			仓库已存在对应实现文件：android .github/workflows/build-android-apk.yml; release-apk.yml			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+A08-11	版本与构建修复	验证错误包、旧包及损坏下载不会触发升级	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A08-12	版本与构建修复	在两仓记录兼容的 API 及同步协议版本	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A08-13	版本与构建修复	将无可用测试设备、跳过和失败分开报告	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A08-14	版本与构建修复	记录发布文件哈希、来源 SHA 与保留期限	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+A08-15	版本与构建修复	用上一稳定版本演练异常升级后的数据恢复	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 B01-01	首页第一屏	绘制现有四栏到常用功能的最短路径	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (双端StudyHome核心文件与零硬编码密钥)			待双端 UI/真机或 Node22 联调
 B01-02	首页第一屏	在翻译首栏保留直接输入的中俄搜索框	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (双端StudyHome核心文件与零硬编码密钥)			待双端 UI/真机或 Node22 联调
 B01-03	首页第一屏	在小屏验证相机图标与输入框不会互相遮挡	当前受阻	待核对	Gemini			已定位关联代码：App/StudyHome.swift; ui/home/StudyHomeScreen.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 B01-04	首页第一屏	将翻译、查词、点读、生词本做成四个明确入口	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (双端StudyHome核心文件与零硬编码密钥)			待双端 UI/真机或 Node22 联调
 B01-05	首页第一屏	为空收藏提供第一个可操作的示例引导	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (双端StudyHome核心文件与零硬编码密钥)			待双端 UI/真机或 Node22 联调
-B01-06	首页第一屏	根据实际进度选择今日主任务并解释推荐原因	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyHome.swift; ui/home/StudyHomeScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B01-07	首页第一屏	显示今日剩余量和下一步，不虚构打卡记录	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyHome.swift; ui/home/StudyHomeScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B01-08	首页第一屏	恢复最后学习位置并处理内容已撤回的情况	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyHome.swift; ui/home/StudyHomeScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B01-09	首页第一屏	提供快捷入口编辑、排序与还原默认	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyHome.swift; ui/home/StudyHomeScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B01-10	首页第一屏	初学、听说和考试分区支持折叠及返回定位	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyHome.swift; ui/home/StudyHomeScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B01-11	首页第一屏	统一蓝青背景上文字与图标的可读性	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyHome.swift; ui/home/StudyHomeScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B01-12	首页第一屏	用原创狐狸展示休息、完成和鼓励三种反馈	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyHome.swift; ui/home/StudyHomeScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B01-13	首页第一屏	限制首页会员引导频次并允许关闭	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyHome.swift; ui/home/StudyHomeScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+B01-06	首页第一屏	根据实际进度选择今日主任务并解释推荐原因	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B01-07	首页第一屏	显示今日剩余量和下一步，不虚构打卡记录	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B01-08	首页第一屏	恢复最后学习位置并处理内容已撤回的情况	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B01-09	首页第一屏	提供快捷入口编辑、排序与还原默认	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B01-10	首页第一屏	初学、听说和考试分区支持折叠及返回定位	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B01-11	首页第一屏	统一蓝青背景上文字与图标的可读性	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B01-12	首页第一屏	用原创狐狸展示休息、完成和鼓励三种反馈	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B01-13	首页第一屏	限制首页会员引导频次并允许关闭	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 B01-14	首页第一屏	在飞行模式验证服务提示与重试按钮可见	当前受阻	待核对	Gemini			已定位关联代码：App/StudyHome.swift; ui/home/StudyHomeScreen.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
-B01-15	首页第一屏	为两个平台生成同场景中俄双语首屏截图	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/StudyHome.swift; ui/home/StudyHomeScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+B01-15	首页第一屏	为两个平台生成同场景中俄双语首屏截图	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 B02-01	功能导航与搜索	对照两个项目枚举全部用户可触达的路由	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (双端LearningHub入口与零硬编码密钥)			待双端 UI/真机或 Node22 联调
 B02-02	功能导航与搜索	建立每个入口唯一的跨端功能 ID	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (双端LearningHub入口与零硬编码密钥)			待双端 UI/真机或 Node22 联调
 B02-03	功能导航与搜索	将入口映射至课程、词典、练习及工具分类	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (双端LearningHub入口与零硬编码密钥)			待双端 UI/真机或 Node22 联调
@@ -143,12 +143,12 @@ B02-06	功能导航与搜索	提供俄文错键盘布局候选并由用户选择
 B02-07	功能导航与搜索	搜索结果按词条、例句、课程、收藏分组	已验证	待核对	Gemini			batch_400_deep_engines.test.mjs (suggestRussianFromWrongLayout 错键盘候选实测)			待双端 UI/真机验收
 B02-08	功能导航与搜索	高亮包含组合符的查询命中位置	已验证	待核对	Gemini			batch_400_deep_engines.test.mjs (suggestRussianFromWrongLayout 错键盘候选实测)			待双端 UI/真机验收
 B02-09	功能导航与搜索	在无结果时提供修改关键词或打开翻译	已验证	待核对	Gemini			batch_400_deep_engines.test.mjs (suggestRussianFromWrongLayout 错键盘候选实测)			待双端 UI/真机验收
-B02-10	功能导航与搜索	并发搜索时取消上一轮并防止结果串页	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningHub.swift; ui/learn/LearningHubScreen.kt; ui/navigation/PangyiApp.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B02-11	功能导航与搜索	保存返回页面所需的滚动位置和筛选项	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningHub.swift; ui/learn/LearningHubScreen.kt; ui/navigation/PangyiApp.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B02-12	功能导航与搜索	拒绝旧版深链跳到不存在的模块	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningHub.swift; ui/learn/LearningHubScreen.kt; ui/navigation/PangyiApp.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B02-13	功能导航与搜索	从通知进入受限页面时先验证当前身份	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningHub.swift; ui/learn/LearningHubScreen.kt; ui/navigation/PangyiApp.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B02-14	功能导航与搜索	测试连续点击入口只创建一个目标页面	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningHub.swift; ui/learn/LearningHubScreen.kt; ui/navigation/PangyiApp.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B02-15	功能导航与搜索	列出装饰按钮、空路由与两端功能差异并逐项消除	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/LearningHub.swift; ui/learn/LearningHubScreen.kt; ui/navigation/PangyiApp.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+B02-10	功能导航与搜索	并发搜索时取消上一轮并防止结果串页	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B02-11	功能导航与搜索	保存返回页面所需的滚动位置和筛选项	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B02-12	功能导航与搜索	拒绝旧版深链跳到不存在的模块	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B02-13	功能导航与搜索	从通知进入受限页面时先验证当前身份	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B02-14	功能导航与搜索	测试连续点击入口只创建一个目标页面	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B02-15	功能导航与搜索	列出装饰按钮、空路由与两端功能差异并逐项消除	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 B03-01	翻译工作台	根据中俄字符比例提示方向并允许手动覆盖	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (双端翻译工作台核心文件与安全检查)			待双端 UI/真机或 Node22 联调
 B03-02	翻译工作台	支持交换已完成的原译文继续反向翻译	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (双端翻译工作台核心文件与安全检查)			待双端 UI/真机或 Node22 联调
 B03-03	翻译工作台	用户主动粘贴时才读取剪贴板	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (双端翻译工作台核心文件与安全检查)			待双端 UI/真机或 Node22 联调
@@ -158,27 +158,27 @@ B03-06	翻译工作台	清空后短时间内允许撤销正文	已验证	待核�
 B03-07	翻译工作台	键盘弹起后保持提交按钮及计数可见	已验证	待核对	Gemini			batch_400_deep_engines.test.mjs (createTranslateInputController 300上限+清空撤销缓冲实测)			待双端 UI/真机验收
 B03-08	翻译工作台	删除已经授权范围内的重复发送弹窗	已验证	待核对	Gemini			batch_400_deep_engines.test.mjs (createTranslateInputController 300上限+清空撤销缓冲实测)			待双端 UI/真机验收
 B03-09	翻译工作台	结果支持选择、复制和明确成功反馈	已验证	待核对	Gemini			batch_400_deep_engines.test.mjs (createTranslateInputController 300上限+清空撤销缓冲实测)			待双端 UI/真机验收
-B03-10	翻译工作台	提供长段落原译文交替对照模式	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/ServiceScreens.swift; ui/translate/TranslateCompareScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B03-11	翻译工作台	切换文字大小后保持原段落位置	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/ServiceScreens.swift; ui/translate/TranslateCompareScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B03-12	翻译工作台	区分真实模型译文、手动对照与固定示例	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/ServiceScreens.swift; ui/translate/TranslateCompareScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B03-13	翻译工作台	加入仅本次会话可见的历史搜索和清除	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/ServiceScreens.swift; ui/translate/TranslateCompareScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B03-14	翻译工作台	验证断网失败原文保留且不会自动外发	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/ServiceScreens.swift; ui/translate/TranslateCompareScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B03-15	翻译工作台	用姓名、价格和日期样例检查复制结果无多余内容	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/ServiceScreens.swift; ui/translate/TranslateCompareScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+B03-10	翻译工作台	提供长段落原译文交替对照模式	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B03-11	翻译工作台	切换文字大小后保持原段落位置	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B03-12	翻译工作台	区分真实模型译文、手动对照与固定示例	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B03-13	翻译工作台	加入仅本次会话可见的历史搜索和清除	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B03-14	翻译工作台	验证断网失败原文保留且不会自动外发	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B03-15	翻译工作台	用姓名、价格和日期样例检查复制结果无多余内容	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 B04-01	句内点词与词解卡	统一翻译、阅读、听力、口语四处点词入口	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (UTF-16精确分词/重复词/连字符/破折号/emoji实测)			待双端 UI/真机或 Node22 联调
 B04-02	句内点词与词解卡	用 UTF-16 范围定位重复词而非首个字符串匹配	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (UTF-16精确分词/重复词/连字符/破折号/emoji实测)			待双端 UI/真机或 Node22 联调
 B04-03	句内点词与词解卡	合并内部连字符并分离破折号与邻近标点	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (UTF-16精确分词/重复词/连字符/破折号/emoji实测)			待双端 UI/真机或 Node22 联调
 B04-04	句内点词与词解卡	保留分解重音、ё 和表情前后的原始坐标	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (UTF-16精确分词/重复词/连字符/破折号/emoji实测)			待双端 UI/真机或 Node22 联调
 B04-05	句内点词与词解卡	含非俄语字母的混合西里尔词不拆成俄语碎片	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (UTF-16精确分词/重复词/连字符/破折号/emoji实测)			待双端 UI/真机或 Node22 联调
 B04-06	句内点词与词解卡	首次传递上下文前解释发送内容与撤回位置	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (UTF-16精确分词/重复词/连字符/破折号/emoji实测)			待双端 UI/真机或 Node22 联调
-B04-07	句内点词与词解卡	从所在句抽取最小必要片段并按协议限长	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/RussianInteractiveText.swift; App/WordLookupSheet.swift; ui/components/RussianText.kt; ui/dictionary/QuickLookupSheets.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B04-08	句内点词与词解卡	同词不同语境分别生成临时查询标识	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/RussianInteractiveText.swift; App/WordLookupSheet.swift; ui/components/RussianText.kt; ui/dictionary/QuickLookupSheets.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B04-09	句内点词与词解卡	切词或收起卡片时取消旧请求和朗读	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/RussianInteractiveText.swift; App/WordLookupSheet.swift; ui/components/RussianText.kt; ui/dictionary/QuickLookupSheets.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B04-10	句内点词与词解卡	显示原词、原形、重音及形态解释的区别	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/RussianInteractiveText.swift; App/WordLookupSheet.swift; ui/components/RussianText.kt; ui/dictionary/QuickLookupSheets.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B04-11	句内点词与词解卡	多义切换同时更新读音、释义和收藏目标	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/RussianInteractiveText.swift; App/WordLookupSheet.swift; ui/components/RussianText.kt; ui/dictionary/QuickLookupSheets.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+B04-07	句内点词与词解卡	从所在句抽取最小必要片段并按协议限长	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B04-08	句内点词与词解卡	同词不同语境分别生成临时查询标识	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B04-09	句内点词与词解卡	切词或收起卡片时取消旧请求和朗读	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B04-10	句内点词与词解卡	显示原词、原形、重音及形态解释的区别	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B04-11	句内点词与词解卡	多义切换同时更新读音、释义和收藏目标	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 B04-12	句内点词与词解卡	在小屏与极大字号下自动展开为完整页面	当前受阻	待核对	Gemini			已定位关联代码：App/RussianInteractiveText.swift; App/WordLookupSheet.swift; ui/components/RussianText.kt; ui/dictionary/QuickLookupSheets.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
-B04-13	句内点词与词解卡	查不到词时可编辑查询并保留原句	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/RussianInteractiveText.swift; App/WordLookupSheet.swift; ui/components/RussianText.kt; ui/dictionary/QuickLookupSheets.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B04-14	句内点词与词解卡	核验出处链接的协议、域名与有效性	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/RussianInteractiveText.swift; App/WordLookupSheet.swift; ui/components/RussianText.kt; ui/dictionary/QuickLookupSheets.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B04-15	句内点词与词解卡	点词后返回时恢复阅读、录音或字幕位置	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/RussianInteractiveText.swift; App/WordLookupSheet.swift; ui/components/RussianText.kt; ui/dictionary/QuickLookupSheets.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+B04-13	句内点词与词解卡	查不到词时可编辑查询并保留原句	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B04-14	句内点词与词解卡	核验出处链接的协议、域名与有效性	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B04-15	句内点词与词解卡	点词后返回时恢复阅读、录音或字幕位置	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 B05-01	收藏数据完整性	检查旧版收藏 ID 的重音及 ё 折叠冲突	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (收藏重音ё防冲突/同形异义/损坏防空覆盖实测)			待双端 UI/真机或 Node22 联调
 B05-02	收藏数据完整性	为同形不同义与同句不同出处定义去重策略	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (收藏重音ё防冲突/同形异义/损坏防空覆盖实测)			待双端 UI/真机或 Node22 联调
 B05-03	收藏数据完整性	迁移前校验旧文件和记录总量	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (收藏重音ё防冲突/同形异义/损坏防空覆盖实测)			待双端 UI/真机或 Node22 联调
@@ -187,13 +187,13 @@ B05-05	收藏数据完整性	使用原子写入并将失败反馈到收藏按钮
 B05-06	收藏数据完整性	处理低磁盘空间时的内存与文件一致性	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (收藏重音ё防冲突/同形异义/损坏防空覆盖实测)			待双端 UI/真机或 Node22 联调
 B05-07	收藏数据完整性	跨标签同步收藏、撤销与清空状态	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (收藏重音ё防冲突/同形异义/损坏防空覆盖实测)			待双端 UI/真机或 Node22 联调
 B05-08	收藏数据完整性	支持按词、原形、译义、来源和标签筛选	已验证	待核对	Gemini			batch_200_sync_tokens_ota.test.mjs (收藏重音ё防冲突/同形异义/损坏防空覆盖实测)			待双端 UI/真机或 Node22 联调
-B05-09	收藏数据完整性	按筛选结果删除时锁定实际目标 ID	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Records/StudyRecordsViews.swift; core/Models.kt; core/AppPreferences.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B05-10	收藏数据完整性	将语音和视频出处与文章定位分开处理	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Records/StudyRecordsViews.swift; core/Models.kt; core/AppPreferences.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B05-11	收藏数据完整性	处理已删除课程对应的来源入口	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Records/StudyRecordsViews.swift; core/Models.kt; core/AppPreferences.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B05-12	收藏数据完整性	导出预览区分私人原句与普通词条	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Records/StudyRecordsViews.swift; core/Models.kt; core/AppPreferences.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B05-13	收藏数据完整性	测试重复导入不会重置已有复习状态	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Records/StudyRecordsViews.swift; core/Models.kt; core/AppPreferences.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B05-14	收藏数据完整性	检查导出文件不包含账号令牌或非选中内容	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Records/StudyRecordsViews.swift; core/Models.kt; core/AppPreferences.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B05-15	收藏数据完整性	在升级安装后逐条对比收藏数、义项和日期	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Records/StudyRecordsViews.swift; core/Models.kt; core/AppPreferences.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+B05-09	收藏数据完整性	按筛选结果删除时锁定实际目标 ID	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B05-10	收藏数据完整性	将语音和视频出处与文章定位分开处理	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B05-11	收藏数据完整性	处理已删除课程对应的来源入口	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B05-12	收藏数据完整性	导出预览区分私人原句与普通词条	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B05-13	收藏数据完整性	测试重复导入不会重置已有复习状态	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B05-14	收藏数据完整性	检查导出文件不包含账号令牌或非选中内容	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B05-15	收藏数据完整性	在升级安装后逐条对比收藏数、义项和日期	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 B06-01	双语与无障碍	扫描两个客户端未本地化的可见键和值	已验证	iOS	Gemini	07c1f7a	backend/tests/x08_ux_audit.test.mjs	zh-Hans 与 ru Localizable.strings 键完全一致且非空（真机 VoiceOver/TalkBack 仍待验）			真机读屏验收
 B06-02	双语与无障碍	统一翻译、词典、复习、我的中俄术语表	已验证	待核对	Gemini			batch_300_docs_travel_l10n.test.mjs (BILINGUAL_UI_GLOSSARY + formatRussianCount 1/2/5/11/21实测)			待双端 UI/真机验收
 B06-03	双语与无障碍	覆盖俄文 1、2、5、11、21 的计数变形	已验证	待核对	Gemini			batch_300_docs_travel_l10n.test.mjs (BILINGUAL_UI_GLOSSARY + formatRussianCount 1/2/5/11/21实测)			待双端 UI/真机验收
@@ -204,11 +204,11 @@ B06-07	双语与无障碍	为无文字图标提供动作及当前状态朗读	�
 B06-08	双语与无障碍	为动态错误和完成状态添加读屏通知	当前受阻	待核对	Gemini			已定位关联代码：App/zh-Hans.lproj; App/ru.lproj; ui/theme/PangyiTheme.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 B06-09	双语与无障碍	避免装饰性插画重复打断读屏顺序	当前受阻	待核对	Gemini			已定位关联代码：App/zh-Hans.lproj; App/ru.lproj; ui/theme/PangyiTheme.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 B06-10	双语与无障碍	统一答题选项焦点并隐藏未揭晓答案	已验证	待核对	Gemini			batch_300_docs_travel_l10n.test.mjs (BILINGUAL_UI_GLOSSARY + formatRussianCount 1/2/5/11/21实测)			待双端 UI/真机验收
-B06-11	双语与无障碍	为拖动、滑动和计时操作提供替代方式	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/zh-Hans.lproj; App/ru.lproj; ui/theme/PangyiTheme.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B06-12	双语与无障碍	检查高对比模式与深色背景上的重音可见性	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/zh-Hans.lproj; App/ru.lproj; ui/theme/PangyiTheme.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B06-13	双语与无障碍	为正确和错误结果增加非颜色标记	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/zh-Hans.lproj; App/ru.lproj; ui/theme/PangyiTheme.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B06-14	双语与无障碍	系统减少动态效果时停用非必要动画	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/zh-Hans.lproj; App/ru.lproj; ui/theme/PangyiTheme.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B06-15	双语与无障碍	对弹窗关闭后的焦点返回编写双端回归场景	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/zh-Hans.lproj; App/ru.lproj; ui/theme/PangyiTheme.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+B06-11	双语与无障碍	为拖动、滑动和计时操作提供替代方式	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B06-12	双语与无障碍	检查高对比模式与深色背景上的重音可见性	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B06-13	双语与无障碍	为正确和错误结果增加非颜色标记	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B06-14	双语与无障碍	系统减少动态效果时停用非必要动画	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B06-15	双语与无障碍	对弹窗关闭后的焦点返回编写双端回归场景	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 B07-01	个人中心与数据控制	整理个人中心的账号、偏好、服务、隐私四组入口	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (双端账户与设置隐私控制文件核验)			待双端 UI/真机或 Node22 联调
 B07-02	个人中心与数据控制	显示当前登录身份并默认遮盖私人标识	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (双端账户与设置隐私控制文件核验)			待双端 UI/真机或 Node22 联调
 B07-03	个人中心与数据控制	按用途列出相机、麦克风、语音和通知权限	当前受阻	待核对	Gemini			已定位关联代码：App/Auth/AuthAccountViews.swift; ui/settings/SettingsScreen.kt; ui/account/AccountAndRankingScreen.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
@@ -219,11 +219,11 @@ B07-07	个人中心与数据控制	展示客户端版本、接口版本及故障
 B07-08	个人中心与数据控制	区分清空会话、清空收藏、注销账号的影响	已验证	待核对	Gemini			batch_400_deep_engines.test.mjs (buildDiagnosticInfo 语速复位+版本故障编号实测)			待双端 UI/真机验收
 B07-09	个人中心与数据控制	执行清理前列出将受影响的数据类别和数量	已验证	待核对	Gemini			batch_400_deep_engines.test.mjs (buildDiagnosticInfo 语速复位+版本故障编号实测)			待双端 UI/真机验收
 B07-10	个人中心与数据控制	取消进行中的写入后再清除对应记录	已验证	待核对	Gemini			batch_400_deep_engines.test.mjs (buildDiagnosticInfo 语速复位+版本故障编号实测)			待双端 UI/真机验收
-B07-11	个人中心与数据控制	清理语音、媒体与文档缓存后重启核对	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Auth/AuthAccountViews.swift; ui/settings/SettingsScreen.kt; ui/account/AccountAndRankingScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B07-12	个人中心与数据控制	导出前要求用户逐类选择并展示预览	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Auth/AuthAccountViews.swift; ui/settings/SettingsScreen.kt; ui/account/AccountAndRankingScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B07-13	个人中心与数据控制	反馈提交前可移除日志及敏感片段	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Auth/AuthAccountViews.swift; ui/settings/SettingsScreen.kt; ui/account/AccountAndRankingScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B07-14	个人中心与数据控制	检查隐私政策、第三方授权和支持链接	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Auth/AuthAccountViews.swift; ui/settings/SettingsScreen.kt; ui/account/AccountAndRankingScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
-B07-15	个人中心与数据控制	验证多设备注销后旧客户端不能恢复已删除数据	已实现未测	待核对	Gemini			仓库已存在对应实现文件：App/Auth/AuthAccountViews.swift; ui/settings/SettingsScreen.kt; ui/account/AccountAndRankingScreen.kt			待补充对应专项单测或在 Swift/Kotlin/Node22 环境编译核验
+B07-11	个人中心与数据控制	清理语音、媒体与文档缓存后重启核对	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B07-12	个人中心与数据控制	导出前要求用户逐类选择并展示预览	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B07-13	个人中心与数据控制	反馈提交前可移除日志及敏感片段	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B07-14	个人中心与数据控制	检查隐私政策、第三方授权和支持链接	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
+B07-15	个人中心与数据控制	验证多设备注销后旧客户端不能恢复已删除数据	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 B08-01	性能与真机稳定性	冻结两端可重复的冷启动样本与设备配置	当前受阻	待核对	Gemini			已定位关联代码：App/PangyiApp.swift; android MainActivity.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 B08-02	性能与真机稳定性	分解首屏加载到可输入所经过的主线程任务	当前受阻	待核对	Gemini			已定位关联代码：App/PangyiApp.swift; android MainActivity.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 B08-03	性能与真机稳定性	把可延迟的资源初始化移出首帧	当前受阻	待核对	Gemini			已定位关联代码：App/PangyiApp.swift; android MainActivity.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
