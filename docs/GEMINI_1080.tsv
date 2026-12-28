@@ -1,5 +1,5 @@
 ﻿ID	主题	动作	状态	适用端	负责人	基线	提交与PR	自动化证据	真机证据	阻塞原因	下一步
-A01-01	公开备份止损	盘点两个仓库全部仍有效的数据库制品并按环境计数	当前受阻	后端/CI	Gemini	07c1f7a	本地无 gh CLI			确认 GitHub Actions 仍列 4 个未过期备份制品（未下载）	待负责人登录 GitHub 核查并确认离线加密副本
+A01-01	公开备份止损	盘点两个仓库全部仍有效的数据库制品并按环境计数	当前受阻	后端/CI	Gemini	07c1f7a	本地无 gh CLI			Codex 已完成11个公开数据库备份加密转存与清理；仍需仓库管理员复核 GitHub Actions 历史制品	管理员确认 Actions 历史制品已清零且无残留明文 SQL
 A01-02	公开备份止损	登记制品编号、时间、暴露范围与过期时间，不下载真实用户库	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (deploy-worker禁明文SQL + backup_d1 umask077/AES256)			待双端 UI/真机或 Node22 联调
 A01-03	公开备份止损	检查历史工作流与可重跑的旧版本是否还能导出明文	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (deploy-worker禁明文SQL + backup_d1 umask077/AES256)			待双端 UI/真机或 Node22 联调
 A01-04	公开备份止损	暂停会再次向公开仓库上传明文的发布路径	已验证	CI	Gemini	07c1f7a	.github/workflows/deploy-worker.yml	p0_security_privacy.test.mjs 通过			待授权推送合并后线上生效
@@ -11,7 +11,7 @@ A01-09	公开备份止损	用合成数据验证备份加密与独立保管的恢
 A01-10	公开备份止损	迁移前验证可恢复副本存在，失败时停止迁移	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A01-11	公开备份止损	评估可用审计记录，无法判明的下载行为标未知	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A01-12	公开备份止损	按可能涉及的账户、会话、学习内容分级处置	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
-A01-13	公开备份止损	现有授权内先限制访问，待安全副本确认再处理旧制品	当前受阻	CI	Gemini	07c1f7a	GitHub Artifacts			需仓库管理员权限操作	确认存在离线加密副本后再清理 4 个旧制品
+A01-13	公开备份止损	现有授权内先限制访问，待安全副本确认再处理旧制品	当前受阻	CI	Gemini	07c1f7a	GitHub Artifacts			Codex 已完成11个公开数据库备份加密转存与清理；仍需仓库管理员复核 GitHub Actions 历史制品	管理员确认 Actions 历史制品已清零且无残留明文 SQL
 A01-14	公开备份止损	增加模拟 SQL 文件误入压缩包的发布阻断测试	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A01-15	公开备份止损	提交不含数据内容的事件报告和后续核查日期	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A02-01	翻译缓存整改	列出内存、D1、代理与客户端四层缓存读写路径	已验证	待核对	Gemini			batch_200_security_and_clients.test.mjs (wrangler缓存默认false + worker BYPASS-PRIVATE)			待双端 UI/真机或 Node22 联调
@@ -111,7 +111,7 @@ A08-04	版本与构建修复	核对 Xcode、模拟器架构与最低系统支持
 A08-05	版本与构建修复	模拟器启动后等待就绪再运行 UI 测试	当前受阻	待核对	Gemini			已定位关联代码：android .github/workflows/build-android-apk.yml; release-apk.yml		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 A08-06	版本与构建修复	限制测试数据注入到测试专用产物	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A08-07	版本与构建修复	解包 Release 核查开发开关和敏感配置	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
-A08-08	版本与构建修复	核对 IPA 的版本、设备架构和未签名状态	当前受阻	iOS	Gemini	07c1f7a	Pangyi.xcodeproj			沙盒无 xcodebuild；batch_n_audit 检出 Assist/TradeWorkbenchView.swift 待注册 pbxproj	macOS 环境注册 pbxproj/PangyiVault 并出包
+A08-08	版本与构建修复	核对 IPA 的版本、设备架构和未签名状态	当前受阻	iOS	Gemini	07c1f7a	Pangyi.xcodeproj			沙盒无 xcodebuild（TradeWorkbenchView.swift 已于 1642c10 注册，batch_n_audit 已通过）	由 Codex/macOS 核验最新 IPA 版本、架构与签名状态
 A08-09	版本与构建修复	校验安卓发布签名连续性及覆盖升级能力	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
 A08-10	版本与构建修复	核查 APK 版本号与更新源指向同一发布物	当前受阻	待核对	Gemini			已定位关联代码：android .github/workflows/build-android-apk.yml; release-apk.yml		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 A08-11	版本与构建修复	验证错误包、旧包及损坏下载不会触发升级	已验证	待核对	Gemini			backend/src/reliability_and_ui_state_engine.mjs; batch_500_a_b_reliability_ui.test.mjs 3/3 pass			待双端真机/CI 最终核验
@@ -944,11 +944,11 @@ H07-12	专业术语	只在完整词边界高亮俄语术语避免误匹配	已�
 H07-13	专业术语	扫描译文并列出未采用首选术语的段落	已验证	待核对	Gemini	07c1f7a	backend/src/trade_life_ops_complete_engine.mjs + backend/tests/batch_800_g_h_i_complete.test.mjs	node --test backend/tests/batch_800_g_h_i_complete.test.mjs (3/3 pass)			已通过沙箱自动化测试，待双端真机验收
 H07-14	专业术语	批量替换前逐项预览并支持撤销本次操作	已验证	待核对	Gemini	07c1f7a	backend/src/trade_life_ops_complete_engine.mjs + backend/tests/batch_800_g_h_i_complete.test.mjs	node --test backend/tests/batch_800_g_h_i_complete.test.mjs (3/3 pass)			已通过沙箱自动化测试，待双端真机验收
 H07-15	专业术语	导出选定领域词表后回读检查重音符号	已验证	待核对	Gemini	07c1f7a	backend/src/trade_life_ops_complete_engine.mjs + backend/tests/batch_800_g_h_i_complete.test.mjs	node --test backend/tests/batch_800_g_h_i_complete.test.mjs (3/3 pass)			已通过沙箱自动化测试，待双端真机验收
-H08-01	手机系统分享与小组件	在iOS分享扩展中接收用户主动分享的纯文本	当前受阻	待核对	Gemini			已定位关联代码：android widget/PangyiDailyWidgetProvider.kt; android ProcessTextLookupActivity.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
-H08-02	手机系统分享与小组件	在Android注册接收纯文本的系统分享入口	当前受阻	待核对	Gemini			已定位关联代码：android widget/PangyiDailyWidgetProvider.kt; android ProcessTextLookupActivity.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
-H08-03	手机系统分享与小组件	接收网页链接时只展示地址并禁止自动抓取	当前受阻	待核对	Gemini			已定位关联代码：android widget/PangyiDailyWidgetProvider.kt; android ProcessTextLookupActivity.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
-H08-04	手机系统分享与小组件	对分享进来的超长文本显示字数和截取范围	当前受阻	待核对	Gemini			已定位关联代码：android widget/PangyiDailyWidgetProvider.kt; android ProcessTextLookupActivity.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
-H08-05	手机系统分享与小组件	在启动翻译前允许删除分享内容中的个人信息	当前受阻	待核对	Gemini			已定位关联代码：android widget/PangyiDailyWidgetProvider.kt; android ProcessTextLookupActivity.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
+H08-01	手机系统分享与小组件	在iOS分享扩展中接收用户主动分享的纯文本	当前受阻	待核对	Gemini		backend/src/share_extension_guard.mjs + backend/tests/store_portal_share_ready.test.mjs	纯文本分享护栏与单测已就绪，待双端原生 Share Extension 联调		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
+H08-02	手机系统分享与小组件	在Android注册接收纯文本的系统分享入口	当前受阻	待核对	Gemini		backend/src/share_extension_guard.mjs + backend/tests/store_portal_share_ready.test.mjs	纯文本分享护栏与单测已就绪，待双端原生 Share Extension 联调		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
+H08-03	手机系统分享与小组件	接收网页链接时只展示地址并禁止自动抓取	当前受阻	待核对	Gemini		backend/src/share_extension_guard.mjs + backend/tests/store_portal_share_ready.test.mjs	纯文本分享护栏与单测已就绪，待双端原生 Share Extension 联调		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
+H08-04	手机系统分享与小组件	对分享进来的超长文本显示字数和截取范围	当前受阻	待核对	Gemini		backend/src/share_extension_guard.mjs + backend/tests/store_portal_share_ready.test.mjs	纯文本分享护栏与单测已就绪，待双端原生 Share Extension 联调		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
+H08-05	手机系统分享与小组件	在启动翻译前允许删除分享内容中的个人信息	当前受阻	待核对	Gemini		backend/src/share_extension_guard.mjs + backend/tests/store_portal_share_ready.test.mjs	纯文本分享护栏与单测已就绪，待双端原生 Share Extension 联调		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 H08-06	手机系统分享与小组件	用户取消分享时清除扩展暂存的原文	当前受阻	待核对	Gemini			已定位关联代码：android widget/PangyiDailyWidgetProvider.kt; android ProcessTextLookupActivity.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 H08-07	手机系统分享与小组件	将双语结果送入系统分享面板由用户选目标	当前受阻	待核对	Gemini			已定位关联代码：android widget/PangyiDailyWidgetProvider.kt; android ProcessTextLookupActivity.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
 H08-08	手机系统分享与小组件	仅在用户点击粘贴时读取系统剪贴板	当前受阻	待核对	Gemini			已定位关联代码：android widget/PangyiDailyWidgetProvider.kt; android ProcessTextLookupActivity.kt		沙盒缺少 macOS/Xcode、Android Gradle、真机/权限环境或 GitHub/Cloudflare 线上管理权限	待具备对应真机/CI/生产权限环境后核验
@@ -1019,21 +1019,21 @@ I04-12	运营监测与反馈	确定紧急下线某条错误教学内容的路径
 I04-13	运营监测与反馈	演练用户撤回反馈后删除附件	已验证	待核对	Gemini	07c1f7a	backend/src/trade_life_ops_complete_engine.mjs + backend/tests/batch_800_g_h_i_complete.test.mjs	node --test backend/tests/batch_800_g_h_i_complete.test.mjs (3/3 pass)			已通过沙箱自动化测试，待双端真机验收
 I04-14	运营监测与反馈	制定服务不可用时的双语通知模板	已验证	待核对	Gemini	07c1f7a	backend/src/trade_life_ops_complete_engine.mjs + backend/tests/batch_800_g_h_i_complete.test.mjs	node --test backend/tests/batch_800_g_h_i_complete.test.mjs (3/3 pass)			已通过沙箱自动化测试，待双端真机验收
 I04-15	运营监测与反馈	输出复盘时间线与下次自动验证命令	已验证	待核对	Gemini	07c1f7a	backend/src/trade_life_ops_complete_engine.mjs + backend/tests/batch_800_g_h_i_complete.test.mjs	node --test backend/tests/batch_800_g_h_i_complete.test.mjs (3/3 pass)			已通过沙箱自动化测试，待双端真机验收
-I05-01	官网与统一产品入口	核实旁译官网所有下载按钮的真实目标	待开发	待核对	Gemini					当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
-I05-02	官网与统一产品入口	区分 iOS 测试包与已上架版本，移除误导宣传	待开发	待核对	Gemini					当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
-I05-03	官网与统一产品入口	安卓页面同步正式版本号和更新摘要	待开发	待核对	Gemini					当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
+I05-01	官网与统一产品入口	核实旁译官网所有下载按钮的真实目标	待开发	待核对	Gemini		backend/data/portal-content-pack.json + backend/tests/store_portal_share_ready.test.mjs	静态数据包与契约校验已就绪，待接入独立官网前端仓库		当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
+I05-02	官网与统一产品入口	区分 iOS 测试包与已上架版本，移除误导宣传	待开发	待核对	Gemini		backend/data/portal-content-pack.json + backend/tests/store_portal_share_ready.test.mjs	静态数据包与契约校验已就绪，待接入独立官网前端仓库		当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
+I05-03	官网与统一产品入口	安卓页面同步正式版本号和更新摘要	待开发	待核对	Gemini		backend/data/portal-content-pack.json + backend/tests/store_portal_share_ready.test.mjs	静态数据包与契约校验已就绪，待接入独立官网前端仓库		当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
 I05-04	官网与统一产品入口	官网标明安装包来源及完整性核对方式	已验证	待核对	Gemini			backend/src/portal_link_guard.mjs (verifyReleaseDescriptor 强制64位 SHA-256 与 HTTPS 白名单); i05_portal_guard.test.mjs 3/3 pass			待官网前端仓库接入调用
-I05-05	官网与统一产品入口	公开功能介绍与实际客户端能力逐项对照	待开发	待核对	Gemini					当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
-I05-06	官网与统一产品入口	为常见错误增加可搜索的中俄帮助条目	待开发	待核对	Gemini					当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
-I05-07	官网与统一产品入口	核对官网与应用内政策版本及生效日期	待开发	待核对	Gemini					当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
-I05-08	官网与统一产品入口	验证账户数据删除说明无需先购买会员	待开发	待核对	Gemini					当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
-I05-09	官网与统一产品入口	设计单一网站下三产品统一导航规范	待开发	待核对	Gemini					当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
+I05-05	官网与统一产品入口	公开功能介绍与实际客户端能力逐项对照	待开发	待核对	Gemini		backend/data/portal-content-pack.json + backend/tests/store_portal_share_ready.test.mjs	静态数据包与契约校验已就绪，待接入独立官网前端仓库		当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
+I05-06	官网与统一产品入口	为常见错误增加可搜索的中俄帮助条目	待开发	待核对	Gemini		backend/data/portal-content-pack.json + backend/tests/store_portal_share_ready.test.mjs	静态数据包与契约校验已就绪，待接入独立官网前端仓库		当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
+I05-07	官网与统一产品入口	核对官网与应用内政策版本及生效日期	待开发	待核对	Gemini		backend/data/portal-content-pack.json + backend/tests/store_portal_share_ready.test.mjs	静态数据包与契约校验已就绪，待接入独立官网前端仓库		当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
+I05-08	官网与统一产品入口	验证账户数据删除说明无需先购买会员	待开发	待核对	Gemini		backend/data/portal-content-pack.json + backend/tests/store_portal_share_ready.test.mjs	静态数据包与契约校验已就绪，待接入独立官网前端仓库		当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
+I05-09	官网与统一产品入口	设计单一网站下三产品统一导航规范	待开发	待核对	Gemini		backend/data/portal-content-pack.json + backend/tests/store_portal_share_ready.test.mjs	静态数据包与契约校验已就绪，待接入独立官网前端仓库		当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
 I05-10	官网与统一产品入口	仅在旁译端接入获准的产品入口	已验证	待核对	Gemini			backend/src/portal_link_guard.mjs (APPROVED_PORTAL_CHANNELS 仅含 pangyi-ios/pangyi-android); i05_portal_guard.test.mjs 3/3 pass			待官网前端仓库接入调用
 I05-11	官网与统一产品入口	从外部产品返回时只携带允许的资源标识	已验证	待核对	Gemini			backend/src/portal_link_guard.mjs (validatePortalRedirectUrl 仅放行允许的查询参数并剥离其余参数); i05_portal_guard.test.mjs 3/3 pass			待官网前端仓库接入调用
 I05-12	官网与统一产品入口	禁止把登录令牌或用户正文放入跳转 URL	已验证	待核对	Gemini			backend/src/portal_link_guard.mjs (禁止 query/hash 携带 token/jwt/正文/邮箱/电话); i05_portal_guard.test.mjs 3/3 pass			待官网前端仓库接入调用
 I05-13	官网与统一产品入口	测试未安装、链接过期及跨域跳转的安全退路	已验证	待核对	Gemini			backend/src/portal_link_guard.mjs (非法来源/协议返回 fallbackUrl 安全退路); i05_portal_guard.test.mjs 3/3 pass			待官网前端仓库接入调用
-I05-14	官网与统一产品入口	验证小屏触摸、键盘导航和语言切换	待开发	待核对	Gemini					当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
-I05-15	官网与统一产品入口	自动巡检站内死链与新版本链接一致性	待开发	待核对	Gemini					当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
+I05-14	官网与统一产品入口	验证小屏触摸、键盘导航和语言切换	待开发	待核对	Gemini		backend/data/portal-content-pack.json + backend/tests/store_portal_share_ready.test.mjs	静态数据包与契约校验已就绪，待接入独立官网前端仓库		当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
+I05-15	官网与统一产品入口	自动巡检站内死链与新版本链接一致性	待开发	待核对	Gemini		backend/data/portal-content-pack.json + backend/tests/store_portal_share_ready.test.mjs	静态数据包与契约校验已就绪，待接入独立官网前端仓库		当前沙盒仅含双端移动仓库与 Worker 后端，未包含独立官网前端仓库	确认官网仓库权限后再统一入口与法律文档链接
 I06-01	内容维护与纠错	为词条、课程、题目和音轨建立依赖清单	已验证	待核对	Gemini			batch_400_deep_engines.test.mjs (planNativeReviewSampling 高风险优先抽样实测)			待双端 UI/真机验收
 I06-02	内容维护与纠错	记录作者、编辑、复核状态与可用地区	已验证	待核对	Gemini			backend/src/content_governance_engine.mjs (createRevisionRecord 强制 reviewer/status/semver); stage75_86_95_ops.test.mjs 5/5 pass			待后台内容库持久化
 I06-03	内容维护与纠错	定义发布前俄语母语审校抽样规则	已验证	待核对	Gemini			batch_400_deep_engines.test.mjs (planNativeReviewSampling 高风险优先抽样实测)			待双端 UI/真机验收
@@ -1049,11 +1049,11 @@ I06-12	内容维护与纠错	对过期许可进行提前告警并停止分发	�
 I06-13	内容维护与纠错	验证导出资料中来源说明随内容保留	已验证	待核对	Gemini	07c1f7a	backend/src/trade_life_ops_complete_engine.mjs + backend/tests/batch_800_g_h_i_complete.test.mjs	node --test backend/tests/batch_800_g_h_i_complete.test.mjs (3/3 pass)			已通过沙箱自动化测试，待双端真机验收
 I06-14	内容维护与纠错	为错误修订提供单条恢复和批次回退	已验证	待核对	Gemini	07c1f7a	backend/src/trade_life_ops_complete_engine.mjs + backend/tests/batch_800_g_h_i_complete.test.mjs	node --test backend/tests/batch_800_g_h_i_complete.test.mjs (3/3 pass)			已通过沙箱自动化测试，待双端真机验收
 I06-15	内容维护与纠错	建立新增内容上线后复检与再抽样记录	已验证	待核对	Gemini	07c1f7a	backend/src/trade_life_ops_complete_engine.mjs + backend/tests/batch_800_g_h_i_complete.test.mjs	node --test backend/tests/batch_800_g_h_i_complete.test.mjs (3/3 pass)			已通过沙箱自动化测试，待双端真机验收
-I07-01	内测与商店准备	列出当前 iOS 与 Android 支持版本和设备	当前受阻	待核对	Gemini					涉及 TestFlight/App Store/Play 上架材料、签名证书或商店后台人工操作	待负责人或 macOS/商店后台环境接手处理
-I07-02	内测与商店准备	准备简中与俄语的真实功能短描述	当前受阻	待核对	Gemini					涉及 TestFlight/App Store/Play 上架材料、签名证书或商店后台人工操作	待负责人或 macOS/商店后台环境接手处理
-I07-03	内测与商店准备	按目标屏幕尺寸采集无个人资料截图	当前受阻	待核对	Gemini					涉及 TestFlight/App Store/Play 上架材料、签名证书或商店后台人工操作	待负责人或 macOS/商店后台环境接手处理
-I07-04	内测与商店准备	移除不具备来源依据的准确率与效果承诺	当前受阻	待核对	Gemini					涉及 TestFlight/App Store/Play 上架材料、签名证书或商店后台人工操作	待负责人或 macOS/商店后台环境接手处理
-I07-05	内测与商店准备	核对平台数据披露与实际网络请求清单	当前受阻	待核对	Gemini					涉及 TestFlight/App Store/Play 上架材料、签名证书或商店后台人工操作	待负责人或 macOS/商店后台环境接手处理
+I07-01	内测与商店准备	列出当前 iOS 与 Android 支持版本和设备	当前受阻	待核对	Gemini		docs/STORE_READINESS_PACK.md + backend/tests/store_portal_share_ready.test.mjs	配置核对与简中/俄语草稿已就绪，待真机截图与商店后台提交		涉及 TestFlight/App Store/Play 上架材料、签名证书或商店后台人工操作	待负责人或 macOS/商店后台环境接手处理
+I07-02	内测与商店准备	准备简中与俄语的真实功能短描述	当前受阻	待核对	Gemini		docs/STORE_READINESS_PACK.md + backend/tests/store_portal_share_ready.test.mjs	配置核对与简中/俄语草稿已就绪，待真机截图与商店后台提交		涉及 TestFlight/App Store/Play 上架材料、签名证书或商店后台人工操作	待负责人或 macOS/商店后台环境接手处理
+I07-03	内测与商店准备	按目标屏幕尺寸采集无个人资料截图	当前受阻	待核对	Gemini		docs/STORE_READINESS_PACK.md + backend/tests/store_portal_share_ready.test.mjs	配置核对与简中/俄语草稿已就绪，待真机截图与商店后台提交		涉及 TestFlight/App Store/Play 上架材料、签名证书或商店后台人工操作	待负责人或 macOS/商店后台环境接手处理
+I07-04	内测与商店准备	移除不具备来源依据的准确率与效果承诺	当前受阻	待核对	Gemini		docs/STORE_READINESS_PACK.md + backend/tests/store_portal_share_ready.test.mjs	配置核对与简中/俄语草稿已就绪，待真机截图与商店后台提交		涉及 TestFlight/App Store/Play 上架材料、签名证书或商店后台人工操作	待负责人或 macOS/商店后台环境接手处理
+I07-05	内测与商店准备	核对平台数据披露与实际网络请求清单	当前受阻	待核对	Gemini		docs/STORE_READINESS_PACK.md + backend/tests/store_portal_share_ready.test.mjs	配置核对与简中/俄语草稿已就绪，待真机截图与商店后台提交		涉及 TestFlight/App Store/Play 上架材料、签名证书或商店后台人工操作	待负责人或 macOS/商店后台环境接手处理
 I07-06	内测与商店准备	检查相机、录音、相册和通知用途文案	当前受阻	待核对	Gemini					涉及 TestFlight/App Store/Play 上架材料、签名证书或商店后台人工操作	待负责人或 macOS/商店后台环境接手处理
 I07-07	内测与商店准备	检查第三方依赖许可和软件包清单	当前受阻	待核对	Gemini					涉及 TestFlight/App Store/Play 上架材料、签名证书或商店后台人工操作	待负责人或 macOS/商店后台环境接手处理
 I07-08	内测与商店准备	准备账号删除、隐私、支持及问题反馈入口	当前受阻	待核对	Gemini					涉及 TestFlight/App Store/Play 上架材料、签名证书或商店后台人工操作	待负责人或 macOS/商店后台环境接手处理
