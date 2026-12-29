@@ -646,22 +646,14 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
         return jsonResponse(422, { error: "environment_mismatch" }, noCacheHeaders);
       }
 
-      // Bind entitlement identifiers strictly to verified JWS claims
-      if (verifiedClaims?.productId) {
-        productId = String(verifiedClaims.productId);
+      // Bind entitlement identifiers strictly to verified JWS claims (zero client fallback)
+      productId = String(verifiedClaims.productId);
+      transactionId = check.verifiedTransactionId;
+      const claimOrig = check.verifiedOriginalTransactionId;
+      if (reqOriginalTransactionId && reqOriginalTransactionId !== claimOrig) {
+        return jsonResponse(422, { error: "jws_original_transaction_mismatch" }, noCacheHeaders);
       }
-      if (verifiedClaims?.transactionId !== undefined && verifiedClaims?.transactionId !== null) {
-        transactionId = String(verifiedClaims.transactionId);
-      }
-      if (verifiedClaims?.originalTransactionId !== undefined && verifiedClaims?.originalTransactionId !== null) {
-        const claimOrig = String(verifiedClaims.originalTransactionId);
-        if (reqOriginalTransactionId && reqOriginalTransactionId !== claimOrig) {
-          return jsonResponse(422, { error: "jws_original_transaction_mismatch" }, noCacheHeaders);
-        }
-        originalTransactionId = claimOrig;
-      } else {
-        originalTransactionId = transactionId;
-      }
+      originalTransactionId = claimOrig;
     }
 
     // Prevent binding an existing transaction belonging to another account
@@ -683,24 +675,38 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
 
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const claimPurchaseMs = Number.isFinite(Number(verifiedClaims?.purchaseDate))
-      ? Number(verifiedClaims.purchaseDate)
-      : null;
-    const purchasedMs = claimPurchaseMs ?? parseIsoMs(payload.purchasedAt) ?? nowMs;
-    const purchasedIso = new Date(purchasedMs).toISOString();
-
+    let purchasedMs;
     let incomingExpiresIso = null;
-    if (!plan.isLifetime) {
-      const claimExpMs = Number.isFinite(Number(verifiedClaims?.expiresDate))
-        ? Number(verifiedClaims.expiresDate)
-        : null;
-      const explicitExpMs = claimExpMs ?? parseIsoMs(payload.expiresAt);
-      const computedExpMs = explicitExpMs ?? (purchasedMs + plan.durationDays * 86400_000);
-      if (computedExpMs <= nowMs) {
-        return jsonResponse(422, { error: "transaction_expired" }, noCacheHeaders);
+
+    if (verifiedClaims) {
+      // Strict fail-closed JWS mode: NEVER fall back to client payload dates or default plan duration.
+      if (typeof verifiedClaims.purchaseDate !== "number" || !Number.isFinite(verifiedClaims.purchaseDate)) {
+        return jsonResponse(422, { error: "invalid_jws_purchase_date" }, noCacheHeaders);
       }
-      incomingExpiresIso = new Date(computedExpMs).toISOString();
+      purchasedMs = verifiedClaims.purchaseDate;
+
+      if (!plan.isLifetime) {
+        if (typeof verifiedClaims.expiresDate !== "number" || !Number.isFinite(verifiedClaims.expiresDate)) {
+          return jsonResponse(422, { error: "missing_jws_expires_date" }, noCacheHeaders);
+        }
+        if (verifiedClaims.expiresDate <= nowMs) {
+          return jsonResponse(422, { error: "transaction_expired" }, noCacheHeaders);
+        }
+        incomingExpiresIso = new Date(verifiedClaims.expiresDate).toISOString();
+      }
+    } else {
+      // Non-prod unsigned test harness path only (ALLOW_UNSIGNED_IOS_SYNC=true && !production)
+      purchasedMs = parseIsoMs(payload.purchasedAt) ?? nowMs;
+      if (!plan.isLifetime) {
+        const explicitExpMs = parseIsoMs(payload.expiresAt);
+        const computedExpMs = explicitExpMs ?? (purchasedMs + plan.durationDays * 86400_000);
+        if (computedExpMs <= nowMs) {
+          return jsonResponse(422, { error: "transaction_expired" }, noCacheHeaders);
+        }
+        incomingExpiresIso = new Date(computedExpMs).toISOString();
+      }
     }
+    const purchasedIso = new Date(purchasedMs).toISOString();
 
     await env.DB.prepare(
       `INSERT OR REPLACE INTO entitlement_transactions (

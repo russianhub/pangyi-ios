@@ -70,6 +70,7 @@ test("verifyAppleStoreKitJws verifies valid ES256 signature and rejects tampered
     productId: PRODUCT_ID,
     bundleId: BUNDLE_ID,
     transactionId: "2000000123456789",
+    originalTransactionId: "2000000123456789",
     environment: "Sandbox",
     purchaseDate: Date.now()
   };
@@ -171,7 +172,7 @@ test("verifyAppleStoreKitJws verifies full X.509 x5c EC P-256 chain against pinn
 
     const jws = await signJws(
       { alg: "ES256", x5c: [leafBytes.toString("base64"), rootBytes.toString("base64")] },
-      { productId: PRODUCT_ID, bundleId: BUNDLE_ID, transactionId: "tx_x5c_1", environment: "Production" },
+      { productId: PRODUCT_ID, bundleId: BUNDLE_ID, transactionId: "tx_x5c_1", originalTransactionId: "tx_x5c_1", environment: "Production", purchaseDate: Date.now() },
       leafPrivateKey
     );
 

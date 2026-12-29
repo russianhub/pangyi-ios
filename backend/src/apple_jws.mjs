@@ -304,30 +304,85 @@ export async function verifyAppleStoreKitJws(jws, options = {}) {
     return { ok: false, status: 401, error: "invalid_jws_signature" };
   }
 
-  if (!claims || typeof claims !== "object") {
+  if (!claims || typeof claims !== "object" || Array.isArray(claims)) {
     return { ok: false, status: 422, error: "invalid_jws_payload" };
   }
-  if (!claims.productId || (expectedProductId && claims.productId !== expectedProductId)) {
+  if (typeof claims.productId !== "string" || !claims.productId.trim() || (expectedProductId && claims.productId !== expectedProductId)) {
     return { ok: false, status: 422, error: "jws_product_mismatch" };
   }
-  if (!claims.bundleId || (expectedBundleId && claims.bundleId !== expectedBundleId)) {
+  if (typeof claims.bundleId !== "string" || !claims.bundleId.trim() || (expectedBundleId && claims.bundleId !== expectedBundleId)) {
     return { ok: false, status: 422, error: "jws_bundle_mismatch" };
   }
-  if (expectedTransactionId && claims.transactionId && String(claims.transactionId) !== String(expectedTransactionId)) {
+
+  const parseTxId = (val) => {
+    if (typeof val === "string") {
+      const t = val.trim();
+      return t.length > 0 && t.length <= 128 ? t : null;
+    }
+    if (typeof val === "number" && Number.isSafeInteger(val) && val > 0) {
+      return String(val);
+    }
+    return null;
+  };
+
+  const verifiedTransactionId = parseTxId(claims.transactionId);
+  if (!verifiedTransactionId) {
+    return { ok: false, status: 422, error: "missing_jws_transaction_id" };
+  }
+  if (expectedTransactionId && verifiedTransactionId !== String(expectedTransactionId)) {
     return { ok: false, status: 422, error: "jws_transaction_mismatch" };
   }
-  if (claims.revocationDate) {
+
+  const verifiedOriginalTransactionId = parseTxId(claims.originalTransactionId);
+  if (!verifiedOriginalTransactionId) {
+    return { ok: false, status: 422, error: "missing_jws_original_transaction_id" };
+  }
+
+  if (typeof claims.environment !== "string" || !claims.environment.trim()) {
+    return { ok: false, status: 422, error: "invalid_jws_environment" };
+  }
+  const envRaw = claims.environment.trim().toLowerCase();
+  let verifiedEnvironment;
+  if (envRaw === "production") {
+    verifiedEnvironment = "production";
+  } else if (envRaw === "sandbox" || envRaw === "xcode") {
+    verifiedEnvironment = "sandbox";
+  } else {
+    return { ok: false, status: 422, error: "invalid_jws_environment" };
+  }
+
+  const MIN_APP_STORE_MS = Date.UTC(2008, 0, 1);
+  if (
+    typeof claims.purchaseDate !== "number" ||
+    !Number.isFinite(claims.purchaseDate) ||
+    claims.purchaseDate < MIN_APP_STORE_MS ||
+    claims.purchaseDate > nowMs + 86400_000
+  ) {
+    return { ok: false, status: 422, error: "invalid_jws_purchase_date" };
+  }
+
+  if (claims.expiresDate !== undefined && claims.expiresDate !== null) {
+    if (
+      typeof claims.expiresDate !== "number" ||
+      !Number.isFinite(claims.expiresDate) ||
+      claims.expiresDate <= claims.purchaseDate
+    ) {
+      return { ok: false, status: 422, error: "invalid_jws_expires_date" };
+    }
+  }
+
+  if (claims.revocationDate !== undefined && claims.revocationDate !== null) {
     return { ok: false, status: 403, error: "jws_transaction_revoked" };
   }
 
   const jwsSha256 = await sha256HexBytes(new TextEncoder().encode(jws.trim()));
-  const envRaw = typeof claims.environment === "string" ? claims.environment.trim().toLowerCase() : "";
-  const verifiedEnvironment = envRaw === "sandbox" || envRaw === "xcode" ? "sandbox" : "production";
 
   return {
     ok: true,
     claims,
     jwsSha256,
-    verifiedEnvironment
+    verifiedEnvironment,
+    verifiedTransactionId,
+    verifiedOriginalTransactionId
   };
 }
