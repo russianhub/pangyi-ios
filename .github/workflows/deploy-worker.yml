@@ -55,7 +55,17 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Checkout Android repository into isolated runner temp path
+        uses: actions/checkout@v4
+        with:
+          repository: russianhub/pangyi-android
+          ref: feat/stage45-trade-workbench
+          path: ${{ runner.temp }}/pangyi-android
+          persist-credentials: false
+
       - name: Run full backend security, sync & API test suite
+        env:
+          PANGYI_ANDROID_DIR: ${{ runner.temp }}/pangyi-android
         run: node --test backend/tests/*.test.mjs
 
       - name: Verify morphology evaluation gate
@@ -94,6 +104,7 @@ jobs:
           ')
           if [ -z "$DEV_DB_ID" ]; then
             echo "Creating isolated dev D1 database pangyi-ru-dict-dev..."
+            echo "DEV_DB_NEWLY_CREATED=true" >> "$GITHUB_ENV"
             npx --yes wrangler@4 d1 create pangyi-ru-dict-dev
             DEV_DB_ID=$(npx --yes wrangler@4 d1 list --json | node -e '
               const fs = require("fs");
@@ -117,12 +128,13 @@ jobs:
           BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         run: |
           set -euo pipefail
-          if bash scripts/backup_d1.sh dev; then
+          if [ "${DEV_DB_NEWLY_CREATED:-false}" = "true" ]; then
+            echo "Dev DB newly created as empty DB; skipping initial backup."
+          else
+            bash scripts/backup_d1.sh dev
             if ls backups/*.sql.enc >/dev/null 2>&1; then
               echo "DEV_ENCRYPTED_BACKUP_READY=true" >> "$GITHUB_ENV"
             fi
-          else
-            echo "Dev DB newly provisioned; skipping initial export."
           fi
 
       - name: Apply safe additive D1 migration to dev database (pangyi-ru-dict-dev)
@@ -199,7 +211,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Mandatory pre-migration D1 backup (production, local or encrypted-only)
+      - name: Mandatory encrypted pre-migration D1 backup (production, fail-closed)
         if: ${{ inputs.apply_d1_schema }}
         working-directory: backend
         env:
@@ -208,15 +220,22 @@ jobs:
           BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
         run: |
           set -euo pipefail
-          bash scripts/backup_d1.sh production
-          if ls backups/*.sql.enc >/dev/null 2>&1; then
-            echo "PROD_ENCRYPTED_BACKUP_READY=true" >> "$GITHUB_ENV"
+          if [ -z "${BACKUP_ENCRYPTION_PASSPHRASE:-}" ]; then
+            echo "ERROR: BACKUP_ENCRYPTION_PASSPHRASE secret is required before production D1 migration." >&2
+            exit 1
           fi
+          bash scripts/backup_d1.sh production
+          ls backups/*.sql.enc backups/*.sql.enc.sha256 >/dev/null 2>&1
+          if ls backups/*.sql >/dev/null 2>&1; then
+            echo "ERROR: Plaintext .sql file detected after encryption; aborting." >&2
+            exit 1
+          fi
+          echo "PROD_ENCRYPTED_BACKUP_READY=true" >> "$GITHUB_ENV"
 
-      # P0-5.1: NEVER upload plaintext *.sql backups to public GitHub Actions artifacts.
-      # Requires BOTH vars.ENABLE_ENCRYPTED_BACKUP_ARTIFACT == 'true' and BACKUP_ENCRYPTION_PASSPHRASE secret.
-      - name: Upload encrypted Production D1 backup artifact (opt-in only)
-        if: ${{ inputs.apply_d1_schema && vars.ENABLE_ENCRYPTED_BACKUP_ARTIFACT == 'true' && env.PROD_ENCRYPTED_BACKUP_READY == 'true' }}
+      # P0-5.1: Production migrations MUST persist encrypted (.sql.enc + .sha256) backup before altering schema.
+      # Plaintext *.sql is NEVER uploaded.
+      - name: Persist encrypted Production D1 backup artifact (mandatory before migration)
+        if: ${{ inputs.apply_d1_schema }}
         uses: actions/upload-artifact@v4
         with:
           name: d1-backup-production-encrypted-${{ github.run_id }}
@@ -224,7 +243,7 @@ jobs:
             backend/backups/*.sql.enc
             backend/backups/*.sql.enc.sha256
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
 
       - name: Apply safe additive D1 migration to production database (pangyi-ru-dict)
         if: ${{ inputs.apply_d1_schema }}

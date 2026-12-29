@@ -2,6 +2,7 @@ import { normalizeRussian, foldYo, rankCandidatesWithContext } from "./disambigu
 import { isCloudAccountRoute, handleCloudAccountRoute } from "./cloud_account.mjs";
 import { handleAuthAndArenaRequest } from "./auth_arena.mjs";
 import { handleBillingRequest, checkAndConsumeUserTranslateQuota } from "./billing.mjs";
+import { classifyTranslationPrivacyDlp } from "./r2_backup_and_privacy_guard.mjs";
 import {
   checkIpRateLimit,
   verifyClientSignature,
@@ -62,6 +63,7 @@ export function isSafeForPublicTranslationCache(sourceText, translatedText = "")
   for (const re of PRIVATE_CACHE_PATTERNS) {
     if (re.test(s)) return false;
   }
+  if (!classifyTranslationPrivacyDlp(s).allowPublicCache) return false;
   if (typeof translatedText === "string" && translatedText.trim()) {
     const t = translatedText.trim();
     if (Array.from(t).length > MAX_CACHE_PHRASE_SCALARS * 3) return false;
@@ -69,6 +71,7 @@ export function isSafeForPublicTranslationCache(sourceText, translatedText = "")
     for (const re of PRIVATE_CACHE_PATTERNS) {
       if (re.test(t)) return false;
     }
+    if (!classifyTranslationPrivacyDlp(t).allowPublicCache) return false;
   }
   return true;
 }
