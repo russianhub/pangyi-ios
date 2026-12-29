@@ -24,6 +24,9 @@ const PREP_CASE_RULES = new Map([
   ["у", ["gen"]],
   ["для", ["gen"]],
   ["около", ["gen"]],
+  ["вдоль", ["gen"]],
+  ["возле", ["gen"]],
+  ["вокруг", ["gen"]],
   ["после", ["gen"]],
   ["о", ["pre"]],
   ["об", ["pre"]],
@@ -35,9 +38,9 @@ const PREP_CASE_RULES = new Map([
   ["под", ["ins", "acc"]],
   ["перед", ["ins"]],
   ["между", ["ins"]],
-  ["в", ["acc", "pre"]],
-  ["во", ["acc", "pre"]],
-  ["на", ["acc", "pre"]]
+  ["в", ["pre", "acc"]],
+  ["во", ["pre", "acc"]],
+  ["на", ["pre", "acc"]]
 ]);
 
 const PLURAL_SUBJECTS = new Set(["они", "мы", "вы", "люди", "студенты", "друзья", "дети", "результаты"]);
@@ -49,7 +52,21 @@ const SAW_OBJECT_CUES = new Set([
 ]);
 const LOCK_CUES = new Set(["сломался", "закрыть", "открыть", "ключ", "ключа", "дверь", "двери", "повесить", "врезной", "навесной"]);
 const CASTLE_CUES = new Set(["старинный", "старый", "древний", "королевский", "средневековый", "крепость", "башня", "рыцарь", "дворец", "горе", "горы", "холме"]);
-const PLURAL_DETERMINERS = new Set(["все", "эти", "те", "наши", "ваши", "мои", "твои", "многие", "некоторые"]);
+const PLURAL_DETERMINERS = new Set(["все", "эти", "те", "наши", "ваши", "мои", "твои", "многие", "некоторые", "новые", "широкие", "красивые", "высокие"]);
+const GENITIVE_NEGATION_CUES = new Set(["нет", "не", "без", "краю", "край", "середины", "берега", "начала", "конца"]);
+const GENITIVE_SG_MODIFIERS = new Set(["этой", "своей", "моей", "твоей", "нашей", "вашей", "новой", "старой"]);
+const PREPOSITIONAL_LOC_VERBS = new Set(["пишет", "читает", "живет", "работает", "проходит", "находится", "лежит", "сидит", "стоит"]);
+
+// Semantic cues for classic Russian homographs
+const TORMENT_CUES = new Set(["испытал", "испытывал", "сильную", "боль", "страдание", "страдания", "душевную", "тяжелую"]);
+const FLOUR_CUES = new Set(["купили", "купить", "белую", "пшеничную", "ржаную", "тесто", "хлеб", "пирог", "блины", "мешок"]);
+const COST_CUES = new Set(["сколько", "рублей", "рубля", "дорого", "дешево", "цена", "цены", "подороже", "подешевле"]);
+const STAND_CUES = new Set(["углу", "угла", "рядом", "около", "аптека", "стол", "шкаф", "дом", "здание", "памятник", "дерево"]);
+const HOME_ADV_VERBS = new Set(["сидит", "сижу", "сидел", "остался", "остаться", "был", "была", "были", "работает", "ждет", "находится"]);
+const SQUIRREL_CUES = new Set(["лесу", "лес", "бегают", "прыгают", "дереве", "деревьям", "орехи", "парке", "хвост"]);
+const PROTEIN_CUES = new Set(["яйце", "яйца", "пище", "жиры", "углеводы", "молоке", "мясе", "питании", "организме"]);
+const INVOICE_CUES = new Set(["выставили", "выставить", "оплату", "оплатить", "оплачен", "фактура", "договор", "поставку"]);
+const BANK_ACCOUNT_CUES = new Set(["деньги", "поступили", "перевод", "перевести", "банк", "банковский", "расчетный", "открыть", "пополнить"]);
 
 function tokenizeRussianWords(sentence) {
   if (!sentence || typeof sentence !== "string") return [];
@@ -59,7 +76,7 @@ function tokenizeRussianWords(sentence) {
 }
 
 /**
- * 基于前后文规则对候选词条重排序（保留全部候选，绝不隐藏歧义次选）
+ * 基于俄语语法支配格、修饰语一致与语义场规则对候选词条重排序（保留全部候选，绝不隐藏歧义次选）
  */
 export function rankCandidatesWithContext(candidates, query, contextSentence) {
   const normQuery = foldYo(normalizeRussian(query));
@@ -81,7 +98,7 @@ export function rankCandidatesWithContext(candidates, query, contextSentence) {
 
     const tags = new Set(item.gramTags || []);
     const pos = item.pos || "";
-    const stress = item.stressedLemma || item.stress || "";
+    const stress = item.stress || item.stressedLemma || "";
 
     if (targetIdx >= 0) {
       // 1. 前置词支配格规则（检查紧邻前1词或前2词）
@@ -90,24 +107,70 @@ export function rankCandidatesWithContext(candidates, query, contextSentence) {
         const expectedCases = PREP_CASE_RULES.get(prep);
         if (expectedCases.some((c) => tags.has(c))) {
           score += 45;
+          // 对于 в/на 双向格前置词，静态位置动词优先前置格 (pre)
+          if ((prep === "в" || prep === "во" || prep === "на") && tags.has("pre")) {
+            if ([...windowWords].some((w) => PREPOSITIONAL_LOC_VERBS.has(w))) {
+              score += 25;
+            }
+          }
         } else if (tags.has("nom")) {
           score -= 15;
         }
       }
 
-      // 2. 形容词阴性斜格修饰语一致性（如 "прочной стали"）
-      if (prev1 && /(ой|ей)$/.test(prev1) && tags.has("noun") && tags.has("fem")) {
-        score += 35;
+      // 2. 否定属格 / 属格修饰语一致性（нет / не чувствую / свободного / этой / своей / по краю）
+      const hasGenModifier =
+        (prev1 && (/(ого|его)$/.test(prev1) || GENITIVE_SG_MODIFIERS.has(prev1) || GENITIVE_NEGATION_CUES.has(prev1))) ||
+        (prev2 && GENITIVE_NEGATION_CUES.has(prev2)) ||
+        (windowWords.has("нет") && !prep);
+      if (hasGenModifier && tags.has("gen") && tags.has("sg")) {
+        score += 55;
+      }
+      // 形容词阴性斜格修饰语（如 "прочной стали", "новой тетради"）
+      if (prev1 && /(ой|ей)$/.test(prev1) && tags.has("fem")) {
+        if (prep && PREP_CASE_RULES.get(prep)?.includes("pre") && tags.has("pre")) {
+          score += 45;
+        } else if (tags.has("gen") && !prep) {
+          score += 35;
+        }
       }
 
-      // 3. 复数主语 + 动词过去时复数（如 "Они стали..." / "Мы стали..."）
+      // 3. 复数限定词 / 复数形容词 / 复数短尾形动词一致性（все / эти / новые / красивые / широкие / открыты / заняты / построены）
+      const hasPluralCue =
+        (prev1 && (PLURAL_DETERMINERS.has(prev1) || /(ие|ые)$/.test(prev1))) ||
+        (next1 && /(ты|ны|ли|ют|ят)$/.test(next1)) ||
+        [...windowWords].some((w) => /(ены|аны|ыты|ены)$/.test(w));
+      if (hasPluralCue && tags.has("pl")) {
+        score += 60;
+      }
+
+      // 4. 复数主语 + 动词过去时复数（如 "Мы стали..."）
       if ((prev1 && PLURAL_SUBJECTS.has(prev1)) || (prev2 && PLURAL_SUBJECTS.has(prev2))) {
         if (pos === "verb" && tags.has("pl")) {
           score += 50;
         }
       }
 
-      // 4. "пила" 歧义：动词过去时阴性 vs 名词“锯”
+      // 5. 比较级规则："чем" 提示形容词比较级（如 "Эта улица уже, чем проспект."）
+      if (next1 === "чем" || windowWords.has("чем")) {
+        if (tags.has("comp") || pos === "adj") {
+          score += 65;
+        }
+      } else if (normQuery === "уже" && (tags.has("adv") || pos === "adv")) {
+        score += 35;
+      }
+
+      // 6. 位置副词 "до́ма"（在家）vs 复数名词 "дома́"（房屋）
+      if (normQuery === "дома") {
+        if ([...windowWords].some((w) => HOME_ADV_VERBS.has(w)) && (tags.has("adv") || stress.includes("о\u0301"))) {
+          score += 65;
+        }
+        if (hasPluralCue && tags.has("pl")) {
+          score += 65;
+        }
+      }
+
+      // 7. 经典俄语同形异义词语义场消歧
       if (normQuery === "пила") {
         if ((prev1 && FEM_SUBJECTS.has(prev1)) || (next1 && DRINK_OBJECTS.has(next1))) {
           if (pos === "verb" && tags.has("fem")) score += 55;
@@ -117,7 +180,6 @@ export function rankCandidatesWithContext(candidates, query, contextSentence) {
         }
       }
 
-      // 5. "замок" 歧义：замо́к (锁) vs за́мок (城堡)
       if (normQuery === "замок") {
         if ([...windowWords].some((w) => LOCK_CUES.has(w)) && stress.includes("о\u0301")) {
           score += 55;
@@ -127,16 +189,39 @@ export function rankCandidatesWithContext(candidates, query, contextSentence) {
         }
       }
 
-      // 6. "окна" 歧义：属格单数 (окна́) vs 主/宾格复数 (о́кна)
-      if (normQuery === "окна") {
-        if (prep && PREP_CASE_RULES.get(prep).includes("gen") && tags.has("sg") && tags.has("gen")) {
-          score += 50;
+      if (normQuery === "муку") {
+        if ([...windowWords].some((w) => TORMENT_CUES.has(w)) && stress.startsWith("му\u0301")) {
+          score += 65;
         }
-        const hasPluralCue =
-          (prev1 && (PLURAL_DETERMINERS.has(prev1) || /(ие|ые)$/.test(prev1))) ||
-          (next1 && /(ты|ны|ли)$/.test(next1));
-        if (hasPluralCue && tags.has("pl")) {
-          score += 50;
+        if ([...windowWords].some((w) => FLOUR_CUES.has(w)) && stress.endsWith("у\u0301")) {
+          score += 65;
+        }
+      }
+
+      if (normQuery === "стоит") {
+        if ([...windowWords].some((w) => COST_CUES.has(w)) && stress.includes("о\u0301")) {
+          score += 65;
+        }
+        if ([...windowWords].some((w) => STAND_CUES.has(w)) && stress.includes("и\u0301")) {
+          score += 65;
+        }
+      }
+
+      if (normQuery === "белки") {
+        if ([...windowWords].some((w) => SQUIRREL_CUES.has(w)) && stress.includes("е\u0301")) {
+          score += 65;
+        }
+        if ([...windowWords].some((w) => PROTEIN_CUES.has(w)) && stress.includes("и\u0301")) {
+          score += 65;
+        }
+      }
+
+      if (normQuery === "счет") {
+        if ([...windowWords].some((w) => INVOICE_CUES.has(w)) && tags.has("invoice")) {
+          score += 65;
+        }
+        if ([...windowWords].some((w) => BANK_ACCOUNT_CUES.has(w)) && tags.has("bank")) {
+          score += 65;
         }
       }
     }
