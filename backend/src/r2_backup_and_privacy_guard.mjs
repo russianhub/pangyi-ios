@@ -91,8 +91,10 @@ export function classifyTranslationPrivacyDlp(text = '') {
   if (/(?:eyJ[A-Za-z0-9_-]{10,}\.|sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|Bearer\s+\S{12,})/.test(s)) {
     reasons.push('SECRET_OR_TOKEN');
   }
-  // Commercial contracts, invoices, quotations
-  if (/(?:с\s+НДС|без\s+НДС|договор|инвойс|сч[её]т|коммерческое\s+предложение|报价单|合同|发票|身份证|护照)/i.test(s)) {
+  // Commercial contracts, invoices, quotations (allow bare single-word glossary lookup without digits)
+  const isMultiWordOrNumbered = /\s/.test(s) || /\d/.test(s) || /[№#:]/.test(s);
+  if (/(?:с\s+НДС|без\s+НДС|коммерческое\s+предложение|身份证|护照)/i.test(s) ||
+      (isMultiWordOrNumbered && /(?:договор|инвойс|сч[её]т|报价单|合同|发票)/i.test(s))) {
     reasons.push('PRIVATE_BUSINESS_OR_DOC');
   }
   if (Array.from(s).length > 120) {

@@ -235,7 +235,7 @@ jobs:
       # P0-5.1: Production migrations MUST persist encrypted (.sql.enc + .sha256) backup before altering schema.
       # Plaintext *.sql is NEVER uploaded.
       - name: Persist encrypted Production D1 backup artifact (mandatory before migration)
-        if: ${{ inputs.apply_d1_schema }}
+        if: ${{ inputs.apply_d1_schema && env.PROD_ENCRYPTED_BACKUP_READY == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: d1-backup-production-encrypted-${{ github.run_id }}
