@@ -490,4 +490,9 @@ final class PangyiUITests: XCTestCase {
     func testRounds130To174HubEntriesOpenInOrder() {
         verifyEntriesInOrder(["forms", "grammar", "wordbooks", "statistics"])
     }
+
+    @MainActor
+    func testTradeWorkbenchEntryLoadingAndInteraction() {
+        verifyEntriesInOrder(["tradeWorkbench"])
+    }
 }

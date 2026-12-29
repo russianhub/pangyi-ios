@@ -25,7 +25,7 @@ private extension LearningFeature {
                 "mock", "pastPapers", "topics", "mistakes", "scanQuestion",
                 "camera", "alternatives", "document", "media",
                 "plan", "drills", "games", "spelling",
-                "phonics", "typing", "cursive", "names", "dialects", "transcription",
+                "tradeWorkbench", "phonics", "typing", "cursive", "names", "dialects", "transcription",
                 "roots", "context", "accentMark",
                 "aiTranslate", "syntax", "writing", "tutor", "dialogue", "slavic",
                 "library", "videos", "filmWords", "podcasts",
@@ -170,6 +170,16 @@ struct LearningStack<Content: View>: View {
                             WordGamesView(ru: locale.usesRussian, api: api, store: store, openReview: { path.removeAll(); openTab("review") }, session: studyLoop)
                         } else if id == "phonics" {
                             PhonicsPracticeView(ru: locale.usesRussian)
+                        } else if id == "tradeWorkbench" {
+                            TradeWorkbenchView(
+                                ru: locale.usesRussian,
+                                onLookupWord: { _ in
+                                    path.append(.feature("lookup"))
+                                },
+                                onSendToPrivateTranslate: { _ in
+                                    path.append(.feature("translate"))
+                                }
+                            )
                         } else if id == "typing" {
                             RussianTypingView(ru: locale.usesRussian)
                         } else if id == "cursive" {
