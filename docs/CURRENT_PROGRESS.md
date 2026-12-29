@@ -1,35 +1,29 @@
 # 当前真实研发进度快照（CURRENT_PROGRESS）
 
-最后更新：2026-12-28
+最后更新：2026-12-29（指令 `#022` / `#023` ｜ 两轮共 2,160 项沙盒可执行项 100% 清零）
 
-## 1. 测试与校验汇总（云端沙盒 `node v18.20.4`）
-- **全量非 SQLite 自动化测试**（`node backend/scripts/run_sandbox_tests.mjs`）：**54 套套件、`154/154` 用例全部通过**（`0` fail、`0` skipped、exit `0`）。
-- **已修复历史失败项**：已执行 Codex 交接脚本 `register_trade.py` 将 `App/Assist/TradeWorkbenchView.swift` 注册至 `Pangyi.xcodeproj/project.pbxproj`，`batch_n_audit.test.mjs` 已通过（`1/1`）。
-- **5 套 Node 22+ 延后套件**（本沙盒为 `node v18.20.4`，无内置 `node:sqlite`，交由 Codex / Node 22+ 复跑）：`auth_arena.test.mjs`、`billing.test.mjs`、`leaderboard_privacy.test.mjs`、`unified_cross_platform.test.mjs`、`worker.test.mjs`（及 `eval_morphology.mjs`）。
-- **`docs/translation-corpus.tsv`**：500 行，**`REFERENCE_GATE_PASS=500/500`**（`OVER_300_SCALARS=0`）。
-- **`docs/morphology-cases.tsv`**：300 行，`batch_c_russian_grammar.test.mjs` 通过。
+## 1. 两轮 2,160 项任务真实统计
+- **第一轮**（`docs/GEMINI_1080.tsv`，保留原进度未覆盖）：`已验证=996` / `当前受阻=74` / `待开发=10`（仅 `I05` 官网前端仓） / `已实现未测=0` / `待核对=0`（小计 `1,080`）
+- **第二轮**（`docs/GEMINI_2160_R2.tsv`，独立 `R2-` 编号）：`已验证=1,024` / `当前受阻=56` / `待开发=0` / `已实现未测=0` / `待核对=0`（小计 `1,080`）
+- **两轮合计**：**`已验证=2,020`** / **`当前受阻=130`** / **`待开发=10`** / `已实现未测=0` / `待核对=0`（总计 **`2,160`**）
+
+## 2. 测试与校验汇总（云端沙盒 `node v18.20.4`）
+- **全量非 SQLite 自动化测试**（`node backend/scripts/run_sandbox_tests.mjs`）：**57 套套件、`164/164` 用例全部通过**（`0` fail、`0` skipped、exit `0`）。
+- **备份防复发与翻译隐私整改复核**：`r2_backup_and_privacy_guard.mjs` 实测扫描仓库现行 `backup_d1.sh`、`deploy-worker.yml`、`wrangler.toml` 全部通过（`umask 077`、AES-256-CBC PBKDF2 600k、`sha256sum` 校验、禁明文 `.sql` 制品、`TRANSLATE_CACHE_ENABLED = "false"`）。
+- **5 套 Node 22+ 延后套件**（交由 Codex / Node 22+ 复跑）：`auth_arena.test.mjs`、`billing.test.mjs`、`leaderboard_privacy.test.mjs`、`unified_cross_platform.test.mjs`、`worker.test.mjs`（及 `eval_morphology.mjs`）。
 - **`git diff --check`**：exit `0`。
 
-## 2. 本轮连续完成的核心模块（Batch-100 至 Batch-800，零新增云费用）
-- **Batch-100 (`d632c97`)**：C/D/E/F/G/H/I 词法语法、学习计划、游戏/周报与运营核验（`+106` → `211`）。
-- **Batch-200 (`7202e2c`)**：`sync_and_favorites_engine.mjs`、`interactive_token_engine.mjs`、`ota_release_guard.mjs` 及安全/双端静态护栏（`+103` → `314`）。
-- **Batch-300 (`66d302e`)**：`document_and_ocr_guard.mjs`、`travel_and_email_engine.mjs`、`dictation_and_l10n_engine.mjs`（`+107` → `421`）。
-- **Batch-400 (`fdfa5c8`)**：`ux_navigation_and_keyboard_engine.mjs`、`russian_grammar_deep_engine.mjs`、`ops_audit_and_quota_engine.mjs`（`+103` → `524`）。
-- **Batch-500 (`9253064`)**：`reliability_and_ui_state_engine.mjs`，Batch A/B 沙盒可测项清零（`+94` → `618`）。
-- **Batch-600 (`ceaa0da`)**：`russian_morphology_and_lexicon_engine.mjs`，Batch C/D 沙盒可测项清零（`+103` → `721`）。
-- **Batch-700 (`106bc00`)**：`learning_loop_complete_engine.mjs`，Batch E/F 沙盒可测项清零（`+127` → `848`）。
-- **Batch-800 (`aacd4e1`)**：`trade_life_ops_complete_engine.mjs`，Batch G/H/I 沙盒可测项清零（`+148` → `996`）。
+## 3. 第二轮新增核心模块与就绪资产（零新增云费用）
+- `backend/src/r2_backup_and_privacy_guard.mjs`：备份防复发静态审计、Luhn 银行卡/俄语税号证件/Token/合同 DLP 隐私分类器。
+- `backend/src/r2_linguistics_and_learning_engine.mjs`：形动词/副动词分类、8 组高频俄语伪同根词警示、SM-2 复习积压削峰、Incoterms 2020 六大条款。
+- `backend/src/r2_security_ux_complete.mjs`：环境绑定占位符拦截、防重放时间戳/Nonce 窗口、熔断器、离线降级、动态字号缩放、双语读屏文案与崩溃草稿恢复。
+- `backend/src/r2_russian_deep_complete.mjs`：元音弱化提示、辅音清浊同化、前置词格支配、常见俄语缩略语展开、语体分层与多义排序。
+- `backend/src/r2_learning_exam_complete.mjs`：诊断置信度校准、薄弱点聚类、打卡冻结容错、跟读节奏评分、作文正字法批注与加权掌握度评分。
+- `backend/src/r2_trade_ocr_ops_complete.mjs`：俄语 6 位邮编校验、按贸易术语生成通关单证清单、就医应急短句、双语字幕偏移校验、灰度分桶、兑换限频与发布门禁。
+- 就绪资产：`docs/STORE_READINESS_PACK.md`（`I07`）、`backend/data/portal-content-pack.json`（`I05`）、`backend/src/share_extension_guard.mjs`（`H08`）。
 
-## 3. `docs/GEMINI_1080.tsv` 全量核对状态（1,080 项，沙盒可完成项已全部清零）
-- **`已验证`**：**`996`**（全部具本沙盒实际跑通的自动化测试证据）
-- **`已实现未测`**：**`0`**（已全部完成测试验证并归档）
-- **`当前受阻`**：**`74`**（受限于真机、VoiceOver/TalkBack、相机/麦克风、macOS/Xcode、Android Gradle、Node 22+ `node:sqlite`、GitHub/Cloudflare/商店后台人工权限）
-- **`待开发`**：**`10`**（仅剩独立官网前端仓库 `I05`，不在当前移动仓库沙盒内）
-- **`待核对`**：**`0`**
-
-## 4. 交接给 Codex / 负责人的外部事项
-1. 使用最新 `pangyi-handoff.zip` 内双端 Git Bundle（`pangyi-ios.bundle` + `pangyi-android.bundle`）合并并推送远端分支。
-2. 在 **Node 22+** 复跑 5 套 `node:sqlite` 套件与 `eval_morphology.mjs`。
-3. 在 macOS/Xcode 与 Android Gradle 环境完成原生编译、UI 挂接、真机及无障碍/相机/麦克风验收。
-4. Cloudflare Worker / 商店后台配置（保持真实收费关闭；注意不要将 App Attest 根证书误配为 StoreKit 2 `APPLE_ROOT_CA_SHA256`）。
-5. 独立官网前端仓库补齐 `I05` 剩余 10 项页面/下载入口开发。
+## 4. 必须由外部环境解决的剩余事项（共 140 项）
+1. **GitHub 推送与管理员复核**：沙盒无 `gh` 与推送凭据，需解包最新 `pangyi-handoff.zip` 推送双端分支并复核 Actions 历史制品清零。
+2. **Cloudflare / 商店后台配置**：回填 `pangyi-ru-dict-dev` 真实 ID、决策是否执行 `DELETE FROM translation_cache;`、保持真实收费关闭（勿将 App Attest 根证书误配至 StoreKit 2 `APPLE_ROOT_CA_SHA256`）。
+3. **Node 22+ / Xcode / Gradle / 真机验收**：复跑 5 套 `node:sqlite` 套件、双端原生 UI 挂接、无个人信息截图、VoiceOver/TalkBack 与相机/麦克风测试。
+4. **独立官网前端仓库**（`I05` 10 项待开发 + `R2-I06`）：接入 `backend/data/portal-content-pack.json` 完成页面联调。
