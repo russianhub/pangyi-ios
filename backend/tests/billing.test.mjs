@@ -841,7 +841,8 @@ test("Production /v1/billing/ios/sync strictly rejects unsigned, tampered, wrong
     }),
     env
   );
-  assert.equal(tamperedRes.status, 422);
+  assert.equal(tamperedRes.status, 401);
+  assert.equal((await tamperedRes.json()).error, "invalid_jws_signature");
 
   const expiredJws = await fixture.signTransaction({
     productId: "com.russianhub.pangyi.ios.pro.monthly",

@@ -44,8 +44,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: russianhub/pangyi-android
-          ref: feat/stage45-trade-workbench
-          path: ${{ runner.temp }}/pangyi-android
+          ref: 3ff1e48f8c18747978212b88ce8108f7c82dcf14
+          path: .ci-deps/pangyi-android
           persist-credentials: false
 
       - name: Setup Node.js 22 for Worker & SQLite tests
@@ -55,7 +55,7 @@ jobs:
 
       - name: Test Worker, security, cross-platform sync and morphology
         env:
-          PANGYI_ANDROID_DIR: ${{ runner.temp }}/pangyi-android
+          PANGYI_ANDROID_DIR: ${{ github.workspace }}/.ci-deps/pangyi-android
         run: |
           set -euo pipefail
           node --test backend/tests/*.test.mjs

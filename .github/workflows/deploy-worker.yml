@@ -59,13 +59,13 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: russianhub/pangyi-android
-          ref: feat/stage45-trade-workbench
-          path: ${{ runner.temp }}/pangyi-android
+          ref: 3ff1e48f8c18747978212b88ce8108f7c82dcf14
+          path: .ci-deps/pangyi-android
           persist-credentials: false
 
       - name: Run full backend security, sync & API test suite
         env:
-          PANGYI_ANDROID_DIR: ${{ runner.temp }}/pangyi-android
+          PANGYI_ANDROID_DIR: ${{ github.workspace }}/.ci-deps/pangyi-android
         run: node --test backend/tests/*.test.mjs
 
       - name: Verify morphology evaluation gate
