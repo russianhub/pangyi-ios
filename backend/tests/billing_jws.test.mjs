@@ -207,3 +207,171 @@ test("verifyAppleStoreKitJws verifies full X.509 x5c EC P-256 chain against pinn
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+import { handleRequest } from "../src/worker.mjs";
+import { getStoreKitTestFixture } from "./helpers/apple_jws_fixture.mjs";
+
+function makeInMemoryBillingEnv(fixture, extra = {}) {
+  const txs = new Map();
+  const entitlements = new Map();
+  const users = new Map([
+    ["u_a", { id: "u_a", username: "a", display_name: "A" }],
+    ["u_b", { id: "u_b", username: "b", display_name: "B" }]
+  ]);
+  const DB = {
+    prepare(sql) {
+      let params = [];
+      return {
+        bind(...p) { params = p; return this; },
+        async first() {
+          if (sql.includes("FROM users WHERE id =")) {
+            return users.get(params[0]) || null;
+          }
+          if (sql.includes("FROM entitlement_transactions WHERE transaction_id =")) {
+            return txs.get(`tx:${params[0]}`) || null;
+          }
+          if (sql.includes("FROM entitlement_transactions WHERE original_transaction_id =")) {
+            return txs.get(`orig:${params[0]}`) || null;
+          }
+          if (sql.includes("FROM user_entitlements WHERE user_id =")) {
+            return entitlements.get(params[0]) || null;
+          }
+          if (sql.includes("FROM user_daily_usage")) {
+            return { used_count: 0 };
+          }
+          return null;
+        },
+        async run() {
+          if (sql.includes("INSERT OR REPLACE INTO entitlement_transactions")) {
+            const [txId, origId, userId, productId, environment, purchasedAt, expiresAt, jwsSha256] = params;
+            const row = { transaction_id: txId, original_transaction_id: origId, user_id: userId, product_id: productId, environment, purchased_at: purchasedAt, expires_at: expiresAt, raw_jws_sha256: jwsSha256 };
+            txs.set(`tx:${txId}`, row);
+            txs.set(`orig:${origId}`, row);
+          } else if (sql.includes("INSERT OR REPLACE INTO user_entitlements") || sql.includes("INSERT INTO user_entitlements")) {
+            const [userId, tier, planId, source, status, isLifetime, expiresAt] = params;
+            entitlements.set(userId, { user_id: userId, tier, plan_id: planId, source, status, is_lifetime: isLifetime, expires_at: expiresAt });
+          }
+          return { meta: { changes: 1 } };
+        },
+        async all() { return { results: [] }; }
+      };
+    }
+  };
+  return {
+    env: {
+      ENVIRONMENT: "production",
+      APPLE_ROOT_CA_SHA256: fixture.rootPin,
+      AUTH_JWT_SECRET: "jws-unit-secret",
+      DB,
+      ...extra
+    },
+    txs,
+    entitlements
+  };
+}
+
+async function makeBearerToken(userId, secret) {
+  const enc = (s) => Buffer.from(s, "utf8").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  const header = enc(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const payload = enc(JSON.stringify({ sub: userId, exp: Math.floor(Date.now() / 1000) + 3600 }));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${header}.${payload}`));
+  const sigB64 = Buffer.from(new Uint8Array(sig)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  return `${header}.${payload}.${sigB64}`;
+}
+
+test("handleBillingRoute /v1/billing/ios/sync enforces production JWS checks (Node 18 mock D1)", async () => {
+  const fixture = await getStoreKitTestFixture();
+  const { env, txs } = makeInMemoryBillingEnv(fixture, { ALLOW_UNSIGNED_IOS_SYNC: "true" });
+  const tokenA = await makeBearerToken("u_a", env.AUTH_JWT_SECRET);
+  const tokenB = await makeBearerToken("u_b", env.AUTH_JWT_SECRET);
+  const postSync = (token, body) =>
+    handleRequest(
+      new Request("https://api.test/v1/billing/ios/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(body)
+      }),
+      env
+    );
+
+  const rUnsigned = await postSync(tokenA, {
+    productId: "com.russianhub.pangyi.ios.pro.yearly",
+    transactionId: "tx_1",
+    bundleId: "com.russianhub.pangyi.ios"
+  });
+  assert.equal(rUnsigned.status, 422);
+  assert.equal((await rUnsigned.json()).error, "missing_jws_representation");
+
+  const sbJws = await fixture.signTransaction({
+    productId: "com.russianhub.pangyi.ios.pro.yearly",
+    transactionId: "tx_sb",
+    originalTransactionId: "tx_sb",
+    bundleId: "com.russianhub.pangyi.ios",
+    environment: "Sandbox",
+    purchaseDate: Date.now(),
+    expiresDate: Date.now() + 86400_000
+  });
+  const rSb = await postSync(tokenA, {
+    productId: "com.russianhub.pangyi.ios.pro.yearly",
+    transactionId: "tx_sb",
+    bundleId: "com.russianhub.pangyi.ios",
+    jwsRepresentation: sbJws
+  });
+  assert.equal(rSb.status, 422);
+  assert.equal((await rSb.json()).error, "environment_mismatch");
+
+  const expJws = await fixture.signTransaction({
+    productId: "com.russianhub.pangyi.ios.pro.monthly",
+    transactionId: "tx_exp",
+    originalTransactionId: "tx_exp",
+    bundleId: "com.russianhub.pangyi.ios",
+    environment: "Production",
+    purchaseDate: Date.now() - 40 * 86400_000,
+    expiresDate: Date.now() - 5000
+  });
+  const rExp = await postSync(tokenA, {
+    productId: "com.russianhub.pangyi.ios.pro.monthly",
+    transactionId: "tx_exp",
+    bundleId: "com.russianhub.pangyi.ios",
+    jwsRepresentation: expJws
+  });
+  assert.equal(rExp.status, 422);
+  assert.equal((await rExp.json()).error, "transaction_expired");
+
+  const validJws = await fixture.signTransaction({
+    productId: "com.russianhub.pangyi.ios.pro.yearly",
+    transactionId: "tx_ok_1",
+    originalTransactionId: "tx_orig_claim_1",
+    bundleId: "com.russianhub.pangyi.ios",
+    environment: "Production",
+    purchaseDate: Date.now(),
+    expiresDate: Date.now() + 365 * 86400_000
+  });
+  const rOk = await postSync(tokenA, {
+    productId: "com.russianhub.pangyi.ios.pro.yearly",
+    transactionId: "tx_ok_1",
+    bundleId: "com.russianhub.pangyi.ios",
+    jwsRepresentation: validJws
+  });
+  assert.equal(rOk.status, 200);
+  assert.equal(txs.get("tx:tx_ok_1").original_transaction_id, "tx_orig_claim_1");
+
+  const hijackJws = await fixture.signTransaction({
+    productId: "com.russianhub.pangyi.ios.pro.yearly",
+    transactionId: "tx_ok_2",
+    originalTransactionId: "tx_orig_claim_1",
+    bundleId: "com.russianhub.pangyi.ios",
+    environment: "Production",
+    purchaseDate: Date.now(),
+    expiresDate: Date.now() + 365 * 86400_000
+  });
+  const rHijack = await postSync(tokenB, {
+    productId: "com.russianhub.pangyi.ios.pro.yearly",
+    transactionId: "tx_ok_2",
+    bundleId: "com.russianhub.pangyi.ios",
+    jwsRepresentation: hijackJws
+  });
+  assert.equal(rHijack.status, 409);
+  assert.equal((await rHijack.json()).error, "transaction_owned_by_another_account");
+});

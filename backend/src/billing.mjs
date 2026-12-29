@@ -592,33 +592,36 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
     const user = await resolveAuthenticatedUser(request, env);
     if (!user) return jsonResponse(401, { error: "unauthorized" }, noCacheHeaders);
 
-    const productId = typeof payload.productId === "string" ? payload.productId.trim() : "";
-    const transactionId = typeof payload.transactionId === "string" ? payload.transactionId.trim() : "";
-    const originalTransactionId = typeof payload.originalTransactionId === "string" && payload.originalTransactionId.trim()
+    const reqProductId = typeof payload.productId === "string" ? payload.productId.trim() : "";
+    const reqTransactionId = typeof payload.transactionId === "string" ? payload.transactionId.trim() : "";
+    const reqOriginalTransactionId = typeof payload.originalTransactionId === "string" && payload.originalTransactionId.trim()
       ? payload.originalTransactionId.trim()
-      : transactionId;
+      : "";
     const bundleId = typeof payload.bundleId === "string" ? payload.bundleId.trim() : IOS_BUNDLE_ID;
     const environment = typeof payload.environment === "string" ? payload.environment.trim().toLowerCase() : "production";
     const jws = typeof payload.jwsRepresentation === "string" ? payload.jwsRepresentation.trim() : "";
 
-    const plan = IOS_PRODUCT_PLANS[productId];
+    const plan = IOS_PRODUCT_PLANS[reqProductId];
     if (!plan) {
       return jsonResponse(422, { error: "invalid_product_id" }, noCacheHeaders);
     }
-    if (!transactionId || transactionId.length > 128) {
+    if (!reqTransactionId || reqTransactionId.length > 128) {
       return jsonResponse(422, { error: "invalid_transaction_id" }, noCacheHeaders);
     }
     if (bundleId !== IOS_BUNDLE_ID) {
       return jsonResponse(422, { error: "invalid_bundle_id" }, noCacheHeaders);
     }
 
+    const isProductionEnv = String(env.ENVIRONMENT || "").toLowerCase() === "production";
     const allowUnsignedNonProd =
-      env.ALLOW_UNSIGNED_IOS_SYNC === "true" &&
-      String(env.ENVIRONMENT || "").toLowerCase() !== "production";
+      env.ALLOW_UNSIGNED_IOS_SYNC === "true" && !isProductionEnv;
 
     let jwsSha256 = null;
     let verifiedClaims = null;
     let verifiedEnvironment = environment === "sandbox" ? "sandbox" : "production";
+    let productId = reqProductId;
+    let transactionId = reqTransactionId;
+    let originalTransactionId = reqOriginalTransactionId || reqTransactionId;
 
     if (!jws) {
       if (!allowUnsignedNonProd) {
@@ -626,9 +629,9 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
       }
     } else {
       const check = await verifyAppleStoreKitJws(jws, {
-        expectedProductId: productId,
+        expectedProductId: reqProductId,
         expectedBundleId: IOS_BUNDLE_ID,
-        expectedTransactionId: transactionId,
+        expectedTransactionId: reqTransactionId,
         env
       });
       if (!check.ok) {
@@ -637,6 +640,28 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
       jwsSha256 = check.jwsSha256;
       verifiedClaims = check.claims;
       verifiedEnvironment = check.verifiedEnvironment;
+
+      // Reject Sandbox transactions when running in production
+      if (isProductionEnv && verifiedEnvironment !== "production") {
+        return jsonResponse(422, { error: "environment_mismatch" }, noCacheHeaders);
+      }
+
+      // Bind entitlement identifiers strictly to verified JWS claims
+      if (verifiedClaims?.productId) {
+        productId = String(verifiedClaims.productId);
+      }
+      if (verifiedClaims?.transactionId !== undefined && verifiedClaims?.transactionId !== null) {
+        transactionId = String(verifiedClaims.transactionId);
+      }
+      if (verifiedClaims?.originalTransactionId !== undefined && verifiedClaims?.originalTransactionId !== null) {
+        const claimOrig = String(verifiedClaims.originalTransactionId);
+        if (reqOriginalTransactionId && reqOriginalTransactionId !== claimOrig) {
+          return jsonResponse(422, { error: "jws_original_transaction_mismatch" }, noCacheHeaders);
+        }
+        originalTransactionId = claimOrig;
+      } else {
+        originalTransactionId = transactionId;
+      }
     }
 
     // Prevent binding an existing transaction belonging to another account
@@ -671,6 +696,9 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
         : null;
       const explicitExpMs = claimExpMs ?? parseIsoMs(payload.expiresAt);
       const computedExpMs = explicitExpMs ?? (purchasedMs + plan.durationDays * 86400_000);
+      if (computedExpMs <= nowMs) {
+        return jsonResponse(422, { error: "transaction_expired" }, noCacheHeaders);
+      }
       incomingExpiresIso = new Date(computedExpMs).toISOString();
     }
 

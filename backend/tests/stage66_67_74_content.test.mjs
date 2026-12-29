@@ -53,8 +53,16 @@ test("Stage 74 trki-practice-pack.json has 12 original non-official questions & 
 });
 
 test("Offline asset SHA-256 parity between backend/data and Android assets/offline_data", () => {
-  const androidDir = "/working_dir/c_0632fb87cbe02974/worktrees/pangyi-android-stage45/app/src/main/assets/offline_data";
-  if (!fs.existsSync(androidDir)) return;
+  const androidRoot = process.env.PANGYI_ANDROID_DIR
+    ? path.resolve(process.env.PANGYI_ANDROID_DIR)
+    : path.resolve("../pangyi-android-stage45");
+  const androidDir = path.join(androidRoot, "app/src/main/assets/offline_data");
+  if (!fs.existsSync(androidDir)) {
+    if (process.env.CI === "true") {
+      assert.fail(`PANGYI_ANDROID_DIR offline_data missing in CI: ${androidDir}`);
+    }
+    return;
+  }
   const syncedFiles = [
     "trade-workbench.json",
     "placement-diagnostic.json",

@@ -46,7 +46,15 @@ test("B01-B03/B06/B07: iOS & Android core UI screens and localization files exis
     assert.equal(secretRe.test(body), false, `hardcoded secret in ${rel}`);
   }
 
-  const andRoot = path.resolve("../pangyi-android-stage45");
+  const andRoot = process.env.PANGYI_ANDROID_DIR
+    ? path.resolve(process.env.PANGYI_ANDROID_DIR)
+    : path.resolve("../pangyi-android-stage45");
+  if (!fs.existsSync(andRoot)) {
+    if (process.env.CI === "true") {
+      assert.fail(`PANGYI_ANDROID_DIR is required in CI (resolved: ${andRoot})`);
+    }
+    return;
+  }
   const andRequired = [
     "app/src/main/java/app/pangyi/android/ui/home/StudyHomeScreen.kt",
     "app/src/main/java/app/pangyi/android/ui/learn/LearningHubScreen.kt",

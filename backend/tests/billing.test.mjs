@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { handleRequest } from "../src/worker.mjs";
 import { auditAndMigrateSqlite } from "../scripts/check_db_compat.mjs";
+import { getStoreKitTestFixture } from "./helpers/apple_jws_fixture.mjs";
 
 function createD1Adapter(db) {
   return {
@@ -38,7 +39,7 @@ function makeTestEnv(extra = {}) {
   return {
     sqlite,
     env: {
-      ENVIRONMENT: "dev",
+      ENVIRONMENT: "test",
       TRANSLATE_ENABLED: "true",
       REQUIRE_CLIENT_SIGNATURE: "false",
       AUTH_JWT_SECRET: "test-jwt-secret-billing",
@@ -189,17 +190,28 @@ test("Redeem code lifecycle: admin generate -> Android redeem -> stacks duration
 });
 
 test("iOS StoreKit 2 sync grants cross-platform Pro, blocks cross-account hijacking, and preserves lifetime", async () => {
-  const { env } = makeTestEnv();
+  const fixture = await getStoreKitTestFixture();
+  const { env } = makeTestEnv({ APPLE_ROOT_CA_SHA256: fixture.rootPin });
   const userA = await registerUser(env, "ios_buyer", "ios");
   const userB = await registerUser(env, "other_user", "ios");
 
+  const nowMs = Date.now();
+  const lifetimeJws = await fixture.signTransaction({
+    productId: "com.russianhub.pangyi.ios.pro.lifetime",
+    transactionId: "2000000123456789",
+    originalTransactionId: "2000000123456789",
+    bundleId: "com.russianhub.pangyi.ios",
+    environment: "Sandbox",
+    purchaseDate: nowMs
+  });
   const payload = {
     productId: "com.russianhub.pangyi.ios.pro.lifetime",
     transactionId: "2000000123456789",
     originalTransactionId: "2000000123456789",
     bundleId: "com.russianhub.pangyi.ios",
     environment: "sandbox",
-    purchasedAt: new Date().toISOString()
+    purchasedAt: new Date(nowMs).toISOString(),
+    jwsRepresentation: lifetimeJws
   };
 
   const syncA = await handleRequest(
@@ -228,6 +240,16 @@ test("iOS StoreKit 2 sync grants cross-platform Pro, blocks cross-account hijack
   assert.equal(hijack.status, 409);
 
   // Syncing a shorter monthly subscription for userA must NOT downgrade lifetime
+  const monthlyExpMs = nowMs + 86400_000;
+  const monthlyJws = await fixture.signTransaction({
+    productId: "com.russianhub.pangyi.ios.pro.monthly",
+    transactionId: "2000000999999999",
+    originalTransactionId: "2000000999999999",
+    bundleId: "com.russianhub.pangyi.ios",
+    environment: "Sandbox",
+    purchaseDate: nowMs,
+    expiresDate: monthlyExpMs
+  });
   const downgradeAttempt = await handleRequest(
     new Request("https://api.test/v1/billing/ios/sync", {
       method: "POST",
@@ -237,7 +259,8 @@ test("iOS StoreKit 2 sync grants cross-platform Pro, blocks cross-account hijack
         transactionId: "2000000999999999",
         originalTransactionId: "2000000999999999",
         bundleId: "com.russianhub.pangyi.ios",
-        expiresAt: new Date(Date.now() + 86400_000).toISOString()
+        expiresAt: new Date(monthlyExpMs).toISOString(),
+        jwsRepresentation: monthlyJws
       })
     }),
     env
@@ -248,7 +271,8 @@ test("iOS StoreKit 2 sync grants cross-platform Pro, blocks cross-account hijack
 });
 
 test("Tiered /v1/translate enforces Free quota (2/day), then expands immediately to Pro (5/day) after upgrade", async () => {
-  const { env } = makeTestEnv();
+  const fixture = await getStoreKitTestFixture();
+  const { env } = makeTestEnv({ APPLE_ROOT_CA_SHA256: fixture.rootPin });
   const { token } = await registerUser(env, "translator_u1", "ios");
 
   async function callTranslate() {
@@ -279,19 +303,30 @@ test("Tiered /v1/translate enforces Free quota (2/day), then expands immediately
   assert.equal(b3.error, "user_quota_exceeded");
   assert.equal(b3.upgradeRequired, true);
 
-  // Upgrade to Pro via StoreKit sync -> Calls 3, 4, 5 succeed immediately!
-  await handleRequest(
+  // Upgrade to Pro via signed StoreKit 2 JWS sync -> Calls 3, 4, 5 succeed immediately!
+  const upgradeJws = await fixture.signTransaction({
+    productId: "com.russianhub.pangyi.ios.pro.yearly",
+    transactionId: "tx_upgrade_1",
+    originalTransactionId: "tx_upgrade_1",
+    bundleId: "com.russianhub.pangyi.ios",
+    environment: "Sandbox",
+    purchaseDate: Date.now(),
+    expiresDate: Date.now() + 365 * 86400_000
+  });
+  const upgradeRes = await handleRequest(
     new Request("https://api.test/v1/billing/ios/sync", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({
         productId: "com.russianhub.pangyi.ios.pro.yearly",
         transactionId: "tx_upgrade_1",
-        bundleId: "com.russianhub.pangyi.ios"
+        bundleId: "com.russianhub.pangyi.ios",
+        jwsRepresentation: upgradeJws
       })
     }),
     env
   );
+  assert.equal(upgradeRes.status, 200);
 
   const t4 = await callTranslate();
   assert.equal(t4.status, 200);
@@ -436,7 +471,8 @@ test("Admin /v1/billing/admin/stats returns live KPIs and /v1/billing/admin/code
 });
 
 test("Arena & Score leaderboards expose isPro and pro_express badge exclusively for active Pro learners", async () => {
-  const { env } = makeTestEnv();
+  const fixture = await getStoreKitTestFixture();
+  const { env } = makeTestEnv({ APPLE_ROOT_CA_SHA256: fixture.rootPin });
   const { token: proToken } = await registerUser(env, "arena_pro_1", "ios");
   const { token: freeToken } = await registerUser(env, "arena_free_1", "android");
 
@@ -453,7 +489,15 @@ test("Arena & Score leaderboards expose isPro and pro_express badge exclusively 
     assert.equal(pub.status, 200);
   }
 
-  // Upgrade proToken via StoreKit lifetime sync
+  // Upgrade proToken via signed StoreKit 2 lifetime JWS sync
+  const arenaJws = await fixture.signTransaction({
+    productId: "com.russianhub.pangyi.ios.pro.lifetime",
+    transactionId: "tx_arena_badge_1",
+    originalTransactionId: "tx_arena_badge_1",
+    bundleId: "com.russianhub.pangyi.ios",
+    environment: "Sandbox",
+    purchaseDate: Date.now()
+  });
   const syncRes = await handleRequest(
     new Request("https://api.test/v1/billing/ios/sync", {
       method: "POST",
@@ -461,7 +505,8 @@ test("Arena & Score leaderboards expose isPro and pro_express badge exclusively 
       body: JSON.stringify({
         productId: "com.russianhub.pangyi.ios.pro.lifetime",
         transactionId: "tx_arena_badge_1",
-        bundleId: "com.russianhub.pangyi.ios"
+        bundleId: "com.russianhub.pangyi.ios",
+        jwsRepresentation: arenaJws
       })
     }),
     env
@@ -720,3 +765,146 @@ test("Admin /v1/billing/admin/codes filters batches without leaking hashes and /
 
 
 
+
+
+test("Production /v1/billing/ios/sync strictly rejects unsigned, tampered, wrong-env, expired, and cross-account JWS", async () => {
+  const fixture = await getStoreKitTestFixture();
+  const { env } = makeTestEnv({
+    ENVIRONMENT: "production",
+    ALLOW_UNSIGNED_IOS_SYNC: "true",
+    APPLE_ROOT_CA_SHA256: fixture.rootPin
+  });
+  const userA = await registerUser(env, "prod_user_a", "ios");
+  const userB = await registerUser(env, "prod_user_b", "ios");
+
+  const unsignedRes = await handleRequest(
+    new Request("https://api.test/v1/billing/ios/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${userA.token}` },
+      body: JSON.stringify({
+        productId: "com.russianhub.pangyi.ios.pro.yearly",
+        transactionId: "tx_prod_unsigned",
+        bundleId: "com.russianhub.pangyi.ios"
+      })
+    }),
+    env
+  );
+  assert.equal(unsignedRes.status, 422);
+  assert.equal((await unsignedRes.json()).error, "missing_jws_representation");
+
+  const sandboxJws = await fixture.signTransaction({
+    productId: "com.russianhub.pangyi.ios.pro.yearly",
+    transactionId: "tx_prod_sandbox",
+    originalTransactionId: "tx_prod_sandbox",
+    bundleId: "com.russianhub.pangyi.ios",
+    environment: "Sandbox",
+    purchaseDate: Date.now(),
+    expiresDate: Date.now() + 86400_000
+  });
+  const sandboxRes = await handleRequest(
+    new Request("https://api.test/v1/billing/ios/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${userA.token}` },
+      body: JSON.stringify({
+        productId: "com.russianhub.pangyi.ios.pro.yearly",
+        transactionId: "tx_prod_sandbox",
+        bundleId: "com.russianhub.pangyi.ios",
+        jwsRepresentation: sandboxJws
+      })
+    }),
+    env
+  );
+  assert.equal(sandboxRes.status, 422);
+  assert.equal((await sandboxRes.json()).error, "environment_mismatch");
+
+  const validProdJws = await fixture.signTransaction({
+    productId: "com.russianhub.pangyi.ios.pro.yearly",
+    transactionId: "tx_prod_valid_1",
+    originalTransactionId: "tx_prod_orig_1",
+    bundleId: "com.russianhub.pangyi.ios",
+    environment: "Production",
+    purchaseDate: Date.now(),
+    expiresDate: Date.now() + 365 * 86400_000
+  });
+  const tamperedParts = validProdJws.split(".");
+  tamperedParts[2] = tamperedParts[2].slice(0, -2) + (tamperedParts[2].endsWith("AA") ? "BB" : "AA");
+  const tamperedRes = await handleRequest(
+    new Request("https://api.test/v1/billing/ios/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${userA.token}` },
+      body: JSON.stringify({
+        productId: "com.russianhub.pangyi.ios.pro.yearly",
+        transactionId: "tx_prod_valid_1",
+        bundleId: "com.russianhub.pangyi.ios",
+        jwsRepresentation: tamperedParts.join(".")
+      })
+    }),
+    env
+  );
+  assert.equal(tamperedRes.status, 422);
+
+  const expiredJws = await fixture.signTransaction({
+    productId: "com.russianhub.pangyi.ios.pro.monthly",
+    transactionId: "tx_prod_expired",
+    originalTransactionId: "tx_prod_expired",
+    bundleId: "com.russianhub.pangyi.ios",
+    environment: "Production",
+    purchaseDate: Date.now() - 40 * 86400_000,
+    expiresDate: Date.now() - 1000
+  });
+  const expiredRes = await handleRequest(
+    new Request("https://api.test/v1/billing/ios/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${userA.token}` },
+      body: JSON.stringify({
+        productId: "com.russianhub.pangyi.ios.pro.monthly",
+        transactionId: "tx_prod_expired",
+        bundleId: "com.russianhub.pangyi.ios",
+        jwsRepresentation: expiredJws
+      })
+    }),
+    env
+  );
+  assert.equal(expiredRes.status, 422);
+  assert.equal((await expiredRes.json()).error, "transaction_expired");
+
+  const okRes = await handleRequest(
+    new Request("https://api.test/v1/billing/ios/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${userA.token}` },
+      body: JSON.stringify({
+        productId: "com.russianhub.pangyi.ios.pro.yearly",
+        transactionId: "tx_prod_valid_1",
+        bundleId: "com.russianhub.pangyi.ios",
+        jwsRepresentation: validProdJws
+      })
+    }),
+    env
+  );
+  assert.equal(okRes.status, 200);
+
+  const crossJws = await fixture.signTransaction({
+    productId: "com.russianhub.pangyi.ios.pro.yearly",
+    transactionId: "tx_prod_valid_2",
+    originalTransactionId: "tx_prod_orig_1",
+    bundleId: "com.russianhub.pangyi.ios",
+    environment: "Production",
+    purchaseDate: Date.now(),
+    expiresDate: Date.now() + 365 * 86400_000
+  });
+  const crossRes = await handleRequest(
+    new Request("https://api.test/v1/billing/ios/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${userB.token}` },
+      body: JSON.stringify({
+        productId: "com.russianhub.pangyi.ios.pro.yearly",
+        transactionId: "tx_prod_valid_2",
+        bundleId: "com.russianhub.pangyi.ios",
+        jwsRepresentation: crossJws
+      })
+    }),
+    env
+  );
+  assert.equal(crossRes.status, 409);
+  assert.equal((await crossRes.json()).error, "transaction_owned_by_another_account");
+});

@@ -17,6 +17,7 @@ on:
       - main
       - "cursor/**"
       - "feat/**"
+      - "fix/**"
   pull_request:
     branches:
       - main
@@ -25,11 +26,43 @@ permissions:
   contents: read
 
 concurrency:
-  group: pangyi-ios-macos
+  group: pangyi-ios-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  ios:
+  worker-tests:
+    name: Worker & Cross-Platform Node 22 Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout iOS & Worker repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Checkout Android repository into isolated runner temp path
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: russianhub/pangyi-android
+          ref: feat/stage45-trade-workbench
+          path: ${{ runner.temp }}/pangyi-android
+          persist-credentials: false
+
+      - name: Setup Node.js 22 for Worker & SQLite tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Test Worker, security, cross-platform sync and morphology
+        env:
+          PANGYI_ANDROID_DIR: ${{ runner.temp }}/pangyi-android
+        run: |
+          set -euo pipefail
+          node --test backend/tests/*.test.mjs
+          node backend/scripts/eval_morphology.mjs
+
+  ios-native:
+    name: iOS Native Build, Swift Core & Simulator UI Tests
     if: github.event.repository.private == false
     runs-on: macos-15
     timeout-minutes: 55
@@ -62,15 +95,10 @@ jobs:
           xcodebuild -project Pangyi.xcodeproj -scheme Pangyi \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID,arch=$SIMULATOR_ARCH" -derivedDataPath "$RUNNER_TEMP/Pangyi" \
             ARCHS="$SIMULATOR_ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build-for-testing
-      - name: Setup Node.js 22 for Worker & SQLite tests
+      - name: Setup Node.js 22 for local fixture staging
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Test Worker, security, cross-platform sync and morphology
-        run: |
-          set -euo pipefail
-          node --test backend/tests/*.test.mjs
-          node backend/scripts/eval_morphology.mjs
       - name: Stage local Worker response for the unsigned simulator only
         run: |
           node --input-type=module <<'NODE'
