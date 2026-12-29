@@ -127,7 +127,12 @@ struct TradeWorkbenchView: View {
         var id: String { rawValue }
     }
 
-    @State private var dataset: TradeWorkbenchDataset? = TradeWorkbenchDataset.loadBundled()
+    @State private var dataset: TradeWorkbenchDataset? = {
+        if ProcessInfo.processInfo.environment["PANGYI_UI_TEST_TRADE_FAIL_ONCE"] == "1" {
+            return nil
+        }
+        return TradeWorkbenchDataset.loadBundled()
+    }()
     @State private var selectedTab: Tab = .terms
     @State private var searchQuery = ""
     @State private var selectedTermCategory = "all"
@@ -136,6 +141,7 @@ struct TradeWorkbenchView: View {
     @State private var placeholderValues: [String: String] = [:]
     @State private var clauseInput = ""
     @State private var copiedHint: String?
+    @State private var pendingPrivateTranslateText: String?
     @StateObject private var speech = TradeSpeechHelper()
 
     var body: some View {
@@ -150,14 +156,39 @@ struct TradeWorkbenchView: View {
                     content(for: data)
                 }
             } else {
-                ContentUnavailableView(
-                    ru ? "Офлайн-пакет не найден" : "未找到离线外贸数据包",
-                    systemImage: "briefcase",
-                    description: Text(ru ? "Добавьте OfflineData/trade-workbench.json в сборку." : "请确认 App/OfflineData/trade-workbench.json 已加入构建资源。")
-                )
+                ContentUnavailableView {
+                    Label(ru ? "Офлайн-пакет не найден" : "未找到离线外贸数据包", systemImage: "briefcase")
+                } description: {
+                    Text(ru ? "Добавьте OfflineData/trade-workbench.json в сборку." : "请确认 App/OfflineData/trade-workbench.json 已加入构建资源。")
+                } actions: {
+                    Button(ru ? "Повторить загрузку" : "重试加载") {
+                        dataset = TradeWorkbenchDataset.loadBundled()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("trade.retryButton")
+                }
             }
         }
         .navigationTitle(ru ? "Бизнес-помощник" : "外贸商务助手")
+        .alert(
+            ru ? "Отправить на приватный перевод?" : "发送至加密翻译（不落缓存）？",
+            isPresented: Binding(
+                get: { pendingPrivateTranslateText != nil },
+                set: { if !$0 { pendingPrivateTranslateText = nil } }
+            )
+        ) {
+            Button(ru ? "Отмена" : "取消", role: .cancel) {
+                pendingPrivateTranslateText = nil
+            }
+            Button(ru ? "Подтвердить" : "确认发送") {
+                if let text = pendingPrivateTranslateText {
+                    pendingPrivateTranslateText = nil
+                    onSendToPrivateTranslate?(text)
+                }
+            }
+        } message: {
+            Text(ru ? "Текст будет передан без серверного кэширования (BYPASS-PRIVATE)." : "文本将以隐私模式发送至翻译页，服务端默认关闭缓存（BYPASS-PRIVATE）。")
+        }
         .overlay(alignment: .bottom) {
             if let hint = copiedHint {
                 Text(hint)
@@ -167,6 +198,7 @@ struct TradeWorkbenchView: View {
                     .background(.thinMaterial, in: Capsule())
                     .padding(.bottom, 16)
                     .transition(.opacity)
+                    .accessibilityIdentifier("trade.copiedHint")
             }
         }
     }
@@ -184,6 +216,8 @@ struct TradeWorkbenchView: View {
         .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
         .padding(.horizontal)
         .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("trade.privacyBanner")
     }
 
     private var tabPicker: some View {
@@ -193,6 +227,7 @@ struct TradeWorkbenchView: View {
             Text(ru ? "Риски" : "风险核对").tag(Tab.riskCheck)
         }
         .pickerStyle(.segmented)
+        .accessibilityIdentifier("trade.tabPicker")
     }
 
     @ViewBuilder
@@ -225,18 +260,19 @@ struct TradeWorkbenchView: View {
             Section {
                 TextField(ru ? "Поиск термина (RU/ZH)" : "搜索俄语/中文术语或缩略语", text: $searchQuery)
                     .textInputAutocapitalization(.never)
+                    .accessibilityIdentifier("trade.searchField")
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        categoryChip(id: "all", title: ru ? "Все" : "全部", selection: $selectedTermCategory)
+                        categoryChip(id: "all", title: ru ? "Все" : "全部", selection: $selectedTermCategory, idPrefix: "trade.termCategory")
                         ForEach(data.categories) { cat in
-                            categoryChip(id: cat.id, title: cat.titleZh, selection: $selectedTermCategory)
+                            categoryChip(id: cat.id, title: cat.titleZh, selection: $selectedTermCategory, idPrefix: "trade.termCategory")
                         }
                     }
                     .padding(.vertical, 2)
                 }
             }
 
-            Section(header: Text(ru ? "Найдено: \(filtered.count)" : "共 \(filtered.count) 条")) {
+            Section(header: Text(ru ? "Найдено: \(filtered.count)" : "共 \(filtered.count) 条").accessibilityIdentifier("trade.termCount")) {
                 ForEach(filtered) { term in
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .firstTextBaseline) {
@@ -250,6 +286,7 @@ struct TradeWorkbenchView: View {
                             }
                             .buttonStyle(.borderless)
                             .accessibilityLabel(ru ? "Озвучить" : "朗读")
+                            .accessibilityIdentifier("trade.term.speak.\(term.id)")
                         }
                         Text(term.zh)
                             .font(.subheadline.weight(.medium))
@@ -267,6 +304,7 @@ struct TradeWorkbenchView: View {
                                     .font(.caption)
                             }
                             .buttonStyle(.borderless)
+                            .accessibilityIdentifier("trade.term.copy.\(term.id)")
 
                             if let onLookupWord {
                                 Button {
@@ -276,11 +314,13 @@ struct TradeWorkbenchView: View {
                                         .font(.caption)
                                 }
                                 .buttonStyle(.borderless)
+                                .accessibilityIdentifier("trade.term.lookup.\(term.id)")
                             }
                         }
                         .padding(.top, 2)
                     }
                     .padding(.vertical, 4)
+                    .accessibilityIdentifier("trade.term.\(term.id)")
                 }
             }
         }
@@ -299,9 +339,9 @@ struct TradeWorkbenchView: View {
             VStack(alignment: .leading, spacing: 12) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        categoryChip(id: "all", title: ru ? "Все" : "全部", selection: $selectedTemplateCategory)
+                        categoryChip(id: "all", title: ru ? "Все" : "全部", selection: $selectedTemplateCategory, idPrefix: "trade.templateCategory")
                         ForEach(data.templateCategories) { cat in
-                            categoryChip(id: cat.id, title: cat.titleZh, selection: $selectedTemplateCategory)
+                            categoryChip(id: cat.id, title: cat.titleZh, selection: $selectedTemplateCategory, idPrefix: "trade.templateCategory")
                         }
                     }
                 }
@@ -319,6 +359,7 @@ struct TradeWorkbenchView: View {
                                     .background(activeTemplate?.id == tpl.id ? Color.accentColor : Color.secondary.opacity(0.15), in: Capsule())
                                     .foregroundStyle(activeTemplate?.id == tpl.id ? Color.white : Color.primary)
                             }
+                            .accessibilityIdentifier("trade.template.\(tpl.id)")
                         }
                     }
                 }
@@ -339,6 +380,7 @@ struct TradeWorkbenchView: View {
                                     set: { placeholderValues[key] = $0 }
                                 ))
                                 .textFieldStyle(.roundedBorder)
+                                .accessibilityIdentifier("trade.placeholder.\(key)")
                             }
                         }
 
@@ -350,11 +392,13 @@ struct TradeWorkbenchView: View {
                                 Text(renderedRu)
                                     .font(.body)
                                     .textSelection(.enabled)
+                                    .accessibilityIdentifier("trade.preview.ru")
                                 Divider()
                                 Text(renderedZh)
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                     .textSelection(.enabled)
+                                    .accessibilityIdentifier("trade.preview.zh")
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -366,6 +410,7 @@ struct TradeWorkbenchView: View {
                                 Label(ru ? "Озвучить" : "朗读", systemImage: "speaker.wave.2")
                             }
                             .buttonStyle(.bordered)
+                            .accessibilityIdentifier("trade.template.speak")
 
                             Button {
                                 copyText("\(renderedRu)\n\n\(renderedZh)")
@@ -373,15 +418,17 @@ struct TradeWorkbenchView: View {
                                 Label(ru ? "Копировать" : "复制双语", systemImage: "doc.on.doc")
                             }
                             .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("trade.template.copy")
 
-                            if let onSendToPrivateTranslate {
+                            if onSendToPrivateTranslate != nil {
                                 Button {
-                                    onSendToPrivateTranslate(TradeWorkbenchEngine.stripStressMarks(renderedRu))
+                                    pendingPrivateTranslateText = TradeWorkbenchEngine.stripStressMarks(renderedRu)
                                 } label: {
                                     Image(systemName: "arrow.left.arrow.right")
                                 }
                                 .buttonStyle(.bordered)
                                 .accessibilityLabel(ru ? "Перевести" : "隐私翻译")
+                                .accessibilityIdentifier("trade.template.privateTranslate")
                             }
                         }
                     }
@@ -411,19 +458,22 @@ struct TradeWorkbenchView: View {
                     .frame(minHeight: 130)
                     .padding(6)
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.3)))
+                    .accessibilityIdentifier("trade.risk.input")
 
                 HStack {
                     Text(ru ? "Локальных совпадений: \(hits.count)" : "本地命中风险提示：\(hits.count) 项")
                         .font(.subheadline.weight(.medium))
+                        .accessibilityIdentifier("trade.risk.count")
                     Spacer()
-                    if let onSendToPrivateTranslate, !clauseInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    if onSendToPrivateTranslate != nil, !clauseInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Button {
-                            onSendToPrivateTranslate(clauseInput)
+                            pendingPrivateTranslateText = clauseInput
                         } label: {
                             Label(ru ? "Перевод (без кэша)" : "加密翻译（不落缓存）", systemImage: "lock")
                                 .font(.caption)
                         }
                         .buttonStyle(.bordered)
+                        .accessibilityIdentifier("trade.risk.privateTranslate")
                     }
                 }
 
@@ -452,13 +502,15 @@ struct TradeWorkbenchView: View {
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 12))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("trade.risk.hit.\(rule.id)")
                 }
             }
             .padding()
         }
     }
 
-    private func categoryChip(id: String, title: String, selection: Binding<String>) -> some View {
+    private func categoryChip(id: String, title: String, selection: Binding<String>, idPrefix: String) -> some View {
         let active = selection.wrappedValue == id
         return Button {
             selection.wrappedValue = id
@@ -471,6 +523,7 @@ struct TradeWorkbenchView: View {
                 .foregroundStyle(active ? Color.white : Color.primary)
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("\(idPrefix).\(id)")
     }
 
     private func severityColor(_ severity: String) -> Color {
