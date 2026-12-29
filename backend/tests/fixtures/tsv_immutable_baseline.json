@@ -1,0 +1,27 @@
+{
+  "r1": {
+    "file": "docs/GEMINI_1080.tsv",
+    "expectedRowCount": 1080,
+    "firstId": "A01-01",
+    "lastId": "I08-15",
+    "immutableColumns": [
+      "ID",
+      "主题",
+      "动作"
+    ],
+    "immutableSha256": "2f19177d696e9d084cc2fc97b83015fcdfe3fa674855f7720080ffe43f3397f0"
+  },
+  "r2": {
+    "file": "docs/GEMINI_1080_R2.tsv",
+    "expectedRowCount": 1080,
+    "firstId": "J01-01",
+    "lastId": "Q09-15",
+    "immutableColumns": [
+      "ID",
+      "主题",
+      "动作",
+      "整组验收"
+    ],
+    "immutableSha256": "60b509cb3cbc0fd88ceeb7c9f80cd17b8d7f66c1e5ae2b7787a516ee2b2ec562"
+  }
+}
