@@ -468,7 +468,7 @@ INSERT INTO word_forms (lexeme_id, surface, folded_surface, stressed_surface, fo
 ('pangyi_chay', 'чая', 'чая', 'ча́я', '阳性属格单数', '["noun", "sg", "masc", "gen"]'),
 ('pangyi_kukhnya', 'кухне', 'кухне', 'ку́хне', '阴性软尾前置格单数', '["noun", "sg", "fem", "pre"]'),
 ('pangyi_patsient', 'пациентов', 'пациентов', 'пацие́нтов', '复数属格', '["noun", "pl", "gen"]'),
-('ruwikt_vrach', 'врачу', 'врачу', 'врачу́', '阳性与格单数', '["noun", "sg", "masc", "dat"]'),
+('ruwikt_vrach', 'врачу', 'врачу', 'врачу́', '与格单数', '["noun", "sg", "masc", "dat"]'),
 ('pangyi_programmist', 'программистом', 'программистом', 'программи́стом', '表职业工具格单数', '["noun", "sg", "ins"]'),
 ('pangyi_uchitel', 'учителем', 'учителем', 'учи́телем', '表职业工具格单数', '["noun", "sg", "ins"]'),
 ('pangyi_stantsiya', 'станции', 'станции', 'ста́нции', '阴性-ия属格单数', '["noun", "sg", "fem", "gen"]'),

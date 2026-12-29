@@ -45,7 +45,7 @@ jobs:
         with:
           repository: russianhub/pangyi-android
           ref: feat/stage45-trade-workbench
-          path: ${{ runner.temp }}/pangyi-android
+          path: .ci-deps/pangyi-android
           persist-credentials: false
 
       - name: Setup Node.js 22 for Worker & SQLite tests
@@ -55,7 +55,7 @@ jobs:
 
       - name: Test Worker, security, cross-platform sync and morphology
         env:
-          PANGYI_ANDROID_DIR: ${{ runner.temp }}/pangyi-android
+          PANGYI_ANDROID_DIR: ${{ github.workspace }}/.ci-deps/pangyi-android
         run: |
           set -euo pipefail
           node --test backend/tests/*.test.mjs

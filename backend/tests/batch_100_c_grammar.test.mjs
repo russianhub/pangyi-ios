@@ -39,10 +39,11 @@ test("C01: russian-alphabet.json has all 33 Cyrillic letters with valid stress &
   assert.ok(kinds.filter((k) => k === "sign").length === 2);
 });
 
-test("C02/C03/C05/C06/C07: morphology-course.json has 18 paradigms & 30 questions with valid stress", () => {
+test("C02/C03/C05/C06/C07: morphology-course.json has 18 paradigms & 315 questions (all 300 TSV mapped) with valid stress", () => {
   const morph = loadJson("morphology-course.json");
   assert.equal(morph.paradigms.length, 18);
-  assert.equal(morph.questions.length, 30);
+  assert.equal(morph.questions.length, 315);
+  assert.equal(new Set(morph.questions.map((q) => q.sourceCaseID).filter(Boolean)).size, 300);
   assertValidStressDeep(morph, "morphology-course.json");
 });
 
