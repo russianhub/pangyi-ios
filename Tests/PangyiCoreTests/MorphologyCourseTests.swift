@@ -518,4 +518,51 @@ func testNumeralNounQuizBuilderReturnsEightValidQuestionsFromExistingParadigms()
         XCTAssertNotEqual(retryRound.roundSeed, liveRound.roundSeed)
     }
 
+
+    func testSwitchFromNormalToWrongOnlyRoundPersistsBeforeFirstAnswerAndRestoresExactOrder() throws {
+        let course = try loadBundledCourse()
+        let suiteName = "pangyi.test.morphology.wrongonly.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let sampleIDs = Array(course.questions.prefix(6).map(\.id))
+        var normalRound = MorphologyPracticeRound(
+            filter: .all,
+            questionIDs: sampleIDs,
+            roundSeed: 100200300,
+            isWrongOnlyRetry: false
+        )
+        MorphologyProgressStore.saveActiveRound(normalRound, to: defaults)
+
+        // Answer first two questions wrong in the normal round
+        let q0 = try XCTUnwrap(normalRound.currentQuestion(in: course))
+        let wrong0 = try XCTUnwrap(normalRound.displayOptions(for: q0, ru: false).first { $0.id != normalRound.correctOptionID(for: q0) })
+        XCTAssertTrue(normalRound.submitOption(id: wrong0.id, in: course))
+        XCTAssertTrue(normalRound.advance())
+
+        let q1 = try XCTUnwrap(normalRound.currentQuestion(in: course))
+        let wrong1 = try XCTUnwrap(normalRound.displayOptions(for: q1, ru: false).first { $0.id != normalRound.correctOptionID(for: q1) })
+        XCTAssertTrue(normalRound.submitOption(id: wrong1.id, in: course))
+
+        // Switch from normal round to wrong-only round and IMMEDIATELY persist before answering any question
+        let wrongOnlyRound = MorphologyPracticeRound(
+            filter: .all,
+            questionIDs: [q0.id, q1.id],
+            roundSeed: 998877665,
+            isWrongOnlyRetry: true
+        )
+        XCTAssertTrue(wrongOnlyRound.answersByQuestionID.isEmpty, "Must persist BEFORE first answer is submitted")
+        let expectedOpts0 = wrongOnlyRound.displayOptions(for: q0, ru: false)
+        let expectedOpts1 = wrongOnlyRound.displayOptions(for: q1, ru: false)
+        MorphologyProgressStore.saveActiveRound(wrongOnlyRound, to: defaults)
+
+        // Simulate immediate exit and re-entry from disk
+        let restored = try XCTUnwrap(MorphologyProgressStore.loadActiveRound(from: defaults))
+        XCTAssertTrue(restored.isWrongOnlyRetry, "Restored round must preserve wrong-only flag")
+        XCTAssertEqual(restored.questionIDs, [q0.id, q1.id], "Restored round must preserve wrong-only question IDs")
+        XCTAssertEqual(restored.roundSeed, wrongOnlyRound.roundSeed, "Restored round must preserve exact roundSeed")
+        XCTAssertTrue(restored.answersByQuestionID.isEmpty)
+        XCTAssertEqual(restored.displayOptions(for: q0, ru: false), expectedOpts0)
+        XCTAssertEqual(restored.displayOptions(for: q1, ru: false), expectedOpts1)
+    }
 }

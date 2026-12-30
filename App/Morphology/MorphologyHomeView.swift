@@ -54,11 +54,13 @@ final class MorphologySession: ObservableObject {
             wrongQuestionIDs.contains(q.id) || (q.kind == .stress && wrongStressItemIDs.contains(q.sourceCaseID ?? q.id))
         }.map(\.id)
         guard !ids.isEmpty else { return }
-        activeRound = MorphologyPracticeRound(
+        let next = MorphologyPracticeRound(
             filter: selectedPracticeFilter,
             questionIDs: ids,
             isWrongOnlyRetry: true
         )
+        activeRound = next
+        MorphologyProgressStore.saveActiveRound(next)
     }
 
     func submitOption(id optionID: String, in course: MorphologyCourse) {

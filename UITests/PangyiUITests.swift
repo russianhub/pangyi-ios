@@ -641,4 +641,91 @@ final class PangyiUITests: XCTestCase {
         XCTAssertTrue(banner.waitForExistence(timeout: 8), "Retry should recover and load offline dataset")
         XCTAssertTrue(app.descendants(matching: .any)["trade.term.term_001"].firstMatch.waitForExistence(timeout: 6))
     }
+
+    @MainActor
+    func testQ09_15MuseumGuideFavoriteCloseHall2SkipAndRestartRestore() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_UI_TEST_RESET_MUSEUM"] = "1"
+        app.launch()
+
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+
+        openLearningFeature(app, id: "museumGuide")
+
+        // 1. Starts on Hall 1 with exact full title
+        let currentTitle = app.staticTexts["museum.currentHallTitle"].firstMatch
+        XCTAssertTrue(currentTitle.waitForExistence(timeout: 8))
+        XCTAssertEqual(currentTitle.label, "第一厅 · 古代陶器")
+
+        // 2. Favorite Hall 1 exhibit, navigate to Hall 2, assert exact full title
+        let fav1 = app.buttons["museum.fav.ex-1-1"].firstMatch
+        if !fav1.isHittable { app.swipeUp() }
+        XCTAssertTrue(fav1.waitForExistence(timeout: 6))
+        fav1.tap()
+
+        let nextHall = app.buttons["museum.nextHall"].firstMatch
+        if !nextHall.isHittable { app.swipeDown() }
+        XCTAssertTrue(nextHall.waitForExistence(timeout: 6))
+        nextHall.tap()
+        XCTAssertEqual(currentTitle.label, "第二厅 · 冬日油画")
+
+        // 3. Favorite Hall 2 exhibit
+        let fav2 = app.buttons["museum.fav.ex-2-1"].firstMatch
+        if !fav2.isHittable { app.swipeUp() }
+        XCTAssertTrue(fav2.waitForExistence(timeout: 6))
+        fav2.tap()
+
+        // 4. Close Hall 2 -> falls back to Hall 1, then Next Hall skips Hall 2 to Hall 3
+        let closeHall2 = app.buttons["museum.toggleClose.hall-2"].firstMatch
+        if !closeHall2.isHittable { app.swipeDown() }
+        XCTAssertTrue(closeHall2.waitForExistence(timeout: 6))
+        closeHall2.tap()
+        XCTAssertEqual(currentTitle.label, "第一厅 · 古代陶器")
+
+        nextHall.tap()
+        XCTAssertEqual(currentTitle.label, "第三厅 · 传统乐器")
+
+        // 5. Switch to Favorites tab -> verify order, original full hall titles & Russian label
+        let tabPicker = app.segmentedControls["museum.tabPicker"].firstMatch
+        XCTAssertTrue(tabPicker.waitForExistence(timeout: 6))
+        tabPicker.buttons.element(boundBy: 1).tap()
+
+        let card1 = app.descendants(matching: .any)["museum.favoriteCard.ex-1-1"].firstMatch
+        let card2 = app.descendants(matching: .any)["museum.favoriteCard.ex-2-1"].firstMatch
+        XCTAssertTrue(card1.waitForExistence(timeout: 6))
+        XCTAssertTrue(card2.waitForExistence(timeout: 6))
+        XCTAssertLessThan(card1.frame.minY, card2.frame.minY, "Favorites must preserve exact favorite order")
+
+        let hdr1 = app.staticTexts["museum.favoriteHeader.ex-1-1"].firstMatch
+        let hdr2 = app.staticTexts["museum.favoriteHeader.ex-2-1"].firstMatch
+        let ru2 = app.staticTexts["museum.favoriteRu.ex-2-1"].firstMatch
+        XCTAssertEqual(hdr1.label, "#1 · 第一厅 · 古代陶器")
+        XCTAssertEqual(hdr2.label, "#2 · 第二厅 · 冬日油画")
+        XCTAssertEqual(ru2.label, "У́тренний тума́н над замёрзшим бе́регом ре́ки. Холст, ма́сло.")
+
+        // 6. Terminate and relaunch WITHOUT reset -> verify closed Hall 2, Hall 3 position & ordered favorites restore
+        app.terminate()
+        app.launchEnvironment.removeValue(forKey: "PANGYI_UI_TEST_RESET_MUSEUM")
+        app.launch()
+
+        let hubAfter = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hubAfter.waitForExistence(timeout: 12))
+        hubAfter.tap()
+        openLearningFeature(app, id: "museumGuide")
+
+        let restoredTitle = app.staticTexts["museum.currentHallTitle"].firstMatch
+        XCTAssertTrue(restoredTitle.waitForExistence(timeout: 8))
+        XCTAssertEqual(restoredTitle.label, "第三厅 · 传统乐器")
+
+        let tabPickerAfter = app.segmentedControls["museum.tabPicker"].firstMatch
+        XCTAssertTrue(tabPickerAfter.waitForExistence(timeout: 6))
+        tabPickerAfter.buttons.element(boundBy: 1).tap()
+
+        XCTAssertEqual(app.staticTexts["museum.favoriteHeader.ex-1-1"].firstMatch.label, "#1 · 第一厅 · 古代陶器")
+        XCTAssertEqual(app.staticTexts["museum.favoriteHeader.ex-2-1"].firstMatch.label, "#2 · 第二厅 · 冬日油画")
+        XCTAssertEqual(app.staticTexts["museum.favoriteRu.ex-2-1"].firstMatch.label, "У́тренний тума́н над замёрзшим бе́регом ре́ки. Холст, ма́сло.")
+    }
 }
