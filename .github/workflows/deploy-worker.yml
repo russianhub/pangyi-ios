@@ -59,7 +59,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: russianhub/pangyi-android
-          ref: 3ff1e48f8c18747978212b88ce8108f7c82dcf14
+          ref: 43b0710cd77f38ee510afa0f541ae05a27b5e7a9
           path: .ci-deps/pangyi-android
           persist-credentials: false
 
@@ -119,23 +119,51 @@ jobs:
           sed -i "s/REPLACE_WITH_DEV_D1_DATABASE_ID/$DEV_DB_ID/g" wrangler.toml
           grep -q "$DEV_DB_ID" wrangler.toml
 
-      - name: Pre-migration D1 backup (dev, local or encrypted-only)
-        if: ${{ inputs.apply_d1_schema && inputs.backup_before_migrate }}
+      - name: Mandatory encrypted pre-migration D1 backup & restore drill (dev, fail-closed on existing DB)
+        if: ${{ inputs.apply_d1_schema }}
         working-directory: backend
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+          REQUIRE_ENCRYPTED_BACKUP: "true"
         run: |
           set -euo pipefail
-          if [ "${DEV_DB_NEWLY_CREATED:-false}" = "true" ]; then
-            echo "Dev DB newly created as empty DB; skipping initial backup."
+          DEV_TABLE_COUNT=$(npx --yes wrangler@4 d1 execute pangyi-ru-dict-dev --remote --json --command "SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%';" | node -e '
+            const fs = require("fs");
+            const data = JSON.parse(fs.readFileSync(0, "utf8"));
+            const cnt = Number(data?.[0]?.results?.[0]?.cnt ?? -1);
+            process.stdout.write(String(Number.isFinite(cnt) ? cnt : -1));
+          ')
+          if [ "${DEV_DB_NEWLY_CREATED:-false}" = "true" ] && [ "${DEV_TABLE_COUNT}" = "0" ]; then
+            echo "Dev DB newly created and confirmed empty (tables=0); skipping initial backup."
+            echo "DEV_BACKUP_SKIPPED_EMPTY=true" >> "$GITHUB_ENV"
           else
-            bash scripts/backup_d1.sh dev
-            if ls backups/*.sql.enc >/dev/null 2>&1; then
-              echo "DEV_ENCRYPTED_BACKUP_READY=true" >> "$GITHUB_ENV"
+            if [ -z "${BACKUP_ENCRYPTION_PASSPHRASE:-}" ]; then
+              echo "ERROR: BACKUP_ENCRYPTION_PASSPHRASE is required before migrating existing dev D1 database (backup_before_migrate=false cannot bypass existing DB backup)." >&2
+              exit 1
             fi
+            bash scripts/backup_d1.sh dev
+            ls backups/*.sql.enc backups/*.sql.enc.sha256 >/dev/null 2>&1
+            if ls backups/*.sql >/dev/null 2>&1; then
+              echo "ERROR: Plaintext .sql file detected after encryption; aborting." >&2
+              exit 1
+            fi
+            echo "DEV_ENCRYPTED_BACKUP_READY=true" >> "$GITHUB_ENV"
           fi
+
+      # P0-5.1: Existing dev DB migrations MUST persist encrypted (.sql.enc + .sha256) backup BEFORE altering schema.
+      # Plaintext *.sql is NEVER uploaded.
+      - name: Persist encrypted Dev D1 backup artifact (mandatory before migration on existing DB)
+        if: ${{ inputs.apply_d1_schema && env.DEV_BACKUP_SKIPPED_EMPTY != 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: d1-backup-dev-encrypted-${{ github.run_id }}
+          path: |
+            backend/backups/*.sql.enc
+            backend/backups/*.sql.enc.sha256
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Apply safe additive D1 migration to dev database (pangyi-ru-dict-dev)
         if: ${{ inputs.apply_d1_schema }}
@@ -180,18 +208,7 @@ jobs:
           sleep 3
           node backend/scripts/e2e_live_dev_smoke.mjs "$DEV_WORKER_URL"
 
-      # P0-5.1: NEVER upload plaintext *.sql backups to public GitHub Actions artifacts.
-      # Only opt-in encrypted (*.sql.enc + .sha256) uploads are permitted.
-      - name: Upload encrypted D1 backup artifact (dev, opt-in only)
-        if: ${{ inputs.apply_d1_schema && inputs.backup_before_migrate && vars.ENABLE_ENCRYPTED_BACKUP_ARTIFACT == 'true' && env.DEV_ENCRYPTED_BACKUP_READY == 'true' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: d1-backup-dev-encrypted-${{ github.run_id }}
-          path: |
-            backend/backups/*.sql.enc
-            backend/backups/*.sql.enc.sha256
-          if-no-files-found: ignore
-          retention-days: 7
+
 
   deploy-production:
     name: Deploy to Production (Manual Approval Required)

@@ -493,6 +493,152 @@ final class PangyiUITests: XCTestCase {
 
     @MainActor
     func testTradeWorkbenchEntryLoadingAndInteraction() {
-        verifyEntriesInOrder(["tradeWorkbench"])
+        let app = launchHubWithFixtures()
+        openLearningFeature(app, id: "tradeWorkbench")
+
+        // 1. Entry & offline dataset loaded
+        let screen = app.descendants(matching: .any)["screen.tradeWorkbench"].firstMatch
+        XCTAssertTrue(screen.waitForExistence(timeout: 10), "TradeWorkbench screen should appear")
+        let banner = app.descendants(matching: .any)["trade.privacyBanner"].firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 6), "Privacy guardrail banner should be visible")
+        let termCount = app.staticTexts["trade.termCount"].firstMatch
+        XCTAssertTrue(termCount.waitForExistence(timeout: 6), "Offline terms count should load")
+        XCTAssertTrue(termCount.label.contains("84"), "Expected 84 offline terms, got: \(termCount.label)")
+
+        // 2. Search filtering + category filtering
+        let searchField = app.textFields["trade.searchField"].firstMatch
+        XCTAssertTrue(searchField.waitForExistence(timeout: 6))
+        searchField.tap()
+        searchField.typeText("FOB")
+        let fobTerm = app.descendants(matching: .any)["trade.term.term_003"].firstMatch
+        XCTAssertTrue(fobTerm.waitForExistence(timeout: 6), "FOB term should match search")
+        XCTAssertFalse(termCount.label.contains("84"), "Search should narrow term count")
+
+        // Clear search
+        searchField.tap()
+        if let value = searchField.value as? String, !value.isEmpty {
+            let deletes = String(repeating: XCUIKeyboardKey.delete.rawValue, count: value.count)
+            searchField.typeText(deletes)
+        }
+
+        let customsChip = app.buttons["trade.termCategory.customs"].firstMatch
+        XCTAssertTrue(customsChip.waitForExistence(timeout: 6))
+        customsChip.tap()
+        XCTAssertFalse(termCount.label.contains("84"), "Category filter should narrow term count")
+        let allChip = app.buttons["trade.termCategory.all"].firstMatch
+        XCTAssertTrue(allChip.waitForExistence(timeout: 6))
+        allChip.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["trade.term.term_001"].firstMatch.waitForExistence(timeout: 6))
+
+        // 3. TTS, Copy + toast, and Lookup navigation
+        let speakTerm = app.buttons["trade.term.speak.term_001"].firstMatch
+        XCTAssertTrue(speakTerm.waitForExistence(timeout: 6))
+        speakTerm.tap()
+
+        let copyTerm = app.buttons["trade.term.copy.term_001"].firstMatch
+        XCTAssertTrue(copyTerm.waitForExistence(timeout: 6))
+        copyTerm.tap()
+        XCTAssertTrue(app.staticTexts["trade.copiedHint"].firstMatch.waitForExistence(timeout: 4), "Copy toast should appear")
+
+        let lookupTerm = app.buttons["trade.term.lookup.term_001"].firstMatch
+        XCTAssertTrue(lookupTerm.waitForExistence(timeout: 6))
+        lookupTerm.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["screen.lookup"].firstMatch.waitForExistence(timeout: 8), "Word lookup should open")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(screen.waitForExistence(timeout: 8))
+
+        // 4. Tab switch -> 模板填空: select template, fill placeholders, verify rendered output
+        let tabPicker = app.segmentedControls["trade.tabPicker"].firstMatch
+        XCTAssertTrue(tabPicker.waitForExistence(timeout: 6))
+        tabPicker.buttons.element(boundBy: 1).tap()
+
+        let outreachChip = app.buttons["trade.templateCategory.outreach"].firstMatch
+        XCTAssertTrue(outreachChip.waitForExistence(timeout: 6))
+        outreachChip.tap()
+
+        let tpl001 = app.buttons["trade.template.tpl_001"].firstMatch
+        XCTAssertTrue(tpl001.waitForExistence(timeout: 6))
+        tpl001.tap()
+
+        let companyField = app.textFields["trade.placeholder.company"].firstMatch
+        XCTAssertTrue(companyField.waitForExistence(timeout: 6))
+        companyField.tap()
+        companyField.typeText("PangyiTrade")
+
+        let productField = app.textFields["trade.placeholder.product"].firstMatch
+        XCTAssertTrue(productField.waitForExistence(timeout: 6))
+        productField.tap()
+        productField.typeText("CNC parts")
+
+        let previewRu = app.staticTexts["trade.preview.ru"].firstMatch
+        XCTAssertTrue(previewRu.waitForExistence(timeout: 6))
+        XCTAssertTrue(previewRu.label.contains("PangyiTrade"), "Rendered RU should include company placeholder")
+        XCTAssertTrue(previewRu.label.contains("CNC parts"), "Rendered RU should include product placeholder")
+
+        let previewZh = app.staticTexts["trade.preview.zh"].firstMatch
+        XCTAssertTrue(previewZh.waitForExistence(timeout: 6))
+        XCTAssertTrue(previewZh.label.contains("PangyiTrade"), "Rendered ZH should include company placeholder")
+
+        // 5. Template TTS, Copy, Private Translate Cancel & Confirm
+        let speakTpl = app.buttons["trade.template.speak"].firstMatch
+        if !speakTpl.isHittable { app.swipeUp() }
+        XCTAssertTrue(speakTpl.waitForExistence(timeout: 6))
+        speakTpl.tap()
+
+        let copyTpl = app.buttons["trade.template.copy"].firstMatch
+        XCTAssertTrue(copyTpl.waitForExistence(timeout: 6))
+        copyTpl.tap()
+        XCTAssertTrue(app.staticTexts["trade.copiedHint"].firstMatch.waitForExistence(timeout: 4))
+
+        let privateBtn = app.buttons["trade.template.privateTranslate"].firstMatch
+        XCTAssertTrue(privateBtn.waitForExistence(timeout: 6))
+        privateBtn.tap()
+
+        let cancelAlertBtn = app.alerts.buttons["取消"].firstMatch
+        XCTAssertTrue(cancelAlertBtn.waitForExistence(timeout: 5), "Private translate confirm alert should appear")
+        cancelAlertBtn.tap()
+        XCTAssertTrue(screen.exists, "Canceling private translate should keep user on TradeWorkbench")
+
+        privateBtn.tap()
+        let confirmAlertBtn = app.alerts.buttons["确认发送"].firstMatch
+        XCTAssertTrue(confirmAlertBtn.waitForExistence(timeout: 5))
+        confirmAlertBtn.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["screen.translate"].firstMatch.waitForExistence(timeout: 8), "Confirming private translate should open translator")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(screen.waitForExistence(timeout: 8))
+
+        // 6. Tab switch -> 风险核对: detect offline risk clauses
+        tabPicker.buttons.element(boundBy: 2).tap()
+        let riskInput = app.textViews["trade.risk.input"].firstMatch
+        XCTAssertTrue(riskInput.waitForExistence(timeout: 6))
+        riskInput.tap()
+        riskInput.typeText("договором предусмотрена пеня и 100% постоплата")
+
+        let riskCount = app.staticTexts["trade.risk.count"].firstMatch
+        XCTAssertTrue(riskCount.waitForExistence(timeout: 6))
+        XCTAssertTrue(riskCount.label.contains("2"), "Expected 2 risk hits, got: \(riskCount.label)")
+        XCTAssertTrue(app.descendants(matching: .any)["trade.risk.hit.risk_001"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.descendants(matching: .any)["trade.risk.hit.risk_002"].firstMatch.waitForExistence(timeout: 6))
+    }
+
+    @MainActor
+    func testTradeWorkbenchOfflineLoadFailureAndRetry() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_UI_TEST_TRADE_FAIL_ONCE"] = "1"
+        app.launch()
+
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+
+        openLearningFeature(app, id: "tradeWorkbench")
+        let retryBtn = app.buttons["trade.retryButton"].firstMatch
+        XCTAssertTrue(retryBtn.waitForExistence(timeout: 8), "Retry button should appear on offline pack load error")
+        retryBtn.tap()
+
+        let banner = app.descendants(matching: .any)["trade.privacyBanner"].firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 8), "Retry should recover and load offline dataset")
+        XCTAssertTrue(app.descendants(matching: .any)["trade.term.term_001"].firstMatch.waitForExistence(timeout: 6))
     }
 }

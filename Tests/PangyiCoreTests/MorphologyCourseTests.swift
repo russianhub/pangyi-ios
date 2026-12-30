@@ -57,17 +57,17 @@ final class MorphologyCourseTests: XCTestCase {
         XCTAssertEqual(course.language, "ru")
         XCTAssertEqual(course.paradigms.count, 18)
         XCTAssertEqual(course.paradigms.first?.id, "kniga")
-        XCTAssertEqual(course.questions.count, 30)
+        XCTAssertEqual(course.questions.count, 315)
 
         let stressCount = course.questions.filter { $0.kind == .stress }.count
         let formCount = course.questions.filter { $0.kind == .formOrGrammar }.count
-        XCTAssertEqual(stressCount, 15)
-        XCTAssertEqual(formCount, 15)
+        XCTAssertEqual(stressCount, 118)
+        XCTAssertEqual(formCount, 197)
     }
 
     func testRussianModeHasZeroChineseOptionsAcrossAll30Questions() throws {
         let course = try loadRealCourse()
-        XCTAssertEqual(course.questions.count, 30)
+        XCTAssertEqual(course.questions.count, 315)
 
         let expectedExplicitRuIDs: Set<String> = [
             "mq-01", "mq-02", "mq-03", "mq-04", "mq-05",
@@ -110,16 +110,31 @@ final class MorphologyCourseTests: XCTestCase {
     func testAll15TSVCasesAreMappedWithProperQuestionKinds() throws {
         let course = try loadRealCourse()
         let rows = try loadMorphologyCasesTSV()
-        XCTAssertEqual(rows.count, 15)
+        XCTAssertEqual(rows.count, 300)
 
         let expectedIDs = Set(rows.compactMap { $0["id"] })
-        XCTAssertEqual(expectedIDs.count, 15)
+        XCTAssertEqual(expectedIDs.count, 300)
+
+        let rowsByID = Dictionary(uniqueKeysWithValues: rows.compactMap { row -> (String, [String: String])? in
+            guard let id = row["id"] else { return nil }
+            return (id, row)
+        })
 
         let mappedByCaseID = Dictionary(grouping: course.questions.filter { $0.sourceCaseID != nil }) {
             $0.sourceCaseID ?? ""
         }
         for caseID in expectedIDs {
-            XCTAssertNotNil(mappedByCaseID[caseID], "Missing question mapped to TSV row \(caseID)")
+            let qs = mappedByCaseID[caseID]
+            XCTAssertNotNil(qs, "Missing question mapped to TSV row \(caseID)")
+            guard let question = qs?.first, let row = rowsByID[caseID] else { continue }
+            let answer = try XCTUnwrap(question.correctOption(ru: false), "Missing answer for TSV row \(caseID)")
+            XCTAssertFalse(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if question.kind == .stress, let expectedStress = row["expected_stress"] {
+                XCTAssertEqual(answer, expectedStress, "Stress answer mismatch for TSV row \(caseID)")
+            } else if let expectedLemma = row["expected_lemma"] {
+                let mentionsLemma = answer.contains(expectedLemma) || question.whyZh.contains(expectedLemma)
+                XCTAssertTrue(mentionsLemma, "Grammar question for TSV row \(caseID) should reference lemma \(expectedLemma)")
+            }
         }
 
         for homophoneID in ["03", "04", "05", "06"] {

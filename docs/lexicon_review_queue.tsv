@@ -1,0 +1,6 @@
+lexeme_id	lemma	pos	reason	status	source_url	license
+pangyi_invoys	инвойс	noun	Trade loanword; verify frequency vs счёт-фактура in RU business usage	pending_linguist_review	https://ru.wiktionary.org/wiki/инвойс	https://creativecommons.org/licenses/by-sa/4.0/
+pangyi_palleta	паллета	noun	Logistics loanword; confirm gender variant паллет (masc) vs паллета (fem)	pending_linguist_review	https://ru.wiktionary.org/wiki/паллета	https://creativecommons.org/licenses/by-sa/4.0/
+pangyi_broker	брокер	noun	Confirm customs-broker vs financial-broker sense ordering	pending_linguist_review	https://ru.wiktionary.org/wiki/брокер	https://creativecommons.org/licenses/by-sa/4.0/
+pangyi_rekvizity	реквизиты	noun	Pluralia tantum in banking/invoice sense; verify singular usage note	pending_linguist_review	https://ru.wiktionary.org/wiki/реквизиты	https://creativecommons.org/licenses/by-sa/4.0/
+pangyi_tetradka	тетрадка	noun	Colloquial diminutive of тетрадь; confirm register tag	pending_linguist_review	https://ru.wiktionary.org/wiki/тетрадка	https://creativecommons.org/licenses/by-sa/4.0/

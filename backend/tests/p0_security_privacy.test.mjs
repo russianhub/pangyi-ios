@@ -79,11 +79,11 @@ test("P0-5.2: wrangler.toml disables TRANSLATE_CACHE_ENABLED by default in dev a
   assert.equal(falseMatches.length, 2);
 });
 
-test("P0-5.1: deploy-worker.yml removes plaintext SQL uploads and gates encrypted artifacts", () => {
+test("P0-5.1: deploy-worker.yml removes plaintext SQL uploads and enforces mandatory encrypted backup artifacts", () => {
   const yml = readFileSync(new URL("../../.github/workflows/deploy-worker.yml", import.meta.url), "utf8");
   assert.equal(/path:\s*backend\/backups\/\*\.sql\b(?!\.enc)/.test(yml), false);
-  assert.match(yml, /ENABLE_ENCRYPTED_BACKUP_ARTIFACT == 'true'/);
-  assert.match(yml, /DEV_ENCRYPTED_BACKUP_READY == 'true'/);
+  assert.match(yml, /DEV_BACKUP_SKIPPED_EMPTY != 'true'/);
+  assert.match(yml, /if-no-files-found:\s*error/);
   assert.match(yml, /PROD_ENCRYPTED_BACKUP_READY == 'true'/);
   assert.match(yml, /backend\/backups\/\*\.sql\.enc/);
 });
