@@ -21,6 +21,7 @@ const rows = lines.filter(Boolean).map((line) => {
 const db = new DatabaseSync(":memory:");
 db.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
 db.exec(readFileSync(new URL("../seed_verified.sql", import.meta.url), "utf8"));
+db.exec(readFileSync(new URL("../tests/fixtures/lexicon_review_queue_fixture.sql", import.meta.url), "utf8"));
 
 const hasForm = db.prepare("SELECT 1 FROM word_forms WHERE folded_surface = ? LIMIT 1");
 const coveredInSeed = rows.filter((row) => hasForm.get(foldYo(normalizeRussian(row.form)))).length;

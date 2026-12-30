@@ -6,24 +6,30 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { handleRequest } from "../src/worker.mjs";
+import { loadPendingReviewIds, runImportDrill } from "../scripts/import_verified_lexemes.mjs";
 
 const ROOT = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const SCHEMA_SQL = path.join(ROOT, "backend/schema.sql");
 const SEED_SQL = path.join(ROOT, "backend/seed_verified.sql");
+const REVIEW_FIXTURE_SQL = path.join(ROOT, "backend/tests/fixtures/lexicon_review_queue_fixture.sql");
 const TSV_PATH = path.join(ROOT, "docs/morphology-cases.tsv");
+const COURSE_JSON_PATH = path.join(ROOT, "backend/data/morphology-course.json");
+const DISAMBIGUATOR_PATH = path.join(ROOT, "backend/src/disambiguator.mjs");
 
-function loadSeedViaPythonSqlite() {
+function loadSeedViaPythonSqlite({ includeReviewFixture = false } = {}) {
   const py = `
 import json, sqlite3, sys
 conn = sqlite3.connect(":memory:")
-conn.executescript(open(sys.argv[1], encoding="utf-8").read())
-conn.executescript(open(sys.argv[2], encoding="utf-8").read())
+for p in sys.argv[1:]:
+    conn.executescript(open(p, encoding="utf-8").read())
 conn.row_factory = sqlite3.Row
 lexemes = [dict(r) for r in conn.execute("SELECT * FROM lexemes ORDER BY rowid").fetchall()]
 forms = [dict(r) for r in conn.execute("SELECT * FROM word_forms ORDER BY rowid").fetchall()]
 print(json.dumps({"lexemes": lexemes, "forms": forms}, ensure_ascii=False))
 `;
-  const out = execFileSync("python3", ["-c", py, SCHEMA_SQL, SEED_SQL], {
+  const args = ["-c", py, SCHEMA_SQL, SEED_SQL];
+  if (includeReviewFixture) args.push(REVIEW_FIXTURE_SQL);
+  const out = execFileSync("python3", args, {
     encoding: "utf8",
     maxBuffer: 16 * 1024 * 1024
   });
@@ -107,10 +113,29 @@ function makeLookupMockEnv(seedData) {
   };
 }
 
-test("Item 2: automated placeholder detector & full 245-lexeme / 301-form quality gate", () => {
-  const { lexemes, forms } = loadSeedViaPythonSqlite();
-  assert.equal(lexemes.length, 245, "Expected 245 audited lexemes (244 + split до́ма adv)");
-  assert.equal(forms.length, 301, "Expected 301 word forms");
+test("Item 2: production seed isolates 5 pending-review entries & passes 240-lexeme / 296-form quality gate", () => {
+  const pendingIds = loadPendingReviewIds();
+  assert.equal(pendingIds.size, 5, "Expected 5 pending-review entries in docs/lexicon_review_queue.tsv");
+  const { lexemes, forms } = loadSeedViaPythonSqlite({ includeReviewFixture: false });
+  assert.equal(lexemes.length, 240, "Expected 240 production-verified lexemes (5 pending-review isolated)");
+  assert.equal(forms.length, 296, "Expected 296 production-verified word forms");
+  for (const l of lexemes) {
+    assert.equal(pendingIds.has(l.id), false, `Pending-review entry leaked into production seed_verified.sql: ${l.id}`);
+  }
+  // Verify production import drill rejects pending-review IDs
+  for (const pid of pendingIds) {
+    const res = runImportDrill([], [{
+      id: pid,
+      lemma: "тест",
+      stressed_lemma: "тест",
+      pos: "noun",
+      gloss_zh: "测试",
+      revision_url: "https://ru.wiktionary.org/wiki/%D1%82%D0%B5%D1%81%D1%82",
+      license_url: "https://creativecommons.org/licenses/by-sa/4.0/"
+    }]);
+    assert.equal(res.committed, false, `Production import must reject pending-review ID: ${pid}`);
+    assert.equal(res.rolledBack, true);
+  }
 
   const BAD_STRESS = /(?<![АЕЁИОУЫЭЮЯаеёиоуыэюя])\u0301/;
   const VOWELS = /[аеёиоуыэюяАЕЁИОУЫЭЮЯ]/g;
@@ -152,7 +177,7 @@ test("Item 2: automated placeholder detector & full 245-lexeme / 301-form qualit
 });
 
 test("Item 2: all 300 morphology-cases.tsv rows pass live /v1/lookup disambiguation (Node 18/22)", async () => {
-  const seedData = loadSeedViaPythonSqlite();
+  const seedData = loadSeedViaPythonSqlite({ includeReviewFixture: true });
   const env = makeLookupMockEnv(seedData);
   const [headerLine, ...lines] = fs.readFileSync(TSV_PATH, "utf8").trimEnd().split(/\r?\n/);
   const headers = headerLine.split("\t");
@@ -235,5 +260,106 @@ test("Item 2: independent unseen-context blind morphology test checks gloss, POS
       top.forms?.some((f) => f.surface === bc.query && f.label === bc.formLabel),
       `Blind inflection mismatch for "${bc.context}": expected ${bc.formLabel}, got ${JSON.stringify(top.forms)}`
     );
+  }
+});
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function seededShuffle(items, seed) {
+  const copy = items.slice();
+  const rng = mulberry32(seed);
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+test("Item 2: NEW order-independent blind morphology test (20 unseen contexts, zero overlap, seeded shuffles)", async () => {
+  const seedData = loadSeedViaPythonSqlite({ includeReviewFixture: false });
+  const tsvText = fs.readFileSync(TSV_PATH, "utf8");
+  const courseText = fs.readFileSync(COURSE_JSON_PATH, "utf8");
+  const seedText = fs.readFileSync(SEED_SQL, "utf8");
+  const disambText = fs.readFileSync(DISAMBIGUATOR_PATH, "utf8");
+
+  // 20 completely fresh unseen sentences not in TSV, course JSON, seed examples, or disambiguator rules
+  const independentBlindCases = [
+    { id: "ob-01", query: "дома", context: "В метель путники предпочли остаться дома у печки.", lemma: "дома", stress: "до́ма", formLabel: "副词（在家）" },
+    { id: "ob-02", query: "дома", context: "В старом квартале отреставрировали купеческие дома.", lemma: "дом", stress: "дома́", formLabel: "主格复数" },
+    { id: "ob-03", query: "замок", context: "На открытке изображён средневековый замок над рекой.", lemma: "замок", stress: "за́мок", formLabel: "宾格单数" },
+    { id: "ob-04", query: "замок", context: "Слесарь установил надёжный металлический замок на калитку.", lemma: "замок", stress: "замо́к", formLabel: "主格单数" },
+    { id: "ob-05", query: "муку", context: "Кондитер добавил ржаную муку в тесто для пряников.", lemma: "мука", stress: "муку́", formLabel: "宾格单数" },
+    { id: "ob-06", query: "муку", context: "Трудно описать ту невыносимую муку ожидания.", lemma: "мука", stress: "му́ку", formLabel: "宾格单数" },
+    { id: "ob-07", query: "стоит", context: "Уточните на кассе, сколько стоит абонемент на месяц.", lemma: "стоить", stress: "сто́ит", formLabel: "现在时第三人称单数" },
+    { id: "ob-08", query: "стоит", context: "У входа в музей стоит бронзовый памятник поэту.", lemma: "стоять", stress: "стои́т", formLabel: "现在时第三人称单数" },
+    { id: "ob-09", query: "стали", context: "Выпускники университета стали ведущими инженерами завода.", lemma: "стать", stress: "ста́ли", formLabel: "过去时复数" },
+    { id: "ob-10", query: "стали", context: "Клинок изготовлен из закалённой нержавеющей стали.", lemma: "сталь", stress: "ста́ли", formLabel: "属格单数" },
+    { id: "ob-11", query: "окна", context: "Весной в аудитории широко распахнули все окна.", lemma: "окно", stress: "о́кна", formLabel: "主格复数" },
+    { id: "ob-12", query: "окна", context: "Кот любит дремать на подоконнике у окна.", lemma: "окно", stress: "окна́", formLabel: "属格单数" },
+    { id: "ob-13", query: "пила", context: "После пробежки спортсменка медленно пила прохладную воду.", lemma: "пить", stress: "пила́", formLabel: "过去时阴性单数" },
+    { id: "ob-14", query: "пила", context: "На верстаке в мастерской лежит острая ручная пила.", lemma: "пила", stress: "пила́", formLabel: "主格单数" },
+    { id: "ob-15", query: "врачу", context: "После обследования спортсмен обратился к спортивному врачу.", lemma: "врач", stress: "врачу́", formLabel: "与格单数" },
+    { id: "ob-16", query: "лучше", context: "После настройки микрофона звук стал заметно лучше.", lemma: "хороший", stress: "лу́чше", formLabel: "异干比较级/副词" },
+    { id: "ob-17", query: "книги", context: "На верхней полке архива хранились редкие книги.", lemma: "книга", stress: "кни́ги", formLabel: "主格复数" },
+    { id: "ob-18", query: "книгами", context: "Студенты охотно обменивались редкими книгами на семинаре.", lemma: "книга", stress: "кни́гами", formLabel: "工具格复数" },
+    { id: "ob-19", query: "декларации", context: "Инспектор проверил все графы таможенной декларации.", lemma: "декларация", stress: "деклара́ции", formLabel: "属格单数（报关）" },
+    { id: "ob-20", query: "зашифрована", context: "Вся переписка в архиве надёжно зашифрована.", lemma: "зашифрованный", stress: "зашифро́вана", formLabel: "短尾被动形动词阴性" }
+  ];
+
+  // Automated zero-overlap check against training/eval/course/seed/rules corpora
+  for (const bc of independentBlindCases) {
+    assert.equal(tsvText.includes(bc.context), false, `Overlap with morphology-cases.tsv: ${bc.id}`);
+    assert.equal(courseText.includes(bc.context), false, `Overlap with morphology-course.json: ${bc.id}`);
+    assert.equal(seedText.includes(bc.context), false, `Overlap with seed_verified.sql: ${bc.id}`);
+    assert.equal(disambText.includes(bc.context), false, `Overlap with disambiguator.mjs: ${bc.id}`);
+  }
+
+  // Run in original order, reversed order, and 3 deterministic seeded shuffles
+  const orderings = [
+    { name: "original", cases: independentBlindCases },
+    { name: "reversed", cases: independentBlindCases.slice().reverse() },
+    { name: "seed-42", cases: seededShuffle(independentBlindCases, 42) },
+    { name: "seed-202604", cases: seededShuffle(independentBlindCases, 202604) },
+    { name: "seed-99991", cases: seededShuffle(independentBlindCases, 99991) }
+  ];
+
+  const baselineById = new Map();
+  for (const ordering of orderings) {
+    const env = makeLookupMockEnv(seedData);
+    for (const bc of ordering.cases) {
+      const res = await handleRequest(
+        new Request("https://eval.invalid/v1/lookup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: bc.query, context: bc.context })
+        }),
+        env
+      );
+      assert.equal(res.status, 200, `[${ordering.name}] HTTP failure on ${bc.id}`);
+      const { entries } = await res.json();
+      const top = entries[0];
+      assert.ok(top, `[${ordering.name}] Missing lookup result on ${bc.id}`);
+      assert.equal(top.lemma, bc.lemma, `[${ordering.name}] Lemma mismatch on ${bc.id}: got ${top.lemma}`);
+      assert.equal(top.stress, bc.stress, `[${ordering.name}] Stress mismatch on ${bc.id}: got ${top.stress}`);
+      assert.ok(
+        top.forms?.some((f) => f.label === bc.formLabel),
+        `[${ordering.name}] Form label mismatch on ${bc.id}: expected ${bc.formLabel}, got ${JSON.stringify(top.forms)}`
+      );
+      const signature = `${top.id}|${top.lemma}|${top.stress}`;
+      if (!baselineById.has(bc.id)) {
+        baselineById.set(bc.id, signature);
+      } else {
+        assert.equal(signature, baselineById.get(bc.id), `[${ordering.name}] Order-dependent drift on ${bc.id}`);
+      }
+    }
   }
 });
