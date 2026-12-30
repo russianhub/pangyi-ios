@@ -243,7 +243,7 @@ function makeInMemoryBillingEnv(fixture, extra = {}) {
           return null;
         },
         async run() {
-          if (sql.includes("INSERT OR REPLACE INTO entitlement_transactions")) {
+          if (sql.includes("INSERT OR IGNORE INTO entitlement_transactions") || sql.includes("INSERT OR REPLACE INTO entitlement_transactions")) {
             const [txId, origId, userId, productId, environment, purchasedAt, expiresAt, jwsSha256] = params;
             const row = { transaction_id: txId, original_transaction_id: origId, user_id: userId, product_id: productId, environment, purchased_at: purchasedAt, expires_at: expiresAt, raw_jws_sha256: jwsSha256 };
             txs.set(`tx:${txId}`, row);
