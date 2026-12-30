@@ -25,7 +25,7 @@ private extension LearningFeature {
                 "mock", "pastPapers", "topics", "mistakes", "scanQuestion",
                 "camera", "alternatives", "document", "media",
                 "plan", "drills", "games", "spelling",
-                "tradeWorkbench", "phonics", "typing", "cursive", "names", "dialects", "transcription",
+                "tradeWorkbench", "museumGuide", "phonics", "typing", "cursive", "names", "dialects", "transcription",
                 "roots", "context", "accentMark",
                 "aiTranslate", "syntax", "writing", "tutor", "dialogue", "slavic",
                 "library", "videos", "filmWords", "podcasts",
@@ -180,6 +180,8 @@ struct LearningStack<Content: View>: View {
                                     path.append(.feature("translate"))
                                 }
                             )
+                        } else if id == "museumGuide" {
+                            MuseumGuideView(ru: locale.usesRussian)
                         } else if id == "typing" {
                             RussianTypingView(ru: locale.usesRussian)
                         } else if id == "cursive" {
