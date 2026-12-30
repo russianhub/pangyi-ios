@@ -47,8 +47,16 @@ function makeMockBillingEnv(fixture) {
         async first() {
           if (sql.includes("FROM users WHERE id =")) return users.get(params[0]) || null;
           if (sql.includes("FROM billing_subscription_chains")) return txs.get(`chain:${params[0]}`) || null;
-          if (sql.includes("FROM entitlement_transactions WHERE transaction_id =")) return txs.get(`tx:${params[0]}`) || null;
-          if (sql.includes("FROM entitlement_transactions WHERE original_transaction_id =")) return txs.get(`orig:${params[0]}`) || null;
+          if (sql.includes("FROM entitlement_transactions WHERE transaction_id =")) {
+            const row = txs.get(`tx:${params[0]}`) || null;
+            if (row && sql.includes("user_id != ?2") && row.user_id === params[1]) return null;
+            return row;
+          }
+          if (sql.includes("FROM entitlement_transactions WHERE original_transaction_id =")) {
+            const row = txs.get(`orig:${params[0]}`) || null;
+            if (row && sql.includes("user_id != ?2") && row.user_id === params[1]) return null;
+            return row;
+          }
           if (sql.includes("FROM user_entitlements WHERE user_id =")) return entitlements.get(params[0]) || null;
           if (sql.includes("FROM user_daily_usage")) return { count: 0 };
           return null;
@@ -71,7 +79,8 @@ function makeMockBillingEnv(fixture) {
             }
             return { meta: { changes: 0 } };
           } else if (sql.includes("INSERT INTO user_entitlements")) {
-            const [userId, tier, planId, source, status, isLifetime, expiresAt, origTx, latestTx, updatedAt] = params;
+            const [userId, tier, planId, status, isLifetime, expiresAt, origTx, latestTx, updatedAt] = params;
+            const source = "app_store";
             entitlements.set(userId, { user_id: userId, tier, plan_id: planId, source, status, is_lifetime: isLifetime, expires_at: expiresAt, original_transaction_id: origTx, latest_transaction_id: latestTx, updated_at: updatedAt });
           }
           return { meta: { changes: 1 } };
