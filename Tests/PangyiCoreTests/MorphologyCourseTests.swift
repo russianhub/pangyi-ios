@@ -449,4 +449,73 @@ func testNumeralNounQuizBuilderReturnsEightValidQuestionsFromExistingParadigms()
         _ = NumeralNounWrongStore.recordWrong(questionID: questions[0].id, defaults: defaults)
         XCTAssertEqual(NumeralNounWrongStore.load(defaults: defaults), [questions[0].id])
     }
+
+    func testSeededOptionShufflingBreaksCyclicIndexAndStaysStableAcrossPersistence() throws {
+        let course = try loadRealCourse()
+        let cyclicSubset = course.questions.filter { q in
+            guard q.id.hasPrefix("mq-"), let n = Int(q.id.dropFirst(3)) else { return false }
+            return n >= 31 && n <= 315
+        }
+        XCTAssertEqual(cyclicSubset.count, 285)
+
+        let roundA = MorphologyPracticeRound(
+            filter: .all,
+            questionIDs: cyclicSubset.map(\.id),
+            roundSeed: 20260401
+        )
+        let roundB = MorphologyPracticeRound(
+            filter: .all,
+            questionIDs: cyclicSubset.map(\.id),
+            roundSeed: 99887766
+        )
+
+        // 1. Displayed correct positions under a seeded round must not follow a fixed mod-3 cycle
+        let positionsA = cyclicSubset.compactMap { q in
+            roundA.displayOptions(for: q, ru: false).firstIndex { $0.id == roundA.correctOptionID(for: q) }
+        }
+        let positionsB = cyclicSubset.compactMap { q in
+            roundB.displayOptions(for: q, ru: false).firstIndex { $0.id == roundB.correctOptionID(for: q) }
+        }
+        XCTAssertEqual(positionsA.count, cyclicSubset.count)
+        XCTAssertNotEqual(positionsA, positionsB, "Independent round seeds must produce independent option orders")
+        let diffsFromCyclic = zip(cyclicSubset, positionsA).filter { $0.0.answerIndex != $0.1 }.count
+        XCTAssertGreaterThan(diffsFromCyclic, 100, "Shuffled display positions must break raw cyclic answerIndex")
+
+        // 2. Same roundSeed stays 100% stable across redraw and JSON persistence (rotation / background / resume)
+        let encoded = try JSONEncoder().encode(roundA)
+        let restored = try JSONDecoder().decode(MorphologyPracticeRound.self, from: encoded)
+        XCTAssertEqual(restored.roundSeed, roundA.roundSeed)
+        for q in cyclicSubset.prefix(20) {
+            XCTAssertEqual(
+                roundA.displayOptions(for: q, ru: false),
+                restored.displayOptions(for: q, ru: false),
+                "Option order for \(q.id) must stay identical after persistence restore"
+            )
+        }
+
+        // 3. Grading strictly by stable option ID matches correct option text & aligns wrong-answer retry
+        var liveRound = MorphologyPracticeRound(
+            filter: .all,
+            questionIDs: Array(cyclicSubset.prefix(3).map(\.id)),
+            roundSeed: 424242
+        )
+        let q0 = try XCTUnwrap(liveRound.currentQuestion(in: course))
+        let opts0 = liveRound.displayOptions(for: q0, ru: false)
+        let wrongOpt0 = try XCTUnwrap(opts0.first { $0.id != liveRound.correctOptionID(for: q0) })
+        XCTAssertTrue(liveRound.submitOption(id: wrongOpt0.id, in: course))
+        XCTAssertEqual(liveRound.answersByQuestionID[q0.id]?.isCorrect, false)
+        XCTAssertEqual(liveRound.answersByQuestionID[q0.id]?.selectedOptionID, wrongOpt0.id)
+        XCTAssertTrue(liveRound.advance())
+
+        let q1 = try XCTUnwrap(liveRound.currentQuestion(in: course))
+        let correctID1 = liveRound.correctOptionID(for: q1)
+        XCTAssertTrue(liveRound.submitOption(id: correctID1, in: course))
+        XCTAssertEqual(liveRound.answersByQuestionID[q1.id]?.isCorrect, true)
+        XCTAssertEqual(liveRound.answersByQuestionID[q1.id]?.selectedIndex, q1.answerIndex)
+
+        let retryRound = try XCTUnwrap(liveRound.makeWrongOnlyRetryRound())
+        XCTAssertEqual(retryRound.questionIDs, [q0.id])
+        XCTAssertNotEqual(retryRound.roundSeed, liveRound.roundSeed)
+    }
+
 }

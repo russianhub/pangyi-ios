@@ -545,25 +545,40 @@ public struct MorphologyCourse: Codable, Sendable, Equatable {
     }
 }
 
+public struct MorphologyDisplayOption: Codable, Equatable, Sendable, Identifiable {
+    public let id: String
+    public let canonicalIndex: Int
+    public let text: String
+
+    public init(id: String, canonicalIndex: Int, text: String) {
+        self.id = id
+        self.canonicalIndex = canonicalIndex
+        self.text = text
+    }
+}
+
 public struct MorphologyAnswerRecord: Codable, Sendable, Equatable {
     public let questionID: String
     public let selectedIndex: Int
+    public let selectedOptionID: String?
     public let isCorrect: Bool
 
-    public init(questionID: String, selectedIndex: Int, isCorrect: Bool) {
+    public init(questionID: String, selectedIndex: Int, isCorrect: Bool, selectedOptionID: String? = nil) {
         self.questionID = questionID
         self.selectedIndex = selectedIndex
+        self.selectedOptionID = selectedOptionID ?? "\(questionID)#opt-\(selectedIndex)"
         self.isCorrect = isCorrect
     }
 }
 
-public struct MorphologyPracticeRound: Equatable, Sendable {
+public struct MorphologyPracticeRound: Codable, Equatable, Sendable {
     public let filter: MorphologyQuestionFilter
     public let questionIDs: [String]
     public private(set) var currentIndex: Int
     public private(set) var answersByQuestionID: [String: MorphologyAnswerRecord]
     public private(set) var isCompleted: Bool
     public let isWrongOnlyRetry: Bool
+    public let roundSeed: UInt64
 
     public init(
         filter: MorphologyQuestionFilter,
@@ -571,7 +586,8 @@ public struct MorphologyPracticeRound: Equatable, Sendable {
         currentIndex: Int = 0,
         answersByQuestionID: [String: MorphologyAnswerRecord] = [:],
         isCompleted: Bool = false,
-        isWrongOnlyRetry: Bool = false
+        isWrongOnlyRetry: Bool = false,
+        roundSeed: UInt64? = nil
     ) {
         self.filter = filter
         self.questionIDs = questionIDs
@@ -579,6 +595,7 @@ public struct MorphologyPracticeRound: Equatable, Sendable {
         self.answersByQuestionID = answersByQuestionID
         self.isCompleted = isCompleted || questionIDs.isEmpty
         self.isWrongOnlyRetry = isWrongOnlyRetry
+        self.roundSeed = roundSeed ?? UInt64.random(in: 1...UInt64.max)
     }
 
     public static func makeRound(
@@ -590,10 +607,11 @@ public struct MorphologyPracticeRound: Equatable, Sendable {
         let clampedLimit = max(1, limit)
         let selectedIDs: [String]
 
+        let resolvedSeed = seed ?? UInt64.random(in: 1...UInt64.max)
         if filter == .all {
             let stressPool = course.questions(matching: .stress).map(\.id)
             let formPool = course.questions(matching: .formOrGrammar).map(\.id)
-            var generator = SeededRandomNumberGenerator(seed: seed ?? UInt64.random(in: 1...UInt64.max))
+            var generator = SeededRandomNumberGenerator(seed: resolvedSeed)
             let shuffledStress = stressPool.shuffled(using: &generator)
             let shuffledForm = formPool.shuffled(using: &generator)
 
@@ -610,7 +628,7 @@ public struct MorphologyPracticeRound: Equatable, Sendable {
             selectedIDs = combined.shuffled(using: &generator)
         } else {
             let pool = course.questions(matching: filter).map(\.id)
-            var generator = SeededRandomNumberGenerator(seed: seed ?? UInt64.random(in: 1...UInt64.max))
+            var generator = SeededRandomNumberGenerator(seed: resolvedSeed)
             selectedIDs = Array(pool.shuffled(using: &generator).prefix(clampedLimit))
         }
 
@@ -620,7 +638,8 @@ public struct MorphologyPracticeRound: Equatable, Sendable {
             currentIndex: 0,
             answersByQuestionID: [:],
             isCompleted: selectedIDs.isEmpty,
-            isWrongOnlyRetry: false
+            isWrongOnlyRetry: false,
+            roundSeed: resolvedSeed
         )
     }
 
@@ -670,6 +689,62 @@ public struct MorphologyPracticeRound: Equatable, Sendable {
         return Double(correctCount) / Double(totalCount)
     }
 
+    public static func stableOptionID(questionID: String, canonicalIndex: Int) -> String {
+        "\(questionID)#opt-\(canonicalIndex)"
+    }
+
+    public func correctOptionID(for question: MorphologyQuestion) -> String {
+        Self.stableOptionID(questionID: question.id, canonicalIndex: question.answerIndex)
+    }
+
+    /// Deterministic per-round, per-question option permutation so option order is independent across rounds
+    /// yet stays 100% stable across redraw, rotation, backgrounding, and resume within the same round.
+    public func optionOrder(for question: MorphologyQuestion) -> [Int] {
+        let count = question.options.count
+        guard count > 1 else { return Array(0..<count) }
+        var fnv: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in question.id.utf8 {
+            fnv ^= UInt64(byte)
+            fnv = fnv &* 0x0000_0100_0000_01b3
+        }
+        let combinedSeed = roundSeed ^ fnv ^ 0x517c_c1b7_2722_0a95
+        var generator = SeededRandomNumberGenerator(seed: combinedSeed == 0 ? 1 : combinedSeed)
+        return Array(0..<count).shuffled(using: &generator)
+    }
+
+    public func displayOptions(for question: MorphologyQuestion, ru: Bool) -> [MorphologyDisplayOption] {
+        let localized = question.localizedOptions(ru: ru)
+        return optionOrder(for: question).compactMap { canonicalIdx in
+            guard localized.indices.contains(canonicalIdx) else { return nil }
+            return MorphologyDisplayOption(
+                id: Self.stableOptionID(questionID: question.id, canonicalIndex: canonicalIdx),
+                canonicalIndex: canonicalIdx,
+                text: localized[canonicalIdx]
+            )
+        }
+    }
+
+    @discardableResult
+    public mutating func submitOption(id optionID: String, in course: MorphologyCourse) -> Bool {
+        guard !isCompleted,
+              let question = currentQuestion(in: course),
+              answersByQuestionID[question.id] == nil else {
+            return false
+        }
+        guard let matched = displayOptions(for: question, ru: false).first(where: { $0.id == optionID }) else {
+            return false
+        }
+        let isCorrect = (matched.id == correctOptionID(for: question))
+        let record = MorphologyAnswerRecord(
+            questionID: question.id,
+            selectedIndex: matched.canonicalIndex,
+            isCorrect: isCorrect,
+            selectedOptionID: matched.id
+        )
+        answersByQuestionID[question.id] = record
+        return true
+    }
+
     @discardableResult
     public mutating func submitAnswer(_ optionIndex: Int, in course: MorphologyCourse) -> Bool {
         guard !isCompleted,
@@ -700,16 +775,18 @@ public struct MorphologyPracticeRound: Equatable, Sendable {
         return true
     }
 
-    public func makeWrongOnlyRetryRound() -> MorphologyPracticeRound? {
+    public func makeWrongOnlyRetryRound(seed: UInt64? = nil) -> MorphologyPracticeRound? {
         let wrongIDs = wrongQuestionIDs
         guard !wrongIDs.isEmpty else { return nil }
+        let nextSeed = seed ?? (roundSeed &+ 0x9E37_79B9_7F4A_7C15)
         return MorphologyPracticeRound(
             filter: filter,
             questionIDs: wrongIDs,
             currentIndex: 0,
             answersByQuestionID: [:],
             isCompleted: false,
-            isWrongOnlyRetry: true
+            isWrongOnlyRetry: true,
+            roundSeed: nextSeed == 0 ? 1 : nextSeed
         )
     }
 }
@@ -754,6 +831,20 @@ public struct MorphologyProgressSnapshot: Codable, Equatable, Sendable {
 
 public enum MorphologyProgressStore {
     public static let storageKey = "pangyi.morphology.progress.v1"
+    public static let activeRoundKey = "pangyi.morphology.activeRound.v1"
+
+    public static func loadActiveRound(defaults: UserDefaults = .standard) -> MorphologyPracticeRound? {
+        guard let data = defaults.data(forKey: activeRoundKey) else { return nil }
+        return try? JSONDecoder().decode(MorphologyPracticeRound.self, from: data)
+    }
+
+    public static func saveActiveRound(_ round: MorphologyPracticeRound?, defaults: UserDefaults = .standard) {
+        if let round, let data = try? JSONEncoder().encode(round) {
+            defaults.set(data, forKey: activeRoundKey)
+        } else {
+            defaults.removeObject(forKey: activeRoundKey)
+        }
+    }
 
     public static func load(defaults: UserDefaults = .standard) -> MorphologyProgressSnapshot {
         guard let data = defaults.data(forKey: storageKey),

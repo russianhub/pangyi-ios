@@ -85,6 +85,7 @@ export function rankCandidatesWithContext(candidates, query, contextSentence) {
 
   const prev1 = targetIdx > 0 ? words[targetIdx - 1] : null;
   const prev2 = targetIdx > 1 ? words[targetIdx - 2] : null;
+  const prev3 = targetIdx > 2 ? words[targetIdx - 3] : null;
   const next1 = targetIdx >= 0 && targetIdx + 1 < words.length ? words[targetIdx + 1] : null;
   const windowWords = new Set(
     targetIdx >= 0
@@ -101,8 +102,15 @@ export function rankCandidatesWithContext(candidates, query, contextSentence) {
     const stress = item.stress || item.stressedLemma || "";
 
     if (targetIdx >= 0) {
-      // 1. 前置词支配格规则（检查紧邻前1词或前2词）
-      const prep = PREP_CASE_RULES.has(prev1) ? prev1 : (PREP_CASE_RULES.has(prev2) ? prev2 : null);
+      // 1. 前置词支配格规则（检查紧邻前1词、前2词，或双形容词修饰时的前3词）
+      const ADJ_MOD_RE = /(ой|ей|ого|его|ому|ему|ым|им|ую|юю|ых|их|ыми|ими|ая|яя|ое|ее|ые|ие)$/;
+      const prep = PREP_CASE_RULES.has(prev1)
+        ? prev1
+        : (PREP_CASE_RULES.has(prev2)
+          ? prev2
+          : (PREP_CASE_RULES.has(prev3) && prev1 && prev2 && ADJ_MOD_RE.test(prev1) && ADJ_MOD_RE.test(prev2)
+            ? prev3
+            : null));
       if (prep) {
         const expectedCases = PREP_CASE_RULES.get(prep);
         if (expectedCases.some((c) => tags.has(c))) {

@@ -656,23 +656,6 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
       originalTransactionId = claimOrig;
     }
 
-    // Prevent binding an existing transaction belonging to another account
-    const existingTx = await env.DB.prepare(
-      `SELECT user_id FROM entitlement_transactions WHERE transaction_id = ?1 LIMIT 1`
-    ).bind(transactionId).first();
-    if (existingTx && existingTx.user_id !== user.id) {
-      return jsonResponse(409, { error: "transaction_owned_by_another_account" }, noCacheHeaders);
-    }
-
-    if (originalTransactionId) {
-      const origTx = await env.DB.prepare(
-        `SELECT user_id FROM entitlement_transactions WHERE original_transaction_id = ?1 LIMIT 1`
-      ).bind(originalTransactionId).first();
-      if (origTx && origTx.user_id !== user.id) {
-        return jsonResponse(409, { error: "transaction_owned_by_another_account" }, noCacheHeaders);
-      }
-    }
-
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
     let purchasedMs;
@@ -708,8 +691,75 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
     }
     const purchasedIso = new Date(purchasedMs).toISOString();
 
-    await env.DB.prepare(
-      `INSERT OR REPLACE INTO entitlement_transactions (
+    const quarantineOwnershipConflict = async (existingOwnerUserId, reason) => {
+      try {
+        await env.DB.prepare(
+          `INSERT INTO billing_ownership_conflicts (
+             provider, original_transaction_id, transaction_id, existing_owner_user_id,
+             claiming_user_id, product_id, environment, reason, status, created_at
+           ) VALUES ('app_store', ?1, ?2, ?3, ?4, ?5, ?6, ?7, 'pending_review', ?8)`
+        ).bind(
+          originalTransactionId,
+          transactionId,
+          existingOwnerUserId,
+          user.id,
+          productId,
+          verifiedEnvironment,
+          reason,
+          nowIso
+        ).run();
+      } catch {
+        // Never silently reassign ownership even if quarantine log write fails
+      }
+    };
+
+    // Fast pre-check against legacy entitlement_transactions rows before atomic claim
+    const legacyTxOwner = await env.DB.prepare(
+      `SELECT user_id FROM entitlement_transactions WHERE transaction_id = ?1 LIMIT 1`
+    ).bind(transactionId).first();
+    if (legacyTxOwner && legacyTxOwner.user_id !== user.id) {
+      await quarantineOwnershipConflict(legacyTxOwner.user_id, "transaction_id_conflict");
+      return jsonResponse(409, { error: "transaction_owned_by_another_account", conflictQuarantined: true }, noCacheHeaders);
+    }
+
+    const legacyOrigOwner = await env.DB.prepare(
+      `SELECT user_id FROM entitlement_transactions WHERE original_transaction_id = ?1 LIMIT 1`
+    ).bind(originalTransactionId).first();
+    if (legacyOrigOwner && legacyOrigOwner.user_id !== user.id) {
+      await quarantineOwnershipConflict(legacyOrigOwner.user_id, "original_transaction_id_conflict");
+      return jsonResponse(409, { error: "transaction_owned_by_another_account", conflictQuarantined: true }, noCacheHeaders);
+    }
+
+    // DB-level atomic ownership claim on (provider, original_transaction_id) PRIMARY KEY.
+    // Concurrent accounts racing on the same original_transaction_id can never both insert.
+    const chainInsertRes = await env.DB.prepare(
+      `INSERT OR IGNORE INTO billing_subscription_chains (
+         provider, original_transaction_id, owner_user_id, latest_transaction_id,
+         product_id, environment, created_at, updated_at
+       ) VALUES ('app_store', ?1, ?2, ?3, ?4, ?5, ?6, ?6)`
+    ).bind(
+      originalTransactionId,
+      user.id,
+      transactionId,
+      productId,
+      verifiedEnvironment,
+      nowIso
+    ).run();
+    const createdChainRow = Number(chainInsertRes?.meta?.changes || 0) > 0;
+
+    const chainRow = await env.DB.prepare(
+      `SELECT owner_user_id FROM billing_subscription_chains
+        WHERE provider = 'app_store' AND original_transaction_id = ?1
+        LIMIT 1`
+    ).bind(originalTransactionId).first();
+    if (chainRow && chainRow.owner_user_id !== user.id) {
+      await quarantineOwnershipConflict(chainRow.owner_user_id, "original_transaction_id_race_conflict");
+      return jsonResponse(409, { error: "transaction_owned_by_another_account", conflictQuarantined: true }, noCacheHeaders);
+    }
+
+    // Atomic transaction insert without INSERT OR REPLACE so another account can never overwrite an existing transaction_id.
+    const txInsertRes = await env.DB.prepare(
+      `INSERT OR IGNORE INTO entitlement_transactions (
          transaction_id, original_transaction_id, user_id, platform, product_id,
          environment, purchased_at, expires_at, revoked_at, raw_jws_sha256, created_at
        ) VALUES (?1, ?2, ?3, 'ios', ?4, ?5, ?6, ?7, NULL, ?8, ?9)`
@@ -724,6 +774,57 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
       jwsSha256,
       nowIso
     ).run();
+    const createdTxRow = Number(txInsertRes?.meta?.changes || 0) > 0;
+
+    const txOwnerRow = await env.DB.prepare(
+      `SELECT user_id FROM entitlement_transactions WHERE transaction_id = ?1 LIMIT 1`
+    ).bind(transactionId).first();
+    if (txOwnerRow && txOwnerRow.user_id !== user.id) {
+      await quarantineOwnershipConflict(txOwnerRow.user_id, "transaction_id_race_conflict");
+      return jsonResponse(409, { error: "transaction_owned_by_another_account", conflictQuarantined: true }, noCacheHeaders);
+    }
+
+    if (!createdTxRow) {
+      // Same-account idempotent retry: update metadata strictly scoped to owning user_id
+      await env.DB.prepare(
+        `UPDATE entitlement_transactions
+            SET product_id = ?1,
+                environment = ?2,
+                purchased_at = ?3,
+                expires_at = ?4,
+                raw_jws_sha256 = ?5
+          WHERE transaction_id = ?6 AND user_id = ?7`
+      ).bind(
+        productId,
+        verifiedEnvironment,
+        purchasedIso,
+        incomingExpiresIso,
+        jwsSha256,
+        transactionId,
+        user.id
+      ).run();
+    }
+
+    // Update chain pointer strictly scoped to owner_user_id (allows same-account renewals with new transaction_id)
+    if (!createdChainRow) {
+      await env.DB.prepare(
+        `UPDATE billing_subscription_chains
+            SET latest_transaction_id = ?1,
+                product_id = ?2,
+                environment = ?3,
+                updated_at = ?4
+          WHERE provider = 'app_store'
+            AND original_transaction_id = ?5
+            AND owner_user_id = ?6`
+      ).bind(
+        transactionId,
+        productId,
+        verifiedEnvironment,
+        nowIso,
+        originalTransactionId,
+        user.id
+      ).run();
+    }
 
     // Merge with existing entitlement without downgrading lifetime or longer active expiry
     const current = await env.DB.prepare(
@@ -749,33 +850,53 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
     }
 
     const isStillActive = finalIsLifetime || (parseIsoMs(finalExpiresIso) ?? 0) > nowMs;
-    await env.DB.prepare(
-      `INSERT INTO user_entitlements (
-         user_id, tier, plan_id, source, status, is_lifetime, expires_at,
-         original_transaction_id, latest_transaction_id, updated_at
-       ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
-       ON CONFLICT(user_id) DO UPDATE SET
-         tier = excluded.tier,
-         plan_id = excluded.plan_id,
-         source = excluded.source,
-         status = excluded.status,
-         is_lifetime = excluded.is_lifetime,
-         expires_at = excluded.expires_at,
-         original_transaction_id = excluded.original_transaction_id,
-         latest_transaction_id = excluded.latest_transaction_id,
-         updated_at = excluded.updated_at`
-    ).bind(
-      user.id,
-      isStillActive ? "pro" : "free",
-      finalPlanId,
-      finalSource,
-      isStillActive ? "active" : "expired",
-      finalIsLifetime ? 1 : 0,
-      finalExpiresIso,
-      originalTransactionId,
-      transactionId,
-      nowIso
-    ).run();
+    try {
+      await env.DB.prepare(
+        `INSERT INTO user_entitlements (
+           user_id, tier, plan_id, source, status, is_lifetime, expires_at,
+           original_transaction_id, latest_transaction_id, updated_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+         ON CONFLICT(user_id) DO UPDATE SET
+           tier = excluded.tier,
+           plan_id = excluded.plan_id,
+           source = excluded.source,
+           status = excluded.status,
+           is_lifetime = excluded.is_lifetime,
+           expires_at = excluded.expires_at,
+           original_transaction_id = excluded.original_transaction_id,
+           latest_transaction_id = excluded.latest_transaction_id,
+           updated_at = excluded.updated_at`
+      ).bind(
+        user.id,
+        isStillActive ? "pro" : "free",
+        finalPlanId,
+        finalSource,
+        isStillActive ? "active" : "expired",
+        finalIsLifetime ? 1 : 0,
+        finalExpiresIso,
+        originalTransactionId,
+        transactionId,
+        nowIso
+      ).run();
+    } catch (err) {
+      // Compensating rollback of newly created rows if entitlement upsert fails so tables stay consistent
+      if (createdTxRow) {
+        try {
+          await env.DB.prepare(
+            `DELETE FROM entitlement_transactions WHERE transaction_id = ?1 AND user_id = ?2`
+          ).bind(transactionId, user.id).run();
+        } catch {}
+      }
+      if (createdChainRow) {
+        try {
+          await env.DB.prepare(
+            `DELETE FROM billing_subscription_chains
+              WHERE provider = 'app_store' AND original_transaction_id = ?1 AND owner_user_id = ?2`
+          ).bind(originalTransactionId, user.id).run();
+        } catch {}
+      }
+      return jsonResponse(503, { error: "entitlement_persistence_failed" }, noCacheHeaders);
+    }
 
     const entitlement = await getUserEntitlement(env.DB, user.id, env);
     return jsonResponse(200, { ok: true, synced: true, entitlement }, noCacheHeaders);

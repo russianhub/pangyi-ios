@@ -18,3 +18,7 @@
 
 ## Isolated Review Queue
 Domain-specific trade/technical terms and homograph boundary cases that warrant periodic native-speaker / lexicographer verification are tracked in `docs/lexicon_review_queue.tsv` without polluting production seed glosses with placeholders.
+
+## Round-4 Quarantine Isolation (`backend/seed_verified.sql` vs Test Fixtures)
+- **Production verified seed (`backend/seed_verified.sql`)**: **240 lexemes / 296 word forms**, 0 pending-review entries, 0 placeholder glosses, 100% `U+0301` stress on multi-syllable lemmas, 100% bilingual `{ru, zh}` examples, 100% `https://ru.wiktionary.org/wiki/...` + `CC BY-SA 4.0` attribution.
+- **Quarantined pending-review queue (`docs/lexicon_review_queue.tsv`)**: The 5 pending-review entries (`pangyi_invoys`, `pangyi_palleta`, `pangyi_broker`, `pangyi_rekvizity`, `pangyi_tetradka`) have been removed from `backend/seed_verified.sql`, moved to `backend/tests/fixtures/lexicon_review_queue_fixture.sql` for evaluation-only loading, and blocked from production import by `backend/scripts/import_verified_lexemes.mjs` (`loadPendingReviewIds`).

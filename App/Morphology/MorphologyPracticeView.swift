@@ -163,7 +163,7 @@ struct MorphologyPracticeView: View {
     private func activeQuestionView(round: MorphologyPracticeRound, question: MorphologyQuestion) -> some View {
         let answer = round.currentAnswer
         let isLast = round.currentIndex + 1 >= round.totalCount
-        let displayOptions = question.localizedOptions(ru: ru)
+        let displayOptions = round.displayOptions(for: question, ru: ru)
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -254,10 +254,11 @@ struct MorphologyPracticeView: View {
             )
 
             VStack(spacing: 10) {
-                ForEach(Array(displayOptions.enumerated()), id: \.offset) { index, option in
+                ForEach(Array(displayOptions.enumerated()), id: \.element.id) { displayIndex, option in
                     optionButton(
-                        index: index,
+                        displayIndex: displayIndex,
                         option: option,
+                        round: round,
                         question: question,
                         answer: answer
                     )
@@ -322,14 +323,15 @@ struct MorphologyPracticeView: View {
     }
 
     private func optionButton(
-        index: Int,
-        option: String,
+        displayIndex: Int,
+        option: MorphologyDisplayOption,
+        round: MorphologyPracticeRound,
         question: MorphologyQuestion,
         answer: MorphologyAnswerRecord?
     ) -> some View {
         let isSubmitted = answer != nil
-        let isSelected = answer?.selectedIndex == index
-        let isCorrectOption = index == question.answerIndex
+        let isSelected = (answer?.selectedOptionID == option.id) || (answer?.selectedOptionID == nil && answer?.selectedIndex == option.canonicalIndex)
+        let isCorrectOption = option.id == round.correctOptionID(for: question)
 
         let backgroundColor: Color
         let borderColor: Color
@@ -348,10 +350,10 @@ struct MorphologyPracticeView: View {
         }
 
         return Button {
-            session.submitAnswer(index, in: course)
+            session.submitOption(id: option.id, in: course)
         } label: {
             HStack(spacing: 12) {
-                Text(["A", "B", "C"][min(index, 2)])
+                Text(["A", "B", "C"][min(displayIndex, 2)])
                     .font(.caption.bold())
                     .frame(width: 26, height: 26)
                     .background(
@@ -368,7 +370,7 @@ struct MorphologyPracticeView: View {
                             : Color("PangyiAccent")
                     )
 
-                Text(option)
+                Text(option.text)
                     .font(.body.weight(.medium))
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.leading)
@@ -396,7 +398,7 @@ struct MorphologyPracticeView: View {
         }
         .buttonStyle(.plain)
         .disabled(isSubmitted)
-        .accessibilityIdentifier("morphology.option.\(index)")
+        .accessibilityIdentifier("morphology.option.\(displayIndex)")
     }
 
     private func summaryCard(round: MorphologyPracticeRound) -> some View {

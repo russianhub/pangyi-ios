@@ -46,6 +46,7 @@ function makeMockBillingEnv(fixture) {
         bind(...p) { params = p; return this; },
         async first() {
           if (sql.includes("FROM users WHERE id =")) return users.get(params[0]) || null;
+          if (sql.includes("FROM billing_subscription_chains")) return txs.get(`chain:${params[0]}`) || null;
           if (sql.includes("FROM entitlement_transactions WHERE transaction_id =")) return txs.get(`tx:${params[0]}`) || null;
           if (sql.includes("FROM entitlement_transactions WHERE original_transaction_id =")) return txs.get(`orig:${params[0]}`) || null;
           if (sql.includes("FROM user_entitlements WHERE user_id =")) return entitlements.get(params[0]) || null;
@@ -53,11 +54,22 @@ function makeMockBillingEnv(fixture) {
           return null;
         },
         async run() {
-          if (sql.includes("INSERT OR REPLACE INTO entitlement_transactions")) {
+          if (sql.includes("INSERT OR IGNORE INTO billing_subscription_chains")) {
+            const [origId, ownerId, latestTx, productId, environment] = params;
+            if (!txs.has(`chain:${origId}`)) {
+              txs.set(`chain:${origId}`, { original_transaction_id: origId, owner_user_id: ownerId, latest_transaction_id: latestTx, product_id: productId, environment });
+              return { meta: { changes: 1 } };
+            }
+            return { meta: { changes: 0 } };
+          } else if (sql.includes("INSERT OR IGNORE INTO entitlement_transactions") || sql.includes("INSERT OR REPLACE INTO entitlement_transactions")) {
             const [txId, origId, userId, productId, environment, purchasedAt, expiresAt, jwsSha256] = params;
-            const row = { transaction_id: txId, original_transaction_id: origId, user_id: userId, product_id: productId, environment, purchased_at: purchasedAt, expires_at: expiresAt, raw_jws_sha256: jwsSha256 };
-            txs.set(`tx:${txId}`, row);
-            txs.set(`orig:${origId}`, row);
+            if (!txs.has(`tx:${txId}`)) {
+              const row = { transaction_id: txId, original_transaction_id: origId, user_id: userId, product_id: productId, environment, purchased_at: purchasedAt, expires_at: expiresAt, raw_jws_sha256: jwsSha256 };
+              txs.set(`tx:${txId}`, row);
+              if (!txs.has(`orig:${origId}`)) txs.set(`orig:${origId}`, row);
+              return { meta: { changes: 1 } };
+            }
+            return { meta: { changes: 0 } };
           } else if (sql.includes("INSERT INTO user_entitlements")) {
             const [userId, tier, planId, source, status, isLifetime, expiresAt, origTx, latestTx, updatedAt] = params;
             entitlements.set(userId, { user_id: userId, tier, plan_id: planId, source, status, is_lifetime: isLifetime, expires_at: expiresAt, original_transaction_id: origTx, latest_transaction_id: latestTx, updated_at: updatedAt });
