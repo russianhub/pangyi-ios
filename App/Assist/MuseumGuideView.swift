@@ -6,9 +6,16 @@ final class MuseumGuideViewModel: ObservableObject {
     @Published private(set) var snapshot: MuseumGuideSnapshot
     private let store: MuseumGuideStore
 
-    init(store: MuseumGuideStore = MuseumGuideStore()) {
-        self.store = store
-        self.snapshot = store.snapshot
+    init(store: MuseumGuideStore? = nil) {
+        if let store {
+            self.store = store
+        } else {
+            if ProcessInfo.processInfo.environment["PANGYI_UI_TEST_RESET_MUSEUM"] == "1" {
+                UserDefaults.standard.removeObject(forKey: "pangyi.museum.guide.v1")
+            }
+            self.store = MuseumGuideStore()
+        }
+        self.snapshot = self.store.snapshot
     }
 
     var exhibition: MuseumExhibition { store.exhibition }
@@ -185,6 +192,7 @@ struct MuseumGuideView: View {
                             Text("#\(item.favoriteOrder) · \(ru ? item.hallTitleRu : item.hallTitleZh)")
                                 .font(.caption.weight(.bold))
                                 .foregroundStyle(Color("PangyiAccent"))
+                                .accessibilityIdentifier("museum.favoriteHeader.\(item.exhibit.id)")
                             Spacer()
                             if item.isHallClosed {
                                 Text(ru ? "Зал закрыт · доступно" : "展厅已闭馆 · 仍可回看")
@@ -199,6 +207,7 @@ struct MuseumGuideView: View {
                             .font(.subheadline.weight(.semibold))
                         Text(item.exhibit.labelRu)
                             .font(.body)
+                            .accessibilityIdentifier("museum.favoriteRu.\(item.exhibit.id)")
                         Text(item.exhibit.labelZh)
                             .font(.caption)
                             .foregroundStyle(.secondary)
