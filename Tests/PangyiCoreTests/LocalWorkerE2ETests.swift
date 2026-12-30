@@ -108,7 +108,7 @@ final class LocalWorkerE2ETests: XCTestCase {
         let vrachEntry = try XCTUnwrap(accentedEntries.first)
         XCTAssertEqual(vrachEntry.lemma, "врач")
         let dativeForm = try XCTUnwrap(vrachEntry.forms?.first { $0.surface == "врачу" })
-        XCTAssertEqual(dativeForm.stress, "врачу\u{0301}")
+        XCTAssertEqual(vrachEntry.stress, "врачу\u{0301}")
         XCTAssertEqual(dativeForm.label, "与格单数")
         XCTAssertEqual(vrachEntry.forms?.first?.label, "与格单数")
 
