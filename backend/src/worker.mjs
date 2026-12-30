@@ -298,15 +298,60 @@ async function queryLexemesFromStore(env, foldedQuery) {
   return [];
 }
 
+export function normalizeExamplesPayload(rawExamplesJson) {
+  if (rawExamplesJson == null || rawExamplesJson === "") {
+    return { examples: [], bilingualExamples: [] };
+  }
+  let parsed = rawExamplesJson;
+  if (typeof rawExamplesJson === "string") {
+    try {
+      parsed = JSON.parse(rawExamplesJson);
+    } catch {
+      return { examples: [], bilingualExamples: [] };
+    }
+  }
+  if (!Array.isArray(parsed)) {
+    return { examples: [], bilingualExamples: [] };
+  }
+  const examples = [];
+  const bilingualExamples = [];
+  for (const item of parsed) {
+    if (typeof item === "string") {
+      const trimmed = item.trim();
+      if (!trimmed) continue;
+      examples.push(trimmed);
+      const parts = trimmed.split(/\s+[—–-]\s+/);
+      if (parts.length >= 2) {
+        bilingualExamples.push({ ru: parts[0].trim(), zh: parts.slice(1).join(" — ").trim() });
+      } else {
+        bilingualExamples.push({ ru: trimmed, zh: "" });
+      }
+    } else if (item && typeof item === "object") {
+      const ru = typeof item.ru === "string" ? item.ru.trim() : "";
+      const zh = typeof item.zh === "string" ? item.zh.trim() : "";
+      if (!ru && !zh) continue;
+      if (ru && zh) {
+        examples.push(`${ru} — ${zh}`);
+      } else {
+        examples.push(ru || zh);
+      }
+      bilingualExamples.push({ ru, zh });
+    }
+  }
+  return { examples, bilingualExamples };
+}
+
 function assembleCandidates(rows) {
   const byKey = new Map();
   for (const row of rows) {
     const key = `${row.lexeme_id}::${row.form_label_zh}::${row.matched_stressed_surface || ""}`;
     if (!byKey.has(key)) {
       let gramTags = [];
-      let examples = [];
-      try { gramTags = JSON.parse(row.gram_tags_json || "[]"); } catch {}
-      try { examples = JSON.parse(row.examples_json || "[]"); } catch {}
+      try {
+        const parsedTags = JSON.parse(row.gram_tags_json || "[]");
+        gramTags = Array.isArray(parsedTags) ? parsedTags : [];
+      } catch {}
+      const { examples, bilingualExamples } = normalizeExamplesPayload(row.examples_json);
 
       byKey.set(key, {
         id: `${row.lexeme_id}_${row.form_label_zh}`,
@@ -319,6 +364,7 @@ function assembleCandidates(rows) {
           ? [{ surface: row.matched_surface, label: row.form_label_zh }]
           : [],
         examples,
+        bilingualExamples,
         source: row.revision_url && row.license_url
           ? { revisionURL: row.revision_url, licenseURL: row.license_url }
           : null,
@@ -555,13 +601,14 @@ export async function handleRequest(request, env = {}) {
     const rawCandidates = assembleCandidates(rows);
     const ranked = rankCandidatesWithContext(rawCandidates, cleanQuery, payload.context || "");
 
-    const entries = ranked.map(({ id, lemma, stress, gloss, forms, examples, source }) => ({
+    const entries = ranked.map(({ id, lemma, stress, gloss, forms, examples, bilingualExamples, source }) => ({
       id,
       lemma,
       stress,
       gloss,
       forms,
       examples,
+      bilingualExamples,
       source
     }));
 

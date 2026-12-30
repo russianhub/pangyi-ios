@@ -28,6 +28,23 @@ public struct LexemeSource: Decodable, Equatable, Sendable {
     }
 }
 
+public struct BilingualExample: Decodable, Equatable, Sendable {
+    public let ru: String
+    public let zh: String
+
+    public init(ru: String, zh: String) {
+        self.ru = ru
+        self.zh = zh
+    }
+
+    public var formatted: String {
+        let r = ru.trimmingCharacters(in: .whitespacesAndNewlines)
+        let z = zh.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !r.isEmpty && !z.isEmpty { return "\(r) — \(z)" }
+        return !r.isEmpty ? r : z
+    }
+}
+
 public struct Lexeme: Decodable, Identifiable, Equatable, Sendable {
     public let id: String
     public let lemma: String
@@ -35,7 +52,12 @@ public struct Lexeme: Decodable, Identifiable, Equatable, Sendable {
     public let gloss: String
     public let forms: [WordForm]?
     public let examples: [String]?
+    public let bilingualExamples: [BilingualExample]?
     public let source: LexemeSource?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, lemma, stress, gloss, forms, examples, bilingualExamples, source
+    }
 
     public init(
         id: String,
@@ -44,7 +66,8 @@ public struct Lexeme: Decodable, Identifiable, Equatable, Sendable {
         gloss: String,
         forms: [WordForm]? = nil,
         examples: [String]? = nil,
-        source: LexemeSource? = nil
+        source: LexemeSource? = nil,
+        bilingualExamples: [BilingualExample]? = nil
     ) {
         self.id = id
         self.lemma = lemma
@@ -52,7 +75,32 @@ public struct Lexeme: Decodable, Identifiable, Equatable, Sendable {
         self.gloss = gloss
         self.forms = forms
         self.examples = examples
+        self.bilingualExamples = bilingualExamples
         self.source = source
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(String.self, forKey: .id)
+        self.lemma = try container.decode(String.self, forKey: .lemma)
+        self.stress = try container.decodeIfPresent(String.self, forKey: .stress)
+        self.gloss = try container.decode(String.self, forKey: .gloss)
+        self.forms = try container.decodeIfPresent([WordForm].self, forKey: .forms)
+        self.source = try container.decodeIfPresent(LexemeSource.self, forKey: .source)
+
+        var decodedBilingual = try container.decodeIfPresent([BilingualExample].self, forKey: .bilingualExamples)
+        if let stringExamples = try? container.decodeIfPresent([String].self, forKey: .examples) {
+            self.examples = stringExamples
+        } else if let objectExamples = try? container.decodeIfPresent([BilingualExample].self, forKey: .examples) {
+            let formatted = objectExamples.map(\.formatted).filter { !$0.isEmpty }
+            self.examples = formatted
+            if decodedBilingual == nil {
+                decodedBilingual = objectExamples
+            }
+        } else {
+            self.examples = nil
+        }
+        self.bilingualExamples = decodedBilingual
     }
 }
 
