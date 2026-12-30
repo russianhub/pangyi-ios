@@ -44,7 +44,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: russianhub/pangyi-android
-          ref: 08b0459fd913fe773e12256963e63337b639a916
+          ref: 02d6d0c9a6d3a105fc33ae8fd46b40293716daef
           path: .ci-deps/pangyi-android
           persist-credentials: false
 

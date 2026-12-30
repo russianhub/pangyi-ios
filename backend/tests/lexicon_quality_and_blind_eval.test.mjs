@@ -363,3 +363,36 @@ test("Item 2: NEW order-independent blind morphology test (20 unseen contexts, z
     }
   }
 });
+
+test("Item 2: production seed alone reports exact 5 pending-review gaps (57,140,208,235,248) and eval_morphology.mjs splits prod vs test-ext reports", async () => {
+  const evalScript = fs.readFileSync(path.join(ROOT, "backend/scripts/eval_morphology.mjs"), "utf8");
+  assert.ok(evalScript.includes("PRODUCTION_SEED_ONLY"), "eval_morphology.mjs must report PRODUCTION_SEED_ONLY separately");
+  assert.ok(evalScript.includes("TEST_EXTENSION_FIXTURE"), "eval_morphology.mjs must report TEST_EXTENSION_FIXTURE separately");
+  assert.ok(evalScript.includes("PROD_MISSED_IDS="), "eval_morphology.mjs must print explicit PROD_MISSED_IDS");
+
+  const prodData = loadSeedViaPythonSqlite({ includeReviewFixture: false });
+  const env = makeLookupMockEnv(prodData);
+  const tsvLines = fs.readFileSync(TSV_PATH, "utf8").trimEnd().split(/\r?\n/).slice(1).filter(Boolean);
+
+  const prodMissed = [];
+  for (const line of tsvLines) {
+    const [id, context, form, expectedLemma, expectedAnalysis, expectedStress] = line.split("\t");
+    const req = new Request("https://eval.invalid/v1/lookup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: form, context }),
+    });
+    const res = await handleRequest(req, env);
+    assert.equal(res.status, 200);
+    const { entries } = await res.json();
+    const top = entries[0];
+    const parts = expectedAnalysis.split("；");
+    const expectedLabel = parts.pop();
+    const matchesSense = parts.every((s) => top?.gloss?.includes(s.replace(/义$/, "")));
+    const matchesAnalysis = Boolean(matchesSense && top?.forms?.some((f) => f.label === expectedLabel));
+    if (top?.lemma !== expectedLemma || top?.stress !== expectedStress || !matchesAnalysis) {
+      prodMissed.push(id);
+    }
+  }
+  assert.deepEqual(prodMissed, ["57", "140", "208", "235", "248"]);
+});
