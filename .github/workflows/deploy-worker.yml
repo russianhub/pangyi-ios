@@ -59,7 +59,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: russianhub/pangyi-android
-          ref: feat/stage45-trade-workbench
+          ref: 08b0459fd913fe773e12256963e63337b639a916
           path: .ci-deps/pangyi-android
           persist-credentials: false
 
