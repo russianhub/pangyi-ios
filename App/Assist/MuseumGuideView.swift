@@ -10,10 +10,18 @@ final class MuseumGuideViewModel: ObservableObject {
         if let store {
             self.store = store
         } else {
-            if ProcessInfo.processInfo.environment["PANGYI_UI_TEST_RESET_MUSEUM"] == "1" {
-                UserDefaults.standard.removeObject(forKey: "pangyi.museum.guide.v1")
+            let env = ProcessInfo.processInfo.environment
+            let suiteName = env["PANGYI_UI_TEST_MUSEUM_SUITE"]
+            let defaults: UserDefaults
+            if let suiteName, !suiteName.isEmpty, let isolated = UserDefaults(suiteName: suiteName) {
+                defaults = isolated
+            } else {
+                defaults = .standard
             }
-            self.store = MuseumGuideStore()
+            if env["PANGYI_UI_TEST_RESET_MUSEUM"] == "1" {
+                defaults.removeObject(forKey: MuseumGuideStore.storageKey)
+            }
+            self.store = MuseumGuideStore(defaults: defaults)
         }
         self.snapshot = self.store.snapshot
     }
@@ -214,6 +222,7 @@ struct MuseumGuideView: View {
                     }
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemGroupedBackground)))
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("museum.favoriteCard.\(item.exhibit.id)")
                 }
             }

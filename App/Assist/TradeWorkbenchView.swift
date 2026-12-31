@@ -169,6 +169,8 @@ struct TradeWorkbenchView: View {
                 }
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("screen.tradeWorkbench")
         .navigationTitle(ru ? "Бизнес-помощник" : "外贸商务助手")
         .alert(
             ru ? "Отправить на приватный перевод?" : "发送至加密翻译（不落缓存）？",
@@ -320,6 +322,7 @@ struct TradeWorkbenchView: View {
                         .padding(.top, 2)
                     }
                     .padding(.vertical, 4)
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("trade.term.\(term.id)")
                 }
             }
