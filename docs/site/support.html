@@ -4,6 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>帮助中心、兑换码激活与官方支持 · Support — 旁译俄语 Pangyi</title>
+  <meta name="description" content="旁译俄语（Pangyi）帮助中心：Android 兑换码 3 步激活教程、官方 APK 下载与 SHA-256 校验、iOS 订阅恢复与管理、离线俄语 TTS 语音包安装指南。" />
+  <meta name="theme-color" content="#0f1d45" />
+  <link rel="canonical" href="https://russianhub.github.io/pangyi-ios/support.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="alternate" type="application/json" title="Pangyi Android Release Feed" href="android-release.json" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="旁译俄语 · Pangyi" />
+  <meta property="og:title" content="帮助中心与兑换码激活教程 — 旁译俄语 Pangyi" />
+  <meta property="og:description" content="3 步完成 PY-XXXX-XXXX-XXXX 兑换码激活、查看最新 Android APK 版本与 SHA-256 校验、管理 iOS 订阅。" />
+  <meta property="og:url" content="https://russianhub.github.io/pangyi-ios/support.html" />
+  <meta property="og:image" content="https://russianhub.github.io/pangyi-ios/og-cover.jpg" />
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif; color: #0f172a; background: #f8fafc; margin: 0; line-height: 1.75; }
     main { max-width: 860px; margin: 36px auto; background: #fff; padding: 36px 28px; border-radius: 20px; border: 1px solid rgba(15,23,42,0.08); box-shadow: 0 6px 24px rgba(15,23,42,0.04); }
@@ -15,12 +26,40 @@
     .step-card h3 { margin: 4px 0; font-size: 14px; }
     .step-card p { margin: 0; font-size: 13px; color: #475569; }
     .box { background: #f1f5f9; border-radius: 14px; padding: 16px 18px; margin: 14px 0; font-size: 14px; }
-    .btn { display: inline-block; padding: 10px 18px; border-radius: 12px; background: #1d4ed8; color: #fff; font-weight: 700; text-decoration: none; font-size: 14px; margin-right: 10px; }
+    .release-card {
+      background: linear-gradient(135deg, #f8fafc, #eff6ff);
+      border: 1px solid rgba(29,78,216,0.16);
+      border-radius: 16px; padding: 18px 20px; margin: 16px 0;
+    }
+    .release-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .release-badge { display: inline-block; background: #1d4ed8; color: #fff; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+    .release-date { font-size: 12px; color: #64748b; }
+    .release-list { margin: 8px 0 12px; padding-left: 20px; font-size: 13.5px; color: #334155; }
+    .sha-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      background: #fff; border: 1px solid rgba(15,23,42,0.1);
+      border-radius: 10px; padding: 8px 12px; font-size: 12px;
+    }
+    .sha-row code {
+      background: transparent; padding: 0; word-break: break-all;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: #0f172a; font-size: 11.5px;
+    }
+    .copy-btn {
+      appearance: none; border: 1px solid rgba(29,78,216,0.28);
+      background: #eff6ff; color: #1d4ed8; font-size: 12px; font-weight: 700;
+      padding: 5px 10px; border-radius: 8px; cursor: pointer;
+    }
+    .copy-btn:hover { background: #dbeafe; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; padding: 10px 18px; border-radius: 12px; background: #1d4ed8; color: #fff; font-weight: 700; text-decoration: none; font-size: 14px; }
     .btn-outline { background: #fff; color: #1d4ed8; border: 1px solid rgba(29,78,216,0.3); }
     a { color: #1d4ed8; }
+    a:focus-visible, button:focus-visible { outline: 2px solid #0891b2; outline-offset: 2px; border-radius: 6px; }
     code { background: #e2e8f0; padding: 2px 6px; border-radius: 6px; font-size: 13px; }
     .nav { margin-bottom: 18px; font-size: 14px; }
-    @media (max-width: 720px) { .steps { grid-template-columns: 1fr; } }
+    .foot { margin-top: 32px; padding-top: 16px; border-top: 1px solid rgba(15,23,42,0.08); font-size: 12.5px; color: #64748b; }
+    @media (max-width: 720px) { .steps { grid-template-columns: 1fr; } main { margin: 16px; padding: 24px 18px; } }
   </style>
 </head>
 <body>
@@ -52,17 +91,36 @@
 
     <h2 id="download">2. Android 官方安装包下载、校验与内置检查更新</h2>
     <p>官方旗舰版 APK 已内置完整 21 万俄汉 + 9.8 万汉俄 SQLite 离线词库，安装后开箱即用，无需额外下载数据包。已安装用户可随时在 App 内「我的 → 关于旁译与版本更新 → 检查官方新版本」一键核对最新发版与 SHA-256 校验值：</p>
-    <p>
-      <a class="btn" href="https://github.com/russianhub/pangyi-android/releases/latest/download/Pangyi-Android-Flagship.apk">下载最新 Android APK</a>
-      <a class="btn btn-outline" href="https://github.com/russianhub/pangyi-android/releases/latest/download/Pangyi-Android-Flagship.apk.sha256">查看 SHA-256 校验值</a>
+
+    <div class="release-card" id="release-card" aria-live="polite">
+      <div class="release-head">
+        <span class="release-badge" id="sup-ver">最新官方版 v3.9.2 (Build 29)</span>
+        <span class="release-date" id="sup-date">发布日期：2026-12-24</span>
+      </div>
+      <ul class="release-list" id="sup-highlights">
+        <li>新增「关于旁译与版本更新」零限流一键检查官方新版 APK 与 SHA-256 校验</li>
+        <li>付费墙新增一键智能粘贴自动提取 PY-XXXX-XXXX-XXXX 兑换码与三项信任背书</li>
+        <li>内置 21 万俄汉 + 9.8 万汉俄全离线大词库、Anki 导出与西伯利亚风云榜 Pro 铭牌</li>
+      </ul>
+      <div class="sha-row">
+        <strong>SHA-256：</strong>
+        <code id="sup-sha">2868aa85c94dfdcfc8b71128e05b1fac1212e82deda81f907f5f9b9649415504</code>
+        <button id="sup-copy-sha" class="copy-btn" type="button" data-sha="2868aa85c94dfdcfc8b71128e05b1fac1212e82deda81f907f5f9b9649415504">复制 SHA-256</button>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <a id="sup-apk-link" class="btn" href="https://github.com/russianhub/pangyi-android/releases/latest/download/Pangyi-Android-Flagship.apk">下载最新 Android APK</a>
+      <a id="sup-release-link" class="btn btn-outline" href="https://github.com/russianhub/pangyi-android/releases/tag/v3.9.2">查看发版说明</a>
+      <a class="btn btn-outline" href="https://github.com/russianhub/pangyi-android/releases/latest/download/Pangyi-Android-Flagship.apk.sha256">下载 SHA-256 文件</a>
       <a class="btn btn-outline" href="android-release.json">版本元信息 JSON</a>
-    </p>
+    </div>
 
     <h2 id="ios-restore">3. iOS 端购买恢复、跨端同步与取消续费</h2>
     <ul>
       <li><strong>跨端同步至 Android</strong>：在 iPhone 通过 Apple 内购开通 Pro 后，在「我的」登录旁译账号并进入「旁译 Pro 会员中心」点击「同步云端会员状态」，随后在 Android 登录同一账号即可自动共享 Pro 权益。</li>
       <li><strong>换机恢复购买</strong>：重新安装 App 后，在「旁译 Pro 会员中心」点击「恢复已购项目」，系统将通过 Apple StoreKit 2 自动校验并恢复权益。</li>
-      <li><strong>取消自动续费</strong>：前往 iPhone「设置 → Apple 账户 → 订阅 → 旁译俄语」，在当前计费周期结束前至少 24 小时关闭自动续期即可。</li>
+      <li><strong>管理或取消自动续费</strong>：前往 iPhone「设置 → Apple 账户 → 订阅 → 旁译俄语」，或点击 <a href="https://apps.apple.com/account/subscriptions" rel="noopener noreferrer">管理 Apple 订阅</a>，在当前计费周期结束前至少 24 小时关闭自动续期即可。</li>
     </ul>
 
     <h2>4. Android 设备没有俄语离线朗读声音怎么办？</h2>
@@ -71,9 +129,70 @@
     <h2>5. 反馈问题、兑换异常与联系支持</h2>
     <p>若遇到词条纠错、账号同步异常、兑换码问题或校园/机构批量采购咨询，请通过官方工单渠道联系我们：</p>
     <ul>
-      <li>iOS 客户端与云端支持：<a href="https://github.com/russianhub/pangyi-ios/issues">github.com/russianhub/pangyi-ios/issues</a></li>
-      <li>Android 客户端支持：<a href="https://github.com/russianhub/pangyi-android/issues">github.com/russianhub/pangyi-android/issues</a></li>
+      <li>iOS 客户端与云端支持：<a href="https://github.com/russianhub/pangyi-ios/issues" rel="noopener noreferrer">github.com/russianhub/pangyi-ios/issues</a></li>
+      <li>Android 客户端支持：<a href="https://github.com/russianhub/pangyi-android/issues" rel="noopener noreferrer">github.com/russianhub/pangyi-android/issues</a></li>
     </ul>
+
+    <div class="foot">© 2026–2027 旁译俄语 · Pangyi · <a href="index.html">官网首页</a> · <a href="privacy.html">隐私政策</a> · <a href="terms.html">服务条款</a></div>
   </main>
+
+  <script>
+    (function () {
+      var copyBtn = document.getElementById("sup-copy-sha");
+      function bindCopy(btn) {
+        if (!btn) return;
+        btn.addEventListener("click", function () {
+          var sha = btn.getAttribute("data-sha") || "";
+          if (!sha) return;
+          var done = function () {
+            btn.textContent = "已复制 SHA-256 ✓";
+            setTimeout(function () { btn.textContent = "复制 SHA-256"; }, 2200);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(sha).then(done).catch(function () {});
+          }
+        });
+      }
+      bindCopy(copyBtn);
+
+      fetch("./android-release.json", { cache: "no-cache" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data || typeof data.versionName !== "string") return;
+          var verEl = document.getElementById("sup-ver");
+          var dateEl = document.getElementById("sup-date");
+          var shaEl = document.getElementById("sup-sha");
+          var listEl = document.getElementById("sup-highlights");
+          var apkEl = document.getElementById("sup-apk-link");
+          var relEl = document.getElementById("sup-release-link");
+
+          if (verEl) {
+            verEl.textContent = "最新官方版 v" + data.versionName + (data.versionCode ? " (Build " + data.versionCode + ")" : "");
+          }
+          if (dateEl && typeof data.publishedAt === "string" && data.publishedAt.length >= 10) {
+            dateEl.textContent = "发布日期：" + data.publishedAt.slice(0, 10);
+          }
+          if (typeof data.sha256 === "string" && /^[0-9a-f]{64}$/i.test(data.sha256)) {
+            if (shaEl) shaEl.textContent = data.sha256;
+            if (copyBtn) copyBtn.setAttribute("data-sha", data.sha256);
+          }
+          if (Array.isArray(data.highlightsZh) && data.highlightsZh.length > 0 && listEl) {
+            listEl.textContent = "";
+            data.highlightsZh.slice(0, 5).forEach(function (item) {
+              var li = document.createElement("li");
+              li.textContent = String(item);
+              listEl.appendChild(li);
+            });
+          }
+          if (apkEl && typeof data.downloadUrl === "string" && data.downloadUrl.indexOf("https://github.com/russianhub/pangyi-android/") === 0) {
+            apkEl.setAttribute("href", data.downloadUrl);
+          }
+          if (relEl && typeof data.releasePageUrl === "string" && data.releasePageUrl.indexOf("https://github.com/russianhub/pangyi-android/") === 0) {
+            relEl.setAttribute("href", data.releasePageUrl);
+          }
+        })
+        .catch(function () {});
+    })();
+  </script>
 </body>
 </html>

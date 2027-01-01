@@ -5,6 +5,13 @@ on:
     branches: [ main ]
     paths:
       - "docs/site/**"
+      - "scripts/validate_site.mjs"
+      - ".github/workflows/deploy-pages.yml"
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "docs/site/**"
+      - "scripts/validate_site.mjs"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
@@ -14,24 +21,40 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
+  group: "pages-${{ github.ref }}"
   cancel-in-progress: false
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate official site links, SEO metadata, and Android OTA feed
+        run: node scripts/validate_site.mjs --self-test
+
   deploy:
+    needs: validate
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Setup Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
       - name: Upload docs/site artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: docs/site
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

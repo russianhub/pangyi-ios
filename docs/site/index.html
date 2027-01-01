@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#0f1d45" />
   <link rel="canonical" href="https://russianhub.github.io/pangyi-ios/" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="alternate" type="application/json" title="Pangyi Android Release Feed" href="android-release.json" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="旁译俄语 · Pangyi" />
   <meta property="og:title" content="旁译俄语 · Pangyi — 21万全离线俄语词典与六格变格" />
@@ -25,7 +26,10 @@
     "name": "旁译俄语 Pangyi",
     "applicationCategory": "EducationApplication",
     "operatingSystem": "iOS, Android",
+    "softwareVersion": "3.9.2",
     "url": "https://russianhub.github.io/pangyi-ios/",
+    "downloadUrl": "https://github.com/russianhub/pangyi-android/releases/latest/download/Pangyi-Android-Flagship.apk",
+    "releaseNotes": "https://github.com/russianhub/pangyi-android/releases/latest",
     "image": "https://russianhub.github.io/pangyi-ios/og-cover.jpg",
     "description": "21万俄汉+9.8万汉俄全离线俄语词典、离线六格变格变位、AI构词记忆法、艾宾浩斯复习与双端同步。",
     "offers": {
@@ -33,6 +37,46 @@
       "price": "0",
       "priceCurrency": "CNY"
     }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "在 Android 兑换 Pro 后，我的 iPhone / iPad 也能直接用吗？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "可以。只要在 iOS 和 Android 两端登录同一个旁译账号，云端会自动同步你的 Pro 会员状态、到期时间与学习进度；反之在 iOS App Store 购买后点击一次「同步云端会员状态」，Android 端也会立即解锁。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "不联网还能查词和看变格吗？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "完全可以。21 万俄汉词典、9.8 万汉俄词典、红字重音标注、离线六格变格/变位引擎、AI 构词拆解与艾宾浩斯复习全部打包在本地 SQLite 中，飞行模式零延迟使用，且零广告。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "重复兑换多张时长卡会覆盖原有时间吗？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "不会。系统会在你当前未过期的 Pro 到期时间基础上自动顺延累加天数；若兑换终身买断卡，账号将直接升级为永久有效，永不降级。"
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "iOS 自动续费订阅如何随时取消？",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "iOS 订阅完全由 Apple App Store 托管。你可以在 iPhone「设置 → Apple 账户 → 订阅 → 旁译俄语」或通过 apps.apple.com/account/subscriptions 随时关闭自动续费，已付费周期内权益持续有效。"
+        }
+      }
+    ]
   }
   </script>
   <style>
@@ -48,6 +92,10 @@
       --radius: 20px;
     }
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+    }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
@@ -58,26 +106,31 @@
     }
     a { color: var(--brand-1); text-decoration: none; }
     a:hover { text-decoration: underline; }
+    a:focus-visible, button:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--brand-2);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
     .container { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
     header {
       position: sticky; top: 0; z-index: 20;
-      background: rgba(246, 248, 252, 0.88);
+      background: rgba(246, 248, 252, 0.9);
       backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--line);
     }
     .nav {
       display: flex; align-items: center; justify-content: space-between;
-      height: 64px; gap: 16px;
+      min-height: 64px; gap: 16px;
     }
-    .logo { font-weight: 800; font-size: 18px; letter-spacing: -0.02em; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+    .logo { font-weight: 800; font-size: 18px; letter-spacing: -0.02em; color: var(--ink); display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .logo-badge {
       width: 30px; height: 30px; border-radius: 9px;
       background: linear-gradient(135deg, var(--brand-1), var(--brand-2));
       color: #fff; display: inline-flex; align-items: center; justify-content: center;
       font-size: 15px; font-weight: 800;
     }
-    .nav-links { display: flex; gap: 20px; font-size: 14px; font-weight: 600; }
-    .nav-links a { color: var(--muted); }
+    .nav-links { display: flex; gap: 20px; font-size: 14px; font-weight: 600; align-items: center; }
+    .nav-links a { color: var(--muted); white-space: nowrap; }
     .nav-links a:hover { color: var(--brand-1); text-decoration: none; }
     .hero {
       padding: 64px 0 56px;
@@ -112,6 +165,23 @@
     .stat { background: rgba(15,23,42,0.28); border-radius: 14px; padding: 14px; }
     .stat strong { display: block; font-size: 22px; letter-spacing: -0.02em; }
     .stat span { font-size: 12px; color: rgba(255,255,255,0.82); }
+    .sha-bar {
+      display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      margin-top: 12px; padding: 7px 12px; border-radius: 12px;
+      background: rgba(15,23,42,0.26); border: 1px solid rgba(255,255,255,0.16);
+      font-size: 12px; color: rgba(255,255,255,0.9);
+    }
+    .sha-bar code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px; color: #e0f2fe;
+    }
+    .copy-mini {
+      appearance: none; border: 1px solid rgba(255,255,255,0.32);
+      background: rgba(255,255,255,0.14); color: #fff;
+      font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 8px;
+      cursor: pointer; transition: background 0.15s ease;
+    }
+    .copy-mini:hover { background: rgba(255,255,255,0.24); }
     section { padding: 64px 0; }
     .section-title { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 10px; }
     .section-sub { color: var(--muted); margin: 0 0 32px; max-width: 660px; }
@@ -214,7 +284,12 @@
     .footer-links { display: flex; flex-wrap: wrap; gap: 18px; }
     @media (max-width: 900px) {
       .hero-grid, .grid-3, .pricing-grid { grid-template-columns: 1fr; }
-      .nav-links { display: none; }
+      .nav { flex-wrap: wrap; padding: 10px 0; gap: 8px; }
+      .nav-links {
+        width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;
+        scrollbar-width: none; gap: 14px; padding-bottom: 2px; font-size: 13px;
+      }
+      .nav-links::-webkit-scrollbar { display: none; }
     }
     @media (max-width: 720px) {
       .mobile-sticky-cta { display: flex; }
@@ -230,7 +305,7 @@
         <span class="logo-badge">旁</span>
         <span>旁译俄语 · Pangyi</span>
       </a>
-      <nav class="nav-links">
+      <nav class="nav-links" aria-label="主导航">
         <a href="#features">核心功能</a>
         <a href="#pricing">Pro 方案</a>
         <a href="#faq">常见问题</a>
@@ -244,21 +319,31 @@
   <section class="hero">
     <div class="container hero-grid">
       <div>
-        <div class="pill">🍎 iOS App Store · 🤖 Android v3.9 旗舰版 · 双端互通 · 零广告</div>
+        <div class="pill">🍎 iOS App Store · 🤖 Android <span id="hero-android-ver">v3.9.2</span> 旗舰版 · 双端互通 · 零广告</div>
         <h1>21 万全离线俄语词典，<br />一站式攻克变格、重音与考级。</h1>
         <p>
           专为中文俄语学习者、考研 202、专四/专八、ТРКИ 与留俄同学打造的旗舰级俄语学习与查词应用。
           无网秒查 21 万俄汉 + 9.8 万汉俄大词典，离线生成完整六格变格/变位表，同一账号 iOS ⇄ Android 权益与进度全自动同步。
         </p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/russianhub/pangyi-android/releases/latest/download/Pangyi-Android-Flagship.apk">⬇ 直接下载 Android 官方 APK</a>
+          <a id="hero-apk-link" class="btn btn-primary" href="https://github.com/russianhub/pangyi-android/releases/latest/download/Pangyi-Android-Flagship.apk">⬇ 直接下载 Android 官方 APK</a>
           <a class="btn btn-ghost" href="#pricing">查看 iOS / Android Pro 方案</a>
         </div>
         <div class="dl-meta">
           内置 210K/98K 全离线 SQLite 词库 ·
-          <a href="https://github.com/russianhub/pangyi-android/releases/latest">版本说明</a> ·
-          <a href="https://github.com/russianhub/pangyi-android/releases/latest/download/Pangyi-Android-Flagship.apk.sha256">SHA-256 校验</a> ·
+          <a id="hero-release-link" href="https://github.com/russianhub/pangyi-android/releases/tag/v3.9.2">版本说明</a> ·
+          <a href="https://github.com/russianhub/pangyi-android/releases/latest/download/Pangyi-Android-Flagship.apk.sha256">SHA-256 文件</a> ·
           <a href="support.html#redeem">兑换码激活教程</a>
+        </div>
+        <div class="sha-bar" aria-live="polite">
+          <span>官方校验 SHA-256：</span>
+          <code id="hero-sha-short">2868aa85…415504</code>
+          <button
+            id="copy-sha-btn"
+            class="copy-mini"
+            type="button"
+            data-sha="2868aa85c94dfdcfc8b71128e05b1fac1212e82deda81f907f5f9b9649415504"
+          >复制完整校验值</button>
         </div>
       </div>
       <div class="hero-card">
@@ -363,7 +448,7 @@
           <div>
             <h3>Pro 年度会员</h3>
             <div class="price-num">¥68<span style="font-size:14px;font-weight:600;"> / 年</span></div>
-            <div class="price-note">折合 ¥5.7/月 · 海外 $14.99/年</div>
+            <div class="price-note">折合 ¥0.19/天 · ¥5.7/月 · 海外 $14.99/年</div>
             <ul class="check-list">
               <li>包含全部 Pro 高阶权益</li>
               <li>iOS 支持 7 天免费试用</li>
@@ -465,7 +550,7 @@
         </details>
         <details class="faq-item">
           <summary>iOS 自动续费订阅如何随时取消？</summary>
-          <p>iOS 订阅完全由 Apple App Store 托管。你可以在 iPhone「设置 → Apple 账户 → 订阅 → 旁译俄语」中随时关闭自动续费，已付费周期内权益持续有效。</p>
+          <p>iOS 订阅完全由 Apple App Store 托管。你可以在 iPhone「设置 → Apple 账户 → 订阅 → 旁译俄语」或通过 <a href="https://apps.apple.com/account/subscriptions" rel="noopener noreferrer">Apple 订阅管理页</a> 随时关闭自动续费，已付费周期内权益持续有效。</p>
         </details>
       </div>
     </div>
@@ -473,11 +558,12 @@
 
   <footer>
     <div class="container footer-row">
-      <div>© 2026 旁译俄语 · Pangyi. 保留所有权利。部分开放词条基于 Wiktionary / UniMorph（CC BY-SA 4.0 / 3.0）。</div>
+      <div>© 2026–2027 旁译俄语 · Pangyi. 保留所有权利。部分开放词条基于 Wiktionary / UniMorph（CC BY-SA 4.0 / 3.0）。</div>
       <div class="footer-links">
         <a href="privacy.html">隐私政策</a>
         <a href="terms.html">服务条款与自动续费说明</a>
         <a href="support.html">帮助中心与联系支持</a>
+        <a href="android-release.json">Android 发版 JSON</a>
       </div>
     </div>
   </footer>
@@ -487,7 +573,51 @@
       <strong>旁译俄语 · 全离线旗舰版</strong>
       <span>21 万词库 · 零广告 · 双端互通</span>
     </div>
-    <a href="https://github.com/russianhub/pangyi-android/releases/latest/download/Pangyi-Android-Flagship.apk">⬇ 免费下载 APK</a>
+    <a id="sticky-apk-link" href="https://github.com/russianhub/pangyi-android/releases/latest/download/Pangyi-Android-Flagship.apk">⬇ 免费下载 APK</a>
   </div>
+
+  <script>
+    (function () {
+      var copyBtn = document.getElementById("copy-sha-btn");
+      if (copyBtn) {
+        copyBtn.addEventListener("click", function () {
+          var sha = copyBtn.getAttribute("data-sha") || "";
+          if (!sha) return;
+          var done = function () {
+            copyBtn.textContent = "已复制 ✓";
+            setTimeout(function () { copyBtn.textContent = "复制完整校验值"; }, 2200);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(sha).then(done).catch(function () {});
+          }
+        });
+      }
+
+      fetch("./android-release.json", { cache: "no-cache" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data || typeof data.versionName !== "string") return;
+          var verEl = document.getElementById("hero-android-ver");
+          var shaShort = document.getElementById("hero-sha-short");
+          var apkEl = document.getElementById("hero-apk-link");
+          var stickyEl = document.getElementById("sticky-apk-link");
+          var relEl = document.getElementById("hero-release-link");
+
+          if (verEl) verEl.textContent = "v" + data.versionName;
+          if (typeof data.sha256 === "string" && /^[0-9a-f]{64}$/i.test(data.sha256)) {
+            if (shaShort) shaShort.textContent = data.sha256.slice(0, 8) + "…" + data.sha256.slice(-6);
+            if (copyBtn) copyBtn.setAttribute("data-sha", data.sha256);
+          }
+          if (typeof data.downloadUrl === "string" && data.downloadUrl.indexOf("https://github.com/russianhub/pangyi-android/") === 0) {
+            if (apkEl) apkEl.setAttribute("href", data.downloadUrl);
+            if (stickyEl) stickyEl.setAttribute("href", data.downloadUrl);
+          }
+          if (relEl && typeof data.releasePageUrl === "string" && data.releasePageUrl.indexOf("https://github.com/russianhub/pangyi-android/") === 0) {
+            relEl.setAttribute("href", data.releasePageUrl);
+          }
+        })
+        .catch(function () {});
+    })();
+  </script>
 </body>
 </html>
