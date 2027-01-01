@@ -40,10 +40,14 @@ public enum ProProductID: String, CaseIterable, Codable, Sendable, Identifiable 
         }
     }
 
-    public func subtitle(ru: Bool) -> String {
+    public func subtitle(ru: Bool, introEligible: Bool = true) -> String {
         switch self {
         case .monthly: return ru ? "Гибкая помесячная подписка" : "灵活按月订阅，随时可在 Apple 订阅管理中取消"
-        case .yearly: return ru ? "7 дней бесплатно · экономия 53% · лучший выбор" : "折合 ¥0.19/天 · 含 7 天免费试用 · 立省 53%"
+        case .yearly:
+            if introEligible {
+                return ru ? "7 дней бесплатно · экономия 53% · лучший выбор" : "折合 ¥0.19/天 · 含 7 天免费试用 · 立省 53%"
+            }
+            return ru ? "Экономия 53% · самый популярный выбор" : "折合 ¥0.19/天 · 立省 53% · 最受欢迎"
         case .lifetime: return ru ? "Разовая покупка навсегда" : "一次买断，永久解锁全部 Pro 权益（双端通用）"
         }
     }
@@ -64,11 +68,15 @@ public enum ProProductID: String, CaseIterable, Codable, Sendable, Identifiable 
         }
     }
 
-    /// Clear, Apple Guideline 3.1.2 compliant purchase CTA button copy surfacing trial-to-paid pricing.
-    public func ctaTitle(displayPrice: String, ru: Bool) -> String {
+    /// Clear, Apple Guideline 3.1.2 compliant purchase CTA button copy surfacing trial-to-paid pricing
+    /// only when the user is actually eligible for the introductory offer.
+    public func ctaTitle(displayPrice: String, introEligible: Bool = true, ru: Bool) -> String {
         switch self {
         case .yearly:
-            return ru ? "7 дней бесплатно · далее \(displayPrice)" : "开始 7 天免费试用 · 之后 \(displayPrice)"
+            if introEligible {
+                return ru ? "7 дней бесплатно · далее \(displayPrice)" : "开始 7 天免费试用 · 之后 \(displayPrice)"
+            }
+            return ru ? "Подписаться · \(displayPrice)" : "立即订阅 · \(displayPrice)"
         case .lifetime:
             return ru ? "Купить навсегда · \(displayPrice)" : "一次买断 · \(displayPrice)"
         case .monthly:
@@ -246,9 +254,21 @@ public struct UserEntitlementSnapshot: Codable, Equatable, Sendable {
         return currentCustomCount < limit
     }
 
-    public func formattedExpiry(ru: Bool) -> String {
+    public func remainingDays(at now: Date = Date()) -> Int? {
+        guard isActive(at: now), !isLifetime,
+              let expiresAt, let expDate = Self.parseISO8601(expiresAt) else {
+            return nil
+        }
+        let seconds = expDate.timeIntervalSince(now)
+        return max(0, Int(ceil(seconds / 86_400.0)))
+    }
+
+    public func formattedExpiry(ru: Bool, now: Date = Date()) -> String {
         if !isPro {
             return ru ? "Бесплатный тариф" : "当前为免费版"
+        }
+        if status == "revoked" {
+            return ru ? "Подписка аннулирована" : "Pro 权益已撤销"
         }
         if isLifetime {
             return ru ? "Пожизненный доступ" : "永久有效（终身买断）"
@@ -257,8 +277,16 @@ public struct UserEntitlementSnapshot: Codable, Equatable, Sendable {
             return ru ? "Подписка активна" : "Pro 会员生效中"
         }
         let fmt = DateFormatter()
+        fmt.calendar = Calendar(identifier: .gregorian)
+        fmt.timeZone = TimeZone(secondsFromGMT: 0)
         fmt.dateFormat = "yyyy-MM-dd"
         let formatted = fmt.string(from: date)
+        if date <= now {
+            return ru ? "Срок Pro истёк \(formatted)" : "Pro 已于 \(formatted) 到期"
+        }
+        if let days = remainingDays(at: now) {
+            return ru ? "Действует до \(formatted) (ост. \(days) дн.)" : "有效期至 \(formatted)（剩余 \(days) 天）"
+        }
         return ru ? "Действует до \(formatted)" : "有效期至 \(formatted)"
     }
 
@@ -409,16 +437,31 @@ public enum ProEntitlementStore {
         defaults.removeObject(forKey: storageKey)
     }
 
-    /// Normalizes a user-typed redemption code (strips whitespace/symbols, uppercases).
+    private static func preprocessRedeemText(_ raw: String) -> String {
+        let zeroWidthRemoved = raw
+            .replacingOccurrences(of: "\u{200B}", with: "")
+            .replacingOccurrences(of: "\u{200C}", with: "")
+            .replacingOccurrences(of: "\u{200D}", with: "")
+            .replacingOccurrences(of: "\u{FEFF}", with: "")
+        var normalized = zeroWidthRemoved.precomposedStringWithCompatibilityMapping.uppercased()
+        for dash in ["–", "—", "−", "‑", "﹣", "－"] {
+            normalized = normalized.replacingOccurrences(of: dash, with: "-")
+        }
+        return normalized
+    }
+
+    /// Normalizes a user-typed redemption code (NFKC full-width -> ASCII, strips non-ASCII/symbols, uppercases).
     public static func normalizeRedeemCode(_ raw: String) -> String {
-        let allowed = CharacterSet.alphanumerics
-        let scalars = raw.uppercased().unicodeScalars.filter { allowed.contains($0) }
+        let pre = preprocessRedeemText(raw)
+        let scalars = pre.unicodeScalars.filter { scalar in
+            (scalar.value >= 65 && scalar.value <= 90) || (scalar.value >= 48 && scalar.value <= 57)
+        }
         return String(String.UnicodeScalarView(scalars))
     }
 
     /// Formats a normalized PY code into `PY-XXXX-XXXX-XXXX` groups for readable input.
     public static func formatRedeemCode(_ raw: String) -> String {
-        let clean = normalizeRedeemCode(raw)
+        let clean = String(normalizeRedeemCode(raw).prefix(14))
         if clean.hasPrefix("PY"), clean.count > 2 {
             let body = String(clean.dropFirst(2))
             var groups: [String] = []
@@ -433,16 +476,28 @@ public enum ProEntitlementStore {
         return clean
     }
 
+    /// Finds a valid `PY-XXXX-XXXX-XXXX` code inside arbitrary text (including full-width / Unicode-dash
+    /// auto-delivery messages), returning `nil` when no valid code is present.
+    public static func findRedeemCode(in raw: String) -> String? {
+        let pre = preprocessRedeemText(raw)
+        let pattern = #"(?<![A-Z0-9])PY[\s\-_]?[A-Z0-9]{4}[\s\-_]?[A-Z0-9]{4}[\s\-_]?[A-Z0-9]{4}(?![A-Z0-9])"#
+        if let regex = try? NSRegularExpression(pattern: pattern),
+           let match = regex.firstMatch(in: pre, range: NSRange(pre.startIndex..., in: pre)),
+           let range = Range(match.range, in: pre) {
+            return formatRedeemCode(String(pre[range]))
+        }
+        return nil
+    }
+
+    /// Returns true when the input contains a complete 14-char `PY` redemption code.
+    public static func isCompleteRedeemCode(_ raw: String) -> Bool {
+        let clean = normalizeRedeemCode(raw)
+        return clean.hasPrefix("PY") && clean.count == 14
+    }
+
     /// Extracts a `PY-XXXX-XXXX-XXXX` code even when the user copies an entire auto-delivery message.
     public static func extractRedeemCode(from raw: String) -> String {
-        let upper = raw.uppercased()
-        let pattern = #"PY[\s\-_]?[A-Z0-9]{4}[\s\-_]?[A-Z0-9]{4}[\s\-_]?[A-Z0-9]{4}"#
-        if let regex = try? NSRegularExpression(pattern: pattern),
-           let match = regex.firstMatch(in: upper, range: NSRange(upper.startIndex..., in: upper)),
-           let range = Range(match.range, in: upper) {
-            return formatRedeemCode(String(upper[range]))
-        }
-        return formatRedeemCode(raw)
+        findRedeemCode(in: raw) ?? formatRedeemCode(raw)
     }
 
     /// Merges an offline StoreKit 2 local entitlement with a cloud entitlement without ever downgrading lifetime or longer expiry.

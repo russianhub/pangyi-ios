@@ -14,10 +14,22 @@ final class ProEntitlementEngineTests: XCTestCase {
     func testRedeemCodeNormalization() {
         XCTAssertEqual(ProEntitlementStore.normalizeRedeemCode(" py-ab12-cd34-ef56 "), "PYAB12CD34EF56")
         XCTAssertEqual(ProEntitlementStore.normalizeRedeemCode("PY 9999-AAAA"), "PY9999AAAA")
+        // Non-ASCII letters (Chinese/Cyrillic) must never leak into normalized ASCII redeem codes
+        XCTAssertEqual(ProEntitlementStore.normalizeRedeemCode("卡密：ＰＹ—ＡＢ１２—ＣＤ３４—ＥＦ５６"), "PYAB12CD34EF56")
+        XCTAssertEqual(ProEntitlementStore.normalizeRedeemCode("Код Привет PY-AB12-CD34-EF56"), "PYAB12CD34EF56")
+
         let deliveryMsg = "感谢购买旁译俄语！【兑换码】：py-ab12-cd34-ef56 请打开App激活"
         XCTAssertEqual(ProEntitlementStore.extractRedeemCode(from: deliveryMsg), "PY-AB12-CD34-EF56")
         XCTAssertEqual(ProEntitlementStore.extractRedeemCode(from: "pyab12cd34ef56"), "PY-AB12-CD34-EF56")
+        XCTAssertEqual(ProEntitlementStore.findRedeemCode(in: "ID:PY-AB12-CD34-EF56"), "PY-AB12-CD34-EF56")
+        XCTAssertEqual(ProEntitlementStore.findRedeemCode(in: "卡密：ＰＹ—ＡＢ１２–ＣＤ３４\u{200B}－ＥＦ５６"), "PY-AB12-CD34-EF56")
+        XCTAssertNil(ProEntitlementStore.findRedeemCode(in: "Hello World 2027 without a code"))
+        XCTAssertTrue(ProEntitlementStore.isCompleteRedeemCode("PY-AB12-CD34-EF56"))
+        XCTAssertFalse(ProEntitlementStore.isCompleteRedeemCode("PY-AB12"))
+
         XCTAssertTrue(ProProductID.yearly.ctaTitle(displayPrice: "¥68 / 年", ru: false).contains("7 天免费试用"))
+        XCTAssertFalse(ProProductID.yearly.ctaTitle(displayPrice: "¥68 / 年", introEligible: false, ru: false).contains("免费试用"))
+        XCTAssertFalse(ProProductID.yearly.subtitle(ru: false, introEligible: false).contains("免费试用"))
         XCTAssertTrue(ProProductID.lifetime.ctaTitle(displayPrice: "¥148 永久", ru: false).contains("一次买断"))
     }
 
@@ -28,6 +40,7 @@ final class ProEntitlementEngineTests: XCTestCase {
 
         let freeSnap = UserEntitlementSnapshot.free
         XCTAssertFalse(freeSnap.isActive(at: now))
+        XCTAssertNil(freeSnap.remainingDays(at: now))
         XCTAssertTrue(freeSnap.canAddCustomEngine(currentCustomCount: 0, now: now))
         XCTAssertTrue(freeSnap.canAddCustomEngine(currentCustomCount: 1, now: now))
         XCTAssertFalse(freeSnap.canAddCustomEngine(currentCustomCount: 2, now: now))
@@ -45,6 +58,8 @@ final class ProEntitlementEngineTests: XCTestCase {
             quota: .defaultPro()
         )
         XCTAssertTrue(activePro.isActive(at: now))
+        XCTAssertEqual(activePro.remainingDays(at: now), 30)
+        XCTAssertTrue(activePro.formattedExpiry(ru: false, now: now).contains("剩余 30 天"))
         XCTAssertTrue(activePro.canAddCustomEngine(currentCustomCount: 20, now: now))
 
         let expiredPro = UserEntitlementSnapshot(
@@ -60,6 +75,24 @@ final class ProEntitlementEngineTests: XCTestCase {
             quota: .defaultFree()
         )
         XCTAssertFalse(expiredPro.isActive(at: now))
+        XCTAssertNil(expiredPro.remainingDays(at: now))
+        XCTAssertTrue(expiredPro.formattedExpiry(ru: false, now: now).contains("到期"))
+        XCTAssertTrue(expiredPro.formattedExpiry(ru: true, now: now).contains("истёк"))
+
+        let revokedPro = UserEntitlementSnapshot(
+            userId: "u1",
+            tier: "pro",
+            isPro: true,
+            planId: "pro_yearly",
+            source: "app_store",
+            status: "revoked",
+            isLifetime: false,
+            expiresAt: futureIso,
+            updatedAt: futureIso,
+            quota: .defaultFree()
+        )
+        XCTAssertFalse(revokedPro.isActive(at: now))
+        XCTAssertTrue(revokedPro.formattedExpiry(ru: false, now: now).contains("撤销"))
     }
 
     func testMergePreservesLifetimeAndLongerExpiry() {

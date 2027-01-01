@@ -11,6 +11,7 @@ import PangyiCore
 final class ProMembershipManager: ObservableObject {
     @Published private(set) var entitlement: UserEntitlementSnapshot
     @Published private(set) var productsByID: [String: Product] = [:]
+    @Published private(set) var yearlyIntroEligible = true
     @Published private(set) var isLoadingProducts = false
     @Published private(set) var isPurchasing = false
     @Published private(set) var isSyncingCloud = false
@@ -60,6 +61,13 @@ final class ProMembershipManager: ObservableObject {
                 mapped[product.id] = product
             }
             productsByID = mapped
+            if let yearly = mapped[ProProductID.yearly.rawValue], let sub = yearly.subscription {
+                if sub.introductoryOffer == nil {
+                    yearlyIntroEligible = false
+                } else {
+                    yearlyIntroEligible = await sub.isEligibleForIntroOffer
+                }
+            }
         } catch {
             // Gracefully keep fallback pricing when running in unsigned simulator without StoreKit config
         }
@@ -171,7 +179,17 @@ final class ProMembershipManager: ObservableObject {
                 }
                 await handleVerifiedTransaction(transaction, jws: verification.jwsRepresentation, bearerToken: bearerToken)
                 await transaction.finish()
-                statusBanner = ru ? "Pangyi Pro успешно активирован!" : "旁译 Pro 已成功开通！"
+                if sku == .yearly {
+                    yearlyIntroEligible = false
+                }
+                let hasAccount = !(bearerToken?.isEmpty ?? true)
+                if hasAccount {
+                    statusBanner = ru ? "Pangyi Pro успешно активирован и синхронизирован!" : "旁译 Pro 已成功开通并同步至云端账号！"
+                } else {
+                    statusBanner = ru
+                        ? "Pangyi Pro активирован! Войдите в аккаунт для синхронизации с Android."
+                        : "旁译 Pro 已成功开通！登录旁译账号即可同步至 Android 设备。"
+                }
             case .userCancelled:
                 break
             case .pending:
@@ -279,8 +297,11 @@ final class ProMembershipManager: ObservableObject {
         jws: String,
         bearerToken: String?
     ) async {
-        guard transaction.revocationDate == nil,
-              let sku = ProProductID(rawValue: transaction.productID) else {
+        if transaction.revocationDate != nil {
+            await refreshStoreKitEntitlements(bearerToken: bearerToken)
+            return
+        }
+        guard let sku = ProProductID(rawValue: transaction.productID) else {
             return
         }
         let expIso = transaction.expirationDate.map(UserEntitlementSnapshot.formatISO8601)

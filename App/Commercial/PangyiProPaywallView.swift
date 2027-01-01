@@ -13,6 +13,7 @@ struct PangyiProPaywallView: View {
     @State private var selectedSKU: ProProductID = .yearly
     @State private var showRedeemSection = false
     @State private var redeemCodeInput = ""
+    @State private var pasteNotice: String?
 
     private var activeBearerToken: String? {
         account.session?.token
@@ -85,6 +86,18 @@ struct PangyiProPaywallView: View {
                         .foregroundStyle(.white.opacity(0.86))
                 }
                 Spacer()
+            }
+
+            if proManager.isPro, let days = proManager.entitlement.remainingDays(), days <= 7 {
+                Label(
+                    ru ? "Срок Pro истекает через \(days) дн." : "续费提醒：当前 Pro 剩余 \(days) 天，可提前续订顺延",
+                    systemImage: "clock.badge.exclamationmark.fill"
+                )
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(Color(red: 1.0, green: 0.96, blue: 0.85))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(.white.opacity(0.16), in: Capsule())
             }
 
             Text(ru
@@ -211,7 +224,7 @@ struct PangyiProPaywallView: View {
                                         .foregroundStyle(sku == .yearly ? .orange : .teal)
                                 }
                             }
-                            Text(sku.subtitle(ru: ru))
+                            Text(sku.subtitle(ru: ru, introEligible: proManager.yearlyIntroEligible))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.leading)
@@ -253,6 +266,7 @@ struct PangyiProPaywallView: View {
                     }
                     Text(selectedSKU.ctaTitle(
                         displayPrice: proManager.displayPrice(for: selectedSKU, ru: ru),
+                        introEligible: proManager.yearlyIntroEligible,
                         ru: ru
                     ))
                         .font(.headline.weight(.bold))
@@ -311,24 +325,43 @@ struct PangyiProPaywallView: View {
                         .foregroundStyle(.secondary)
 
                     HStack(spacing: 8) {
-                        TextField(ru ? "Например: PY-XXXX-XXXX-XXXX" : "输入兑换码（如 PY-XXXX-XXXX-XXXX）", text: $redeemCodeInput)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                            .onChange(of: redeemCodeInput) { _, newValue in
-                                if newValue.count > 22 {
-                                    let extracted = ProEntitlementStore.extractRedeemCode(from: newValue)
-                                    if extracted != newValue {
+                        HStack(spacing: 6) {
+                            TextField(ru ? "Например: PY-XXXX-XXXX-XXXX" : "输入兑换码（如 PY-XXXX-XXXX-XXXX）", text: $redeemCodeInput)
+                                .textInputAutocapitalization(.characters)
+                                .autocorrectionDisabled()
+                                .onChange(of: redeemCodeInput) { _, newValue in
+                                    pasteNotice = nil
+                                    if let extracted = ProEntitlementStore.findRedeemCode(in: newValue), extracted != newValue {
                                         redeemCodeInput = extracted
                                     }
                                 }
+                            if !redeemCodeInput.isEmpty {
+                                Button {
+                                    redeemCodeInput = ""
+                                    pasteNotice = nil
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(ru ? "Очистить" : "清空")
                             }
-                            .padding(10)
-                            .background(Color(uiColor: .tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                        .padding(10)
+                        .background(Color(uiColor: .tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                         Button {
                             #if canImport(UIKit)
-                            if let clip = UIPasteboard.general.string, !clip.isEmpty {
-                                redeemCodeInput = ProEntitlementStore.extractRedeemCode(from: clip)
+                            let clip = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                            if clip.isEmpty {
+                                pasteNotice = ru ? "Буфер обмена пуст." : "剪贴板为空。"
+                            } else if let extracted = ProEntitlementStore.findRedeemCode(in: clip) {
+                                redeemCodeInput = extracted
+                                pasteNotice = ru ? "Код распознан: \(extracted)" : "已自动提取兑换码：\(extracted)"
+                            } else {
+                                pasteNotice = ru
+                                    ? "Код формата PY-XXXX-XXXX-XXXX в буфере не найден."
+                                    : "剪贴板中未识别到 PY-XXXX-XXXX-XXXX 兑换码。"
                             }
                             #endif
                         } label: {
@@ -342,11 +375,27 @@ struct PangyiProPaywallView: View {
                         .buttonStyle(.plain)
                     }
 
+                    if ProEntitlementStore.isCompleteRedeemCode(redeemCodeInput) {
+                        Label(
+                            ru ? "Формат кода корректен — можно активировать." : "兑换码格式完整，可立即验证激活。",
+                            systemImage: "checkmark.seal.fill"
+                        )
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.green)
+                    } else if let notice = pasteNotice {
+                        Text(notice)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+
                     Button {
                         Task {
                             let cleaned = ProEntitlementStore.extractRedeemCode(from: redeemCodeInput)
                             let ok = await proManager.redeemCode(cleaned, bearerToken: activeBearerToken, ru: ru)
-                            if ok { redeemCodeInput = "" }
+                            if ok {
+                                redeemCodeInput = ""
+                                pasteNotice = nil
+                            }
                         }
                     } label: {
                         Text(ru ? "Активировать код" : "立即验证并激活")
@@ -384,16 +433,22 @@ struct PangyiProPaywallView: View {
 
             HStack(spacing: 14) {
                 if let privacyURL = URL(string: BillingLegalLinks.default.privacyPolicy) {
-                    Link(ru ? "Политика конфиденциальности" : "隐私政策", destination: privacyURL)
+                    Link(ru ? "Приватность" : "隐私政策", destination: privacyURL)
                         .font(.caption.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
                 if let termsURL = URL(string: BillingLegalLinks.default.termsOfService) {
                     Link(ru ? "Условия" : "服务条款", destination: termsURL)
                         .font(.caption.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
                 if let manageURL = URL(string: BillingLegalLinks.appleManageSubscriptions) {
                     Link(ru ? "Подписки Apple" : "管理 Apple 订阅", destination: manageURL)
                         .font(.caption.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
             }
         }
