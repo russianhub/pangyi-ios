@@ -43,6 +43,26 @@ struct VocabExportFormatterTests {
         #expect(res.wasTruncatedForFree == false)
     }
 
+    @Test func csvNeutralizesSpreadsheetFormulaInjection() {
+        let items = [
+            StudyItem(
+                id: "word:formula",
+                kind: .word,
+                russianText: "=CMD|' /C calc'!A0",
+                stressedText: "+7 (495) 123-45-67",
+                lemma: "-ий",
+                chineseMeaning: "@danger, \"quoted\"",
+                contextSentence: "  =SUM(A1:A2)"
+            )
+        ]
+        let res = VocabExportFormatter.buildCSV(items: items, isPro: true)
+        let rows = res.content.split(separator: "\r\n", omittingEmptySubsequences: true)
+        #expect(rows.count == 2)
+        let dataRow = String(rows[1])
+        #expect(dataRow.hasPrefix("'=CMD|' /C calc'!A0,'+7 (495) 123-45-67,'-ий,\"'@danger, \"\"quoted\"\"\""))
+        #expect(dataRow.contains(",'  =SUM(A1:A2),"))
+    }
+
     @Test func translationDiagnosticRecognizesUserQuotaExceeded() {
         let diag = TranslationDiagnostic.classify(httpStatus: 429, serverErrorCode: "user_quota_exceeded")
         #expect(diag.category == .quota)
