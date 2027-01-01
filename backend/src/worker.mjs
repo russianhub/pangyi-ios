@@ -93,6 +93,37 @@ function setMemoryTranslationCache(cache, key, value, expiresAtMs = Date.now() +
   }
 }
 
+export const APPROVED_PUBLIC_PHRASE_IDS = new Set([
+  "greet_hello",
+  "greet_thanks",
+  "greet_sorry",
+  "travel_station",
+  "travel_airport",
+  "travel_check_in",
+  "trade_delivery_term",
+  "trade_invoice_request",
+  "campus_dorm_repair",
+  "museum_audio_guide",
+]);
+
+export function purgeMemoryTranslationCache(env) {
+  const mem = getMemoryTranslationCache(env);
+  if (mem && typeof mem.clear === "function") {
+    mem.clear();
+  }
+}
+
+export async function buildVersionedTranslationCacheKey({
+  source,
+  target,
+  text,
+  publicPhraseId = "",
+  contentVersion = "2026.1",
+}) {
+  const scope = publicPhraseId ? `phrase:${publicPhraseId}` : `text:${text}`;
+  return sha256Hex(`v2|${contentVersion}|${source}|${target}|${scope}`);
+}
+
 async function readTranslationCache(env, cacheKey) {
   const nowMs = Date.now();
   const ttlMs = getTranslationCacheTtlMs(env);
@@ -651,8 +682,26 @@ export async function handleRequest(request, env = {}) {
 
     const cleanText = text.trim();
     const cacheEnabled = String(env.TRANSLATE_CACHE_ENABLED || "false").toLowerCase() === "true";
-    const sourceCacheable = cacheEnabled && isSafeForPublicTranslationCache(cleanText);
-    const cacheKey = sourceCacheable ? await sha256Hex(`${source}|${target}|${cleanText}`) : null;
+    if (!cacheEnabled) {
+      // A02-03: Immediately clear any surviving in-memory cache entries when cache is disabled.
+      purgeMemoryTranslationCache(env);
+    }
+    const rawPhraseId = typeof payload.publicPhraseId === "string" ? payload.publicPhraseId.trim() : "";
+    const publicOnlyMode = String(env.TRANSLATE_CACHE_PUBLIC_ONLY || "false").toLowerCase() === "true";
+    const phraseApproved = rawPhraseId
+      ? APPROVED_PUBLIC_PHRASE_IDS.has(rawPhraseId)
+      : !publicOnlyMode;
+    const contentVersion = String(env.TRANSLATE_CACHE_VERSION || "2026.1").trim() || "2026.1";
+    const sourceCacheable = cacheEnabled && phraseApproved && isSafeForPublicTranslationCache(cleanText);
+    const cacheKey = sourceCacheable
+      ? await buildVersionedTranslationCacheKey({
+          source,
+          target,
+          text: cleanText,
+          publicPhraseId: rawPhraseId,
+          contentVersion,
+        })
+      : null;
 
     if (cacheEnabled && cacheKey) {
       const cachedTranslation = await readTranslationCache(env, cacheKey);
