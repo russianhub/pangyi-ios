@@ -2671,6 +2671,7 @@ private struct QuickLookupEngineSettingsSheet: View {
     @State private var customTitle = ""
     @State private var customTemplate = ""
     @State private var customPalette: QuickLookupPalette = .ocean
+    @State private var customURLError: String?
     @State private var showingProPaywall = false
 
     private var activeCount: Int {
@@ -2759,6 +2760,14 @@ private struct QuickLookupEngineSettingsSheet: View {
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .keyboardType(.URL)
+                            .onChange(of: customTemplate) { _, _ in
+                                customURLError = nil
+                            }
+                        if let customURLError {
+                            Text(customURLError)
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                        }
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 10) {
                                 ForEach(QuickLookupPalette.allCases, id: \.self) { pal in
@@ -2780,6 +2789,13 @@ private struct QuickLookupEngineSettingsSheet: View {
                             .padding(.vertical, 4)
                         }
                         Button {
+                            guard QuickLookupEngineStore.isValidCustomURLTemplate(customTemplate) else {
+                                customURLError = ru
+                                    ? "Введите корректный http/https URL (напр. opencorpora.org/dict.php?word={word})"
+                                    : "请输入有效的 http/https 网址模板（如 opencorpora.org/dict.php?word={word}）"
+                                return
+                            }
+                            customURLError = nil
                             let newTool = QuickLookupEngineStore.makeCustomWebTool(
                                 title: customTitle,
                                 urlTemplate: customTemplate,

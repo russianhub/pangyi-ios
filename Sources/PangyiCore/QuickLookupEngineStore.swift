@@ -272,20 +272,73 @@ public enum QuickLookupEngineStore {
         return slots + [settingsTile]
     }
 
+    /// Validates and normalizes a user-supplied custom quick-lookup URL template, allowing only
+    /// http/https targets with a valid domain host (blocks javascript:, file://, data:, etc.).
+    public static func normalizedCustomURLTemplate(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else {
+            return nil
+        }
+        let lower = trimmed.lowercased()
+        let candidate: String
+        if lower.hasPrefix("http://") || lower.hasPrefix("https://") {
+            candidate = trimmed
+        } else if trimmed.contains("://") {
+            return nil
+        } else if let colonIdx = trimmed.firstIndex(of: ":") {
+            let beforeColon = String(trimmed[..<colonIdx])
+            let afterColon = String(trimmed[trimmed.index(after: colonIdx)...])
+            let portPrefix = afterColon.prefix(while: { $0.isNumber })
+            let looksLikeHostPort = beforeColon.contains(".") && !portPrefix.isEmpty
+            if !looksLikeHostPort {
+                return nil
+            }
+            candidate = "https://" + trimmed
+        } else {
+            candidate = "https://" + trimmed
+        }
+
+        let probe = candidate.replacingOccurrences(of: "{word}", with: "test")
+        guard let comps = URLComponents(string: probe),
+              let scheme = comps.scheme?.lowercased(),
+              (scheme == "http" || scheme == "https"),
+              let host = comps.host,
+              host.contains("."),
+              !host.hasPrefix("."),
+              !host.hasSuffix(".") else {
+            return nil
+        }
+        return candidate
+    }
+
+    public static func isValidCustomURLTemplate(_ raw: String) -> Bool {
+        normalizedCustomURLTemplate(raw) != nil
+    }
+
+    private static func safeHTTPURL(from raw: String) -> URL? {
+        guard let url = URL(string: raw),
+              let scheme = url.scheme?.lowercased(),
+              (scheme == "http" || scheme == "https"),
+              let host = url.host,
+              !host.isEmpty else {
+            return nil
+        }
+        return url
+    }
+
     public static func makeCustomWebTool(
         title: String,
         urlTemplate: String,
         palette: QuickLookupPalette = .ocean
     ) -> QuickLookupTool {
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        var cleanTemplate = urlTemplate.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !cleanTemplate.isEmpty && !cleanTemplate.contains("://") {
-            cleanTemplate = "https://" + cleanTemplate
-        }
+        let cleanTemplate = normalizedCustomURLTemplate(urlTemplate) ?? urlTemplate.trimmingCharacters(in: .whitespacesAndNewlines)
         let home: String? = {
             let probe = cleanTemplate.replacingOccurrences(of: "{word}", with: "")
             guard let comps = URLComponents(string: probe),
-                  let scheme = comps.scheme, let host = comps.host else { return nil }
+                  let scheme = comps.scheme?.lowercased(),
+                  (scheme == "http" || scheme == "https"),
+                  let host = comps.host, !host.isEmpty else { return nil }
             return "\(scheme)://\(host)/"
         }()
         return QuickLookupTool(
@@ -304,19 +357,19 @@ public enum QuickLookupEngineStore {
         )
     }
 
-    /// Resolves a launchable URL for a `.web` tool with automatic RU⇄ZH direction detection.
+    /// Resolves a launchable HTTP(S) URL for a `.web` tool with automatic RU⇄ZH direction detection.
     public static func resolvedURL(for tool: QuickLookupTool, query: String) -> URL? {
         guard tool.kind == .web else { return nil }
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "\u{0301}", with: "") // strip combining stress mark
 
         if trimmed.isEmpty {
-            if let home = tool.homeURL, let url = URL(string: home) {
+            if let home = tool.homeURL, let url = safeHTTPURL(from: home) {
                 return url
             }
             if let tpl = tool.urlTemplate {
                 let fallback = tpl.replacingOccurrences(of: "{word}", with: "")
-                return URL(string: fallback)
+                return safeHTTPURL(from: fallback)
             }
             return nil
         }
@@ -332,7 +385,7 @@ public enum QuickLookupEngineStore {
         } else {
             urlString = template + encoded
         }
-        return URL(string: urlString)
+        return safeHTTPURL(from: urlString)
     }
 
     public static func containsCyrillic(_ text: String) -> Bool {

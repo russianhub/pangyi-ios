@@ -49,6 +49,20 @@ struct QuickLookupEngineStoreTests {
         #expect(custom.isBuiltIn == false)
         let customURL = QuickLookupEngineStore.resolvedURL(for: custom, query: "дом")
         #expect(customURL?.host == "opencorpora.org")
+
+        #expect(QuickLookupEngineStore.isValidCustomURLTemplate("opencorpora.org/dict.php?word={word}"))
+        #expect(QuickLookupEngineStore.isValidCustomURLTemplate("https://bkrs.info/slovo.php?ch={word}"))
+        #expect(!QuickLookupEngineStore.isValidCustomURLTemplate("javascript:alert(1)"))
+        #expect(!QuickLookupEngineStore.isValidCustomURLTemplate("file:///etc/passwd"))
+        #expect(!QuickLookupEngineStore.isValidCustomURLTemplate("data:text/html,<h1>hi</h1>"))
+        #expect(!QuickLookupEngineStore.isValidCustomURLTemplate("not a url"))
+
+        let malicious = QuickLookupEngineStore.makeCustomWebTool(
+            title: "Evil",
+            urlTemplate: "javascript:alert({word})"
+        )
+        #expect(QuickLookupEngineStore.resolvedURL(for: malicious, query: "дом") == nil)
+        #expect(QuickLookupEngineStore.resolvedURL(for: malicious, query: "") == nil)
     }
 
     @Test("UserDefaults persistence saves, loads, and resets custom engines")
