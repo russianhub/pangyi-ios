@@ -222,6 +222,7 @@ struct SettingsScreen: View {
     let studyRepository: StudyRepository
     @ObservedObject var appPrefs: AppPreferencesObservable
     @StateObject private var previewSpeech = SpeechPlayer()
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var account: AccountSessionObservable
     @EnvironmentObject private var proManager: ProMembershipManager
     @State private var confirmsClear = false
@@ -236,6 +237,16 @@ struct SettingsScreen: View {
     @State private var voiceConversationCount = VoiceConversationHistoryStore.load().count
     @State private var hasCapturedMediaTexts = MediaLocalTextCleaner.hasAnyCapturedText()
     @State private var learnerProfile = LearnerProfileStore.load()
+
+    private var isRussianUI: Bool {
+        language == .russian || (language == .system && locale.language.languageCode?.identifier == "ru")
+    }
+
+    private var appVersionLabel: String {
+        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        return "v\(short) (\(build))"
+    }
 
     var body: some View {
         let savedItems = studyRepository.allItems()
@@ -263,9 +274,9 @@ struct SettingsScreen: View {
                                 .foregroundStyle(.white)
                         }
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(language == .russian ? "Паньи · \(rank.titleRu)" : "旁译俄语 · \(rank.titleZh)")
+                            Text(isRussianUI ? "Паньи · \(rank.titleRu)" : "旁译俄语 · \(rank.titleZh)")
                                 .font(.headline)
-                            Text(language == .russian ? "Полностью оффлайн-приватность" : rank.nextMilestoneZh)
+                            Text(isRussianUI ? "Полностью оффлайн-приватность" : rank.nextMilestoneZh)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -273,18 +284,20 @@ struct SettingsScreen: View {
                     }
                     HStack(spacing: 8) {
                         profileStatPill(
-                            title: language == .russian ? "Серия" : "连签",
-                            value: "\(streak) 天",
+                            title: isRussianUI ? "Серия" : "连签",
+                            value: isRussianUI ? "\(streak) дн." : "\(streak) 天",
                             tint: .orange
                         )
                         profileStatPill(
-                            title: language == .russian ? "Словарь" : "收藏",
+                            title: isRussianUI ? "Словарь" : "收藏",
                             value: "\(savedItems.count)",
                             tint: .blue
                         )
                         profileStatPill(
-                            title: language == .russian ? "Оффлайн-база" : "本地词库",
-                            value: lexiconTotal >= 10000 ? "\(lexiconTotal / 10000)万+" : "\(lexiconTotal)",
+                            title: isRussianUI ? "Оффлайн-база" : "本地词库",
+                            value: lexiconTotal >= 10000
+                                ? (isRussianUI ? "\(lexiconTotal / 1000)K+" : "\(lexiconTotal / 10000)万+")
+                                : "\(lexiconTotal)",
                             tint: .green
                         )
                     }
@@ -292,7 +305,7 @@ struct SettingsScreen: View {
                 .padding(.vertical, 4)
             }
 
-            Section(language == .russian ? "Pangyi Pro" : "旁译 Pro 会员中心") {
+            Section(isRussianUI ? "Pangyi Pro" : "旁译 Pro 会员中心") {
                 Button {
                     showProPaywall = true
                 } label: {
@@ -313,13 +326,13 @@ struct SettingsScreen: View {
                             )
                         VStack(alignment: .leading, spacing: 3) {
                             Text(proManager.isPro
-                                 ? (language == .russian ? "Pangyi Pro активен" : "旁译 Pro 会员生效中")
-                                 : (language == .russian ? "Открыть Pangyi Pro" : "升级旁译 Pro · 解锁全量权益"))
+                                 ? (isRussianUI ? "Pangyi Pro активен" : "旁译 Pro 会员生效中")
+                                 : (isRussianUI ? "Открыть Pangyi Pro" : "升级旁译 Pro · 解锁全量权益"))
                                 .font(.subheadline.weight(.bold))
                                 .foregroundStyle(.primary)
                             Text(proManager.isPro
-                                 ? proManager.entitlement.formattedExpiry(ru: language == .russian)
-                                 : (language == .russian
+                                 ? proManager.entitlement.formattedExpiry(ru: isRussianUI)
+                                 : (isRussianUI
                                     ? "100 переводов/день · iOS ⇄ Android синхронизация"
                                     : "每日 100 次在线翻译 · 无限词典引擎 · 双端会员互通"))
                                 .font(.caption)
@@ -335,7 +348,7 @@ struct SettingsScreen: View {
                 .accessibilityIdentifier("settings.proMembership")
             }
 
-            Section(language == .russian ? "Язык интерфейса" : "界面语言") {
+            Section(isRussianUI ? "Язык интерфейса" : "界面语言") {
                 Picker("settings.language", selection: $language) {
                 ForEach(InterfaceLanguage.allCases) { option in
                     Text(option.label).tag(option)
@@ -345,22 +358,22 @@ struct SettingsScreen: View {
                 .accessibilityIdentifier("settings.interfaceLanguage")
             }
 
-            Section(language == .russian ? "Настройки приложения" : "软件设置与离线词库") {
+            Section(isRussianUI ? "Настройки приложения" : "软件设置与离线词库") {
                 NavigationLink {
-                    AppPreferencesSettingsView(ru: language == .russian, appPrefs: appPrefs, previewSpeech: previewSpeech)
+                    AppPreferencesSettingsView(ru: isRussianUI, appPrefs: appPrefs, previewSpeech: previewSpeech)
                 } label: {
                     Label(
-                        language == .russian ? "Настройки: тема, речь, Эббингауз" : "软件设置（主题 · 字号 · 语速 · 艾宾浩斯）",
+                        isRussianUI ? "Настройки: тема, речь, Эббингауз" : "软件设置（主题 · 字号 · 语速 · 艾宾浩斯）",
                         systemImage: "slider.horizontal.3"
                     )
                 }
                 .accessibilityIdentifier("settings.appPreferences")
 
                 NavigationLink {
-                    OfflineLexiconManagerView(ru: language == .russian)
+                    OfflineLexiconManagerView(ru: isRussianUI)
                 } label: {
                     Label(
-                        language == .russian ? "Управление оффлайн-словарями" : "离线词库包管理（21万词预装）",
+                        isRussianUI ? "Управление оффлайн-словарями" : "离线词库包管理（21万词预装）",
                         systemImage: "books.vertical"
                     )
                 }
@@ -373,22 +386,22 @@ struct SettingsScreen: View {
                 if api.isConfigured { ServiceCheck(api: api) }
                 Text("settings.privacy").foregroundStyle(.secondary)
             }
-            Section(language == .russian ? "Профиль обучения" : "学习目标与水平") {
-                Picker(language == .russian ? "Уровень" : "当前水平", selection: $learnerProfile.level) {
+            Section(isRussianUI ? "Профиль обучения" : "学习目标与水平") {
+                Picker(isRussianUI ? "Уровень" : "当前水平", selection: $learnerProfile.level) {
                     ForEach(LearnerLevel.allCases) { level in
-                        Text(level.title(ru: language == .russian)).tag(level)
+                        Text(level.title(ru: isRussianUI)).tag(level)
                     }
                 }
                 .accessibilityIdentifier("settings.learnerLevel")
-                Picker(language == .russian ? "Цель" : "学习目标", selection: $learnerProfile.goal) {
+                Picker(isRussianUI ? "Цель" : "学习目标", selection: $learnerProfile.goal) {
                     ForEach(LearnerGoal.allCases) { goal in
-                        Text(goal.title(ru: language == .russian)).tag(goal)
+                        Text(goal.title(ru: isRussianUI)).tag(goal)
                     }
                 }
                 .accessibilityIdentifier("settings.learnerGoal")
                 Stepper(value: $learnerProfile.dailyMinutes, in: 5...120, step: 5) {
                     Text(
-                        language == .russian
+                        isRussianUI
                             ? "Цель в день: \(learnerProfile.dailyMinutes) мин"
                             : "每日目标：\(learnerProfile.dailyMinutes) 分钟"
                     )
@@ -400,9 +413,9 @@ struct SettingsScreen: View {
                 updated.isOnboarded = true
                 LearnerProfileStore.save(updated)
             }
-            Section(language == .russian ? "Локальные учебные данные" : "本机练习数据") {
+            Section(isRussianUI ? "Локальные учебные данные" : "本机练习数据") {
                 Text(
-                    language == .russian
+                    isRussianUI
                         ? "Избранное, ошибки, прогресс по грамматике, прогресс по словарям и история поиска хранятся только на этом телефоне и не загружаются на сервер. Вход в аккаунт не требуется."
                         : "收藏、错题、语法进度、词书进度、查词历史都只保存在这台手机本地，不会上传服务器，也不需要登录账号。"
                 )
@@ -415,7 +428,7 @@ struct SettingsScreen: View {
                     lookupHistoryCount = 0
                 } label: {
                     Text(
-                        language == .russian
+                        isRussianUI
                             ? "Очистить историю поиска и вопросов (\(lookupHistoryCount))"
                             : "清空查词与问答历史（查词 \(lookupHistoryCount) 条）"
                     )
@@ -428,7 +441,7 @@ struct SettingsScreen: View {
                     simultaneousHistoryCount = 0
                 } label: {
                     Text(
-                        language == .russian
+                        isRussianUI
                             ? "Очистить субтитры синхронного перевода (\(simultaneousHistoryCount))"
                             : "清空同声传译本机记录（当前 \(simultaneousHistoryCount) 条）"
                     )
@@ -441,7 +454,7 @@ struct SettingsScreen: View {
                     voiceConversationCount = 0
                 } label: {
                     Text(
-                        language == .russian
+                        isRussianUI
                             ? "Очистить историю голосового перевода (\(voiceConversationCount))"
                             : "清空语音对译本机记录（当前 \(voiceConversationCount) 条）"
                     )
@@ -454,7 +467,7 @@ struct SettingsScreen: View {
                     hasCapturedMediaTexts = false
                 } label: {
                     Text(
-                        language == .russian
+                        isRussianUI
                             ? "Очистить распознанный текст фото/документов/медиа"
                             : "清空拍照、文档、音视频留下的文字"
                     )
@@ -462,7 +475,7 @@ struct SettingsScreen: View {
                 .disabled(!hasCapturedMediaTexts)
                 .accessibilityIdentifier("settings.clearMediaCapturedTexts")
             }
-            Section(language == .russian ? "Аккаунт и Транссибирский рейтинг" : "旁译账号与西伯利亚自习风云榜") {
+            Section(isRussianUI ? "Аккаунт и Транссибирский рейтинг" : "旁译账号与西伯利亚自习风云榜") {
                 if let user = account.session?.user {
                     HStack(spacing: 12) {
                         Text(user.avatar.emoji)
@@ -477,10 +490,10 @@ struct SettingsScreen: View {
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
-                            Text("\(account.currentStation.emoji) \(account.currentStation.name(ru: language == .russian))")
+                            Text("\(account.currentStation.emoji) \(account.currentStation.name(ru: isRussianUI))")
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(Color("PangyiAccent"))
-                            Text(language == .russian
+                            Text(isRussianUI
                                  ? "Сегодня: \(StudyArenaFallbackBuilder.formatDuration(account.effectiveTodaySeconds, ru: true)) · Цель: \(user.goal.title(ru: true))"
                                  : "今日有效学时 \(StudyArenaFallbackBuilder.formatDuration(account.effectiveTodaySeconds, ru: false)) · 目标：\(user.goal.title(ru: false))")
                                 .font(.caption2)
@@ -492,7 +505,7 @@ struct SettingsScreen: View {
 
                     NavigationLink(value: LearningRoute.feature("ranking")) {
                         Label(
-                            language == .russian ? "Открыть Транссибирский рейтинг" : "进入西伯利亚自习风云榜",
+                            isRussianUI ? "Открыть Транссибирский рейтинг" : "进入西伯利亚自习风云榜",
                             systemImage: "trophy.fill"
                         )
                         .foregroundStyle(Color("PangyiAccent"))
@@ -502,17 +515,17 @@ struct SettingsScreen: View {
                         showProfileEditor = true
                     } label: {
                         Label(
-                            language == .russian ? "Редактировать аватар и девиз" : "编辑俄风头像、目标与宣言",
+                            isRussianUI ? "Редактировать аватар и девиз" : "编辑俄风头像、目标与宣言",
                             systemImage: "person.text.rectangle"
                         )
                     }
 
                     NavigationLink {
-                        LeaderboardPrivacySettingsView(ru: language == .russian)
+                        LeaderboardPrivacySettingsView(ru: isRussianUI)
                             .environmentObject(account)
                     } label: {
                         Label(
-                            language == .russian ? "Настройки приватности" : "隐私设置",
+                            isRussianUI ? "Настройки приватности" : "隐私设置",
                             systemImage: "hand.raised.fill"
                         )
                     }
@@ -520,14 +533,14 @@ struct SettingsScreen: View {
                     Button(role: .destructive) {
                         confirmsLogout = true
                     } label: {
-                        Label(language == .russian ? "Выйти из аккаунта" : "退出当前账号", systemImage: "rectangle.portrait.and.arrow.right")
+                        Label(isRussianUI ? "Выйти из аккаунта" : "退出当前账号", systemImage: "rectangle.portrait.and.arrow.right")
                     }
                     .confirmationDialog(
-                        language == .russian ? "Выйти из аккаунта?" : "确定退出当前账号？",
+                        isRussianUI ? "Выйти из аккаунта?" : "确定退出当前账号？",
                         isPresented: $confirmsLogout,
                         titleVisibility: .visible
                     ) {
-                        Button(language == .russian ? "Выйти" : "退出登录", role: .destructive) {
+                        Button(isRussianUI ? "Выйти" : "退出登录", role: .destructive) {
                             account.logout()
                         }
                     }
@@ -536,19 +549,19 @@ struct SettingsScreen: View {
                         confirmsDeleteAccount = true
                     } label: {
                         Label(
-                            language == .russian ? "Удалить аккаунт навсегда" : "永久注销账号",
+                            isRussianUI ? "Удалить аккаунт навсегда" : "永久注销账号",
                             systemImage: "person.crop.circle.badge.xmark"
                         )
                     }
                     .confirmationDialog(
-                        language == .russian
+                        isRussianUI
                             ? "Удалить аккаунт и все данные рейтинга без возможности восстановления?"
                             : "永久注销账号后，您的云端与本机账号信息将被彻底清除且无法恢复，确定继续吗？",
                         isPresented: $confirmsDeleteAccount,
                         titleVisibility: .visible
                     ) {
                         Button(
-                            language == .russian ? "Подтвердить удаление" : "确认永久注销",
+                            isRussianUI ? "Подтвердить удаление" : "确认永久注销",
                             role: .destructive
                         ) {
                             Task { await account.deleteCurrentAccount() }
@@ -556,9 +569,9 @@ struct SettingsScreen: View {
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(language == .russian ? "Гостевой режим" : "当前为游客模式（本地学时自动记录中）")
+                        Text(isRussianUI ? "Гостевой режим" : "当前为游客模式（本地学时自动记录中）")
                             .font(.subheadline.weight(.semibold))
-                        Text(language == .russian
+                        Text(isRussianUI
                              ? "Войдите, чтобы участвовать в Транссибирском рейтинге времени учёбы и сохранять прогресс."
                              : "注册或登录旁译账号后，即可登车西伯利亚自习风云榜，无损同步本机已学时长与段位。")
                             .font(.caption)
@@ -570,7 +583,7 @@ struct SettingsScreen: View {
                         showAuthSheet = true
                     } label: {
                         Label(
-                            language == .russian ? "Войти или зарегистрироваться" : "登录 / 注册旁译账号",
+                            isRussianUI ? "Войти или зарегистрироваться" : "登录 / 注册旁译账号",
                             systemImage: "person.crop.circle.badge.plus"
                         )
                         .font(.subheadline.weight(.semibold))
@@ -578,28 +591,46 @@ struct SettingsScreen: View {
 
                     NavigationLink(value: LearningRoute.feature("ranking")) {
                         Label(
-                            language == .russian ? "Посмотреть Транссибирский рейтинг" : "先逛西伯利亚自习风云榜",
+                            isRussianUI ? "Посмотреть Транссибирский рейтинг" : "先逛西伯利亚自习风云榜",
                             systemImage: "trophy"
                         )
                     }
                 }
             }
-            Section(language == .russian ? "Правовая информация и поддержка" : "法律合规与技术支持") {
+            Section(isRussianUI ? "Правовая информация и поддержка" : "法律合规、订阅管理与关于旁译") {
+                if let websiteURL = URL(string: BillingLegalLinks.default.website) {
+                    Link(destination: websiteURL) {
+                        Label(isRussianUI ? "Официальный сайт Pangyi" : "旁译俄语官方网站", systemImage: "globe")
+                    }
+                }
+                if let manageURL = URL(string: BillingLegalLinks.appleManageSubscriptions) {
+                    Link(destination: manageURL) {
+                        Label(isRussianUI ? "Управление подписками Apple" : "管理 Apple 订阅与续费", systemImage: "creditcard.fill")
+                    }
+                }
                 if let privacyURL = URL(string: BillingLegalLinks.default.privacyPolicy) {
                     Link(destination: privacyURL) {
-                        Label(language == .russian ? "Политика конфиденциальности" : "隐私政策", systemImage: "checkmark.shield.fill")
+                        Label(isRussianUI ? "Политика конфиденциальности" : "隐私政策", systemImage: "checkmark.shield.fill")
                     }
                 }
                 if let termsURL = URL(string: BillingLegalLinks.default.termsOfService) {
                     Link(destination: termsURL) {
-                        Label(language == .russian ? "Условия использования и подписки" : "服务条款与自动续费说明", systemImage: "doc.text.fill")
+                        Label(isRussianUI ? "Условия использования и подписки" : "服务条款与自动续费说明", systemImage: "doc.text.fill")
                     }
                 }
                 if let supportURL = URL(string: BillingLegalLinks.default.support) {
                     Link(destination: supportURL) {
-                        Label(language == .russian ? "Центр поддержки" : "帮助中心与官方支持", systemImage: "questionmark.circle.fill")
+                        Label(isRussianUI ? "Центр поддержки" : "帮助中心与官方支持", systemImage: "questionmark.circle.fill")
                     }
                 }
+                HStack {
+                    Label(isRussianUI ? "Версия приложения" : "当前版本", systemImage: "info.circle")
+                    Spacer()
+                    Text(appVersionLabel)
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityIdentifier("settings.appVersion")
             }
 
             Section {
@@ -625,15 +656,15 @@ struct SettingsScreen: View {
             refreshLocalCounts()
         }
         .sheet(isPresented: $showAuthSheet) {
-            AuthSheetView(ru: language == .russian)
+            AuthSheetView(ru: isRussianUI)
                 .environmentObject(account)
         }
         .sheet(isPresented: $showProfileEditor) {
-            ProfileEditorSheetView(ru: language == .russian)
+            ProfileEditorSheetView(ru: isRussianUI)
                 .environmentObject(account)
         }
         .sheet(isPresented: $showProPaywall) {
-            PangyiProPaywallView(ru: language == .russian)
+            PangyiProPaywallView(ru: isRussianUI)
                 .environmentObject(proManager)
                 .environmentObject(account)
         }

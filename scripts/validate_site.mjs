@@ -84,6 +84,7 @@ export function validateSiteDirectory(siteDir = DEFAULT_SITE_DIR) {
     "privacy.html",
     "terms.html",
     "android-release.json",
+    "site.webmanifest",
     "sitemap.xml",
     "robots.txt",
     "favicon.svg",
@@ -104,6 +105,25 @@ export function validateSiteDirectory(siteDir = DEFAULT_SITE_DIR) {
     errors.push(...validateReleaseFeed(releaseFeed));
   } catch (err) {
     errors.push(`Invalid JSON in android-release.json: ${err.message}`);
+  }
+
+  // 1b. Validate site.webmanifest
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(siteDir, "site.webmanifest"), "utf8"));
+    if (typeof manifest.name !== "string" || !manifest.name.trim()) {
+      errors.push("site.webmanifest: missing name");
+    }
+    if (!Array.isArray(manifest.icons) || manifest.icons.length === 0) {
+      errors.push("site.webmanifest: missing icons array");
+    } else {
+      for (const icon of manifest.icons) {
+        if (!icon.src || !fs.existsSync(path.join(siteDir, icon.src))) {
+          errors.push(`site.webmanifest: missing icon file ${icon.src}`);
+        }
+      }
+    }
+  } catch (err) {
+    errors.push(`Invalid JSON in site.webmanifest: ${err.message}`);
   }
 
   // 2. Load HTML pages & collect IDs
@@ -129,6 +149,12 @@ export function validateSiteDirectory(siteDir = DEFAULT_SITE_DIR) {
     }
     if (!/<link\s+rel="icon"[^>]+href="favicon\.svg"/i.test(html)) {
       errors.push(`${file}: missing favicon.svg link`);
+    }
+    if (!/<link\s+rel="manifest"\s+href="site\.webmanifest"/i.test(html)) {
+      errors.push(`${file}: missing site.webmanifest link`);
+    }
+    if (!/<meta\s+property="og:image:width"\s+content="1344"/i.test(html)) {
+      errors.push(`${file}: missing og:image:width metadata`);
     }
 
     // Validate JSON-LD blocks

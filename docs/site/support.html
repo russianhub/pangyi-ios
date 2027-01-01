@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#0f1d45" />
   <link rel="canonical" href="https://russianhub.github.io/pangyi-ios/support.html" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="manifest" href="site.webmanifest" />
   <link rel="alternate" type="application/json" title="Pangyi Android Release Feed" href="android-release.json" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="旁译俄语 · Pangyi" />
@@ -15,6 +16,8 @@
   <meta property="og:description" content="3 步完成 PY-XXXX-XXXX-XXXX 兑换码激活、查看最新 Android APK 版本与 SHA-256 校验、管理 iOS 订阅。" />
   <meta property="og:url" content="https://russianhub.github.io/pangyi-ios/support.html" />
   <meta property="og:image" content="https://russianhub.github.io/pangyi-ios/og-cover.jpg" />
+  <meta property="og:image:width" content="1344" />
+  <meta property="og:image:height" content="756" />
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif; color: #0f172a; background: #f8fafc; margin: 0; line-height: 1.75; }
     main { max-width: 860px; margin: 36px auto; background: #fff; padding: 36px 28px; border-radius: 20px; border: 1px solid rgba(15,23,42,0.08); box-shadow: 0 6px 24px rgba(15,23,42,0.04); }
@@ -114,6 +117,9 @@
       <a id="sup-release-link" class="btn btn-outline" href="https://github.com/russianhub/pangyi-android/releases/tag/v3.9.3">查看发版说明</a>
       <a class="btn btn-outline" href="https://github.com/russianhub/pangyi-android/releases/latest/download/Pangyi-Android-Flagship.apk.sha256">下载 SHA-256 文件</a>
       <a class="btn btn-outline" href="android-release.json">版本元信息 JSON</a>
+    </div>
+    <div class="box">
+      <strong>命令行校验提示：</strong>下载 APK 后，可在电脑终端执行 <code>shasum -a 256 Pangyi-Android-Flagship.apk</code>（macOS）或 <code>sha256sum Pangyi-Android-Flagship.apk</code>（Linux / WSL），确认输出与上方 SHA-256 完全一致。
     </div>
 
     <h2 id="ios-restore">3. iOS 端购买恢复、跨端同步与取消续费</h2>
