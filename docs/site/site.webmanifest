@@ -1,0 +1,19 @@
+{
+  "name": "旁译俄语 · Pangyi — 全离线俄语词典与学习系统",
+  "short_name": "旁译俄语",
+  "description": "21 万俄汉 + 9.8 万汉俄全离线词典、离线六格变格变位、AI 构词记忆法与 iOS ⇄ Android 跨端同步。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f8fc",
+  "theme_color": "#0f1d45",
+  "lang": "zh-Hans",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
