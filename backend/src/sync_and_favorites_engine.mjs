@@ -1,5 +1,6 @@
 /**
- * A06 / B05 / E03 — 8-Domain Sync Protocol Engine, Favorites Integrity Guard & Custom Wordlist Importer.
+ * A06 / B05 / E03 / J07 — 8-Domain Sync Protocol Engine, Sync Conflict Lab,
+ * Favorites Integrity Guard & Custom Wordlist Importer.
  * Zero external dependencies, zero network calls, zero cloud cost.
  */
 
@@ -15,7 +16,8 @@ export const SYNC_DOMAINS_V2 = Object.freeze([
 ]);
 
 /**
- * B05-01 / B05-02 / E03-07: Build collision-safe favorite key preserving stress (U+0301), ё, sense, and source context.
+ * B05-01 / B05-02 / E03-07 / J07-08: Build collision-safe favorite key preserving stress (U+0301),
+ * ё, sense, and source context.
  * Prevents `за́мок` (城堡) and `замо́к` (锁) or `все` and `всё` from collapsing into the same ID.
  */
 export function buildFavoriteKey({ word = "", sense = "", sourceId = "" } = {}) {
@@ -63,7 +65,75 @@ export function parseFavoritesPayloadSafe(rawJson) {
 }
 
 /**
- * A06: Optimistic concurrency & idempotent merge for 8-domain cross-platform sync.
+ * J07-02 / J07-10: Merge defined fields from incoming record onto base record without wiping
+ * newer schema fields that an older client omitted (`undefined`). Explicit `[]` or `null` ARE preserved.
+ */
+function mergeDefinedFields(baseRecord, incomingRecord) {
+  const merged = { ...baseRecord };
+  for (const [key, val] of Object.entries(incomingRecord || {})) {
+    if (val !== undefined) {
+      merged[key] = val;
+    }
+  }
+  return merged;
+}
+
+/**
+ * J07-04: Normalize a check-in timestamp to its local calendar day (`YYYY-MM-DD`) using
+ * `tzOffsetMinutes` (e.g. +480 for UTC+8 Beijing, +180 for UTC+3 Moscow) and deduplicate
+ * check-ins per local day so timezone changes or retries never double-count a day.
+ */
+export function mergeCheckInEvents(events = []) {
+  const byLocalDay = new Map();
+  const duplicates = [];
+  for (const ev of events || []) {
+    if (!ev || !ev.timestampIso) continue;
+    const utcMs = Date.parse(String(ev.timestampIso));
+    if (!Number.isFinite(utcMs)) continue;
+    const offsetMin = Number.isFinite(Number(ev.tzOffsetMinutes)) ? Number(ev.tzOffsetMinutes) : 0;
+    const localDate = new Date(utcMs + offsetMin * 60_000).toISOString().slice(0, 10);
+    if (byLocalDay.has(localDate)) {
+      duplicates.push({ localDate, eventId: ev.eventId || null });
+    } else {
+      byLocalDay.set(localDate, { ...ev, localDate });
+    }
+  }
+  return {
+    uniqueDays: Array.from(byLocalDay.keys()).sort(),
+    checkInCount: byLocalDay.size,
+    records: Array.from(byLocalDay.values()),
+    duplicates,
+  };
+}
+
+/**
+ * J07-05 / A06-07: Deduplicate study timer events strictly by `eventId` instead of naive addition.
+ */
+export function mergeTimerEvents(existingEvents = [], incomingEvents = []) {
+  const byId = new Map();
+  const duplicateEventIds = [];
+  for (const ev of existingEvents || []) {
+    if (!ev || !ev.eventId) continue;
+    const id = String(ev.eventId);
+    byId.set(id, { ...ev, durationSeconds: Math.max(0, Number(ev.durationSeconds || 0)) });
+  }
+  for (const ev of incomingEvents || []) {
+    if (!ev || !ev.eventId) continue;
+    const id = String(ev.eventId);
+    if (byId.has(id)) {
+      duplicateEventIds.push(id);
+    } else {
+      byId.set(id, { ...ev, durationSeconds: Math.max(0, Number(ev.durationSeconds || 0)) });
+    }
+  }
+  const events = Array.from(byId.values());
+  const totalSeconds = events.reduce((sum, e) => sum + e.durationSeconds, 0);
+  return { events, totalSeconds, duplicateEventIds };
+}
+
+/**
+ * A06 / J07: Optimistic concurrency, idempotent merge, tombstone preservation,
+ * account isolation, payload cap guard, and structured conflict reporting for 8-domain sync.
  */
 export function reconcileSyncDomain({
   domain,
@@ -73,12 +143,45 @@ export function reconcileSyncDomain({
   appliedKeys = [],
   serverRecords = [],
   clientRecords = [],
+  sessionAccountId = null,
+  payloadAccountId = null,
+  maxPayloadBytes = 0,
+  detectFieldConflicts = false,
+  resolutions = {},
 } = {}) {
   const spec = SYNC_DOMAINS_V2.find((d) => d.name === domain);
   if (!spec) return { status: 400, error: "unknown_sync_domain" };
-  if (idempotencyKey && (appliedKeys || []).includes(idempotencyKey)) {
-    return { status: 200, idempotent: true, revision: serverRevision, records: serverRecords };
+
+  // J07-11: Cross-account queue isolation
+  if (sessionAccountId && payloadAccountId && String(sessionAccountId) !== String(payloadAccountId)) {
+    return {
+      status: 403,
+      error: "account_mismatch",
+      rejectedCount: (clientRecords || []).length,
+      records: serverRecords,
+    };
   }
+
+  // J07-12: Payload size guard — reject oversized batch while signaling client to preserve local queue
+  if (Number(maxPayloadBytes) > 0) {
+    const byteLen = new TextEncoder().encode(JSON.stringify(clientRecords || [])).length;
+    if (byteLen > Number(maxPayloadBytes)) {
+      return {
+        status: 413,
+        error: "payload_too_large",
+        payloadBytes: byteLen,
+        maxPayloadBytes: Number(maxPayloadBytes),
+        preserveLocalQueue: true,
+        records: serverRecords,
+      };
+    }
+  }
+
+  // A06-13 / J07-09: Idempotent replay without incrementing revision
+  if (idempotencyKey && (appliedKeys || []).includes(idempotencyKey)) {
+    return { status: 200, idempotent: true, revision: serverRevision, records: serverRecords, conflicts: [] };
+  }
+
   if (Number(baseRevision) !== Number(serverRevision)) {
     return {
       status: 409,
@@ -87,28 +190,107 @@ export function reconcileSyncDomain({
       expectedBaseRevision: serverRevision,
     };
   }
+
   const pk = spec.primaryKey;
   const merged = new Map();
+  const conflicts = [];
+
   for (const r of serverRecords || []) {
     if (r && r[pk] !== undefined) merged.set(String(r[pk]), { ...r });
   }
+
   for (const r of clientRecords || []) {
     if (!r || r[pk] === undefined) continue;
     const k = String(r[pk]);
     const prev = merged.get(k);
     if (!prev) {
       merged.set(k, { ...r });
+      continue;
+    }
+
+    const choice = resolutions?.[k] || null;
+    const prevTs = Date.parse(String(prev.deletedAt || prev.updatedAt || "")) || 0;
+    const nextTs = Date.parse(String(r.deletedAt || r.updatedAt || "")) || 0;
+
+    // J07-07 / A06-14: Tombstone vs active edit/grade conflict
+    if (prev.deleted === true && r.deleted !== true) {
+      if (r.grade !== undefined || r.reviewRating !== undefined) {
+        conflicts.push({
+          primaryKey: k,
+          type: "deleted_vs_graded",
+          serverRecord: prev,
+          clientRecord: r,
+          prompt: "该词已在另一设备删除，是否恢复并保留本次评分？",
+        });
+        if (choice === "keep_client") {
+          merged.set(k, { ...mergeDefinedFields(prev, r), deleted: false, deletedAt: null });
+        }
+        continue;
+      }
+      // Old device reconnecting after delete: tombstone stays effective unless newer explicit restore
+      if (prevTs >= nextTs) {
+        continue;
+      }
+    }
+
+    // Client explicitly deleting with tombstone
+    if (r.deleted === true && prev.deleted !== true) {
+      if (nextTs >= prevTs) {
+        merged.set(k, { ...mergeDefinedFields(prev, r), deleted: true, deletedAt: r.deletedAt || r.updatedAt || new Date().toISOString() });
+      }
+      continue;
+    }
+
+    // J07-03 & J07-06: Concurrent mastery or reading note conflict detection with explicit choice
+    if (detectFieldConflicts) {
+      if (prev.mastery !== undefined && r.mastery !== undefined && prev.mastery !== r.mastery) {
+        conflicts.push({
+          primaryKey: k,
+          type: "mastery_conflict",
+          serverValue: prev.mastery,
+          clientValue: r.mastery,
+        });
+        if (choice === "keep_server") continue;
+        if (choice === "keep_client") {
+          merged.set(k, mergeDefinedFields(prev, r));
+          continue;
+        }
+        if (choice === "merge_higher_mastery") {
+          merged.set(k, mergeDefinedFields(prev, { ...r, mastery: Math.max(Number(prev.mastery), Number(r.mastery)) }));
+          continue;
+        }
+      }
+      if (prev.noteText !== undefined && r.noteText !== undefined && prev.noteText !== r.noteText) {
+        conflicts.push({
+          primaryKey: k,
+          type: "note_conflict",
+          serverValue: prev.noteText,
+          clientValue: r.noteText,
+          diff: { server: prev.noteText, client: r.noteText },
+        });
+        if (choice === "keep_server") continue;
+        if (choice === "keep_client") {
+          merged.set(k, mergeDefinedFields(prev, r));
+          continue;
+        }
+      }
+    }
+
+    // Default LWW with J07-02/J07-10 omitted-field preservation
+    if (nextTs >= prevTs) {
+      merged.set(k, mergeDefinedFields(prev, r));
     } else {
-      const prevTs = Date.parse(String(prev.updatedAt || "")) || 0;
-      const nextTs = Date.parse(String(r.updatedAt || "")) || 0;
-      if (nextTs >= prevTs) merged.set(k, { ...prev, ...r });
+      // Preserve any newly introduced fields from server if client is older
+      merged.set(k, mergeDefinedFields(r, prev));
     }
   }
+
   return {
     status: 200,
     idempotent: false,
     revision: Number(serverRevision) + 1,
     records: Array.from(merged.values()),
+    conflicts,
   };
 }
 

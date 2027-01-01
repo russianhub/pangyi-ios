@@ -136,11 +136,11 @@ final class PangyiUITests: XCTestCase {
         app.launchEnvironment["PANGYI_TEST_ALPHABET"] = "1"
         app.launch()
         let alphabet = app.buttons["quick.alphabet"].firstMatch
-        for _ in 0..<3 {
-            if alphabet.waitForExistence(timeout: 4) && alphabet.isHittable { break }
-            app.swipeUp()
+        for _ in 0..<5 {
+            if alphabet.waitForExistence(timeout: 3) && isTappableRow(alphabet, in: app) { break }
+            dragList(app, up: true)
         }
-        XCTAssertTrue(alphabet.waitForExistence(timeout: 8))
+        XCTAssertTrue(alphabet.waitForExistence(timeout: 8) && alphabet.isHittable, "quick.alphabet should be visible and hittable")
         alphabet.tap()
         let first = app.buttons["alphabet.letter.1"].firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 10))
@@ -357,6 +357,7 @@ final class PangyiUITests: XCTestCase {
 
     @MainActor
     private func openLearningFeature(_ app: XCUIApplication, id: String) {
+        _ = app.navigationBars["全部功能"].waitForExistence(timeout: 6)
         let feature = app.buttons["feature.\(id)"].firstMatch
         if !isTappableRow(feature, in: app) {
             for _ in 0..<24 {
@@ -387,8 +388,10 @@ final class PangyiUITests: XCTestCase {
             let opened = screen.waitForExistence(timeout: 8)
             XCTAssertTrue(opened, "Missing screen.\(id)")
             if opened {
-                app.navigationBars.buttons.firstMatch.tap()
-                _ = app.navigationBars["全部功能"].waitForExistence(timeout: 2)
+                let backBtn = app.navigationBars.buttons.firstMatch
+                XCTAssertTrue(backBtn.waitForExistence(timeout: 4))
+                backBtn.tap()
+                XCTAssertTrue(app.navigationBars["全部功能"].waitForExistence(timeout: 6), "Should return to hub after \(id)")
             }
         }
     }
@@ -532,6 +535,7 @@ final class PangyiUITests: XCTestCase {
 
         // 3. TTS, Copy + toast, and Lookup navigation
         let speakTerm = app.buttons["trade.term.speak.term_001"].firstMatch
+        if !speakTerm.isHittable { dragList(app, up: true) }
         XCTAssertTrue(speakTerm.waitForExistence(timeout: 6))
         speakTerm.tap()
 
@@ -644,8 +648,10 @@ final class PangyiUITests: XCTestCase {
 
     @MainActor
     func testQ09_15MuseumGuideFavoriteCloseHall2SkipAndRestartRestore() {
+        let suiteName = "pangyi.uitest.museum.\(UUID().uuidString)"
         let app = XCUIApplication()
         app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_UI_TEST_MUSEUM_SUITE"] = suiteName
         app.launchEnvironment["PANGYI_UI_TEST_RESET_MUSEUM"] = "1"
         app.launch()
 

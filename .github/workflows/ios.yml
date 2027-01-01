@@ -3,15 +3,17 @@ name: Pangyi iOS Build and Tests
 on:
   workflow_dispatch:
     inputs:
-      ui_suite:
-        description: "UI test suite to run (all, smoke, entries)"
+      ui_shard:
+        description: "UI test shard to run (all, priority, core-flows, hub-entries-a, hub-entries-b)"
         required: false
         default: "all"
         type: choice
         options:
           - all
-          - smoke
-          - entries
+          - priority
+          - core-flows
+          - hub-entries-a
+          - hub-entries-b
   push:
     branches:
       - main
@@ -26,7 +28,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pangyi-ios-${{ github.ref }}
+  group: pangyi-ios-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -53,7 +55,10 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Test Worker, security, cross-platform sync and morphology
+      - name: Verify iOS UI shard union completeness
+        run: node backend/scripts/verify_ios_ui_shards.mjs
+
+      - name: Test Worker, security, cross-platform sync and morphology (Prod vs Test-Ext split)
         env:
           PANGYI_ANDROID_DIR: ${{ github.workspace }}/.ci-deps/pangyi-android
         run: |
@@ -61,18 +66,77 @@ jobs:
           node --test backend/tests/*.test.mjs
           node backend/scripts/eval_morphology.mjs
 
-  ios-native:
-    name: iOS Native Build, Swift Core & Simulator UI Tests
+  ios-core:
+    name: iOS Unsigned Build & Swift Core Tests
     if: github.event.repository.private == false
     runs-on: macos-15
-    timeout-minutes: 55
+    timeout-minutes: 25
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Run Swift core tests
+        run: swift test
+      - name: Choose installed iPhone simulator & unsigned build check
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          SIMULATOR_ARCH=$(uname -m)
+          SIMULATOR_ID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime in sorted(devices, key=lambda x: tuple(int(p) for p in x.split("iOS-")[-1].split("-") if p.isdigit()), reverse=True):
+              if ".iOS-" not in runtime:
+                  continue
+              for phone in devices[runtime]:
+                  if phone["isAvailable"] and phone["name"].startswith("iPhone"):
+                      print(phone["udid"])
+                      sys.exit(0)
+          sys.exit("No iOS simulator in this Xcode installation")
+          ')
+          xcodebuild -project Pangyi.xcodeproj -scheme Pangyi \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID,arch=$SIMULATOR_ARCH" \
+            -derivedDataPath "$RUNNER_TEMP/Pangyi" \
+            ARCHS="$SIMULATOR_ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build-for-testing
+
+  ios-ui:
+    name: iOS Simulator UI (${{ matrix.shard }})
+    if: github.event.repository.private == false
+    needs: [worker-tests, ios-core]
+    runs-on: macos-15
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - priority
+          - core-flows
+          - hub-entries-a
+          - hub-entries-b
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+    steps:
+      - name: Check manual shard filter
+        id: filter
+        env:
+          REQUESTED_SHARD: ${{ inputs.ui_shard || 'all' }}
+          CURRENT_SHARD: ${{ matrix.shard }}
+        run: |
+          if [ "$REQUESTED_SHARD" != "all" ] && [ "$REQUESTED_SHARD" != "$CURRENT_SHARD" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.filter.outputs.skip != 'true'
+        with:
+          persist-credentials: false
+
       - name: Show Xcode and choose the installed iPhone simulator
+        if: steps.filter.outputs.skip != 'true'
         run: |
           set -euo pipefail
           xcodebuild -version
@@ -89,17 +153,23 @@ jobs:
                       sys.exit(0)
           sys.exit("No iOS simulator in this Xcode installation")
           ' >> "$GITHUB_ENV"
-      - name: Unsigned simulator build
+
+      - name: Unsigned simulator build-for-testing
+        if: steps.filter.outputs.skip != 'true'
         run: |
           set -euo pipefail
           xcodebuild -project Pangyi.xcodeproj -scheme Pangyi \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID,arch=$SIMULATOR_ARCH" -derivedDataPath "$RUNNER_TEMP/Pangyi" \
             ARCHS="$SIMULATOR_ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build-for-testing
+
       - name: Setup Node.js 22 for local fixture staging
+        if: steps.filter.outputs.skip != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
       - name: Stage local Worker response for the unsigned simulator only
+        if: steps.filter.outputs.skip != 'true'
         run: |
           node --input-type=module <<'NODE'
           import { writeFile } from "node:fs/promises";
@@ -115,72 +185,89 @@ jobs:
           const { readFile } = await import("node:fs/promises");
           await writeFile(app + "/reading-articles.json", await readFile("backend/data/reading-articles.json"));
           NODE
-      - name: Run Swift core tests
-        run: swift test
+
       - name: Boot and wait for the iOS simulator
+        if: steps.filter.outputs.skip != 'true'
         run: |
           set -euo pipefail
           xcrun simctl boot "$SIMULATOR_ID" || true
           xcrun simctl bootstatus "$SIMULATOR_ID" -b
-          sleep 10
-      - name: Run iOS simulator tests
+          sleep 5
+
+      - name: Run iOS simulator UI shard (${{ matrix.shard }})
+        if: steps.filter.outputs.skip != 'true'
         env:
-          UI_SUITE: ${{ inputs.ui_suite || 'all' }}
+          UI_SHARD: ${{ matrix.shard }}
         run: |
           set -euo pipefail
           TEST_FILTERS=()
-          case "$UI_SUITE" in
-            smoke)
+          case "$UI_SHARD" in
+            priority)
+              TEST_FILTERS=(
+                -only-testing:PangyiUITests/PangyiUITests/testQ09_15MuseumGuideFavoriteCloseHall2SkipAndRestartRestore
+                -only-testing:PangyiUITests/PangyiUITests/testTradeWorkbenchEntryLoadingAndInteraction
+                -only-testing:PangyiUITests/PangyiUITests/testTradeWorkbenchOfflineLoadFailureAndRetry
+                -only-testing:PangyiUITests/PangyiUITests/testAlphabetCourse
+                -only-testing:PangyiUITests/PangyiUITests/testRounds33To50HubEntriesOpenInOrder
+              )
+              ;;
+            core-flows)
               TEST_FILTERS=(
                 -only-testing:PangyiUITests/PangyiUITests/testMorphologyPracticeAndFormsSearch
                 -only-testing:PangyiUITests/PangyiUITests/testGrammarLessonAndFeedback
                 -only-testing:PangyiUITests/PangyiUITests/testWordBookFlashcardsResume
-                -only-testing:PangyiUITests/PangyiUITests/testAlphabetCourse
                 -only-testing:PangyiUITests/PangyiUITests/testLearningDirectoryAndPracticeWithoutNetwork
                 -only-testing:PangyiUITests/PangyiUITests/testSingleTapTranslationKeepsTextOnTimeout
                 -only-testing:PangyiUITests/PangyiUITests/testTabsAndRussianInterfaceWithoutBackend
                 -only-testing:PangyiUITests/PangyiUITests/testQuickLookupConsentAndManualQuery
                 -only-testing:PangyiUITests/PangyiUITests/testListeningDictationAndMixedSpeechRoutes
                 -only-testing:PangyiUITests/PangyiUITests/testReadingArticlesNotesAndNewsRoutes
+                -only-testing:PangyiUITests/PangyiUITests/testHomeAdvancedShortcutsOpen
                 -only-testing:PangyiUITests/PangyiUITests/testHomeContinueCardWhenPresentUsesLaunchApp
               )
               ;;
-            entries)
+            hub-entries-a)
               TEST_FILTERS=(
                 -only-testing:PangyiUITests/PangyiUITests/testBatchDToMEntriesOpenTopHalf
                 -only-testing:PangyiUITests/PangyiUITests/testBatchDToMEntriesOpenBottomHalf
-                -only-testing:PangyiUITests/PangyiUITests/testHomeAdvancedShortcutsOpen
                 -only-testing:PangyiUITests/PangyiUITests/testRounds10To20ListeningAndKnowledgeEntriesOpen
                 -only-testing:PangyiUITests/PangyiUITests/testRounds21To32FavoritesPhonicsTypingAndAccentMarkOpen
-                -only-testing:PangyiUITests/PangyiUITests/testRounds33To50HubEntriesOpenInOrder
                 -only-testing:PangyiUITests/PangyiUITests/testRounds51To68HubEntriesOpenInOrder
                 -only-testing:PangyiUITests/PangyiUITests/testRounds69To84HubEntriesOpenInOrder
+              )
+              ;;
+            hub-entries-b)
+              TEST_FILTERS=(
                 -only-testing:PangyiUITests/PangyiUITests/testRounds85To129HubEntriesOpenInOrder
                 -only-testing:PangyiUITests/PangyiUITests/testRounds130To174HubEntriesOpenInOrder
               )
               ;;
-            all)
-              ;;
             *)
-              echo "Unknown ui_suite: $UI_SUITE" >&2
+              echo "Unknown ui_shard: $UI_SHARD" >&2
               exit 1
               ;;
           esac
-          echo "Running ui_suite=$UI_SUITE"
+          echo "Running ui_shard=$UI_SHARD (${#TEST_FILTERS[@]} tests)"
           xcodebuild -project Pangyi.xcodeproj -scheme Pangyi \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID,arch=$SIMULATOR_ARCH" -derivedDataPath "$RUNNER_TEMP/Pangyi" \
             -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -resultBundlePath "$RUNNER_TEMP/Pangyi.xcresult" \
-            ${TEST_FILTERS[@]+"${TEST_FILTERS[@]}"} \
+            "${TEST_FILTERS[@]}" \
             ARCHS="$SIMULATOR_ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO test-without-building
-      - name: Export simulator screenshots
-        if: always()
+
+      - name: Export simulator screenshots if result bundle exists
+        if: always() && steps.filter.outputs.skip != 'true'
         run: |
           if test -d "$RUNNER_TEMP/Pangyi.xcresult"; then
-            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Pangyi.xcresult" --output-path "$RUNNER_TEMP/snapshots"
+            mkdir -p "$RUNNER_TEMP/snapshots"
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Pangyi.xcresult" --output-path "$RUNNER_TEMP/snapshots" || true
+          else
+            echo "No xcresult bundle found; skipping screenshot export."
           fi
+
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.filter.outputs.skip != 'true'
         with:
-          name: Pangyi-screenshots
+          name: Pangyi-screenshots-${{ matrix.shard }}
           path: ${{ runner.temp }}/snapshots
+          if-no-files-found: ignore
           retention-days: 3
