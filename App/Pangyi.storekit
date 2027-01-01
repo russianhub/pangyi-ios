@@ -47,6 +47,11 @@
           "description" : "Подписка Pangyi Pro",
           "displayName" : "Pangyi Pro",
           "locale" : "ru"
+        },
+        {
+          "description" : "Pangyi Pro Membership",
+          "displayName" : "Pangyi Pro",
+          "locale" : "en_US"
         }
       ],
       "name" : "Pangyi Pro",
@@ -69,6 +74,11 @@
               "description" : "Ежемесячная подписка Pangyi Pro.",
               "displayName" : "Pangyi Pro (Месяц)",
               "locale" : "ru"
+            },
+            {
+              "description" : "Monthly Pangyi Pro subscription with 100 daily translations and cross-platform sync.",
+              "displayName" : "Pangyi Pro Monthly",
+              "locale" : "en_US"
             }
           ],
           "productID" : "com.russianhub.pangyi.ios.pro.monthly",
@@ -99,6 +109,11 @@
               "description" : "Годовая подписка Pangyi Pro (экономия 53%) с 7-дневным пробным периодом.",
               "displayName" : "Pangyi Pro (Год)",
               "locale" : "ru"
+            },
+            {
+              "description" : "Annual Pangyi Pro subscription (save 53%) with a 7-day free trial.",
+              "displayName" : "Pangyi Pro Yearly",
+              "locale" : "en_US"
             }
           ],
           "productID" : "com.russianhub.pangyi.ios.pro.yearly",
