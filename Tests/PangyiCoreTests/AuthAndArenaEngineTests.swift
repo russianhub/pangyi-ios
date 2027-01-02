@@ -227,4 +227,100 @@ final class AuthAndArenaEngineTests: XCTestCase {
         XCTAssertNil(submit.rank)
         XCTAssertEqual(submit.leaderboardPublic, false)
     }
+
+    func testAuthSessionStoreKeychainRedactionAndLegacyMigration() throws {
+        let suite = "pangyi.test.auth.keychain.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        final class InMemorySecrets: @unchecked Sendable {
+            private let lock = NSLock()
+            var map: [String: String] = [:]
+            func save(_ value: String, account: String) -> Bool {
+                lock.lock(); defer { lock.unlock() }
+                map[account] = value
+                return true
+            }
+            func load(account: String) -> String? {
+                lock.lock(); defer { lock.unlock() }
+                return map[account]
+            }
+            func delete(account: String) {
+                lock.lock(); defer { lock.unlock() }
+                map.removeValue(forKey: account)
+            }
+        }
+
+        let mem = InMemorySecrets()
+        let secretStore = PangyiSecretBacking(
+            save: { mem.save($0, account: $1) },
+            load: { mem.load(account: $0) },
+            delete: { mem.delete(account: $0) }
+        )
+
+        let payload = AuthSessionPayload(
+            token: "bearer_live_secret_token_xyz",
+            user: AuthUserProfile(
+                id: "u_kc_1",
+                username: "katya",
+                email: "katya@example.com",
+                displayName: "卡佳",
+                avatarId: "cat",
+                studyGoal: "trki"
+            ),
+            stats: AuthStudyStats(
+                todaySeconds: 300,
+                weekSeconds: 900,
+                totalSeconds: 1800,
+                activeDays: 2,
+                station: AuthStationPayload.from(totalSeconds: 1800)
+            )
+        )
+
+        // 1. Save with Keychain backing: UserDefaults JSON must NOT contain the raw Bearer token
+        AuthSessionStore.save(payload, defaults: defaults, secretStore: secretStore)
+        let rawDefaultsData = try XCTUnwrap(defaults.data(forKey: "pangyi.auth.session.v1"))
+        let rawDefaultsText = String(data: rawDefaultsData, encoding: .utf8) ?? ""
+        XCTAssertFalse(rawDefaultsText.contains("bearer_live_secret_token_xyz"))
+        XCTAssertNil(defaults.string(forKey: "pangyi.cloud.token"))
+        XCTAssertEqual(mem.load(account: AuthSessionStore.sessionTokenKeychainAccount), "bearer_live_secret_token_xyz")
+        XCTAssertEqual(mem.load(account: AuthSessionStore.cloudTokenKeychainAccount), "bearer_live_secret_token_xyz")
+
+        // 2. Load hydrates full payload from Keychain
+        XCTAssertEqual(AuthSessionStore.load(defaults: defaults, secretStore: secretStore), payload)
+        XCTAssertEqual(AuthSessionStore.loadCloudToken(defaults: defaults, secretStore: secretStore), "bearer_live_secret_token_xyz")
+
+        // 3. Fail-closed if Keychain item is missing on redacted record
+        mem.delete(account: AuthSessionStore.sessionTokenKeychainAccount)
+        XCTAssertNil(AuthSessionStore.load(defaults: defaults, secretStore: secretStore))
+
+        // 4. Legacy plaintext UserDefaults session & cloud token auto-migrate and get scrubbed
+        let legacyData = try JSONEncoder().encode(payload)
+        defaults.set(legacyData, forKey: "pangyi.auth.session.v1")
+        defaults.set("legacy_cloud_token_abc", forKey: "pangyi.cloud.token")
+        mem.delete(account: AuthSessionStore.cloudTokenKeychainAccount)
+
+        let migrated = AuthSessionStore.load(defaults: defaults, secretStore: secretStore)
+        XCTAssertEqual(migrated, payload)
+        let postMigrateText = String(data: try XCTUnwrap(defaults.data(forKey: "pangyi.auth.session.v1")), encoding: .utf8) ?? ""
+        XCTAssertFalse(postMigrateText.contains("bearer_live_secret_token_xyz"))
+        XCTAssertNil(defaults.string(forKey: "pangyi.cloud.token"))
+
+        // 5. Clear wipes both UserDefaults and Keychain accounts
+        AuthSessionStore.clear(defaults: defaults, secretStore: secretStore)
+        XCTAssertNil(AuthSessionStore.load(defaults: defaults, secretStore: secretStore))
+        XCTAssertNil(AuthSessionStore.loadCloudToken(defaults: defaults, secretStore: secretStore))
+        XCTAssertNil(mem.load(account: AuthSessionStore.sessionTokenKeychainAccount))
+        XCTAssertNil(mem.load(account: AuthSessionStore.cloudTokenKeychainAccount))
+    }
+
+    func testLocalRankingMilestonesProvideRussianTitles() {
+        let milestones = LocalCommunityEngine.buildLocalRanking(items: [], checkInDates: [])
+        XCTAssertEqual(milestones.count, 4)
+        for m in milestones {
+            XCTAssertFalse(m.titleZh.isEmpty)
+            XCTAssertFalse(m.titleRu.isEmpty)
+            XCTAssertNotEqual(m.titleRu, m.titleZh)
+        }
+    }
 }

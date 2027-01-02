@@ -310,9 +310,21 @@ public enum DailyStudySpotlight {
         ),
     ]
 
+    private static let fallbackWord = DailyRussianWord(
+        id: "dw-fallback-privet",
+        russianStressed: "приве́т",
+        posTag: "叹",
+        level: "A1",
+        meaningZh: "你好；嗨",
+        meaningRu: "приветствие",
+        exampleRuStressed: "Приве́т! Как дела́?",
+        exampleZh: "你好！最近怎么样？",
+        memoryTipZh: "俄语日常问候高频词，重音在第二音节 е́ 上。"
+    )
+
     public static func wordOfDay(for date: Date = Date(), offset: Int = 0, calendar: Calendar = .current) -> DailyRussianWord {
         guard !words.isEmpty else {
-            fatalError("DailyStudySpotlight.words must not be empty")
+            return fallbackWord
         }
         let dayIndex = calendar.ordinality(of: .day, in: .year, for: date) ?? 1
         let year = calendar.component(.year, from: date)

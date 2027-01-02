@@ -28,7 +28,7 @@ struct LocalSyncDemoView: View {
     @State private var pendingImportPreview: LocalBackupImportPreview?
     @State private var statusMessage: String?
     @State private var statusIsError: Bool = false
-    @State private var cloudToken: String = ProEntitlementStore.cloudBearerToken(UserDefaults.standard.string(forKey: "pangyi.cloud.token")) ?? ""
+    @State private var cloudToken: String = AuthSessionStore.loadCloudToken() ?? ""
     @State private var cloudUsername: String = UserDefaults.standard.string(forKey: "pangyi.cloud.username") ?? ""
     @State private var cloudUserId: String = UserDefaults.standard.string(forKey: "pangyi.cloud.userId") ?? ""
     @State private var syncAuthorized: Bool = CrossPlatformSyncAuthStore.isAuthorized()
@@ -196,7 +196,7 @@ struct LocalSyncDemoView: View {
     }
 
     private func refresh() {
-        cloudToken = ProEntitlementStore.cloudBearerToken(UserDefaults.standard.string(forKey: "pangyi.cloud.token")) ?? ""
+        cloudToken = AuthSessionStore.loadCloudToken() ?? ""
         cloudUsername = UserDefaults.standard.string(forKey: "pangyi.cloud.username") ?? ""
         cloudUserId = UserDefaults.standard.string(forKey: "pangyi.cloud.userId") ?? ""
         syncAuthorized = CrossPlatformSyncAuthStore.isAuthorized()
@@ -449,7 +449,7 @@ struct LocalRankingDemoView: View {
     @State private var cloudEntries: [CloudLeaderboardEntry] = []
     @State private var platformFilter: String = "all"
     @State private var myCloudRank: CloudLeaderboardEntry?
-    @State private var authToken: String = ProEntitlementStore.cloudBearerToken(UserDefaults.standard.string(forKey: "pangyi.cloud.token")) ?? ""
+    @State private var authToken: String = AuthSessionStore.loadCloudToken() ?? ""
     @State private var authUsername: String = UserDefaults.standard.string(forKey: "pangyi.cloud.username") ?? ""
     @State private var authDisplayName: String = UserDefaults.standard.string(forKey: "pangyi.cloud.displayName") ?? ""
     @State private var inputUsername: String = ""
@@ -457,6 +457,7 @@ struct LocalRankingDemoView: View {
     @State private var inputDisplayName: String = ""
     @State private var isRegisterMode: Bool = false
     @State private var cloudStatus: String?
+    @State private var cloudStatusIsError: Bool = false
     @State private var isBusy: Bool = false
 
     private var api: APIClient { APIClient(baseURL: Self.cloudBaseURL) }
@@ -499,7 +500,8 @@ struct LocalRankingDemoView: View {
                             authUsername = ""
                             authDisplayName = ""
                             myCloudRank = nil
-                            UserDefaults.standard.removeObject(forKey: "pangyi.cloud.token")
+                            AuthSessionStore.clear()
+                            ProEntitlementStore.clear()
                             UserDefaults.standard.removeObject(forKey: "pangyi.cloud.username")
                             UserDefaults.standard.removeObject(forKey: "pangyi.cloud.displayName")
                             UserDefaults.standard.removeObject(forKey: "pangyi.cloud.userId")
@@ -511,6 +513,7 @@ struct LocalRankingDemoView: View {
                                     _ = try? await client.logoutCloudSession(token: oldToken)
                                 }
                             }
+                            cloudStatusIsError = false
                             cloudStatus = ru ? "Вы вышли из аккаунта." : "已退出登录。"
                         }
                         .buttonStyle(.bordered)
@@ -538,7 +541,9 @@ struct LocalRankingDemoView: View {
                 }
 
                 if let cloudStatus {
-                    Text(cloudStatus).font(.caption).foregroundStyle(.secondary)
+                    Text(cloudStatus)
+                        .font(.caption)
+                        .foregroundStyle(cloudStatusIsError ? Color.red : Color.secondary)
                 }
             }
 
@@ -607,7 +612,7 @@ struct LocalRankingDemoView: View {
                             .frame(width: 34, alignment: .leading)
                             .foregroundStyle(entry.isCurrentUser ? .blue : .secondary)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(entry.titleZh)
+                            Text(ru ? entry.titleRu : entry.titleZh)
                                 .font(.subheadline.weight(entry.isCurrentUser ? .bold : .regular))
                             if entry.isCurrentUser {
                                 Text(ru ? "Рассчитано из локального прогресса" : "按本机收藏与打卡实时折算")
@@ -627,6 +632,9 @@ struct LocalRankingDemoView: View {
         .navigationTitle(ru ? "Рейтинг и аккаунт" : "账号与双端排行榜")
         .accessibilityIdentifier("screen.ranking")
         .onAppear {
+            authToken = AuthSessionStore.loadCloudToken() ?? ""
+            authUsername = UserDefaults.standard.string(forKey: "pangyi.cloud.username") ?? ""
+            authDisplayName = UserDefaults.standard.string(forKey: "pangyi.cloud.displayName") ?? ""
             entries = LocalCommunityEngine.buildLocalRanking(
                 items: store.allItems(),
                 checkInDates: StudyRecordsEngine.loadCheckInDates()
@@ -662,20 +670,24 @@ struct LocalRankingDemoView: View {
             let prevUid = UserDefaults.standard.string(forKey: "pangyi.cloud.userId") ?? ""
             if !prevUid.isEmpty && prevUid != res.user.id {
                 CrossPlatformSyncAuthStore.resetAccountState()
+                ProEntitlementStore.clear()
             }
             authToken = res.token
             authUsername = res.user.username
             authDisplayName = res.user.displayName
-            UserDefaults.standard.set(res.token, forKey: "pangyi.cloud.token")
+            AuthSessionStore.saveCloudToken(res.token)
             UserDefaults.standard.set(res.user.username, forKey: "pangyi.cloud.username")
             UserDefaults.standard.set(res.user.displayName, forKey: "pangyi.cloud.displayName")
             UserDefaults.standard.set(res.user.id, forKey: "pangyi.cloud.userId")
             inputPassword = ""
+            cloudStatusIsError = false
             cloudStatus = ru ? "Вход выполнен." : "登录成功，正在同步双端排行榜…"
             await submitMyScoreAndRefresh()
         } catch let err as ServiceError {
+            cloudStatusIsError = true
             cloudStatus = err.userMessage(ru: ru)
         } catch {
+            cloudStatusIsError = true
             cloudStatus = ru ? "Не удалось подключиться к серверу." : "连接云端服务失败，请确认 Worker 已部署。"
         }
     }
@@ -696,6 +708,7 @@ struct LocalRankingDemoView: View {
                 displayName: authDisplayName.isEmpty ? authUsername : authDisplayName,
                 platform: "ios"
             )
+            cloudStatusIsError = false
             if let rank = sub.rank {
                 cloudStatus = ru ? "Очки обновлены: место #\(rank)" : "积分已上报：当前全服第 #\(rank) 名（\(sub.score) 分）"
             } else {
@@ -703,8 +716,10 @@ struct LocalRankingDemoView: View {
             }
             await refreshCloudLeaderboard()
         } catch let err as ServiceError {
+            cloudStatusIsError = true
             cloudStatus = err.userMessage(ru: ru)
         } catch {
+            cloudStatusIsError = true
             cloudStatus = ru ? "Не удалось отправить очки." : "积分上报失败，请检查网络或 Worker 部署状态。"
         }
     }

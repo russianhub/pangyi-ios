@@ -37,13 +37,22 @@ public struct LocalRankingMilestone: Equatable, Identifiable, Sendable {
     public let id: String
     public let rankLabel: String
     public let titleZh: String
+    public let titleRu: String
     public let score: Int
     public let isCurrentUser: Bool
 
-    public init(id: String, rankLabel: String, titleZh: String, score: Int, isCurrentUser: Bool) {
+    public init(
+        id: String,
+        rankLabel: String,
+        titleZh: String,
+        titleRu: String? = nil,
+        score: Int,
+        isCurrentUser: Bool
+    ) {
         self.id = id
         self.rankLabel = rankLabel
         self.titleZh = titleZh
+        self.titleRu = titleRu ?? titleZh
         self.score = score
         self.isCurrentUser = isCurrentUser
     }
@@ -488,20 +497,21 @@ public enum LocalCommunityEngine {
 
     public static func buildLocalRanking(items: [StudyItem], checkInDates: [String]) -> [LocalRankingMilestone] {
         let userScore = items.count * 10 + Set(checkInDates).count * 20
-        let raw: [(String, String, Int, Bool)] = [
-            ("self", "本机学习者（当前设备）", userScore, true),
-            ("tier-1", "旁译原创示例 · 入门目标档（A1）", 100, false),
-            ("tier-2", "旁译原创示例 · 进阶目标档（A2）", 250, false),
-            ("tier-3", "旁译原创示例 · 熟练目标档（B1）", 500, false)
+        let raw: [(String, String, String, Int, Bool)] = [
+            ("self", "本机学习者（当前设备）", "Мой прогресс (это устройство)", userScore, true),
+            ("tier-1", "旁译原创示例 · 入门目标档（A1）", "Ориентир Pangyi · Базовый (A1)", 100, false),
+            ("tier-2", "旁译原创示例 · 进阶目标档（A2）", "Ориентир Pangyi · Средний (A2)", 250, false),
+            ("tier-3", "旁译原创示例 · 熟练目标档（B1）", "Ориентир Pangyi · Продвинутый (B1)", 500, false)
         ]
-        let sorted = raw.sorted { $0.2 > $1.2 }
+        let sorted = raw.sorted { $0.3 > $1.3 }
         return sorted.enumerated().map { idx, row in
             LocalRankingMilestone(
                 id: row.0,
                 rankLabel: "#\(idx + 1)",
                 titleZh: row.1,
-                score: row.2,
-                isCurrentUser: row.3
+                titleRu: row.2,
+                score: row.3,
+                isCurrentUser: row.4
             )
         }
     }
