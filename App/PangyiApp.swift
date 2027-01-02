@@ -385,7 +385,7 @@ struct SettingsScreen: View {
             Section("settings.service") {
                 Label(api.isConfigured ? "service.configured" : "service.unconfigured",
                       systemImage: api.isConfigured ? "network" : "network.slash")
-                if api.isConfigured { ServiceCheck(api: api) }
+                if api.isConfigured { ServiceCheck(api: api, ru: isRussianUI) }
                 Text("settings.privacy").foregroundStyle(.secondary)
             }
             Section(isRussianUI ? "Профиль обучения" : "学习目标与水平") {
@@ -786,6 +786,7 @@ private final class TranslationTimeoutFixture: URLProtocol {
 
 private struct ServiceCheck: View {
     let api: APIClient
+    let ru: Bool
     @State private var checking = false
     @State private var results: [APIClient.Route: APIClient.Probe] = [:]
     @State private var summaryRefresh = 0
@@ -830,16 +831,18 @@ private struct ServiceCheck: View {
         if let summary = AnonymousDiagnosticsRecorder.shared.latencySummary(), summary.count > 0 || summaryRefresh >= 0 {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("匿名耗时统计（仅含时长与状态，无原文）")
+                    Text(ru ? "Анонимная статистика задержек (без текстов)" : "匿名耗时统计（仅含时长与状态，无原文）")
                         .font(.caption.weight(.semibold))
                     Spacer()
-                    Button("清除") {
+                    Button(ru ? "Очистить" : "清除") {
                         AnonymousDiagnosticsRecorder.shared.clear()
                         summaryRefresh += 1
                     }
                     .font(.caption)
                 }
-                Text("样本 \(summary.count) · 中位 \(summary.medianMs) ms · P95 \(summary.p95Ms) ms")
+                Text(ru
+                     ? "Запросов: \(summary.count) · Медиана: \(summary.medianMs) мс · P95: \(summary.p95Ms) мс"
+                     : "样本 \(summary.count) · 中位 \(summary.medianMs) ms · P95 \(summary.p95Ms) ms")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
             }

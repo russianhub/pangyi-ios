@@ -27,7 +27,8 @@ struct LocalSyncDemoView: View {
     @State private var showingImporter = false
     @State private var pendingImportPreview: LocalBackupImportPreview?
     @State private var statusMessage: String?
-    @State private var cloudToken: String = UserDefaults.standard.string(forKey: "pangyi.cloud.token") ?? ""
+    @State private var statusIsError: Bool = false
+    @State private var cloudToken: String = ProEntitlementStore.cloudBearerToken(UserDefaults.standard.string(forKey: "pangyi.cloud.token")) ?? ""
     @State private var cloudUsername: String = UserDefaults.standard.string(forKey: "pangyi.cloud.username") ?? ""
     @State private var cloudUserId: String = UserDefaults.standard.string(forKey: "pangyi.cloud.userId") ?? ""
     @State private var syncAuthorized: Bool = CrossPlatformSyncAuthStore.isAuthorized()
@@ -35,7 +36,7 @@ struct LocalSyncDemoView: View {
     @State private var lastSyncedUserId: String = CrossPlatformSyncAuthStore.lastSyncedUserId()
     @State private var isCloudBusy: Bool = false
 
-    private static let syncCloudBaseURL = URL(string: "https://pangyi-ios-api.knm376870.workers.dev")!
+    private static let syncCloudBaseURL: URL? = URL(string: "https://pangyi-ios-api.knm376870.workers.dev")
     private var syncApi: APIClient { APIClient(baseURL: Self.syncCloudBaseURL) }
 
     var body: some View {
@@ -142,7 +143,7 @@ struct LocalSyncDemoView: View {
                     if let statusMessage {
                         Text(statusMessage)
                             .font(.caption)
-                            .foregroundStyle(.green)
+                            .foregroundStyle(statusIsError ? .red : .green)
                     }
                 }
                 .padding()
@@ -186,7 +187,7 @@ struct LocalSyncDemoView: View {
             if let preview = pendingImportPreview {
                 Text(
                     ru
-                        ? "Схема v\(preview.schemaVersion): новых записей — \(preview.newItemsCount)，уже есть — \(preview.existingItemsCount)，новых дней — \(preview.newCheckInDaysCount)，новых заметок — \(preview.newNotesCount)。"
+                        ? "Схема v\(preview.schemaVersion): новых записей — \(preview.newItemsCount), уже есть — \(preview.existingItemsCount), новых дней — \(preview.newCheckInDaysCount), новых заметок — \(preview.newNotesCount)."
                         : "备份版本 v\(preview.schemaVersion)：新增收藏 \(preview.newItemsCount) 条，已存在 \(preview.existingItemsCount) 条，新增打卡 \(preview.newCheckInDaysCount) 天，新增笔记 \(preview.newNotesCount) 条。仅增量合并，不覆盖未冲突的本机记录。"
                 )
             }
@@ -195,7 +196,7 @@ struct LocalSyncDemoView: View {
     }
 
     private func refresh() {
-        cloudToken = UserDefaults.standard.string(forKey: "pangyi.cloud.token") ?? ""
+        cloudToken = ProEntitlementStore.cloudBearerToken(UserDefaults.standard.string(forKey: "pangyi.cloud.token")) ?? ""
         cloudUsername = UserDefaults.standard.string(forKey: "pangyi.cloud.username") ?? ""
         cloudUserId = UserDefaults.standard.string(forKey: "pangyi.cloud.userId") ?? ""
         syncAuthorized = CrossPlatformSyncAuthStore.isAuthorized()
@@ -220,10 +221,13 @@ struct LocalSyncDemoView: View {
             let bundle = try LocalBackupBundle.decodeValidated(from: data)
             pendingImportPreview = LocalCommunityEngine.previewBackup(bundle, against: store)
         } catch LocalBackupValidationError.fileTooLarge {
+            statusIsError = true
             statusMessage = ru ? "Файл слишком большой (лимит 2 МБ)." : "备份文件过大（超过 2 MB 上限），未修改本机数据。"
         } catch LocalBackupValidationError.unsupportedSchemaVersion(let ver) {
+            statusIsError = true
             statusMessage = ru ? "Неподдерживаемая версия схемы v\(ver)." : "不支持的未来备份版本 v\(ver)，未修改本机数据。"
         } catch {
+            statusIsError = true
             statusMessage = ru ? "Не удалось прочитать файл резервной копии." : "备份文件校验失败或格式无效，未修改本机数据。"
         }
     }
@@ -234,6 +238,7 @@ struct LocalSyncDemoView: View {
         let addedItems = max(0, store.allItems().count - beforeCount)
         pendingImportPreview = nil
         refresh()
+        statusIsError = false
         statusMessage = ru
             ? "Импорт завершён (схема v\(preview.schemaVersion)): добавлено записей — \(addedItems). Прогресс и история объединены."
             : "已离线合并备份（v\(preview.schemaVersion)）：新增收藏 \(addedItems) 条，打卡、语法/词书进度与查词历史已去重合并。"
@@ -241,7 +246,7 @@ struct LocalSyncDemoView: View {
 
     @MainActor
     private func pushToCloud() async {
-        guard !cloudToken.isEmpty, syncAuthorized else { return }
+        guard let token = ProEntitlementStore.cloudBearerToken(cloudToken), syncAuthorized else { return }
         isCloudBusy = true
         defer { isCloudBusy = false }
         refresh()
@@ -252,7 +257,7 @@ struct LocalSyncDemoView: View {
         let nowISO = ISO8601DateFormatter().string(from: Date())
         do {
             let res = try await syncApi.pushSyncSnapshot(
-                token: cloudToken,
+                token: token,
                 payloadJson: v2Json,
                 schemaVersion: 2,
                 platform: "ios",
@@ -269,6 +274,7 @@ struct LocalSyncDemoView: View {
                 lastSyncedUserId = cloudUserId
                 CrossPlatformSyncAuthStore.setLastSyncedUserId(cloudUserId)
             }
+            statusIsError = false
             statusMessage = ru
                 ? "Снимок v2 сохранён в облаке (rev \(syncRevision))."
                 : "已成功上传 Sync v2 快照至旁译云端（版本 #\(syncRevision) · \(res.updatedAt.prefix(19))）。"
@@ -278,10 +284,12 @@ struct LocalSyncDemoView: View {
             }
             syncRevision = conflict.serverRevision
             CrossPlatformSyncAuthStore.setRevision(conflict.serverRevision)
+            statusIsError = true
             statusMessage = ru
                 ? "Обнаружен конфликт версий (rev \(conflict.serverRevision)), данные объединены. Нажмите «Умная синхронизация»."
                 : "检测到云端较新版本（#\(conflict.serverRevision)），已自动合并到本地，请点击「一键智能双向同步」回传。"
         } catch {
+            statusIsError = true
             statusMessage = ru
                 ? "Ошибка облачного сохранения: проверьте сеть и развертывание Worker."
                 : "云端上传失败，请确认网络及 Cloudflare Worker 后端已部署。"
@@ -290,12 +298,12 @@ struct LocalSyncDemoView: View {
 
     @MainActor
     private func smartTwoWaySync() async {
-        guard !cloudToken.isEmpty else { return }
+        guard let token = ProEntitlementStore.cloudBearerToken(cloudToken), syncAuthorized else { return }
         isCloudBusy = true
         defer { isCloudBusy = false }
         var addedItems = 0
         do {
-            let pull = try await syncApi.pullSyncSnapshot(token: cloudToken)
+            let pull = try await syncApi.pullSyncSnapshot(token: token)
             var serverRev = pull.revision ?? 0
             if pull.found, let raw = pull.payloadJson, let data = raw.data(using: .utf8) {
                 let beforeCount = store.allItems().count
@@ -316,7 +324,7 @@ struct LocalSyncDemoView: View {
             let push: CloudSyncPushResponse
             do {
                 push = try await syncApi.pushSyncSnapshot(
-                    token: cloudToken,
+                    token: token,
                     payloadJson: v2Payload,
                     schemaVersion: 2,
                     platform: "ios",
@@ -332,7 +340,7 @@ struct LocalSyncDemoView: View {
                 serverRev = conflict.serverRevision
                 let retryPayload = CrossPlatformSyncV2Engine.encodeJSON(CrossPlatformSyncV2Engine.exportCurrent(store: store))
                 push = try await syncApi.pushSyncSnapshot(
-                    token: cloudToken,
+                    token: token,
                     payloadJson: retryPayload,
                     schemaVersion: 2,
                     platform: "ios",
@@ -356,7 +364,7 @@ struct LocalSyncDemoView: View {
             let totalScore = savedCount * 10 + dates.count * 25 + weekActs * 5
             let display = UserDefaults.standard.string(forKey: "pangyi.cloud.displayName") ?? cloudUsername
             let rankRes = try? await syncApi.submitLeaderboard(
-                token: cloudToken,
+                token: token,
                 score: totalScore,
                 savedWords: savedCount,
                 checkInDays: dates.count,
@@ -364,6 +372,7 @@ struct LocalSyncDemoView: View {
                 displayName: display.isEmpty ? cloudUsername : display,
                 platform: "ios"
             )
+            statusIsError = false
             if let r = rankRes {
                 statusMessage = ru
                     ? "Синхронизация завершена: +\(addedItems) записей, ранг #\(r.rank) (\(r.score) очк.)."
@@ -374,6 +383,7 @@ struct LocalSyncDemoView: View {
                     : "双向智能同步完成！合并新增 \(addedItems) 条收藏，已回传云端（\(push.updatedAt.prefix(19))）。"
             }
         } catch {
+            statusIsError = true
             statusMessage = ru
                 ? "Ошибка умной синхронизации: проверьте сеть и Worker."
                 : "智能双向同步失败，请检查网络连接与 Cloudflare Worker 部署状态。"
@@ -382,12 +392,13 @@ struct LocalSyncDemoView: View {
 
     @MainActor
     private func pullFromCloud() async {
-        guard !cloudToken.isEmpty, syncAuthorized else { return }
+        guard let token = ProEntitlementStore.cloudBearerToken(cloudToken), syncAuthorized else { return }
         isCloudBusy = true
         defer { isCloudBusy = false }
         do {
-            let res = try await syncApi.pullSyncSnapshot(token: cloudToken)
+            let res = try await syncApi.pullSyncSnapshot(token: token)
             guard res.found, let raw = res.payloadJson, let data = raw.data(using: .utf8) else {
+                statusIsError = false
                 statusMessage = ru ? "В облаке пока нет сохранённого снимка." : "云端暂无备份快照，请先点击「上传到云端」。"
                 return
             }
@@ -401,6 +412,7 @@ struct LocalSyncDemoView: View {
                     CrossPlatformSyncAuthStore.setLastSyncedUserId(cloudUserId)
                 }
                 refresh()
+                statusIsError = false
                 statusMessage = ru
                     ? "Синхронизация (\(outcome.detectedFormat)): +\(outcome.addedItemsCount), удалено \(outcome.deletedItemsCount), дней +\(outcome.addedCheckInDaysCount)."
                     : "已从云端拉取合并（\(outcome.detectedFormat)）：新增 \(outcome.addedItemsCount) 条，同步删除 \(outcome.deletedItemsCount) 条，新增打卡 \(outcome.addedCheckInDaysCount) 天。"
@@ -412,11 +424,13 @@ struct LocalSyncDemoView: View {
                 let converted = androidBridge.toLocalBackupBundle()
                 pendingImportPreview = LocalCommunityEngine.previewBackup(converted, against: store)
             } else {
+                statusIsError = true
                 statusMessage = ru
                     ? "Не удалось распознать формат облачного снимка."
                     : "无法识别云端快照格式，请重新上传备份后再试。"
             }
         } catch {
+            statusIsError = true
             statusMessage = ru
                 ? "Ошибка загрузки облачного снимка. Проверьте сеть."
                 : "云端快照拉取失败，请检查网络连接。"
@@ -428,14 +442,14 @@ struct LocalRankingDemoView: View {
     let ru: Bool
     let store: StudyRepository
 
-    private static let cloudBaseURL = URL(string: "https://pangyi-ios-api.knm376870.workers.dev")!
+    private static let cloudBaseURL: URL? = URL(string: "https://pangyi-ios-api.knm376870.workers.dev")
 
     @State private var entries: [LocalRankingMilestone] = []
     @State private var weekTotal: Int = 0
     @State private var cloudEntries: [CloudLeaderboardEntry] = []
     @State private var platformFilter: String = "all"
     @State private var myCloudRank: CloudLeaderboardEntry?
-    @State private var authToken: String = UserDefaults.standard.string(forKey: "pangyi.cloud.token") ?? ""
+    @State private var authToken: String = ProEntitlementStore.cloudBearerToken(UserDefaults.standard.string(forKey: "pangyi.cloud.token")) ?? ""
     @State private var authUsername: String = UserDefaults.standard.string(forKey: "pangyi.cloud.username") ?? ""
     @State private var authDisplayName: String = UserDefaults.standard.string(forKey: "pangyi.cloud.displayName") ?? ""
     @State private var inputUsername: String = ""
@@ -476,16 +490,27 @@ struct LocalRankingDemoView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(authDisplayName.isEmpty ? authUsername : authDisplayName).font(.headline)
-                            Text("@\(authUsername) · iOS 端已登录").font(.caption).foregroundStyle(.secondary)
+                            Text(ru ? "@\(authUsername) · вход выполнен на iOS" : "@\(authUsername) · iOS 端已登录").font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Button(ru ? "Выйти" : "退出", role: .destructive) {
+                            let oldToken = ProEntitlementStore.cloudBearerToken(authToken)
                             authToken = ""
                             authUsername = ""
                             authDisplayName = ""
+                            myCloudRank = nil
                             UserDefaults.standard.removeObject(forKey: "pangyi.cloud.token")
                             UserDefaults.standard.removeObject(forKey: "pangyi.cloud.username")
                             UserDefaults.standard.removeObject(forKey: "pangyi.cloud.displayName")
+                            UserDefaults.standard.removeObject(forKey: "pangyi.cloud.userId")
+                            CrossPlatformSyncAuthStore.resetAccountState()
+                            NotificationCenter.default.post(name: .pangyiLeaderboardPrivacyDidChange, object: false)
+                            if let oldToken {
+                                let client = api
+                                Task.detached {
+                                    _ = try? await client.logoutCloudSession(token: oldToken)
+                                }
+                            }
                             cloudStatus = ru ? "Вы вышли из аккаунта." : "已退出登录。"
                         }
                         .buttonStyle(.bordered)
@@ -522,9 +547,9 @@ struct LocalRankingDemoView: View {
                     if let mine = myCloudRank {
                         HStack {
                             Text("#\(mine.rank)").font(.headline.monospacedDigit()).foregroundStyle(.blue)
-                            Text("\(mine.displayName)（我的排名）").font(.subheadline.bold())
+                            Text(ru ? "\(mine.displayName) (моё место)" : "\(mine.displayName)（我的排名）").font(.subheadline.bold())
                             Spacer()
-                            Text("\(mine.score) 分").font(.subheadline.bold().monospacedDigit()).foregroundStyle(.blue)
+                            Text(ru ? "\(mine.score) очк." : "\(mine.score) 分").font(.subheadline.bold().monospacedDigit()).foregroundStyle(.blue)
                         }
                     }
                     Picker(ru ? "Платформа" : "榜单筛选", selection: $platformFilter) {
@@ -549,12 +574,14 @@ struct LocalRankingDemoView: View {
                                         .padding(.vertical, 1)
                                         .background(.secondary.opacity(0.15), in: Capsule())
                                 }
-                                Text("收藏 \(item.savedWords) 词 · 打卡 \(item.checkInDays) 天")
+                                Text(ru
+                                     ? "Слов: \(item.savedWords) · Дней: \(item.checkInDays)"
+                                     : "收藏 \(item.savedWords) 词 · 打卡 \(item.checkInDays) 天")
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text("\(item.score) 分")
+                            Text(ru ? "\(item.score) очк." : "\(item.score) 分")
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(item.isCurrentUser ? .blue : .secondary)
                         }
@@ -589,7 +616,7 @@ struct LocalRankingDemoView: View {
                             }
                         }
                         Spacer()
-                        Text("\(entry.score) 分")
+                        Text(ru ? "\(entry.score) очк." : "\(entry.score) 分")
                             .font(.subheadline.monospacedDigit())
                             .foregroundStyle(entry.isCurrentUser ? .blue : .secondary)
                     }
@@ -632,12 +659,17 @@ struct LocalRankingDemoView: View {
             } else {
                 res = try await api.loginAccount(username: u, password: p, platform: "ios")
             }
+            let prevUid = UserDefaults.standard.string(forKey: "pangyi.cloud.userId") ?? ""
+            if !prevUid.isEmpty && prevUid != res.user.id {
+                CrossPlatformSyncAuthStore.resetAccountState()
+            }
             authToken = res.token
             authUsername = res.user.username
             authDisplayName = res.user.displayName
             UserDefaults.standard.set(res.token, forKey: "pangyi.cloud.token")
             UserDefaults.standard.set(res.user.username, forKey: "pangyi.cloud.username")
             UserDefaults.standard.set(res.user.displayName, forKey: "pangyi.cloud.displayName")
+            UserDefaults.standard.set(res.user.id, forKey: "pangyi.cloud.userId")
             inputPassword = ""
             cloudStatus = ru ? "Вход выполнен." : "登录成功，正在同步双端排行榜…"
             await submitMyScoreAndRefresh()
@@ -650,13 +682,13 @@ struct LocalRankingDemoView: View {
 
     @MainActor
     private func submitMyScoreAndRefresh() async {
-        guard !authToken.isEmpty else { return }
+        guard let token = ProEntitlementStore.cloudBearerToken(authToken) else { return }
         isBusy = true
         defer { isBusy = false }
         let stats = computeLocalScore()
         do {
             let sub = try await api.submitLeaderboard(
-                token: authToken,
+                token: token,
                 score: stats.score,
                 savedWords: stats.savedWords,
                 checkInDays: stats.checkInDays,
@@ -664,7 +696,7 @@ struct LocalRankingDemoView: View {
                 displayName: authDisplayName.isEmpty ? authUsername : authDisplayName,
                 platform: "ios"
             )
-                        if let rank = sub.rank {
+            if let rank = sub.rank {
                 cloudStatus = ru ? "Очки обновлены: место #\(rank)" : "积分已上报：当前全服第 #\(rank) 名（\(sub.score) 分）"
             } else {
                 cloudStatus = ru ? "Очки сохранены (\(sub.score)); участие в рейтинге скрыто." : "个人积分已保存（\(sub.score) 分）；当前已隐藏排行，不公开展示。"
@@ -680,7 +712,7 @@ struct LocalRankingDemoView: View {
     @MainActor
     private func refreshCloudLeaderboard() async {
         do {
-            let res = try await api.fetchLeaderboardTop(token: authToken.isEmpty ? nil : authToken, limit: 50)
+            let res = try await api.fetchLeaderboardTop(token: ProEntitlementStore.cloudBearerToken(authToken), limit: 50)
             cloudEntries = res.entries
             myCloudRank = res.myRank
         } catch {

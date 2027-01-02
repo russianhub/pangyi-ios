@@ -188,4 +188,51 @@ final class CrossPlatformSyncV2Tests: XCTestCase {
         XCTAssertEqual(syncedPrefs.dailyReviewGoal, 40)
         XCTAssertEqual(syncedPrefs.ebbinghausIntensity, .gentle)
     }
+
+    func testResetAccountStateClearsTombstonesAndMapsAndroidRelaxedWithStageBounds() {
+        let suiteName = "pangyi.test.syncv2.wave15.\(UUID().uuidString)"
+        let suite = UserDefaults(suiteName: suiteName)!
+        defer { suite.removePersistentDomain(forName: suiteName) }
+
+        CrossPlatformSyncAuthStore.setAuthorized(true, defaults: suite)
+        CrossPlatformSyncAuthStore.setRevision(7, defaults: suite)
+        CrossPlatformSyncAuthStore.setLastSyncedUserId("user_a", defaults: suite)
+        CrossPlatformSyncAuthStore.recordVocabTombstone(id: "книга", nowISO: "2099-01-01T00:00:00Z", defaults: suite)
+        XCTAssertEqual(CrossPlatformSyncAuthStore.loadTombstones(defaults: suite).vocab.count, 1)
+
+        // Switching/logging out must wipe tombstones so User A's deletions never delete User B's words
+        CrossPlatformSyncAuthStore.resetAccountState(defaults: suite)
+        XCTAssertFalse(CrossPlatformSyncAuthStore.isAuthorized(defaults: suite))
+        XCTAssertEqual(CrossPlatformSyncAuthStore.revision(defaults: suite), 0)
+        XCTAssertEqual(CrossPlatformSyncAuthStore.lastSyncedUserId(defaults: suite), "")
+        XCTAssertTrue(CrossPlatformSyncAuthStore.loadTombstones(defaults: suite).vocab.isEmpty)
+
+        let store = StudyRepository(persistence: InMemoryStudyPersistence())
+        let remoteSnap = PangyiUnifiedSyncV2(
+            schemaVersion: 2,
+            platform: "android",
+            generatedAtISO: "2099-02-01T00:00:00Z",
+            savedWords: [
+                SyncVocabEntryV2(id: "w_book", lemma: "книга", stress: "кни́га", gloss: "书", stage: 99, nextReviewEpochDay: -5, correctCount: -3, wrongCount: -1, updatedAtISO: "2026-12-01T00:00:00Z"),
+                SyncVocabEntryV2(id: "w_neg", lemma: "дом", stress: "до́м", gloss: "家", stage: -4, nextReviewEpochDay: 20_500, correctCount: 1, wrongCount: 0, updatedAtISO: "2026-12-01T00:00:00Z")
+            ],
+            goals: SyncGoalsV2(
+                dailyReviewGoal: 20,
+                ebbinghausIntensity: "RELAXED",
+                leaderboardScore: 50,
+                updatedAtISO: "2099-02-01T00:00:00Z"
+            )
+        )
+        let raw = CrossPlatformSyncV2Engine.encodeJSON(remoteSnap)
+        let outcome = CrossPlatformSyncV2Engine.applyRemoteJSON(raw, into: store, defaults: suite)
+        XCTAssertNotNil(outcome)
+        XCTAssertEqual(outcome?.addedItemsCount, 2)
+        let mergedBook = outcome?.mergedSnapshot.savedWords.first(where: { $0.lemma == "книга" })
+        let mergedDom = outcome?.mergedSnapshot.savedWords.first(where: { $0.lemma == "дом" })
+        XCTAssertEqual(mergedBook?.stage, 7)
+        XCTAssertEqual(mergedBook?.nextReviewEpochDay, 0)
+        XCTAssertEqual(mergedBook?.correctCount, 0)
+        XCTAssertEqual(mergedDom?.stage, 0)
+        XCTAssertEqual(AppPreferencesStore.load(defaults: suite).ebbinghausIntensity, .gentle)
+    }
 }
