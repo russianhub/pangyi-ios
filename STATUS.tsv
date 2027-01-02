@@ -61,3 +61,5 @@ filmWords	K	影视原声背词	已实现但尚未测试	App/Resources/ResourcesS
 checkIn	L	学习打卡	已实现但尚未测试	App/Records/StudyRecordsViews.swift; Sources/PangyiCore/StudyRecordsEngine.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
 rewards	L	任务与奖励	已实现但尚未测试	App/Records/StudyRecordsViews.swift; Sources/PangyiCore/StudyRecordsEngine.swift	本机环境无 Xcode，iOS 编译与 UI 测试待真机/Xcode 运行
 teams	M	组队学习	已实现但尚未测试	App/Community/LocalCommunityViews.swift; Sources/PangyiCore/LocalCommunityModels.swift	本机演示，页面标明「未连接服务器，数据不出这台手机」；待 Xcode 验证
+tradeWorkbench	G	中俄经贸工作台	已实现但尚未测试	App/Assist/TradeWorkbenchView.swift; App/OfflineData/trade-workbench.json	已接入 LearningHub 导航并注册离线资源，待 macOS Xcode 编译与模拟器 UI 测试
+museumGuide	G	博物馆离线导览	已实现但未测试	App/Assist/MuseumGuideView.swift; Sources/PangyiCore/MuseumGuide.swift; App/OfflineData/museum-guide.json	已接入 LearningHub 导航与三厅离线展签资源（Q09-15），待 macOS Xcode 编译与真机核验

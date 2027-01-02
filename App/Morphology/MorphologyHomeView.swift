@@ -32,6 +32,7 @@ final class MorphologySession: ObservableObject {
         self.answeredQuestionIDs = snap.answeredQuestionIDs
         self.wrongQuestionIDs = snap.wrongQuestionIDs
         self.wrongStressItemIDs = snap.wrongStressItemIDs
+        self.activeRound = MorphologyProgressStore.loadActiveRound()
     }
 
     func selectParadigm(_ id: String) {
@@ -43,7 +44,9 @@ final class MorphologySession: ObservableObject {
     func startNewRound(course: MorphologyCourse, filter: MorphologyQuestionFilter? = nil) {
         let targetFilter = filter ?? selectedPracticeFilter
         selectedPracticeFilter = targetFilter
-        activeRound = MorphologyPracticeRound.makeRound(from: course, filter: targetFilter, limit: 10)
+        let next = MorphologyPracticeRound.makeRound(from: course, filter: targetFilter, limit: 10)
+        activeRound = next
+        MorphologyProgressStore.saveActiveRound(next)
     }
 
     func startWrongOnlyRound(course: MorphologyCourse) {
@@ -51,16 +54,28 @@ final class MorphologySession: ObservableObject {
             wrongQuestionIDs.contains(q.id) || (q.kind == .stress && wrongStressItemIDs.contains(q.sourceCaseID ?? q.id))
         }.map(\.id)
         guard !ids.isEmpty else { return }
-        activeRound = MorphologyPracticeRound(
+        let next = MorphologyPracticeRound(
             filter: selectedPracticeFilter,
             questionIDs: ids,
             isWrongOnlyRetry: true
         )
+        activeRound = next
+        MorphologyProgressStore.saveActiveRound(next)
+    }
+
+    func submitOption(id optionID: String, in course: MorphologyCourse) {
+        guard var round = activeRound else { return }
+        guard round.submitOption(id: optionID, in: course) else { return }
+        recordSubmission(round: round, in: course)
     }
 
     func submitAnswer(_ optionIndex: Int, in course: MorphologyCourse) {
         guard var round = activeRound else { return }
         guard round.submitAnswer(optionIndex, in: course) else { return }
+        recordSubmission(round: round, in: course)
+    }
+
+    private func recordSubmission(round: MorphologyPracticeRound, in course: MorphologyCourse) {
         if let questionID = round.currentQuestionID,
            let record = round.answersByQuestionID[questionID] {
             let question = course.question(withID: questionID)
@@ -78,6 +93,7 @@ final class MorphologySession: ObservableObject {
             }
         }
         activeRound = round
+        MorphologyProgressStore.saveActiveRound(round)
     }
 
     func advanceRound() {
@@ -88,6 +104,7 @@ final class MorphologySession: ObservableObject {
             completedRoundsCount += 1
         }
         activeRound = round
+        MorphologyProgressStore.saveActiveRound(round.isCompleted ? nil : round)
     }
 
     func retryWrongOnly() {
@@ -96,6 +113,7 @@ final class MorphologySession: ObservableObject {
             return
         }
         activeRound = retryRound
+        MorphologyProgressStore.saveActiveRound(retryRound)
     }
 
     func restartRound(course: MorphologyCourse) {
@@ -104,6 +122,7 @@ final class MorphologySession: ObservableObject {
 
     func returnToPracticeSetup() {
         activeRound = nil
+        MorphologyProgressStore.saveActiveRound(nil)
     }
 }
 

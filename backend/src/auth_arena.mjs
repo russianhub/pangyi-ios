@@ -4,6 +4,7 @@ import {
   isUserPublicOnLeaderboard,
   readUserLeaderboardPrivacy,
   setUserLeaderboardPrivacy,
+  isStaleLeaderboardPrivacyWrite,
   invalidateLeaderboardPrivacyCache,
 } from "./leaderboard_privacy.mjs";
 
@@ -504,7 +505,17 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
       if (typeof body.leaderboardPublic !== "boolean") {
         return jsonResponse(422, { error: "invalid_leaderboard_public" }, NO_CACHE_PRIVACY_HEADERS);
       }
-      const result = await setUserLeaderboardPrivacy(db, session.sub, body.leaderboardPublic);
+      const result = await setUserLeaderboardPrivacy(db, session.sub, body.leaderboardPublic, {
+        expectedUpdatedAt: body.expectedUpdatedAt ?? null,
+        clientUpdatedAt: body.clientUpdatedAt ?? null,
+      });
+      if (result.conflict) {
+        return jsonResponse(409, {
+          ok: false,
+          error: "privacy_version_conflict",
+          ...result,
+        }, NO_CACHE_PRIVACY_HEADERS);
+      }
       const updated = await db.prepare(`SELECT * FROM users WHERE id = ?1`).bind(session.sub).first();
       return jsonResponse(200, {
         ok: true,
@@ -547,6 +558,22 @@ export async function handleAuthAndArenaRequest(request, env, url, readJSONBody,
     let nextPublic = currentPublic;
     let privacyChanged = false;
     if (typeof body.leaderboardPublic === "boolean") {
+      if (
+        isStaleLeaderboardPrivacyWrite({
+          currentUpdatedAt: existing.leaderboard_public_updated_at || null,
+          expectedUpdatedAt: body.expectedUpdatedAt ?? null,
+          clientUpdatedAt: body.clientUpdatedAt ?? null,
+          nextPublic: body.leaderboardPublic,
+        })
+      ) {
+        return jsonResponse(409, {
+          ok: false,
+          error: "privacy_version_conflict",
+          leaderboardPublic: currentPublic,
+          isAnonymousOnBoard: !currentPublic,
+          updatedAt: existing.leaderboard_public_updated_at || null,
+        }, NO_CACHE_PRIVACY_HEADERS);
+      }
       nextPublic = body.leaderboardPublic;
       privacyChanged = nextPublic !== currentPublic || existing.leaderboard_public_updated_at == null;
     } else if (body.isAnonymousOnBoard === true) {

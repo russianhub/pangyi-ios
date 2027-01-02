@@ -105,8 +105,12 @@ final class LocalWorkerE2ETests: XCTestCase {
 
         // 4. 带重音符号查词："врачу́" -> 自动去重音命中 врач（与格单数）
         let accentedEntries = try await service.lookup("врачу\u{0301}", context: "Мне нужно записаться к врачу.")
-        XCTAssertEqual(accentedEntries.first?.lemma, "врач")
-        XCTAssertEqual(accentedEntries.first?.forms?.first?.label, "与格单数")
+        let vrachEntry = try XCTUnwrap(accentedEntries.first)
+        XCTAssertEqual(vrachEntry.lemma, "врач")
+        let dativeForm = try XCTUnwrap(vrachEntry.forms?.first { $0.surface == "врачу" })
+        XCTAssertEqual(vrachEntry.stress, "врачу\u{0301}")
+        XCTAssertEqual(dativeForm.label, "与格单数")
+        XCTAssertEqual(vrachEntry.forms?.first?.label, "与格单数")
 
         let statsAfter = try await fetchRequestCount(baseURL: baseURL, session: session)
         XCTAssertEqual(statsAfter, 3)

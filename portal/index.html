@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>旁译手机版 · 官方入口 / Pangyi Mobile</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --fg: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.6; }
+    header { border-bottom: 1px solid #334155; padding: 1rem 1.25rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+    nav { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+    nav a, button { color: var(--fg); background: var(--card); border: 1px solid #334155; padding: .45rem .85rem; border-radius: .5rem; text-decoration: none; font-size: .95rem; cursor: pointer; }
+    nav a:focus, button:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+    main { max-width: 960px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; display: grid; gap: 1.25rem; }
+    section { background: var(--card); border: 1px solid #334155; border-radius: .75rem; padding: 1.25rem; }
+    h1, h2, h3 { margin-top: 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
+    .badge { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .8rem; font-weight: 600; }
+    .badge-test { background: #78350f; color: #fde68a; }
+    .badge-rc { background: #14532d; color: #bbf7d0; }
+    .muted { color: var(--muted); font-size: .92rem; }
+    input[type="search"] { width: 100%; padding: .65rem .9rem; border-radius: .5rem; border: 1px solid #475569; background: #0f172a; color: var(--fg); font-size: 1rem; margin-bottom: .75rem; }
+    .faq-item { border-top: 1px solid #334155; padding: .75rem 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong id="brandTitle">旁译手机版 · Pangyi Mobile</strong>
+    <nav aria-label="产品统一导航">
+      <a href="#pangyi-mobile" aria-current="page" data-i18n="navMobile">旁译手机版</a>
+      <a href="#pangyi-listen" data-i18n="navListen">旁译听见（独立产品）</a>
+      <a href="#eyuxq" data-i18n="navEyuxq">俄语星球（独立产品）</a>
+      <button id="langToggle" type="button" aria-label="切换语言 / Сменить язык">Русский</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="pangyi-mobile" aria-labelledby="releasesHeading">
+      <h1 id="releasesHeading" data-i18n="releasesHeading">旁译手机版下载与版本状态</h1>
+      <p class="muted" data-i18n="releasesSub">离线优先中俄学习与外贸工具。以下版本号与移动仓库配置严格一致，无虚构上架声明。</p>
+      <div class="grid">
+        <article>
+          <h2>iOS <span class="badge badge-test" data-i18n="iosBadge">仅测试包 (test_build_only)</span></h2>
+          <p><strong>Version:</strong> 0.1.0 (Build 1) · <strong>Min OS:</strong> iOS 17.0</p>
+          <p class="muted" data-i18n="iosNote">当前仅提供测试构建，未宣称 App Store 正式上架。</p>
+        </article>
+        <article>
+          <h2>Android <span class="badge badge-rc" data-i18n="androidBadge">发布候选 (release_candidate)</span></h2>
+          <p><strong>Version:</strong> 3.9.2-pro-flagship (Code 29) · <strong>Min OS:</strong> Android 8.0 (API 26)</p>
+          <p class="muted" data-i18n="androidNote">内置 20 份 SHA-256 对齐离线数据包，支持无网查词与外贸工作台。</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="faq" aria-labelledby="faqHeading">
+      <h2 id="faqHeading" data-i18n="faqHeading">中俄双语常见问题（可搜索）</h2>
+      <input id="faqSearch" type="search" placeholder="搜索关键词：离线 / 重音 / 删除账号 / офлайн / ударение..." aria-label="搜索帮助条目" />
+      <div id="faqList">
+        <div class="faq-item" data-search="离线 飞行模式 офлайн без интернета">
+          <h3>离线或飞行模式下如何使用？ / Как пользоваться без интернета?</h3>
+          <p class="muted">核心词库、语法、听力、阅读与外贸模板均内置离线包，断网时仍可查阅；实时机器翻译与云同步需联网。</p>
+        </div>
+        <div class="faq-item" data-search="重音 U+0301 ё е ударения омографы">
+          <h3>为什么部分俄语词显示重音符号？ / Зачем указаны ударения?</h3>
+          <p class="muted">教学与例句采用标准西里尔元音组合重音（U+0301）辅助朗读与同形词消歧，搜索自动兼容无重音与 ё/е 输入。</p>
+        </div>
+        <div class="faq-item" data-search="删除账号 会员 免费 导出 удалить аккаунт бесплатно">
+          <h3>删除账号或导出收藏是否需要会员？ / Нужна ли подписка для удаления?</h3>
+          <p class="muted">不需要。所有用户均可免费导出本人收藏并随时申请删除账号及云端同步数据。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="policy" aria-labelledby="policyHeading">
+      <h2 id="policyHeading" data-i18n="policyHeading">隐私政策与账号数据删除说明</h2>
+      <p><strong>Policy Version / 生效日期：</strong>2026-12-28</p>
+      <p data-i18n="deletionFree">无需购买会员即可随时在应用内申请删除账号与全部云端同步数据，本地离线数据可随时清空。</p>
+    </section>
+
+    <section id="pangyi-listen" aria-labelledby="isolationHeading">
+      <h2 id="isolationHeading">产品边界声明（三产品严格隔离）</h2>
+      <p id="eyuxq" class="muted">「旁译手机版」、「旁译听见」与「俄语星球」为独立运行产品，各自独立账号与发布流程，互不混用生产数据。</p>
+    </section>
+  </main>
+
+  <script>
+    const dict = {
+      zh: {
+        navMobile: '旁译手机版', navListen: '旁译听见（独立产品）', navEyuxq: '俄语星球（独立产品）',
+        releasesHeading: '旁译手机版下载与版本状态',
+        releasesSub: '离线优先中俄学习与外贸工具。以下版本号与移动仓库配置严格一致，无虚构上架声明。',
+        iosBadge: '仅测试包 (test_build_only)', androidBadge: '发布候选 (release_candidate)',
+        iosNote: '当前仅提供测试构建，未宣称 App Store 正式上架。',
+        androidNote: '内置 20 份 SHA-256 对齐离线数据包，支持无网查词与外贸工作台。',
+        faqHeading: '中俄双语常见问题（可搜索）', policyHeading: '隐私政策与账号数据删除说明',
+        deletionFree: '无需购买会员即可随时在应用内申请删除账号与全部云端同步数据，本地离线数据可随时清空。',
+        toggle: 'Русский'
+      },
+      ru: {
+        navMobile: 'Pangyi Mobile', navListen: 'Pangyi Listen (отдельный продукт)', navEyuxq: 'EyuXQ (отдельный продукт)',
+        releasesHeading: 'Загрузка и версии Pangyi Mobile',
+        releasesSub: 'Офлайн-инструмент для изучения русского и китайского языков и делового общения.',
+        iosBadge: 'Только тест (test_build_only)', androidBadge: 'Релиз-кандидат (release_candidate)',
+        iosNote: 'Доступна только тестовая сборка iOS, публикация в App Store не заявлена.',
+        androidNote: '20 офлайн-пакетов с проверкой SHA-256 для работы без интернета.',
+        faqHeading: 'Частые вопросы (поиск)', policyHeading: 'Политика и удаление данных',
+        deletionFree: 'Удаление аккаунта и всех синхронизированных данных доступно бесплатно без подписки.',
+        toggle: '简体中文'
+      }
+    };
+    let lang = 'zh';
+    const btn = document.getElementById('langToggle');
+    btn.addEventListener('click', () => {
+      lang = lang === 'zh' ? 'ru' : 'zh';
+      document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'ru';
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const k = el.getAttribute('data-i18n');
+        if (dict[lang][k]) el.textContent = dict[lang][k];
+      });
+      btn.textContent = dict[lang].toggle;
+    });
+    document.getElementById('faqSearch').addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll('.faq-item').forEach((item) => {
+        const hay = (item.dataset.search + ' ' + item.textContent).toLowerCase();
+        item.style.display = !q || hay.includes(q) ? '' : 'none';
+      });
+    });
+  </script>
+</body>
+</html>

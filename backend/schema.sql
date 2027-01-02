@@ -223,4 +223,37 @@ CREATE TABLE IF NOT EXISTS translation_cache (
 CREATE INDEX IF NOT EXISTS idx_translation_cache_updated
     ON translation_cache(updated_at DESC);
 
+CREATE TABLE IF NOT EXISTS billing_subscription_chains (
+    provider TEXT NOT NULL DEFAULT 'app_store',
+    original_transaction_id TEXT NOT NULL,
+    owner_user_id TEXT NOT NULL,
+    latest_transaction_id TEXT NOT NULL,
+    product_id TEXT NOT NULL,
+    environment TEXT NOT NULL DEFAULT 'production',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (provider, original_transaction_id),
+    FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE
+);
 
+CREATE INDEX IF NOT EXISTS idx_billing_chains_owner
+    ON billing_subscription_chains(owner_user_id, updated_at);
+
+CREATE TABLE IF NOT EXISTS billing_ownership_conflicts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider TEXT NOT NULL DEFAULT 'app_store',
+    original_transaction_id TEXT NOT NULL,
+    transaction_id TEXT NOT NULL,
+    existing_owner_user_id TEXT NOT NULL,
+    claiming_user_id TEXT NOT NULL,
+    product_id TEXT NOT NULL,
+    environment TEXT NOT NULL DEFAULT 'production',
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending_review',
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (existing_owner_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (claiming_user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_billing_conflicts_orig
+    ON billing_ownership_conflicts(provider, original_transaction_id, created_at);

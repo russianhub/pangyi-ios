@@ -57,17 +57,17 @@ final class MorphologyCourseTests: XCTestCase {
         XCTAssertEqual(course.language, "ru")
         XCTAssertEqual(course.paradigms.count, 18)
         XCTAssertEqual(course.paradigms.first?.id, "kniga")
-        XCTAssertEqual(course.questions.count, 30)
+        XCTAssertEqual(course.questions.count, 315)
 
         let stressCount = course.questions.filter { $0.kind == .stress }.count
         let formCount = course.questions.filter { $0.kind == .formOrGrammar }.count
-        XCTAssertEqual(stressCount, 15)
-        XCTAssertEqual(formCount, 15)
+        XCTAssertEqual(stressCount, 118)
+        XCTAssertEqual(formCount, 197)
     }
 
     func testRussianModeHasZeroChineseOptionsAcrossAll30Questions() throws {
         let course = try loadRealCourse()
-        XCTAssertEqual(course.questions.count, 30)
+        XCTAssertEqual(course.questions.count, 315)
 
         let expectedExplicitRuIDs: Set<String> = [
             "mq-01", "mq-02", "mq-03", "mq-04", "mq-05",
@@ -110,16 +110,31 @@ final class MorphologyCourseTests: XCTestCase {
     func testAll15TSVCasesAreMappedWithProperQuestionKinds() throws {
         let course = try loadRealCourse()
         let rows = try loadMorphologyCasesTSV()
-        XCTAssertEqual(rows.count, 15)
+        XCTAssertEqual(rows.count, 300)
 
         let expectedIDs = Set(rows.compactMap { $0["id"] })
-        XCTAssertEqual(expectedIDs.count, 15)
+        XCTAssertEqual(expectedIDs.count, 300)
+
+        let rowsByID = Dictionary(uniqueKeysWithValues: rows.compactMap { row -> (String, [String: String])? in
+            guard let id = row["id"] else { return nil }
+            return (id, row)
+        })
 
         let mappedByCaseID = Dictionary(grouping: course.questions.filter { $0.sourceCaseID != nil }) {
             $0.sourceCaseID ?? ""
         }
         for caseID in expectedIDs {
-            XCTAssertNotNil(mappedByCaseID[caseID], "Missing question mapped to TSV row \(caseID)")
+            let qs = mappedByCaseID[caseID]
+            XCTAssertNotNil(qs, "Missing question mapped to TSV row \(caseID)")
+            guard let question = qs?.first, let row = rowsByID[caseID] else { continue }
+            let answer = try XCTUnwrap(question.correctOption(ru: false), "Missing answer for TSV row \(caseID)")
+            XCTAssertFalse(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if question.kind == .stress, let expectedStress = row["expected_stress"] {
+                XCTAssertEqual(answer, expectedStress, "Stress answer mismatch for TSV row \(caseID)")
+            } else if let expectedLemma = row["expected_lemma"] {
+                let mentionsLemma = answer.contains(expectedLemma) || question.whyZh.contains(expectedLemma)
+                XCTAssertTrue(mentionsLemma, "Grammar question for TSV row \(caseID) should reference lemma \(expectedLemma)")
+            }
         }
 
         for homophoneID in ["03", "04", "05", "06"] {
@@ -433,5 +448,121 @@ func testNumeralNounQuizBuilderReturnsEightValidQuestionsFromExistingParadigms()
         }
         _ = NumeralNounWrongStore.recordWrong(questionID: questions[0].id, defaults: defaults)
         XCTAssertEqual(NumeralNounWrongStore.load(defaults: defaults), [questions[0].id])
+    }
+
+    func testSeededOptionShufflingBreaksCyclicIndexAndStaysStableAcrossPersistence() throws {
+        let course = try loadRealCourse()
+        let cyclicSubset = course.questions.filter { q in
+            guard q.id.hasPrefix("mq-"), let n = Int(q.id.dropFirst(3)) else { return false }
+            return n >= 31 && n <= 315
+        }
+        XCTAssertEqual(cyclicSubset.count, 285)
+
+        let roundA = MorphologyPracticeRound(
+            filter: .all,
+            questionIDs: cyclicSubset.map(\.id),
+            roundSeed: 20260401
+        )
+        let roundB = MorphologyPracticeRound(
+            filter: .all,
+            questionIDs: cyclicSubset.map(\.id),
+            roundSeed: 99887766
+        )
+
+        // 1. Displayed correct positions under a seeded round must not follow a fixed mod-3 cycle
+        let positionsA = cyclicSubset.compactMap { q in
+            roundA.displayOptions(for: q, ru: false).firstIndex { $0.id == roundA.correctOptionID(for: q) }
+        }
+        let positionsB = cyclicSubset.compactMap { q in
+            roundB.displayOptions(for: q, ru: false).firstIndex { $0.id == roundB.correctOptionID(for: q) }
+        }
+        XCTAssertEqual(positionsA.count, cyclicSubset.count)
+        XCTAssertNotEqual(positionsA, positionsB, "Independent round seeds must produce independent option orders")
+        let diffsFromCyclic = zip(cyclicSubset, positionsA).filter { $0.0.answerIndex != $0.1 }.count
+        XCTAssertGreaterThan(diffsFromCyclic, 100, "Shuffled display positions must break raw cyclic answerIndex")
+
+        // 2. Same roundSeed stays 100% stable across redraw and JSON persistence (rotation / background / resume)
+        let encoded = try JSONEncoder().encode(roundA)
+        let restored = try JSONDecoder().decode(MorphologyPracticeRound.self, from: encoded)
+        XCTAssertEqual(restored.roundSeed, roundA.roundSeed)
+        for q in cyclicSubset.prefix(20) {
+            XCTAssertEqual(
+                roundA.displayOptions(for: q, ru: false),
+                restored.displayOptions(for: q, ru: false),
+                "Option order for \(q.id) must stay identical after persistence restore"
+            )
+        }
+
+        // 3. Grading strictly by stable option ID matches correct option text & aligns wrong-answer retry
+        var liveRound = MorphologyPracticeRound(
+            filter: .all,
+            questionIDs: Array(cyclicSubset.prefix(3).map(\.id)),
+            roundSeed: 424242
+        )
+        let q0 = try XCTUnwrap(liveRound.currentQuestion(in: course))
+        let opts0 = liveRound.displayOptions(for: q0, ru: false)
+        let wrongOpt0 = try XCTUnwrap(opts0.first { $0.id != liveRound.correctOptionID(for: q0) })
+        XCTAssertTrue(liveRound.submitOption(id: wrongOpt0.id, in: course))
+        XCTAssertEqual(liveRound.answersByQuestionID[q0.id]?.isCorrect, false)
+        XCTAssertEqual(liveRound.answersByQuestionID[q0.id]?.selectedOptionID, wrongOpt0.id)
+        XCTAssertTrue(liveRound.advance())
+
+        let q1 = try XCTUnwrap(liveRound.currentQuestion(in: course))
+        let correctID1 = liveRound.correctOptionID(for: q1)
+        XCTAssertTrue(liveRound.submitOption(id: correctID1, in: course))
+        XCTAssertEqual(liveRound.answersByQuestionID[q1.id]?.isCorrect, true)
+        XCTAssertEqual(liveRound.answersByQuestionID[q1.id]?.selectedIndex, q1.answerIndex)
+
+        let retryRound = try XCTUnwrap(liveRound.makeWrongOnlyRetryRound())
+        XCTAssertEqual(retryRound.questionIDs, [q0.id])
+        XCTAssertNotEqual(retryRound.roundSeed, liveRound.roundSeed)
+    }
+
+
+    func testSwitchFromNormalToWrongOnlyRoundPersistsBeforeFirstAnswerAndRestoresExactOrder() throws {
+        let course = try loadRealCourse()
+        let suiteName = "pangyi.test.morphology.wrongonly.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let sampleIDs = Array(course.questions.prefix(6).map(\.id))
+        var normalRound = MorphologyPracticeRound(
+            filter: .all,
+            questionIDs: sampleIDs,
+            isWrongOnlyRetry: false,
+            roundSeed: 100200300
+        )
+        MorphologyProgressStore.saveActiveRound(normalRound, defaults: defaults)
+
+        // Answer first two questions wrong in the normal round
+        let q0 = try XCTUnwrap(normalRound.currentQuestion(in: course))
+        let wrong0 = try XCTUnwrap(normalRound.displayOptions(for: q0, ru: false).first { $0.id != normalRound.correctOptionID(for: q0) })
+        XCTAssertTrue(normalRound.submitOption(id: wrong0.id, in: course))
+        XCTAssertTrue(normalRound.advance())
+
+        let q1 = try XCTUnwrap(normalRound.currentQuestion(in: course))
+        let wrong1 = try XCTUnwrap(normalRound.displayOptions(for: q1, ru: false).first { $0.id != normalRound.correctOptionID(for: q1) })
+        XCTAssertTrue(normalRound.submitOption(id: wrong1.id, in: course))
+
+        // Switch from normal round to wrong-only round and IMMEDIATELY persist before answering any question
+        let wrongOnlyRound = MorphologyPracticeRound(
+            filter: .all,
+            questionIDs: [q0.id, q1.id],
+            isWrongOnlyRetry: true,
+            roundSeed: 998877665
+        )
+        XCTAssertTrue(wrongOnlyRound.answersByQuestionID.isEmpty, "Must persist BEFORE first answer is submitted")
+        let expectedOpts0 = wrongOnlyRound.displayOptions(for: q0, ru: false)
+        let expectedOpts1 = wrongOnlyRound.displayOptions(for: q1, ru: false)
+        MorphologyProgressStore.saveActiveRound(wrongOnlyRound, defaults: defaults)
+
+        // Simulate immediate exit and re-entry from disk
+        let restored = try XCTUnwrap(MorphologyProgressStore.loadActiveRound(defaults: defaults))
+        XCTAssertTrue(restored.isWrongOnlyRetry, "Restored round must preserve wrong-only flag")
+        XCTAssertEqual(restored.questionIDs, [q0.id, q1.id], "Restored round must preserve wrong-only question IDs")
+        XCTAssertEqual(restored.roundSeed, wrongOnlyRound.roundSeed, "Restored round must preserve exact roundSeed")
+        XCTAssertTrue(restored.answersByQuestionID.isEmpty)
+        XCTAssertEqual(restored.displayOptions(for: q0, ru: false), expectedOpts0)
+        XCTAssertEqual(restored.displayOptions(for: q1, ru: false), expectedOpts1)
     }
 }

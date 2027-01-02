@@ -16,6 +16,7 @@
  */
 
 import { verifyJwt } from "./auth_arena.mjs";
+import { verifyAppleStoreKitJws } from "./apple_jws.mjs";
 
 export const IOS_BUNDLE_ID = "com.russianhub.pangyi.ios";
 
@@ -591,143 +592,427 @@ export async function handleBillingRequest(request, env, url, readJSONBodySafe, 
     const user = await resolveAuthenticatedUser(request, env);
     if (!user) return jsonResponse(401, { error: "unauthorized" }, noCacheHeaders);
 
-    const productId = typeof payload.productId === "string" ? payload.productId.trim() : "";
-    const transactionId = typeof payload.transactionId === "string" ? payload.transactionId.trim() : "";
-    const originalTransactionId = typeof payload.originalTransactionId === "string" && payload.originalTransactionId.trim()
+    const reqProductId = typeof payload.productId === "string" ? payload.productId.trim() : "";
+    const reqTransactionId = typeof payload.transactionId === "string" ? payload.transactionId.trim() : "";
+    const reqOriginalTransactionId = typeof payload.originalTransactionId === "string" && payload.originalTransactionId.trim()
       ? payload.originalTransactionId.trim()
-      : transactionId;
+      : "";
     const bundleId = typeof payload.bundleId === "string" ? payload.bundleId.trim() : IOS_BUNDLE_ID;
     const environment = typeof payload.environment === "string" ? payload.environment.trim().toLowerCase() : "production";
     const jws = typeof payload.jwsRepresentation === "string" ? payload.jwsRepresentation.trim() : "";
 
-    const plan = IOS_PRODUCT_PLANS[productId];
+    const plan = IOS_PRODUCT_PLANS[reqProductId];
     if (!plan) {
       return jsonResponse(422, { error: "invalid_product_id" }, noCacheHeaders);
     }
-    if (!transactionId || transactionId.length > 128) {
+    if (!reqTransactionId || reqTransactionId.length > 128) {
       return jsonResponse(422, { error: "invalid_transaction_id" }, noCacheHeaders);
     }
     if (bundleId !== IOS_BUNDLE_ID) {
       return jsonResponse(422, { error: "invalid_bundle_id" }, noCacheHeaders);
     }
 
+    const isProductionEnv = String(env.ENVIRONMENT || "").toLowerCase() === "production";
+    const allowUnsignedNonProd =
+      env.ALLOW_UNSIGNED_IOS_SYNC === "true" && !isProductionEnv;
+
     let jwsSha256 = null;
-    if (jws) {
-      const parts = jws.split(".");
-      if (parts.length !== 3) {
-        return jsonResponse(422, { error: "invalid_jws_format" }, noCacheHeaders);
-      }
-      try {
-        const claims = decodeBase64UrlJson(parts[1]);
-        if (claims?.productId && claims.productId !== productId) {
-          return jsonResponse(422, { error: "jws_product_mismatch" }, noCacheHeaders);
-        }
-        if (claims?.bundleId && claims.bundleId !== IOS_BUNDLE_ID) {
-          return jsonResponse(422, { error: "jws_bundle_mismatch" }, noCacheHeaders);
-        }
-      } catch {
-        return jsonResponse(422, { error: "invalid_jws_payload" }, noCacheHeaders);
-      }
-      jwsSha256 = await sha256Hex(jws);
-    }
+    let verifiedClaims = null;
+    let verifiedEnvironment = environment === "sandbox" ? "sandbox" : "production";
+    let productId = reqProductId;
+    let transactionId = reqTransactionId;
+    let originalTransactionId = reqOriginalTransactionId || reqTransactionId;
 
-    // Prevent binding an existing transaction belonging to another account
-    const existingTx = await env.DB.prepare(
-      `SELECT user_id FROM entitlement_transactions WHERE transaction_id = ?1 LIMIT 1`
-    ).bind(transactionId).first();
-    if (existingTx && existingTx.user_id !== user.id) {
-      return jsonResponse(409, { error: "transaction_owned_by_another_account" }, noCacheHeaders);
-    }
-
-    if (originalTransactionId) {
-      const origTx = await env.DB.prepare(
-        `SELECT user_id FROM entitlement_transactions WHERE original_transaction_id = ?1 LIMIT 1`
-      ).bind(originalTransactionId).first();
-      if (origTx && origTx.user_id !== user.id) {
-        return jsonResponse(409, { error: "transaction_owned_by_another_account" }, noCacheHeaders);
+    if (!jws) {
+      if (!allowUnsignedNonProd) {
+        return jsonResponse(422, { error: "missing_jws_representation" }, noCacheHeaders);
       }
+    } else {
+      const check = await verifyAppleStoreKitJws(jws, {
+        expectedProductId: reqProductId,
+        expectedBundleId: IOS_BUNDLE_ID,
+        expectedTransactionId: reqTransactionId,
+        env
+      });
+      if (!check.ok) {
+        return jsonResponse(check.status, { error: check.error }, noCacheHeaders);
+      }
+      jwsSha256 = check.jwsSha256;
+      verifiedClaims = check.claims;
+      verifiedEnvironment = check.verifiedEnvironment;
+
+      // Reject Sandbox transactions when running in production
+      if (isProductionEnv && verifiedEnvironment !== "production") {
+        return jsonResponse(422, { error: "environment_mismatch" }, noCacheHeaders);
+      }
+
+      // Bind entitlement identifiers strictly to verified JWS claims (zero client fallback)
+      productId = String(verifiedClaims.productId);
+      transactionId = check.verifiedTransactionId;
+      const claimOrig = check.verifiedOriginalTransactionId;
+      if (reqOriginalTransactionId && reqOriginalTransactionId !== claimOrig) {
+        return jsonResponse(422, { error: "jws_original_transaction_mismatch" }, noCacheHeaders);
+      }
+      originalTransactionId = claimOrig;
     }
 
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const purchasedMs = parseIsoMs(payload.purchasedAt) ?? nowMs;
+    let purchasedMs;
+    let incomingExpiresIso = null;
+
+    if (verifiedClaims) {
+      // Strict fail-closed JWS mode: NEVER fall back to client payload dates or default plan duration.
+      if (typeof verifiedClaims.purchaseDate !== "number" || !Number.isFinite(verifiedClaims.purchaseDate)) {
+        return jsonResponse(422, { error: "invalid_jws_purchase_date" }, noCacheHeaders);
+      }
+      purchasedMs = verifiedClaims.purchaseDate;
+
+      if (!plan.isLifetime) {
+        if (typeof verifiedClaims.expiresDate !== "number" || !Number.isFinite(verifiedClaims.expiresDate)) {
+          return jsonResponse(422, { error: "missing_jws_expires_date" }, noCacheHeaders);
+        }
+        if (verifiedClaims.expiresDate <= nowMs) {
+          return jsonResponse(422, { error: "transaction_expired" }, noCacheHeaders);
+        }
+        incomingExpiresIso = new Date(verifiedClaims.expiresDate).toISOString();
+      }
+    } else {
+      // Non-prod unsigned test harness path only (ALLOW_UNSIGNED_IOS_SYNC=true && !production)
+      purchasedMs = parseIsoMs(payload.purchasedAt) ?? nowMs;
+      if (!plan.isLifetime) {
+        const explicitExpMs = parseIsoMs(payload.expiresAt);
+        const computedExpMs = explicitExpMs ?? (purchasedMs + plan.durationDays * 86400_000);
+        if (computedExpMs <= nowMs) {
+          return jsonResponse(422, { error: "transaction_expired" }, noCacheHeaders);
+        }
+        incomingExpiresIso = new Date(computedExpMs).toISOString();
+      }
+    }
     const purchasedIso = new Date(purchasedMs).toISOString();
 
-    let incomingExpiresIso = null;
-    if (!plan.isLifetime) {
-      const explicitExpMs = parseIsoMs(payload.expiresAt);
-      const computedExpMs = explicitExpMs ?? (purchasedMs + plan.durationDays * 86400_000);
-      incomingExpiresIso = new Date(computedExpMs).toISOString();
+    const quarantineOwnershipConflict = async (existingOwnerUserId, reason) => {
+      try {
+        await env.DB.prepare(
+          `INSERT INTO billing_ownership_conflicts (
+             provider, original_transaction_id, transaction_id, existing_owner_user_id,
+             claiming_user_id, product_id, environment, reason, status, created_at
+           ) VALUES ('app_store', ?1, ?2, ?3, ?4, ?5, ?6, ?7, 'pending_review', ?8)`
+        ).bind(
+          originalTransactionId,
+          transactionId,
+          existingOwnerUserId,
+          user.id,
+          productId,
+          verifiedEnvironment,
+          reason,
+          nowIso
+        ).run();
+      } catch {
+        // Never silently reassign ownership even if quarantine log write fails
+      }
+    };
+
+    // Pre-check: reject if this original_transaction_id is quarantined for historical multi-owner conflict
+    // or already owned by a DIFFERENT account in legacy entitlement_transactions (never LIMIT 1 without user_id != ?).
+    const quarantinedConflict = await env.DB.prepare(
+      `SELECT existing_owner_user_id, reason FROM billing_ownership_conflicts
+        WHERE provider = 'app_store'
+          AND original_transaction_id = ?1
+          AND status = 'pending_review'
+          AND reason = 'historical_multi_owner_conflict'
+        LIMIT 1`
+    ).bind(originalTransactionId).first();
+    if (quarantinedConflict) {
+      return jsonResponse(409, { error: "transaction_owned_by_another_account", conflictQuarantined: true }, noCacheHeaders);
     }
 
-    await env.DB.prepare(
-      `INSERT OR REPLACE INTO entitlement_transactions (
+    const otherTxOwner = await env.DB.prepare(
+      `SELECT user_id FROM entitlement_transactions WHERE transaction_id = ?1 AND user_id != ?2 LIMIT 1`
+    ).bind(transactionId, user.id).first();
+    if (otherTxOwner) {
+      await quarantineOwnershipConflict(otherTxOwner.user_id, "transaction_id_conflict");
+      return jsonResponse(409, { error: "transaction_owned_by_another_account", conflictQuarantined: true }, noCacheHeaders);
+    }
+
+    const otherOrigOwner = await env.DB.prepare(
+      `SELECT user_id FROM entitlement_transactions WHERE original_transaction_id = ?1 AND user_id != ?2 LIMIT 1`
+    ).bind(originalTransactionId, user.id).first();
+    if (otherOrigOwner) {
+      await quarantineOwnershipConflict(otherOrigOwner.user_id, "original_transaction_id_conflict");
+      return jsonResponse(409, { error: "transaction_owned_by_another_account", conflictQuarantined: true }, noCacheHeaders);
+    }
+
+    const incomingIsLifetime = plan.isLifetime ? 1 : 0;
+    const incomingPlanId = plan.isLifetime ? "pro_lifetime" : plan.planId;
+    const incomingIsActive = plan.isLifetime || (parseIsoMs(incomingExpiresIso) ?? 0) > nowMs;
+    const incomingTier = incomingIsActive ? "pro" : "free";
+    const incomingStatus = incomingIsActive ? "active" : "expired";
+    const normalizedIncomingExpiresIso = plan.isLifetime ? null : incomingExpiresIso;
+
+    // Atomic all-or-nothing DB statements:
+    // 1) Claim ownership on (provider, original_transaction_id) PK without overwriting another owner.
+    // 2) Update chain pointer strictly scoped to owner_user_id (allows same-account renewals).
+    // 3) Insert transaction strictly if chain belongs to this user; update metadata strictly scoped to user_id.
+    // 4) Conditionally upsert user_entitlements inside SQLite (no JS read-then-write):
+    //    - requires BOTH chain ownership and transaction ownership in DB
+    //    - lifetime strictly dominates non-lifetime
+    //    - expires_at is strictly monotonic non-decreasing (never shrinks on out-of-order short subscription)
+    const stmtClaimChain = env.DB.prepare(
+      `INSERT OR IGNORE INTO billing_subscription_chains (
+         provider, original_transaction_id, owner_user_id, latest_transaction_id,
+         product_id, environment, created_at, updated_at
+       ) VALUES ('app_store', ?1, ?2, ?3, ?4, ?5, ?6, ?6)`
+    ).bind(
+      originalTransactionId,
+      user.id,
+      transactionId,
+      productId,
+      verifiedEnvironment,
+      nowIso
+    );
+
+    const stmtUpdateChain = env.DB.prepare(
+      `UPDATE billing_subscription_chains
+          SET latest_transaction_id = ?1,
+              product_id = ?2,
+              environment = ?3,
+              updated_at = ?4
+        WHERE provider = 'app_store'
+          AND original_transaction_id = ?5
+          AND owner_user_id = ?6`
+    ).bind(
+      transactionId,
+      productId,
+      verifiedEnvironment,
+      nowIso,
+      originalTransactionId,
+      user.id
+    );
+
+    const stmtInsertTx = env.DB.prepare(
+      `INSERT OR IGNORE INTO entitlement_transactions (
          transaction_id, original_transaction_id, user_id, platform, product_id,
          environment, purchased_at, expires_at, revoked_at, raw_jws_sha256, created_at
-       ) VALUES (?1, ?2, ?3, 'ios', ?4, ?5, ?6, ?7, NULL, ?8, ?9)`
+       )
+       SELECT ?1, ?2, ?3, 'ios', ?4, ?5, ?6, ?7, NULL, ?8, ?9
+        WHERE EXISTS (
+          SELECT 1 FROM billing_subscription_chains
+           WHERE provider = 'app_store'
+             AND original_transaction_id = ?2
+             AND owner_user_id = ?3
+        )`
     ).bind(
       transactionId,
       originalTransactionId,
       user.id,
       productId,
-      environment === "sandbox" ? "sandbox" : "production",
+      verifiedEnvironment,
       purchasedIso,
-      incomingExpiresIso,
+      normalizedIncomingExpiresIso,
       jwsSha256,
       nowIso
-    ).run();
+    );
 
-    // Merge with existing entitlement without downgrading lifetime or longer active expiry
-    const current = await env.DB.prepare(
-      `SELECT tier, plan_id, source, status, is_lifetime, expires_at FROM user_entitlements WHERE user_id = ?1 LIMIT 1`
-    ).bind(user.id).first();
+    const stmtUpdateTx = env.DB.prepare(
+      `UPDATE entitlement_transactions
+          SET product_id = ?1,
+              environment = ?2,
+              purchased_at = ?3,
+              expires_at = ?4,
+              raw_jws_sha256 = ?5
+        WHERE transaction_id = ?6
+          AND user_id = ?7
+          AND EXISTS (
+            SELECT 1 FROM billing_subscription_chains
+             WHERE provider = 'app_store'
+               AND original_transaction_id = ?8
+               AND owner_user_id = ?7
+          )`
+    ).bind(
+      productId,
+      verifiedEnvironment,
+      purchasedIso,
+      normalizedIncomingExpiresIso,
+      jwsSha256,
+      transactionId,
+      user.id,
+      originalTransactionId
+    );
 
-    let finalIsLifetime = plan.isLifetime || Number(current?.is_lifetime || 0) === 1;
-    let finalExpiresIso = incomingExpiresIso;
-    let finalPlanId = plan.planId;
-    let finalSource = "app_store";
-
-    if (finalIsLifetime) {
-      finalExpiresIso = null;
-      finalPlanId = "pro_lifetime";
-    } else {
-      const currExpMs = parseIsoMs(current?.expires_at);
-      const nextExpMs = parseIsoMs(incomingExpiresIso);
-      if (currExpMs !== null && (nextExpMs === null || currExpMs > nextExpMs)) {
-        finalExpiresIso = current.expires_at;
-        finalPlanId = current.plan_id || finalPlanId;
-        finalSource = current.source || finalSource;
-      }
-    }
-
-    const isStillActive = finalIsLifetime || (parseIsoMs(finalExpiresIso) ?? 0) > nowMs;
-    await env.DB.prepare(
+    const stmtUpsertEntitlement = env.DB.prepare(
       `INSERT INTO user_entitlements (
          user_id, tier, plan_id, source, status, is_lifetime, expires_at,
          original_transaction_id, latest_transaction_id, updated_at
-       ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+       )
+       SELECT ?1, ?2, ?3, 'app_store', ?4, ?5, ?6, ?7, ?8, ?9
+        WHERE EXISTS (
+          SELECT 1 FROM billing_subscription_chains
+           WHERE provider = 'app_store'
+             AND original_transaction_id = ?7
+             AND owner_user_id = ?1
+        )
+          AND EXISTS (
+          SELECT 1 FROM entitlement_transactions
+           WHERE transaction_id = ?8
+             AND user_id = ?1
+        )
        ON CONFLICT(user_id) DO UPDATE SET
-         tier = excluded.tier,
-         plan_id = excluded.plan_id,
-         source = excluded.source,
-         status = excluded.status,
-         is_lifetime = excluded.is_lifetime,
-         expires_at = excluded.expires_at,
-         original_transaction_id = excluded.original_transaction_id,
-         latest_transaction_id = excluded.latest_transaction_id,
+         is_lifetime = CASE
+           WHEN user_entitlements.is_lifetime = 1 OR excluded.is_lifetime = 1 THEN 1
+           ELSE 0
+         END,
+         expires_at = CASE
+           WHEN user_entitlements.is_lifetime = 1 OR excluded.is_lifetime = 1 THEN NULL
+           WHEN user_entitlements.expires_at IS NULL THEN excluded.expires_at
+           WHEN excluded.expires_at IS NULL THEN user_entitlements.expires_at
+           WHEN julianday(excluded.expires_at) > julianday(user_entitlements.expires_at) THEN excluded.expires_at
+           ELSE user_entitlements.expires_at
+         END,
+         plan_id = CASE
+           WHEN user_entitlements.is_lifetime = 1 OR excluded.is_lifetime = 1 THEN 'pro_lifetime'
+           WHEN user_entitlements.expires_at IS NULL THEN excluded.plan_id
+           WHEN excluded.expires_at IS NOT NULL AND julianday(excluded.expires_at) >= julianday(user_entitlements.expires_at) THEN excluded.plan_id
+           ELSE user_entitlements.plan_id
+         END,
+         source = CASE
+           WHEN user_entitlements.is_lifetime = 1 AND excluded.is_lifetime = 0 THEN user_entitlements.source
+           WHEN excluded.is_lifetime = 1 THEN excluded.source
+           WHEN user_entitlements.expires_at IS NULL THEN excluded.source
+           WHEN excluded.expires_at IS NOT NULL AND julianday(excluded.expires_at) >= julianday(user_entitlements.expires_at) THEN excluded.source
+           ELSE user_entitlements.source
+         END,
+         tier = CASE
+           WHEN user_entitlements.is_lifetime = 1 OR excluded.is_lifetime = 1 THEN 'pro'
+           WHEN (
+             CASE
+               WHEN user_entitlements.expires_at IS NULL THEN excluded.expires_at
+               WHEN excluded.expires_at IS NULL THEN user_entitlements.expires_at
+               WHEN julianday(excluded.expires_at) > julianday(user_entitlements.expires_at) THEN excluded.expires_at
+               ELSE user_entitlements.expires_at
+             END
+           ) IS NOT NULL AND julianday(
+             CASE
+               WHEN user_entitlements.expires_at IS NULL THEN excluded.expires_at
+               WHEN excluded.expires_at IS NULL THEN user_entitlements.expires_at
+               WHEN julianday(excluded.expires_at) > julianday(user_entitlements.expires_at) THEN excluded.expires_at
+               ELSE user_entitlements.expires_at
+             END
+           ) > julianday(?9) THEN 'pro'
+           ELSE 'free'
+         END,
+         status = CASE
+           WHEN user_entitlements.is_lifetime = 1 OR excluded.is_lifetime = 1 THEN 'active'
+           WHEN (
+             CASE
+               WHEN user_entitlements.expires_at IS NULL THEN excluded.expires_at
+               WHEN excluded.expires_at IS NULL THEN user_entitlements.expires_at
+               WHEN julianday(excluded.expires_at) > julianday(user_entitlements.expires_at) THEN excluded.expires_at
+               ELSE user_entitlements.expires_at
+             END
+           ) IS NOT NULL AND julianday(
+             CASE
+               WHEN user_entitlements.expires_at IS NULL THEN excluded.expires_at
+               WHEN excluded.expires_at IS NULL THEN user_entitlements.expires_at
+               WHEN julianday(excluded.expires_at) > julianday(user_entitlements.expires_at) THEN excluded.expires_at
+               ELSE user_entitlements.expires_at
+             END
+           ) > julianday(?9) THEN 'active'
+           ELSE 'expired'
+         END,
+         original_transaction_id = CASE
+           WHEN user_entitlements.is_lifetime = 1 AND excluded.is_lifetime = 0 THEN user_entitlements.original_transaction_id
+           ELSE excluded.original_transaction_id
+         END,
+         latest_transaction_id = CASE
+           WHEN user_entitlements.is_lifetime = 1 AND excluded.is_lifetime = 0 THEN user_entitlements.latest_transaction_id
+           ELSE excluded.latest_transaction_id
+         END,
          updated_at = excluded.updated_at`
     ).bind(
       user.id,
-      isStillActive ? "pro" : "free",
-      finalPlanId,
-      finalSource,
-      isStillActive ? "active" : "expired",
-      finalIsLifetime ? 1 : 0,
-      finalExpiresIso,
+      incomingTier,
+      incomingPlanId,
+      incomingStatus,
+      incomingIsLifetime,
+      normalizedIncomingExpiresIso,
       originalTransactionId,
       transactionId,
       nowIso
-    ).run();
+    );
+
+    const atomicBatch = [
+      stmtClaimChain,
+      stmtUpdateChain,
+      stmtInsertTx,
+      stmtUpdateTx,
+      stmtUpsertEntitlement,
+    ];
+
+    try {
+      if (typeof env.DB.batch === "function") {
+        // Real D1 and SQLite transactional adapter execute the entire batch in one atomic transaction.
+        // Any write error rolls back all 5 statements together without ever deleting another request's ownership.
+        await env.DB.batch(atomicBatch);
+      } else {
+        // Fallback for minimal non-transactional mock D1 harnesses: execute in order and NEVER delete
+        // a chain row that is referenced by any other persisted transaction.
+        const claimRes = await stmtClaimChain.run();
+        const createdChainRow = Number(claimRes?.meta?.changes || 0) > 0;
+        if (!createdChainRow) await stmtUpdateChain.run();
+        const txRes = await stmtInsertTx.run();
+        const createdTxRow = Number(txRes?.meta?.changes || 0) > 0;
+        if (!createdTxRow) await stmtUpdateTx.run();
+        try {
+          await stmtUpsertEntitlement.run();
+        } catch (innerErr) {
+          if (createdTxRow) {
+            try {
+              await env.DB.prepare(
+                `DELETE FROM entitlement_transactions WHERE transaction_id = ?1 AND user_id = ?2`
+              ).bind(transactionId, user.id).run();
+            } catch {}
+          }
+          if (createdChainRow) {
+            try {
+              await env.DB.prepare(
+                `DELETE FROM billing_subscription_chains
+                  WHERE provider = 'app_store'
+                    AND original_transaction_id = ?1
+                    AND owner_user_id = ?2
+                    AND NOT EXISTS (
+                      SELECT 1 FROM entitlement_transactions
+                       WHERE original_transaction_id = ?1 AND user_id = ?2
+                    )`
+              ).bind(originalTransactionId, user.id).run();
+            } catch {}
+          }
+          throw innerErr;
+        }
+      }
+    } catch {
+      return jsonResponse(503, { error: "entitlement_persistence_failed" }, noCacheHeaders);
+    }
+
+    // Verify ownership after atomic batch: if another account already owned the chain or transaction,
+    // the conditional WHERE EXISTS prevented any write for this user — quarantine the conflict and return 409.
+    const chainOwnerRow = await env.DB.prepare(
+      `SELECT owner_user_id FROM billing_subscription_chains
+        WHERE provider = 'app_store' AND original_transaction_id = ?1
+        LIMIT 1`
+    ).bind(originalTransactionId).first();
+    if (chainOwnerRow && chainOwnerRow.owner_user_id !== user.id) {
+      await quarantineOwnershipConflict(chainOwnerRow.owner_user_id, "original_transaction_id_race_conflict");
+      return jsonResponse(409, { error: "transaction_owned_by_another_account", conflictQuarantined: true }, noCacheHeaders);
+    }
+
+    const txOwnerRow = await env.DB.prepare(
+      `SELECT user_id FROM entitlement_transactions WHERE transaction_id = ?1 LIMIT 1`
+    ).bind(transactionId).first();
+    if (txOwnerRow && txOwnerRow.user_id !== user.id) {
+      await quarantineOwnershipConflict(txOwnerRow.user_id, "transaction_id_race_conflict");
+      return jsonResponse(409, { error: "transaction_owned_by_another_account", conflictQuarantined: true }, noCacheHeaders);
+    }
 
     const entitlement = await getUserEntitlement(env.DB, user.id, env);
     return jsonResponse(200, { ok: true, synced: true, entitlement }, noCacheHeaders);

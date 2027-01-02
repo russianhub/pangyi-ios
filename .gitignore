@@ -6,3 +6,5 @@ xcuserdata/
 .swiftpm/
 
 .dev-tls/
+
+.ci-deps/

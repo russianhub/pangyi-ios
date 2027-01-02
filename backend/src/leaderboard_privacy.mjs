@@ -15,6 +15,8 @@
  * 3. Any null/missing/malformed privacy record or DB read error defaults to hidden (`false`).
  * 4. Disabling public visibility immediately hides the user from all leaderboards & rank counts
  *    without affecting personal study records, scores, favorites, or progress.
+ * 5. Multi-device stale-write protection (A03-13): a stale opt-in request (older clientUpdatedAt
+ *    or mismatched expectedUpdatedAt) MUST NEVER overwrite a newer revocation.
  */
 
 export const NO_CACHE_PRIVACY_HEADERS = {
@@ -57,7 +59,7 @@ export function isUserPublicOnLeaderboard(userRow) {
   if (!userRow || typeof userRow !== "object") return false;
   const optedIn = Number(userRow.leaderboard_public);
   const legacyHidden = userRow.is_anonymous_on_board === undefined || userRow.is_anonymous_on_board === null
-    ? 0
+    ? 1
     : Number(userRow.is_anonymous_on_board);
   return optedIn === 1 && legacyHidden === 0;
 }
@@ -93,11 +95,63 @@ export async function readUserLeaderboardPrivacy(db, userId) {
 }
 
 /**
- * Persists a user's explicit leaderboard visibility preference and purges any caches.
+ * Evaluates whether a multi-device privacy write is stale relative to the server's
+ * current `leaderboard_public_updated_at` timestamp (A03-13).
+ * Explicit revocation (`leaderboardPublic === false`) without a stale timestamp always succeeds.
  */
-export async function setUserLeaderboardPrivacy(db, userId, leaderboardPublic) {
+export function isStaleLeaderboardPrivacyWrite({
+  currentUpdatedAt = null,
+  expectedUpdatedAt = null,
+  clientUpdatedAt = null,
+  nextPublic = false,
+} = {}) {
+  const serverMs = currentUpdatedAt ? Date.parse(String(currentUpdatedAt)) : NaN;
+  if (expectedUpdatedAt !== null && expectedUpdatedAt !== undefined && expectedUpdatedAt !== "") {
+    if (currentUpdatedAt && String(expectedUpdatedAt) !== String(currentUpdatedAt)) {
+      return true;
+    }
+  }
+  if (clientUpdatedAt !== null && clientUpdatedAt !== undefined && clientUpdatedAt !== "") {
+    const clientMs = Date.parse(String(clientUpdatedAt));
+    if (Number.isFinite(serverMs) && Number.isFinite(clientMs) && clientMs < serverMs) {
+      // Never allow an older request to overwrite a newer state (especially a newer revocation).
+      return true;
+    }
+  }
+  void nextPublic;
+  return false;
+}
+
+/**
+ * Persists a user's explicit leaderboard visibility preference and purges any caches.
+ * Supports optimistic concurrency via optional `expectedUpdatedAt` / `clientUpdatedAt` (A03-13).
+ */
+export async function setUserLeaderboardPrivacy(db, userId, leaderboardPublic, options = {}) {
   const isPublic = leaderboardPublic === true;
-  const nowIso = new Date().toISOString();
+  const expectedUpdatedAt = options?.expectedUpdatedAt ?? null;
+  const clientUpdatedAt = options?.clientUpdatedAt ?? null;
+
+  if (expectedUpdatedAt !== null || clientUpdatedAt !== null) {
+    const current = await readUserLeaderboardPrivacy(db, userId);
+    if (
+      isStaleLeaderboardPrivacyWrite({
+        currentUpdatedAt: current.updatedAt,
+        expectedUpdatedAt,
+        clientUpdatedAt,
+        nextPublic: isPublic,
+      })
+    ) {
+      return {
+        conflict: true,
+        stale: true,
+        leaderboardPublic: current.leaderboardPublic,
+        isAnonymousOnBoard: !current.leaderboardPublic,
+        updatedAt: current.updatedAt,
+      };
+    }
+  }
+
+  const nowIso = options?.nowIso || new Date().toISOString();
   const publicFlag = isPublic ? 1 : 0;
   const legacyAnonFlag = isPublic ? 0 : 1;
 
@@ -112,6 +166,8 @@ export async function setUserLeaderboardPrivacy(db, userId, leaderboardPublic) {
 
   invalidateLeaderboardPrivacyCache(userId);
   return {
+    conflict: false,
+    stale: false,
     leaderboardPublic: isPublic,
     isAnonymousOnBoard: !isPublic,
     updatedAt: nowIso,

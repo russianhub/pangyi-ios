@@ -35,9 +35,9 @@ test("POST /v1/morphology returns static morphology course without invoking AI o
   assert.equal(body.paradigms[0].id, "kniga");
 
   assert.equal(Array.isArray(body.questions), true);
-  assert.equal(body.questions.length, 30);
-  assert.equal(body.questions.filter((q) => q.kind === "stress").length, 15);
-  assert.equal(body.questions.filter((q) => q.kind === "formOrGrammar").length, 15);
+  assert.equal(body.questions.length, 315);
+  assert.equal(body.questions.filter((q) => q.kind === "stress").length, 118);
+  assert.equal(body.questions.filter((q) => q.kind === "formOrGrammar").length, 197);
 
   const cjk = /[\u4e00-\u9fff]/;
   for (const q of body.questions) {

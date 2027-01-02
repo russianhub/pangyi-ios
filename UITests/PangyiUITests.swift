@@ -136,11 +136,11 @@ final class PangyiUITests: XCTestCase {
         app.launchEnvironment["PANGYI_TEST_ALPHABET"] = "1"
         app.launch()
         let alphabet = app.buttons["quick.alphabet"].firstMatch
-        for _ in 0..<3 {
-            if alphabet.waitForExistence(timeout: 4) && alphabet.isHittable { break }
-            app.swipeUp()
+        for _ in 0..<5 {
+            if alphabet.waitForExistence(timeout: 3) && isTappableRow(alphabet, in: app) { break }
+            dragList(app, up: true)
         }
-        XCTAssertTrue(alphabet.waitForExistence(timeout: 8))
+        XCTAssertTrue(alphabet.waitForExistence(timeout: 8) && alphabet.isHittable, "quick.alphabet should be visible and hittable")
         alphabet.tap()
         let first = app.buttons["alphabet.letter.1"].firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 10))
@@ -357,6 +357,7 @@ final class PangyiUITests: XCTestCase {
 
     @MainActor
     private func openLearningFeature(_ app: XCUIApplication, id: String) {
+        _ = app.navigationBars["全部功能"].waitForExistence(timeout: 6)
         let feature = app.buttons["feature.\(id)"].firstMatch
         if !isTappableRow(feature, in: app) {
             for _ in 0..<24 {
@@ -387,8 +388,10 @@ final class PangyiUITests: XCTestCase {
             let opened = screen.waitForExistence(timeout: 8)
             XCTAssertTrue(opened, "Missing screen.\(id)")
             if opened {
-                app.navigationBars.buttons.firstMatch.tap()
-                _ = app.navigationBars["全部功能"].waitForExistence(timeout: 2)
+                let backBtn = app.navigationBars.buttons.firstMatch
+                XCTAssertTrue(backBtn.waitForExistence(timeout: 4))
+                backBtn.tap()
+                XCTAssertTrue(app.navigationBars["全部功能"].waitForExistence(timeout: 6), "Should return to hub after \(id)")
             }
         }
     }
@@ -489,5 +492,246 @@ final class PangyiUITests: XCTestCase {
     @MainActor
     func testRounds130To174HubEntriesOpenInOrder() {
         verifyEntriesInOrder(["forms", "grammar", "wordbooks", "statistics"])
+    }
+
+    @MainActor
+    func testTradeWorkbenchEntryLoadingAndInteraction() {
+        let app = launchHubWithFixtures()
+        openLearningFeature(app, id: "tradeWorkbench")
+
+        // 1. Entry & offline dataset loaded
+        let screen = app.descendants(matching: .any)["screen.tradeWorkbench"].firstMatch
+        XCTAssertTrue(screen.waitForExistence(timeout: 10), "TradeWorkbench screen should appear")
+        let banner = app.descendants(matching: .any)["trade.privacyBanner"].firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 6), "Privacy guardrail banner should be visible")
+        let termCount = app.staticTexts["trade.termCount"].firstMatch
+        XCTAssertTrue(termCount.waitForExistence(timeout: 6), "Offline terms count should load")
+        XCTAssertTrue(termCount.label.contains("84"), "Expected 84 offline terms, got: \(termCount.label)")
+
+        // 2. Search filtering + category filtering
+        let searchField = app.textFields["trade.searchField"].firstMatch
+        XCTAssertTrue(searchField.waitForExistence(timeout: 6))
+        searchField.tap()
+        searchField.typeText("FOB")
+        let fobTerm = app.descendants(matching: .any)["trade.term.term_003"].firstMatch
+        XCTAssertTrue(fobTerm.waitForExistence(timeout: 6), "FOB term should match search")
+        XCTAssertFalse(termCount.label.contains("84"), "Search should narrow term count")
+
+        // Clear search
+        searchField.tap()
+        if let value = searchField.value as? String, !value.isEmpty {
+            let deletes = String(repeating: XCUIKeyboardKey.delete.rawValue, count: value.count)
+            searchField.typeText(deletes)
+        }
+
+        let customsChip = app.buttons["trade.termCategory.customs"].firstMatch
+        XCTAssertTrue(customsChip.waitForExistence(timeout: 6))
+        customsChip.tap()
+        XCTAssertFalse(termCount.label.contains("84"), "Category filter should narrow term count")
+        let allChip = app.buttons["trade.termCategory.all"].firstMatch
+        XCTAssertTrue(allChip.waitForExistence(timeout: 6))
+        allChip.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["trade.term.term_001"].firstMatch.waitForExistence(timeout: 6))
+
+        // 3. TTS, Copy + toast, and Lookup navigation
+        let speakTerm = app.buttons["trade.term.speak.term_001"].firstMatch
+        if !speakTerm.isHittable { dragList(app, up: true) }
+        XCTAssertTrue(speakTerm.waitForExistence(timeout: 6))
+        speakTerm.tap()
+
+        let copyTerm = app.buttons["trade.term.copy.term_001"].firstMatch
+        XCTAssertTrue(copyTerm.waitForExistence(timeout: 6))
+        copyTerm.tap()
+        XCTAssertTrue(app.staticTexts["trade.copiedHint"].firstMatch.waitForExistence(timeout: 4), "Copy toast should appear")
+
+        let lookupTerm = app.buttons["trade.term.lookup.term_001"].firstMatch
+        XCTAssertTrue(lookupTerm.waitForExistence(timeout: 6))
+        lookupTerm.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["screen.lookup"].firstMatch.waitForExistence(timeout: 8), "Word lookup should open")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(screen.waitForExistence(timeout: 8))
+
+        // 4. Tab switch -> 模板填空: select template, fill placeholders, verify rendered output
+        let tabPicker = app.segmentedControls["trade.tabPicker"].firstMatch
+        XCTAssertTrue(tabPicker.waitForExistence(timeout: 6))
+        tabPicker.buttons.element(boundBy: 1).tap()
+
+        let outreachChip = app.buttons["trade.templateCategory.outreach"].firstMatch
+        XCTAssertTrue(outreachChip.waitForExistence(timeout: 6))
+        outreachChip.tap()
+
+        let tpl001 = app.buttons["trade.template.tpl_001"].firstMatch
+        XCTAssertTrue(tpl001.waitForExistence(timeout: 6))
+        tpl001.tap()
+
+        let companyField = app.textFields["trade.placeholder.company"].firstMatch
+        XCTAssertTrue(companyField.waitForExistence(timeout: 6))
+        companyField.tap()
+        companyField.typeText("PangyiTrade")
+
+        let productField = app.textFields["trade.placeholder.product"].firstMatch
+        XCTAssertTrue(productField.waitForExistence(timeout: 6))
+        productField.tap()
+        productField.typeText("CNC parts")
+
+        let previewRu = app.staticTexts["trade.preview.ru"].firstMatch
+        XCTAssertTrue(previewRu.waitForExistence(timeout: 6))
+        XCTAssertTrue(previewRu.label.contains("PangyiTrade"), "Rendered RU should include company placeholder")
+        XCTAssertTrue(previewRu.label.contains("CNC parts"), "Rendered RU should include product placeholder")
+
+        let previewZh = app.staticTexts["trade.preview.zh"].firstMatch
+        XCTAssertTrue(previewZh.waitForExistence(timeout: 6))
+        XCTAssertTrue(previewZh.label.contains("PangyiTrade"), "Rendered ZH should include company placeholder")
+
+        // 5. Template TTS, Copy, Private Translate Cancel & Confirm
+        let speakTpl = app.buttons["trade.template.speak"].firstMatch
+        if !speakTpl.isHittable { app.swipeUp() }
+        XCTAssertTrue(speakTpl.waitForExistence(timeout: 6))
+        speakTpl.tap()
+
+        let copyTpl = app.buttons["trade.template.copy"].firstMatch
+        XCTAssertTrue(copyTpl.waitForExistence(timeout: 6))
+        copyTpl.tap()
+        XCTAssertTrue(app.staticTexts["trade.copiedHint"].firstMatch.waitForExistence(timeout: 4))
+
+        let privateBtn = app.buttons["trade.template.privateTranslate"].firstMatch
+        XCTAssertTrue(privateBtn.waitForExistence(timeout: 6))
+        privateBtn.tap()
+
+        let cancelAlertBtn = app.alerts.buttons["取消"].firstMatch
+        XCTAssertTrue(cancelAlertBtn.waitForExistence(timeout: 5), "Private translate confirm alert should appear")
+        cancelAlertBtn.tap()
+        XCTAssertTrue(screen.exists, "Canceling private translate should keep user on TradeWorkbench")
+
+        privateBtn.tap()
+        let confirmAlertBtn = app.alerts.buttons["确认发送"].firstMatch
+        XCTAssertTrue(confirmAlertBtn.waitForExistence(timeout: 5))
+        confirmAlertBtn.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["screen.translate"].firstMatch.waitForExistence(timeout: 8), "Confirming private translate should open translator")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(screen.waitForExistence(timeout: 8))
+
+        // 6. Tab switch -> 风险核对: detect offline risk clauses
+        tabPicker.buttons.element(boundBy: 2).tap()
+        let riskInput = app.textViews["trade.risk.input"].firstMatch
+        XCTAssertTrue(riskInput.waitForExistence(timeout: 6))
+        riskInput.tap()
+        riskInput.typeText("договором предусмотрена пеня и 100% постоплата")
+
+        let riskCount = app.staticTexts["trade.risk.count"].firstMatch
+        XCTAssertTrue(riskCount.waitForExistence(timeout: 6))
+        XCTAssertTrue(riskCount.label.contains("2"), "Expected 2 risk hits, got: \(riskCount.label)")
+        XCTAssertTrue(app.descendants(matching: .any)["trade.risk.hit.risk_001"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.descendants(matching: .any)["trade.risk.hit.risk_002"].firstMatch.waitForExistence(timeout: 6))
+    }
+
+    @MainActor
+    func testTradeWorkbenchOfflineLoadFailureAndRetry() {
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_UI_TEST_TRADE_FAIL_ONCE"] = "1"
+        app.launch()
+
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+
+        openLearningFeature(app, id: "tradeWorkbench")
+        let retryBtn = app.buttons["trade.retryButton"].firstMatch
+        XCTAssertTrue(retryBtn.waitForExistence(timeout: 8), "Retry button should appear on offline pack load error")
+        retryBtn.tap()
+
+        let banner = app.descendants(matching: .any)["trade.privacyBanner"].firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 8), "Retry should recover and load offline dataset")
+        XCTAssertTrue(app.descendants(matching: .any)["trade.term.term_001"].firstMatch.waitForExistence(timeout: 6))
+    }
+
+    @MainActor
+    func testQ09_15MuseumGuideFavoriteCloseHall2SkipAndRestartRestore() {
+        let suiteName = "pangyi.uitest.museum.\(UUID().uuidString)"
+        let app = XCUIApplication()
+        app.launchEnvironment["PANGYI_UI_TEST_MODE"] = "1"
+        app.launchEnvironment["PANGYI_UI_TEST_MUSEUM_SUITE"] = suiteName
+        app.launchEnvironment["PANGYI_UI_TEST_RESET_MUSEUM"] = "1"
+        app.launch()
+
+        let hub = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hub.waitForExistence(timeout: 12))
+        hub.tap()
+
+        openLearningFeature(app, id: "museumGuide")
+
+        // 1. Starts on Hall 1 with exact full title
+        let currentTitle = app.staticTexts["museum.currentHallTitle"].firstMatch
+        XCTAssertTrue(currentTitle.waitForExistence(timeout: 8))
+        XCTAssertEqual(currentTitle.label, "第一厅 · 古代陶器")
+
+        // 2. Favorite Hall 1 exhibit, navigate to Hall 2, assert exact full title
+        let fav1 = app.buttons["museum.fav.ex-1-1"].firstMatch
+        if !fav1.isHittable { app.swipeUp() }
+        XCTAssertTrue(fav1.waitForExistence(timeout: 6))
+        fav1.tap()
+
+        let nextHall = app.buttons["museum.nextHall"].firstMatch
+        if !nextHall.isHittable { app.swipeDown() }
+        XCTAssertTrue(nextHall.waitForExistence(timeout: 6))
+        nextHall.tap()
+        XCTAssertEqual(currentTitle.label, "第二厅 · 冬日油画")
+
+        // 3. Favorite Hall 2 exhibit
+        let fav2 = app.buttons["museum.fav.ex-2-1"].firstMatch
+        if !fav2.isHittable { app.swipeUp() }
+        XCTAssertTrue(fav2.waitForExistence(timeout: 6))
+        fav2.tap()
+
+        // 4. Close Hall 2 -> falls back to Hall 1, then Next Hall skips Hall 2 to Hall 3
+        let closeHall2 = app.buttons["museum.toggleClose.hall-2"].firstMatch
+        if !closeHall2.isHittable { app.swipeDown() }
+        XCTAssertTrue(closeHall2.waitForExistence(timeout: 6))
+        closeHall2.tap()
+        XCTAssertEqual(currentTitle.label, "第一厅 · 古代陶器")
+
+        nextHall.tap()
+        XCTAssertEqual(currentTitle.label, "第三厅 · 传统乐器")
+
+        // 5. Switch to Favorites tab -> verify order, original full hall titles & Russian label
+        let tabPicker = app.segmentedControls["museum.tabPicker"].firstMatch
+        XCTAssertTrue(tabPicker.waitForExistence(timeout: 6))
+        tabPicker.buttons.element(boundBy: 1).tap()
+
+        let card1 = app.descendants(matching: .any)["museum.favoriteCard.ex-1-1"].firstMatch
+        let card2 = app.descendants(matching: .any)["museum.favoriteCard.ex-2-1"].firstMatch
+        XCTAssertTrue(card1.waitForExistence(timeout: 6))
+        XCTAssertTrue(card2.waitForExistence(timeout: 6))
+        XCTAssertLessThan(card1.frame.minY, card2.frame.minY, "Favorites must preserve exact favorite order")
+
+        let hdr1 = app.staticTexts["museum.favoriteHeader.ex-1-1"].firstMatch
+        let hdr2 = app.staticTexts["museum.favoriteHeader.ex-2-1"].firstMatch
+        let ru2 = app.staticTexts["museum.favoriteRu.ex-2-1"].firstMatch
+        XCTAssertEqual(hdr1.label, "#1 · 第一厅 · 古代陶器")
+        XCTAssertEqual(hdr2.label, "#2 · 第二厅 · 冬日油画")
+        XCTAssertEqual(ru2.label, "У́тренний тума́н над замёрзшим бе́регом ре́ки. Холст, ма́сло.")
+
+        // 6. Terminate and relaunch WITHOUT reset -> verify closed Hall 2, Hall 3 position & ordered favorites restore
+        app.terminate()
+        app.launchEnvironment.removeValue(forKey: "PANGYI_UI_TEST_RESET_MUSEUM")
+        app.launch()
+
+        let hubAfter = app.buttons["learning.open"].firstMatch
+        XCTAssertTrue(hubAfter.waitForExistence(timeout: 12))
+        hubAfter.tap()
+        openLearningFeature(app, id: "museumGuide")
+
+        let restoredTitle = app.staticTexts["museum.currentHallTitle"].firstMatch
+        XCTAssertTrue(restoredTitle.waitForExistence(timeout: 8))
+        XCTAssertEqual(restoredTitle.label, "第三厅 · 传统乐器")
+
+        let tabPickerAfter = app.segmentedControls["museum.tabPicker"].firstMatch
+        XCTAssertTrue(tabPickerAfter.waitForExistence(timeout: 6))
+        tabPickerAfter.buttons.element(boundBy: 1).tap()
+
+        XCTAssertEqual(app.staticTexts["museum.favoriteHeader.ex-1-1"].firstMatch.label, "#1 · 第一厅 · 古代陶器")
+        XCTAssertEqual(app.staticTexts["museum.favoriteHeader.ex-2-1"].firstMatch.label, "#2 · 第二厅 · 冬日油画")
+        XCTAssertEqual(app.staticTexts["museum.favoriteRu.ex-2-1"].firstMatch.label, "У́тренний тума́н над замёрзшим бе́регом ре́ки. Холст, ма́сло.")
     }
 }

@@ -16,10 +16,10 @@ function walkSwift(dir) {
   return out;
 }
 
-test("Batch N audit: all 62 catalog IDs available, STATUS.tsv complete without forbidden status, pbxproj registers all App Swift files", () => {
+test("Batch N audit: all 64 catalog IDs available, STATUS.tsv complete without forbidden status, pbxproj registers all App Swift files", () => {
   const catalog = readFileSync(join(repoRoot, "App/LearningCatalog.swift"), "utf8");
   const ids = [...catalog.matchAll(/\.init\("([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(ids.length, 62);
+  assert.equal(ids.length, 64);
 
   const hub = readFileSync(join(repoRoot, "App/LearningHub.swift"), "utf8");
   const availSection = hub.split("private extension LearningFeature")[1].split("struct LearningStack")[0];
