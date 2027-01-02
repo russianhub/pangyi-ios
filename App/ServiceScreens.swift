@@ -1026,12 +1026,16 @@ final class SpeechPlayer: ObservableObject {
     private let synthesizer = AVSpeechSynthesizer()
 
     func play(_ russian: String, rateMultiplier: Float? = nil) -> Bool {
+        let plain = RussianTextProcessor.stripAcuteAccents(from: russian)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !plain.isEmpty else { return false }
         guard let voice = AVSpeechSynthesisVoice(language: "ru-RU") else { return false }
         stop()
-        let utterance = AVSpeechUtterance(string: russian)
+        let utterance = AVSpeechUtterance(string: plain)
         utterance.voice = voice
         let prefRate = rateMultiplier ?? Float(AppPreferencesStore.load().speechRate)
-        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * prefRate
+        let rawRate = AVSpeechUtteranceDefaultSpeechRate * prefRate
+        utterance.rate = min(max(rawRate, AVSpeechUtteranceMinimumSpeechRate), AVSpeechUtteranceMaximumSpeechRate)
         synthesizer.speak(utterance)
         return true
     }
