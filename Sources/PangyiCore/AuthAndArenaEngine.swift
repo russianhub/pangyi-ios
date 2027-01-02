@@ -1019,8 +1019,10 @@ public enum LocalOfflineAccountRegistry {
     }
 
     private static let accountsKey = "pangyi.auth.localAccounts.v1"
+    private static let hashV2Prefix = "v2:"
+    private static let hashV2Rounds = 10_000
 
-    private static func hash(password: String, salt: String) -> String {
+    private static func legacyHashV1(password: String, salt: String) -> String {
         let input = Data((salt + ":" + password).utf8)
         #if canImport(CryptoKit)
         let digest = SHA256.hash(data: input)
@@ -1028,6 +1030,38 @@ public enum LocalOfflineAccountRegistry {
         #else
         return input.base64EncodedString()
         #endif
+    }
+
+    private static func hashV2(password: String, salt: String) -> String {
+        #if canImport(CryptoKit)
+        let key = SymmetricKey(data: Data(salt.utf8))
+        var state = Data(HMAC<SHA256>.authenticationCode(for: Data(("pangyi-local-v2:" + password).utf8), using: key))
+        for _ in 1..<hashV2Rounds {
+            state = Data(HMAC<SHA256>.authenticationCode(for: state, using: key))
+        }
+        return hashV2Prefix + state.map { String(format: "%02x", $0) }.joined()
+        #else
+        return legacyHashV1(password: password, salt: salt)
+        #endif
+    }
+
+    private static func constantTimeEqual(_ lhs: String, _ rhs: String) -> Bool {
+        let a = Array(lhs.utf8)
+        let b = Array(rhs.utf8)
+        guard a.count == b.count else { return false }
+        var diff: UInt8 = 0
+        for i in 0..<a.count {
+            diff |= a[i] ^ b[i]
+        }
+        return diff == 0
+    }
+
+    private static func verify(password: String, salt: String, storedHash: String) -> (matched: Bool, needsUpgrade: Bool) {
+        if storedHash.hasPrefix(hashV2Prefix) {
+            return (constantTimeEqual(hashV2(password: password, salt: salt), storedHash), false)
+        }
+        let legacyMatch = constantTimeEqual(legacyHashV1(password: password, salt: salt), storedHash)
+        return (legacyMatch, legacyMatch)
     }
 
     private static func loadAll(defaults: UserDefaults) -> [StoredAccount] {
@@ -1106,7 +1140,7 @@ public enum LocalOfflineAccountRegistry {
         let record = StoredAccount(
             user: user,
             salt: salt,
-            passwordHash: hash(password: password, salt: salt),
+            passwordHash: hashV2(password: password, salt: salt),
             initialFocusSeconds: max(0, guestFocusSeconds)
         )
         existing.append(record)
@@ -1132,14 +1166,25 @@ public enum LocalOfflineAccountRegistry {
         guard !lowerId.isEmpty, !password.isEmpty else {
             throw AuthAPIError.invalidCredentials
         }
-        let accounts = loadAll(defaults: defaults)
-        guard let found = accounts.first(where: {
+        var accounts = loadAll(defaults: defaults)
+        guard let idx = accounts.firstIndex(where: {
             $0.user.username.lowercased() == lowerId || $0.user.email?.lowercased() == lowerId
         }) else {
             throw AuthAPIError.invalidCredentials
         }
-        guard hash(password: password, salt: found.salt) == found.passwordHash else {
+        let found = accounts[idx]
+        let check = verify(password: password, salt: found.salt, storedHash: found.passwordHash)
+        guard check.matched else {
             throw AuthAPIError.invalidCredentials
+        }
+        if check.needsUpgrade {
+            accounts[idx] = StoredAccount(
+                user: found.user,
+                salt: found.salt,
+                passwordHash: hashV2(password: password, salt: found.salt),
+                initialFocusSeconds: found.initialFocusSeconds
+            )
+            saveAll(accounts, defaults: defaults)
         }
         let today = max(tracker.todaySeconds(), found.initialFocusSeconds)
         let week = max(tracker.weekSeconds(), found.initialFocusSeconds)
@@ -1175,6 +1220,7 @@ public enum LocalOfflineAccountRegistry {
             studyGoal: studyGoal,
             mottoRu: String(mottoRu.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80)),
             isAnonymousOnBoard: isAnonymousOnBoard,
+            leaderboardPublic: old.user.leaderboardPublic,
             currentActivity: old.user.currentActivity,
             cheersReceived: old.user.cheersReceived,
             createdAt: old.user.createdAt
