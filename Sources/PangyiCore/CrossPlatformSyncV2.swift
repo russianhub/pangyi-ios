@@ -312,6 +312,7 @@ public enum CrossPlatformSyncAuthStore {
         defaults.set(false, forKey: authorizedKey)
         defaults.set(0, forKey: revisionKey)
         defaults.set("", forKey: lastSyncedUserIdKey)
+        defaults.removeObject(forKey: tombstonesKey)
     }
 
     public static func deviceId(defaults: UserDefaults = .standard) -> String {
@@ -375,18 +376,30 @@ public enum CrossPlatformSyncV2Engine {
             mergedProfile = local.profile.displayName.isEmpty ? remote.profile : local.profile
         }
 
-        // 2. Saved Words + SRS (max progress, respecting newer tombstones)
+        // 2. Saved Words + SRS (max progress, bounded stage/counters, respecting newer tombstones)
         var vocabByKey: [String: SyncVocabEntryV2] = [:]
-        for item in local.savedWords + remote.savedWords {
-            let key = item.lemma.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        for rawItem in local.savedWords + remote.savedWords {
+            let cleanLemma = rawItem.lemma.trimmingCharacters(in: .whitespacesAndNewlines)
+            let key = cleanLemma.lowercased()
             guard !key.isEmpty else { continue }
+            let item = SyncVocabEntryV2(
+                id: rawItem.id.trimmingCharacters(in: .whitespacesAndNewlines),
+                lemma: cleanLemma,
+                stress: rawItem.stress.trimmingCharacters(in: .whitespacesAndNewlines),
+                gloss: rawItem.gloss.trimmingCharacters(in: .whitespacesAndNewlines),
+                stage: min(max(rawItem.stage, 0), 7),
+                nextReviewEpochDay: max(rawItem.nextReviewEpochDay, 0),
+                correctCount: max(rawItem.correctCount, 0),
+                wrongCount: max(rawItem.wrongCount, 0),
+                updatedAtISO: rawItem.updatedAtISO
+            )
             if let existing = vocabByKey[key] {
                 vocabByKey[key] = SyncVocabEntryV2(
                     id: existing.id.isEmpty ? item.id : existing.id,
                     lemma: existing.lemma,
                     stress: existing.stress.isEmpty ? item.stress : existing.stress,
                     gloss: existing.gloss.isEmpty ? item.gloss : existing.gloss,
-                    stage: max(existing.stage, item.stage),
+                    stage: min(max(max(existing.stage, item.stage), 0), 7),
                     nextReviewEpochDay: max(existing.nextReviewEpochDay, item.nextReviewEpochDay),
                     correctCount: max(existing.correctCount, item.correctCount),
                     wrongCount: max(existing.wrongCount, item.wrongCount),
@@ -806,7 +819,7 @@ public enum CrossPlatformSyncV2Engine {
                 updatedPrefs.dailyReviewGoal = merged.goals.dailyReviewGoal
             }
             switch merged.goals.ebbinghausIntensity.uppercased() {
-            case "GENTLE": updatedPrefs.ebbinghausIntensity = .gentle
+            case "GENTLE", "RELAXED": updatedPrefs.ebbinghausIntensity = .gentle
             case "STANDARD": updatedPrefs.ebbinghausIntensity = .standard
             case "SPRINT", "INTENSIVE": updatedPrefs.ebbinghausIntensity = .sprint
             default: break
