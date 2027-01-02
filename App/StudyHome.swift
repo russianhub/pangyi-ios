@@ -2373,7 +2373,7 @@ private struct QuickLookupMnemonicSheet: View {
                                             .background(pieceColor(piece.kind).opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                                             .foregroundStyle(pieceColor(piece.kind))
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(piece.kind.labelZh)
+                                            Text(piece.kind.label(ru: ru))
                                                 .font(.caption2.weight(.bold))
                                                 .foregroundStyle(.secondary)
                                             Text(piece.meaningZh)
@@ -2673,6 +2673,7 @@ private struct QuickLookupEngineSettingsSheet: View {
     @State private var customPalette: QuickLookupPalette = .ocean
     @State private var customURLError: String?
     @State private var showingProPaywall = false
+    @State private var confirmingReset = false
 
     private var activeCount: Int {
         tools.filter { $0.kind != .settings && $0.isEnabled }.count
@@ -2702,12 +2703,13 @@ private struct QuickLookupEngineSettingsSheet: View {
                 } header: {
                     Text(ru ? "Предпросмотр 6 кнопок" : "实时预览（搜索框下方 6 格工具坞）")
                 } footer: {
-                    Text(ru ? "Отображаются первые 5 включённых инструментов + кнопка настроек." : "按顺序展示前 5 个已启用引擎 + 固定「引擎设置」入口，共 6 格；当前已启用 \(activeCount) 个。")
+                    Text(ru ? "Отображаются первые 5 включённых инструментов + кнопка настроек (активно: \(activeCount))." : "按顺序展示前 5 个已启用引擎 + 固定「引擎设置」入口，共 6 格；当前已启用 \(activeCount) 个。")
                 }
 
                 Section(ru ? "Встроенные и сохранённые движки" : "查词引擎与排序（支持一键开关）") {
                     ForEach(tools.indices, id: \.self) { idx in
                         if tools[idx].kind != .settings {
+                            let rowSubtitle = tools[idx].subtitle(ru: ru)
                             HStack(spacing: 12) {
                                 ZStack {
                                     RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -2722,8 +2724,8 @@ private struct QuickLookupEngineSettingsSheet: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(ru ? tools[idx].titleRu : tools[idx].titleZh)
                                         .font(.subheadline.weight(.semibold))
-                                    if !tools[idx].subtitleZh.isEmpty {
-                                        Text(tools[idx].subtitleZh)
+                                    if !rowSubtitle.isEmpty {
+                                        Text(rowSubtitle)
                                             .font(.caption2)
                                             .foregroundStyle(.secondary)
                                             .lineLimit(1)
@@ -2849,7 +2851,7 @@ private struct QuickLookupEngineSettingsSheet: View {
 
                 Section {
                     Button(role: .destructive) {
-                        tools = QuickLookupEngineStore.reset()
+                        confirmingReset = true
                     } label: {
                         Label(ru ? "Сбросить по умолчанию" : "恢复默认 6 格配置", systemImage: "arrow.counterclockwise")
                     }
@@ -2857,6 +2859,22 @@ private struct QuickLookupEngineSettingsSheet: View {
             }
             .navigationTitle(ru ? "Настройка сайтов" : "查词引擎与网址设置")
             .navigationBarTitleDisplayMode(.inline)
+            .confirmationDialog(
+                ru ? "Сбросить настройки панели поиска?" : "确认恢复默认 6 格配置？",
+                isPresented: $confirmingReset,
+                titleVisibility: .visible
+            ) {
+                Button(ru ? "Сбросить" : "确认恢复默认", role: .destructive) {
+                    tools = QuickLookupEngineStore.reset()
+                }
+                Button(ru ? "Отмена" : "取消", role: .cancel) {}
+            } message: {
+                Text(
+                    ru
+                        ? "Все пользовательские сайты и порядок кнопок будут сброшены к стандартным."
+                        : "将清空已添加的自定义查词网址，并恢复默认的 6 格工具坞排序。"
+                )
+            }
             .sheet(isPresented: $showingProPaywall) {
                 PangyiProPaywallView(ru: ru)
                     .environmentObject(proManager)

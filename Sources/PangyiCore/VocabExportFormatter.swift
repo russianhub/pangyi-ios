@@ -127,10 +127,15 @@ public enum VocabExportFormatter {
     }
 
     private static func csvEscape(_ raw: String) -> String {
-        let clean = raw
+        var clean = raw
             .replacingOccurrences(of: "\r\n", with: " ")
             .replacingOccurrences(of: "\n", with: " ")
             .replacingOccurrences(of: "\r", with: " ")
+        let leadingTrimmed = clean.drop(while: { $0 == " " || $0 == "\t" })
+        if let first = leadingTrimmed.first,
+           first == "=" || first == "+" || first == "-" || first == "@" || clean.hasPrefix("\t") {
+            clean = "'" + clean
+        }
         if clean.contains(",") || clean.contains("\"") {
             return "\"\(clean.replacingOccurrences(of: "\"", with: "\"\""))\""
         }

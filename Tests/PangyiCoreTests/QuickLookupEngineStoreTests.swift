@@ -56,6 +56,8 @@ struct QuickLookupEngineStoreTests {
         #expect(!QuickLookupEngineStore.isValidCustomURLTemplate("file:///etc/passwd"))
         #expect(!QuickLookupEngineStore.isValidCustomURLTemplate("data:text/html,<h1>hi</h1>"))
         #expect(!QuickLookupEngineStore.isValidCustomURLTemplate("not a url"))
+        #expect(!QuickLookupEngineStore.isValidCustomURLTemplate("https://bkrs.info@evil.com/q={word}"))
+        #expect(!QuickLookupEngineStore.isValidCustomURLTemplate("https://user:pass@bkrs.info/q={word}"))
 
         let malicious = QuickLookupEngineStore.makeCustomWebTool(
             title: "Evil",
@@ -63,6 +65,14 @@ struct QuickLookupEngineStoreTests {
         )
         #expect(QuickLookupEngineStore.resolvedURL(for: malicious, query: "дом") == nil)
         #expect(QuickLookupEngineStore.resolvedURL(for: malicious, query: "") == nil)
+
+        let spoofed = QuickLookupEngineStore.makeCustomWebTool(
+            title: "Spoof",
+            urlTemplate: "https://bkrs.info@evil.com/q={word}"
+        )
+        #expect(QuickLookupEngineStore.resolvedURL(for: spoofed, query: "дом") == nil)
+        #expect(bkrs.subtitle(ru: true).contains("словарь"))
+        #expect(custom.subtitle(ru: true) == custom.subtitleZh)
     }
 
     @Test("UserDefaults persistence saves, loads, and resets custom engines")
@@ -95,6 +105,10 @@ struct QuickLookupEngineStoreTests {
         #expect(prababka.pieces.contains(where: { $0.kind == .root }))
         #expect(prababka.memoryHook.contains("пра-"))
         #expect(prababka.copyableSummary.contains("旁译俄语"))
+        #expect(MorphemePiece.Kind.prefix.label(ru: true) == "Приставка")
+        #expect(MorphemePiece.Kind.root.label(ru: true) == "Корень")
+        #expect(MorphemePiece.Kind.suffix.label(ru: true) == "Суффикс")
+        #expect(MorphemePiece.Kind.ending.label(ru: true) == "Окончание")
 
         let polit = RussianMnemonicEngine.analyze(word: "политический", gloss: "政治的；政治上的")
         #expect(polit.pieces.contains(where: { $0.kind == .suffix && $0.text == "-ическ-" }))

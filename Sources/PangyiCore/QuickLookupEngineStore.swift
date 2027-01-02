@@ -77,6 +77,24 @@ public struct QuickLookupTool: Identifiable, Codable, Sendable, Equatable {
         self.isEnabled = isEnabled
         self.isBuiltIn = isBuiltIn
     }
+
+    public func subtitle(ru: Bool) -> String {
+        guard ru else { return subtitleZh }
+        switch id {
+        case "builtin.mnemonic": return "Разбор по составу, корни и подсказки (офлайн)"
+        case "builtin.morphology": return "Склонение, спряжение, курсив и озвучка"
+        case "builtin.bkrs": return "Большой китайско-русский словарь (быстрый поиск)"
+        case "builtin.qianyi": return "Онлайн-словарь и примеры употребления"
+        case "builtin.deepl": return "Умный перевод RU⇄ZH в одно касание"
+        case "builtin.reverso": return "Примеры перевода в живом контексте"
+        case "builtin.yandex": return "Популярный русско-китайский переводчик"
+        case "builtin.gramota": return "Справочный портал: орфография и ударения"
+        case "builtin.wiktionary": return "Этимология, склонение и родственные слова"
+        case "builtin.forvo": return "Живое произношение от носителей языка"
+        case "builtin.settings": return "Настройка 6 кнопок и своих сайтов"
+        default: return subtitleZh
+        }
+    }
 }
 
 // MARK: - Persistent Store & URL Resolver
@@ -302,6 +320,8 @@ public enum QuickLookupEngineStore {
         guard let comps = URLComponents(string: probe),
               let scheme = comps.scheme?.lowercased(),
               (scheme == "http" || scheme == "https"),
+              comps.user == nil,
+              comps.password == nil,
               let host = comps.host,
               host.contains("."),
               !host.hasPrefix("."),
@@ -317,9 +337,12 @@ public enum QuickLookupEngineStore {
 
     private static func safeHTTPURL(from raw: String) -> URL? {
         guard let url = URL(string: raw),
-              let scheme = url.scheme?.lowercased(),
+              let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let scheme = comps.scheme?.lowercased(),
               (scheme == "http" || scheme == "https"),
-              let host = url.host,
+              comps.user == nil,
+              comps.password == nil,
+              let host = comps.host,
               !host.isEmpty else {
             return nil
         }
@@ -417,6 +440,19 @@ public struct MorphemePiece: Identifiable, Sendable, Equatable {
             case .suffix: return "后缀"
             case .ending: return "词尾"
             }
+        }
+
+        public var labelRu: String {
+            switch self {
+            case .prefix: return "Приставка"
+            case .root: return "Корень"
+            case .suffix: return "Суффикс"
+            case .ending: return "Окончание"
+            }
+        }
+
+        public func label(ru: Bool) -> String {
+            ru ? labelRu : labelZh
         }
     }
 
