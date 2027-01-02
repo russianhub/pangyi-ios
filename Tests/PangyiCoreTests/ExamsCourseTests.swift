@@ -225,4 +225,32 @@ final class ExamsCourseTests: XCTestCase {
         XCTAssertEqual(loaded.dailyReviewGoal, 25)
         XCTAssertEqual(loaded.ebbinghausIntensity, .sprint)
     }
+
+    func testExamLocalPDFStoreSanitizesTraversalAndValidatesPDFHeader() throws {
+        XCTAssertFalse(ExamLocalPDFStore.sanitizedPaperID("../../etc/passwd").contains(".."))
+        XCTAssertFalse(ExamLocalPDFStore.sanitizedPaperID("../../etc/passwd").contains("/"))
+        XCTAssertFalse(ExamLocalPDFStore.sanitizedPaperID("foo\\bar/../baz").contains("\\"))
+        XCTAssertEqual(ExamLocalPDFStore.sanitizedPaperID("..."), "paper")
+        XCTAssertEqual(ExamLocalPDFStore.sanitizedPaperID("gaokao-2025_ru"), "gaokao-2025_ru")
+
+        let tmpDir = FileManager.default.temporaryDirectory
+        let badFile = tmpDir.appendingPathComponent("pangyi-bad-\(UUID().uuidString).pdf")
+        let goodFile = tmpDir.appendingPathComponent("pangyi-good-\(UUID().uuidString).pdf")
+        let testPaperID = "unit-test-pdf-\(UUID().uuidString)"
+        defer {
+            try? FileManager.default.removeItem(at: badFile)
+            try? FileManager.default.removeItem(at: goodFile)
+            ExamLocalPDFStore.removePDF(for: testPaperID)
+        }
+
+        try Data("<html>not a pdf</html>".utf8).write(to: badFile)
+        XCTAssertThrowsError(try ExamLocalPDFStore.savePDF(from: badFile, for: testPaperID)) { error in
+            XCTAssertEqual(error as? ExamLocalPDFError, .invalidPDFHeader)
+        }
+
+        try Data("%PDF-1.4\n%test\n".utf8).write(to: goodFile)
+        let saved = try ExamLocalPDFStore.savePDF(from: goodFile, for: testPaperID)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: saved.path))
+        XCTAssertEqual(ExamLocalPDFStore.localPDFURL(for: testPaperID)?.lastPathComponent, "\(testPaperID).pdf")
+    }
 }

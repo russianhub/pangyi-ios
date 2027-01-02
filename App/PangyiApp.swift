@@ -5,7 +5,7 @@ import PangyiCore
 struct PangyiApp: App {
     @AppStorage("interfaceLanguage", store: PangyiApp.interfaceDefaults)
     private var interfaceLanguage = InterfaceLanguage.system
-    private static let defaultAPIBaseURL = URL(string: "https://pangyi-ios-api.knm376870.workers.dev")!
+    private static let defaultAPIBaseURL: URL? = URL(string: "https://pangyi-ios-api.knm376870.workers.dev")
     private static let sharedAPI: APIClient = {
         #if DEBUG
         if ProcessInfo.processInfo.environment["PANGYI_UI_TEST_MODE"] == "1" {

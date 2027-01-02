@@ -632,7 +632,15 @@ public enum ExamPaperCatalog {
 }
 
 /// 本地导入原卷 PDF 存储器：用户可将自己合法持有的历年省市真题 PDF 绑定到任意试卷条目，在 App 内原生高清浏览
+public enum ExamLocalPDFError: Error, Equatable, Sendable {
+    case invalidPaperID
+    case fileTooLarge(Int)
+    case invalidPDFHeader
+}
+
 public enum ExamLocalPDFStore {
+    public static let maxPDFBytes: Int = 50 * 1024 * 1024 // 50 MiB safety ceiling
+
     private static var folderURL: URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
@@ -641,22 +649,58 @@ public enum ExamLocalPDFStore {
         return dir
     }
 
+    /// Sanitizes an arbitrary paper identifier into a safe single-segment filename stem
+    /// with no path separators, parent-directory traversal (`..`), or control characters.
+    public static func sanitizedPaperID(_ paperID: String) -> String {
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.")
+        let scalars = paperID.unicodeScalars.map { allowed.contains($0) ? Character($0) : "_" }
+        var cleaned = String(scalars)
+        while cleaned.contains("..") {
+            cleaned = cleaned.replacingOccurrences(of: "..", with: "_")
+        }
+        cleaned = cleaned.trimmingCharacters(in: CharacterSet(charactersIn: ". _"))
+        return cleaned.isEmpty ? "paper" : String(cleaned.prefix(96))
+    }
+
+    public static func hasValidPDFHeader(_ data: Data) -> Bool {
+        let magic: [UInt8] = [0x25, 0x50, 0x44, 0x46, 0x2D] // "%PDF-"
+        guard data.count >= magic.count else { return false }
+        return data.prefix(magic.count).elementsEqual(magic)
+    }
+
     public static func localPDFURL(for paperID: String) -> URL? {
-        let safe = paperID.replacingOccurrences(of: "/", with: "_")
+        let safe = sanitizedPaperID(paperID)
         let url = folderURL.appendingPathComponent("\(safe).pdf")
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
     @discardableResult
     public static func savePDF(from sourceURL: URL, for paperID: String) throws -> URL {
-        let safe = paperID.replacingOccurrences(of: "/", with: "_")
+        let safe = sanitizedPaperID(paperID)
+        guard !paperID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw ExamLocalPDFError.invalidPaperID
+        }
         let dest = folderURL.appendingPathComponent("\(safe).pdf")
         let didStart = sourceURL.startAccessingSecurityScopedResource()
         defer {
             if didStart { sourceURL.stopAccessingSecurityScopedResource() }
         }
+        if let fileSize = (try? sourceURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
+           fileSize > maxPDFBytes {
+            throw ExamLocalPDFError.fileTooLarge(fileSize)
+        }
         let data = try Data(contentsOf: sourceURL)
+        guard data.count <= maxPDFBytes else {
+            throw ExamLocalPDFError.fileTooLarge(data.count)
+        }
+        guard hasValidPDFHeader(data) else {
+            throw ExamLocalPDFError.invalidPDFHeader
+        }
+        #if os(iOS)
+        try data.write(to: dest, options: [.atomic, .completeFileProtection])
+        #else
         try data.write(to: dest, options: .atomic)
+        #endif
         return dest
     }
 
