@@ -681,7 +681,7 @@ struct WidgetsPreviewView: View {
 
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Label("旁译", systemImage: "book.closed.fill")
+                        Label(ru ? "Pangyi" : "旁译", systemImage: "book.closed.fill")
                             .font(.caption.bold())
                             .foregroundStyle(.white.opacity(0.9))
                         Spacer(minLength: 4)
@@ -711,12 +711,12 @@ struct WidgetsPreviewView: View {
                         HStack {
                             Text(ru ? "Серия" : "连卡")
                             Spacer()
-                            Text("\(snapshot.streakDays) 天").bold().monospacedDigit()
+                            Text(ru ? "\(snapshot.streakDays) дн." : "\(snapshot.streakDays) 天").bold().monospacedDigit()
                         }.font(.subheadline)
                         HStack {
                             Text(ru ? "Сегодня" : "今日打卡")
                             Spacer()
-                            Text(snapshot.checkedInToday ? "✓" : "未打卡").foregroundStyle(snapshot.checkedInToday ? .green : .secondary)
+                            Text(snapshot.checkedInToday ? "✓" : (ru ? "Нет" : "未打卡")).foregroundStyle(snapshot.checkedInToday ? .green : .secondary)
                         }.font(.subheadline)
                         HStack {
                             Text(ru ? "Недавно" : "最近学习")

@@ -573,7 +573,7 @@ struct ReviewScreen: View {
                                 Image(systemName: deck.iconName)
                                     .foregroundStyle(Color("PangyiAccent"))
                                 Spacer()
-                                Text("\(deck.items.count) 词")
+                                Text(ru ? "\(deck.items.count) сл." : "\(deck.items.count) 词")
                                     .font(.caption2.weight(.bold))
                                     .foregroundStyle(.secondary)
                             }
