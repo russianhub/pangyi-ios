@@ -83,11 +83,14 @@ struct LearningPractice: View {
             }
 
             if let selected {
+                let correctText = question.options.indices.contains(question.correct)
+                    ? question.options[question.correct]
+                    : ""
                 VStack(alignment: .leading, spacing: 8) {
                     Text(selected == question.correct
                          ? localized("答对了", "Верно")
-                         : localized("正确答案是 \(question.options[question.correct])",
-                                     "Правильный ответ — \(question.options[question.correct])"))
+                         : localized("正确答案是 \(correctText)",
+                                     "Правильный ответ — \(correctText)"))
                         .font(.headline)
                     Text(question.explanation)
                 }
@@ -111,7 +114,9 @@ struct LearningPractice: View {
 
     private func result(_ questions: [Question]) -> some View {
         let responses = answers
-        let score = questions.indices.filter { responses[$0] == questions[$0].correct }.count
+        let score = questions.indices.filter {
+            responses.indices.contains($0) && responses[$0] == questions[$0].correct
+        }.count
         return VStack(alignment: .leading, spacing: 16) {
             Text(localized("练习完成", "Упражнение завершено"))
                 .font(.title2.bold())
@@ -129,10 +134,13 @@ struct LearningPractice: View {
 
             ForEach(questions.indices, id: \.self) { index in
                 let question = questions[index]
-                if responses[index] != question.correct {
+                let picked = responses.indices.contains(index) ? responses[index] : nil
+                if let picked, picked != question.correct {
+                    let pickedText = question.options.indices.contains(picked) ? question.options[picked] : "—"
+                    let correctText = question.options.indices.contains(question.correct) ? question.options[question.correct] : "—"
                     Divider()
                     Text(question.prompt).font(.headline)
-                    Text("\(question.options[responses[index]]) → \(question.options[question.correct])")
+                    Text("\(pickedText) → \(correctText)")
                         .font(.title3)
                     Text(question.explanation).foregroundStyle(.secondary)
                 }

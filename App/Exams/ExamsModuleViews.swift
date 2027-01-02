@@ -1110,14 +1110,16 @@ struct InteractivePaperExamView: View {
                         }
                         StressedRussianText(q.promptRu)
                             .font(.body.weight(.semibold))
-                        if let picked, picked != q.correctIndex {
+                        if let picked, picked != q.correctIndex, q.options.indices.contains(picked) {
                             Text((ru ? "Ваш ответ: " : "你的选择：") + q.options[picked])
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.red)
                         }
-                        Text((ru ? "Правильный ответ: " : "正确答案：") + q.options[q.correctIndex])
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.green)
+                        if q.options.indices.contains(q.correctIndex) {
+                            Text((ru ? "Правильный ответ: " : "正确答案：") + q.options[q.correctIndex])
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.green)
+                        }
                         Text(q.explanation(ru: ru))
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -1642,9 +1644,10 @@ private enum ExamPaperPDFExporter {
                     let letter = ["A", "B", "C", "D"][min(oIdx, 3)]
                     drawText("\(letter). \(opt)", attrs: bodyAttrs, indent: 20, spacingAfter: 2)
                 }
-                if includeAnswers {
-                    let ansLetter = ["A", "B", "C", "D"][min(q.correctIndex, 3)]
-                    drawText("【参考答案】\(ansLetter). \(q.options[q.correctIndex]) — \(q.explanation(ru: ru))", attrs: answerAttrs, indent: 14, spacingAfter: 6)
+                if includeAnswers, q.options.indices.contains(q.correctIndex) {
+                    let ansLetter = ["A", "B", "C", "D"][min(max(q.correctIndex, 0), 3)]
+                    let ansPrefix = ru ? "[Ответ] " : "【参考答案】"
+                    drawText("\(ansPrefix)\(ansLetter). \(q.options[q.correctIndex]) — \(q.explanation(ru: ru))", attrs: answerAttrs, indent: 14, spacingAfter: 6)
                 }
                 y += 4
             }
@@ -1658,12 +1661,13 @@ private enum ExamPaperPDFExporter {
                     drawText(essayRu, attrs: subtitleAttrs, indent: 8, spacingAfter: 6)
                 }
                 if includeAnswers, let sample = paper.essaySampleRu {
-                    drawText("【参考高分范文】\n\(sample)", attrs: answerAttrs, indent: 8, spacingAfter: 6)
+                    let sampleTitle = ru ? "[Образец сочинения]" : "【参考高分范文】"
+                    drawText("\(sampleTitle)\n\(sample)", attrs: answerAttrs, indent: 8, spacingAfter: 6)
                 }
             }
         }
 
-        let safeID = paper.id.replacingOccurrences(of: "/", with: "_")
+        let safeID = ExamLocalPDFStore.sanitizedPaperID(paper.id)
         let suffix = includeAnswers ? "with-answers" : "clean"
         let outURL = FileManager.default.temporaryDirectory.appendingPathComponent("Pangyi-\(safeID)-\(suffix).pdf")
         do {
