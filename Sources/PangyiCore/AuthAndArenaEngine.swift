@@ -612,24 +612,168 @@ public struct CheerResponse: Codable, Equatable, Sendable {
     public let cheersReceived: Int
 }
 
-// MARK: - Persistent Auth Session Store
+// MARK: - Persistent Auth Session Store (Keychain-backed token storage)
+
+/// Abstraction over hardware-bound Keychain storage so production sessions keep
+/// Bearer tokens out of plaintext `UserDefaults` while unit tests remain isolated.
+public struct PangyiSecretBacking: Sendable {
+    public let save: @Sendable (_ value: String, _ account: String) -> Bool
+    public let load: @Sendable (_ account: String) -> String?
+    public let delete: @Sendable (_ account: String) -> Void
+
+    public init(
+        save: @escaping @Sendable (_ value: String, _ account: String) -> Bool,
+        load: @escaping @Sendable (_ account: String) -> String?,
+        delete: @escaping @Sendable (_ account: String) -> Void
+    ) {
+        self.save = save
+        self.load = load
+        self.delete = delete
+    }
+
+    public static let keychain = PangyiSecretBacking(
+        save: { value, account in PangyiKeychainStore.save(value, account: account) },
+        load: { account in PangyiKeychainStore.load(account: account) },
+        delete: { account in PangyiKeychainStore.delete(account: account) }
+    )
+
+    public static let disabled = PangyiSecretBacking(
+        save: { _, _ in false },
+        load: { _ in nil },
+        delete: { _ in }
+    )
+}
 
 public enum AuthSessionStore {
     private static let sessionKey = "pangyi.auth.session.v1"
+    private static let legacyCloudTokenKey = "pangyi.cloud.token"
+    public static let sessionTokenKeychainAccount = "pangyi.auth.session.token.v1"
+    public static let cloudTokenKeychainAccount = "pangyi.cloud.token.v1"
 
-    public static func load(defaults: UserDefaults = .standard) -> AuthSessionPayload? {
-        guard let data = defaults.data(forKey: sessionKey) else { return nil }
-        return try? JSONDecoder().decode(AuthSessionPayload.self, from: data)
+    private static func resolvedSecretStore(
+        for defaults: UserDefaults,
+        override: PangyiSecretBacking?
+    ) -> PangyiSecretBacking {
+        if let override { return override }
+        return defaults === UserDefaults.standard ? .keychain : .disabled
     }
 
-    public static func save(_ session: AuthSessionPayload, defaults: UserDefaults = .standard) {
-        if let data = try? JSONEncoder().encode(session) {
+    public static func load(
+        defaults: UserDefaults = .standard,
+        secretStore: PangyiSecretBacking? = nil
+    ) -> AuthSessionPayload? {
+        guard let data = defaults.data(forKey: sessionKey),
+              let decoded = try? JSONDecoder().decode(AuthSessionPayload.self, from: data) else {
+            return nil
+        }
+        let backing = resolvedSecretStore(for: defaults, override: secretStore)
+
+        // Legacy plaintext migration: move existing UserDefaults token into Keychain and redact UserDefaults.
+        if !decoded.token.isEmpty {
+            if backing.save(decoded.token, sessionTokenKeychainAccount) {
+                let redacted = AuthSessionPayload(token: "", user: decoded.user, stats: decoded.stats)
+                if let redactedData = try? JSONEncoder().encode(redacted) {
+                    defaults.set(redactedData, forKey: sessionKey)
+                }
+                if let cloudBearer = ProEntitlementStore.cloudBearerToken(decoded.token) {
+                    _ = backing.save(cloudBearer, cloudTokenKeychainAccount)
+                } else {
+                    backing.delete(cloudTokenKeychainAccount)
+                }
+                defaults.removeObject(forKey: legacyCloudTokenKey)
+            }
+            return decoded
+        }
+
+        // Redacted record in UserDefaults: hydrate live token from Keychain (fail-closed if missing).
+        guard let secretToken = backing.load(sessionTokenKeychainAccount),
+              !secretToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return nil
+        }
+        return AuthSessionPayload(token: secretToken, user: decoded.user, stats: decoded.stats)
+    }
+
+    public static func save(
+        _ session: AuthSessionPayload,
+        defaults: UserDefaults = .standard,
+        secretStore: PangyiSecretBacking? = nil
+    ) {
+        let backing = resolvedSecretStore(for: defaults, override: secretStore)
+        let storedInKeychain = !session.token.isEmpty && backing.save(session.token, sessionTokenKeychainAccount)
+
+        if storedInKeychain {
+            let redacted = AuthSessionPayload(token: "", user: session.user, stats: session.stats)
+            if let data = try? JSONEncoder().encode(redacted) {
+                defaults.set(data, forKey: sessionKey)
+            }
+            if let cloudBearer = ProEntitlementStore.cloudBearerToken(session.token) {
+                _ = backing.save(cloudBearer, cloudTokenKeychainAccount)
+            } else {
+                backing.delete(cloudTokenKeychainAccount)
+            }
+            defaults.removeObject(forKey: legacyCloudTokenKey)
+        } else if let data = try? JSONEncoder().encode(session) {
             defaults.set(data, forKey: sessionKey)
         }
     }
 
-    public static func clear(defaults: UserDefaults = .standard) {
+    public static func clear(
+        defaults: UserDefaults = .standard,
+        secretStore: PangyiSecretBacking? = nil
+    ) {
+        let backing = resolvedSecretStore(for: defaults, override: secretStore)
         defaults.removeObject(forKey: sessionKey)
+        defaults.removeObject(forKey: legacyCloudTokenKey)
+        backing.delete(sessionTokenKeychainAccount)
+        backing.delete(cloudTokenKeychainAccount)
+    }
+
+    /// Loads the cloud Bearer token from Keychain, transparently migrating & scrubbing
+    /// any legacy plaintext `"pangyi.cloud.token"` entry from `UserDefaults`.
+    public static func loadCloudToken(
+        defaults: UserDefaults = .standard,
+        secretStore: PangyiSecretBacking? = nil
+    ) -> String? {
+        let backing = resolvedSecretStore(for: defaults, override: secretStore)
+        if let fromKeychain = ProEntitlementStore.cloudBearerToken(backing.load(cloudTokenKeychainAccount)) {
+            if defaults.object(forKey: legacyCloudTokenKey) != nil {
+                defaults.removeObject(forKey: legacyCloudTokenKey)
+            }
+            return fromKeychain
+        }
+        if let legacy = ProEntitlementStore.cloudBearerToken(defaults.string(forKey: legacyCloudTokenKey)) {
+            if backing.save(legacy, cloudTokenKeychainAccount) {
+                defaults.removeObject(forKey: legacyCloudTokenKey)
+            }
+            return legacy
+        }
+        return ProEntitlementStore.cloudBearerToken(load(defaults: defaults, secretStore: secretStore)?.token)
+    }
+
+    public static func saveCloudToken(
+        _ token: String?,
+        defaults: UserDefaults = .standard,
+        secretStore: PangyiSecretBacking? = nil
+    ) {
+        let backing = resolvedSecretStore(for: defaults, override: secretStore)
+        guard let valid = ProEntitlementStore.cloudBearerToken(token) else {
+            clearCloudToken(defaults: defaults, secretStore: secretStore)
+            return
+        }
+        if backing.save(valid, cloudTokenKeychainAccount) {
+            defaults.removeObject(forKey: legacyCloudTokenKey)
+        } else {
+            defaults.set(valid, forKey: legacyCloudTokenKey)
+        }
+    }
+
+    public static func clearCloudToken(
+        defaults: UserDefaults = .standard,
+        secretStore: PangyiSecretBacking? = nil
+    ) {
+        let backing = resolvedSecretStore(for: defaults, override: secretStore)
+        backing.delete(cloudTokenKeychainAccount)
+        defaults.removeObject(forKey: legacyCloudTokenKey)
     }
 }
 

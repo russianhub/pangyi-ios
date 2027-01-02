@@ -280,13 +280,26 @@ public enum QuickLookupEngineStore {
         return defaultTools
     }
 
+    private static let fallbackSettingsTool = QuickLookupTool(
+        id: "builtin.settings",
+        titleZh: "引擎设置",
+        titleRu: "Сайты",
+        subtitleZh: "自定义 6 格工具坞、排序与添加任意网址",
+        iconName: "slider.horizontal.3",
+        palette: .teal,
+        kind: .settings,
+        isEnabled: true,
+        isBuiltIn: true
+    )
+
     /// Returns the exact 6 tiles rendered directly under the search bar:
     /// up to 5 enabled action tools + the settings tile pinned at slot #6.
     public static func dockTools(from all: [QuickLookupTool]) -> [QuickLookupTool] {
         let enabledActions = all.filter { $0.kind != .settings && $0.isEnabled }
         let slots = Array(enabledActions.prefix(maxActiveActionSlots))
         let settingsTile = all.first(where: { $0.kind == .settings })
-            ?? defaultTools.first(where: { $0.kind == .settings })!
+            ?? defaultTools.first(where: { $0.kind == .settings })
+            ?? fallbackSettingsTool
         return slots + [settingsTile]
     }
 

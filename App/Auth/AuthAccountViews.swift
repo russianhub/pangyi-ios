@@ -309,13 +309,13 @@ final class AccountSessionObservable: ObservableObject {
     private func syncCloudDefaults(from payload: AuthSessionPayload?) {
         let d = UserDefaults.standard
         guard let payload, !payload.isLocalOfflineAccount else {
-            d.removeObject(forKey: "pangyi.cloud.token")
+            AuthSessionStore.clearCloudToken(defaults: d)
             d.removeObject(forKey: "pangyi.cloud.username")
             d.removeObject(forKey: "pangyi.cloud.displayName")
             d.removeObject(forKey: "pangyi.cloud.userId")
             return
         }
-        d.set(payload.token, forKey: "pangyi.cloud.token")
+        AuthSessionStore.saveCloudToken(payload.token, defaults: d)
         d.set(payload.user.username, forKey: "pangyi.cloud.username")
         d.set(payload.user.displayName, forKey: "pangyi.cloud.displayName")
         d.set(payload.user.id, forKey: "pangyi.cloud.userId")
