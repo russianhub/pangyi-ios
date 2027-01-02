@@ -86,5 +86,38 @@ struct PangyiVaultTests {
         let restored = try Data(contentsOf: destURL)
         #expect(restored == original)
     }
+
+    @Test("Rejects adversarial chunkCount and oversized chunk length before allocation")
+    func rejectsExcessiveChunkHeaderAndChunkLengths() {
+        // 1. Excessive chunkCount in header (> maxChunkCount)
+        var badHeader = Data("PYV2".utf8)
+        badHeader.append(contentsOf: [PangyiVault.flagRaw, PangyiVault.purposeSingleFile, 0, 0])
+        var hugeChunks = (PangyiVault.maxChunkCount + 1).bigEndian
+        badHeader.append(Data(bytes: &hugeChunks, count: 8))
+        var origSize = UInt64(100).bigEndian
+        badHeader.append(Data(bytes: &origSize, count: 8))
+        badHeader.append(Data(repeating: 0xAB, count: 8)) // 8-byte salt -> total 32 bytes
+
+        #expect(throws: PangyiVaultError.invalidHeader) {
+            _ = try PangyiVault.unsealData(badHeader)
+        }
+
+        // 2. Valid header (1 chunk) with oversized plainLen (> maxChunkPlainBytes)
+        var badChunk = Data("PYV2".utf8)
+        badChunk.append(contentsOf: [PangyiVault.flagRaw, PangyiVault.purposeSingleFile, 0, 0])
+        var oneChunk = UInt64(1).bigEndian
+        badChunk.append(Data(bytes: &oneChunk, count: 8))
+        badChunk.append(Data(bytes: &origSize, count: 8))
+        badChunk.append(Data(repeating: 0xCD, count: 8))
+        var hugePlain = UInt32(PangyiVault.maxChunkPlainBytes + 1).bigEndian
+        var validCipher = UInt32(64).bigEndian
+        badChunk.append(Data(bytes: &hugePlain, count: 4))
+        badChunk.append(Data(bytes: &validCipher, count: 4))
+        badChunk.append(Data(repeating: 0x00, count: 64))
+
+        #expect(throws: PangyiVaultError.invalidHeader) {
+            _ = try PangyiVault.unsealData(badChunk)
+        }
+    }
 }
 #endif

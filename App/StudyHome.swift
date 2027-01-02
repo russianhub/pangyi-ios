@@ -1130,7 +1130,7 @@ struct StudyHome: View {
                 .foregroundStyle(color ?? .white)
                 .frame(width: 48, height: color == nil ? 38 : 48)
                 .background(
-                    (color == nil ? Color.white.opacity(0.16) : color!.opacity(colorScheme == .dark ? 0.22 : 0.12)),
+                    (color.map { $0.opacity(colorScheme == .dark ? 0.22 : 0.12) } ?? Color.white.opacity(0.16)),
                     in: RoundedRectangle(cornerRadius: 16, style: .continuous)
                 )
                 Text(title)
@@ -2303,7 +2303,9 @@ private struct QuickLookupMnemonicSheet: View {
     @State private var copied = false
 
     private var targetWord: String {
-        if let e = entry { return (e.stress?.isEmpty == false ? e.stress! : e.lemma) }
+        if let e = entry {
+            return (e.stress.flatMap { $0.isEmpty ? nil : $0 }) ?? e.lemma
+        }
         return word
     }
 
@@ -2533,7 +2535,7 @@ private struct QuickLookupMorphologySheet: View {
     }
 
     private func headerCard(entry e: Lexeme, grammar g: LexemeGrammar) -> some View {
-        let displayWord = (e.stress?.isEmpty == false ? e.stress! : e.lemma)
+        let displayWord = (e.stress.flatMap { $0.isEmpty ? nil : $0 }) ?? e.lemma
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {

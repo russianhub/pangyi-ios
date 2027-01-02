@@ -36,6 +36,9 @@ public enum PangyiVault {
     public static let magic = Data("PYV2".utf8)
     public static let headerSize = 32
     public static let defaultChunkSize = 1_048_576 // 1 MiB plaintext per chunk
+    public static let maxChunkPlainBytes = 16 * 1024 * 1024 // 16 MiB per-chunk plaintext ceiling
+    public static let maxChunkCipherBytes = maxChunkPlainBytes + 64 * 1024
+    public static let maxChunkCount: UInt64 = 4_096 // Up to 4 GiB at 1 MiB chunks
     public static let flagCompressed: UInt8 = 0x01
     public static let flagRaw: UInt8 = 0x00
     public static let purposeSingleFile: UInt8 = 0x01
@@ -170,6 +173,9 @@ public enum PangyiVault {
         let chunkCount = readUInt64BE(vaultData, at: 8)
         let originalSize = readUInt64BE(vaultData, at: 16)
         let fileSalt = vaultData.subdata(in: 24..<32)
+        guard chunkCount <= maxChunkCount else {
+            throw PangyiVaultError.invalidHeader
+        }
 
         let key = deriveKey(fileSalt: fileSalt, customSeed: customSeed)
 
@@ -187,6 +193,9 @@ public enum PangyiVault {
             let cipherLen = Int(readUInt32BE(vaultData, at: cursor + 4))
             cursor += 8
 
+            guard plainLen <= maxChunkPlainBytes, cipherLen <= maxChunkCipherBytes else {
+                throw PangyiVaultError.invalidHeader
+            }
             guard cipherLen >= 28, cursor + cipherLen <= vaultData.count else {
                 throw PangyiVaultError.truncatedData
             }
@@ -278,6 +287,9 @@ public enum PangyiVault {
         let chunkCount = readUInt64BE(header, at: 8)
         let originalSize = readUInt64BE(header, at: 16)
         let fileSalt = header.subdata(in: 24..<32)
+        guard chunkCount <= maxChunkCount else {
+            throw PangyiVaultError.invalidHeader
+        }
 
         let key = deriveKey(fileSalt: fileSalt, customSeed: customSeed)
 
@@ -298,6 +310,9 @@ public enum PangyiVault {
                     }
                     let plainLen = Int(readUInt32BE(lenBuf, at: 0))
                     let cipherLen = Int(readUInt32BE(lenBuf, at: 4))
+                    guard plainLen <= maxChunkPlainBytes, cipherLen <= maxChunkCipherBytes else {
+                        throw PangyiVaultError.invalidHeader
+                    }
                     guard cipherLen >= 28 else {
                         throw PangyiVaultError.truncatedData
                     }

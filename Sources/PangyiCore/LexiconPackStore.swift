@@ -117,10 +117,9 @@ public struct LexiconPackStore: Sendable {
         guard actualSize == manifestEntry.byteSize else {
             throw LexiconPackStoreError.sizeMismatch(expected: manifestEntry.byteSize, actual: actualSize)
         }
-        if let actualHash = Self.sha256Hex(of: data) {
-            guard actualHash == manifestEntry.sha256.lowercased() else {
-                throw LexiconPackStoreError.sha256Mismatch
-            }
+        guard let actualHash = Self.sha256Hex(of: data),
+              actualHash == manifestEntry.sha256.lowercased() else {
+            throw LexiconPackStoreError.sha256Mismatch
         }
 
         try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)

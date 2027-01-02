@@ -1107,7 +1107,7 @@ public enum LocalOfflineAccountRegistry {
 
         var existing = loadAll(defaults: defaults)
         let lowerUser = cleanUser.lowercased()
-        let lowerEmail = (cleanEmail?.isEmpty == false) ? cleanEmail!.lowercased() : nil
+        let lowerEmail = cleanEmail.flatMap { $0.isEmpty ? nil : $0.lowercased() }
 
         if existing.contains(where: { $0.user.username.lowercased() == lowerUser }) {
             throw AuthAPIError.usernameTaken
