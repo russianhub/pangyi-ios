@@ -209,6 +209,55 @@ public final class StudyRepository: @unchecked Sendable {
         persistence.saveItems(items)
     }
 
+    /// Merges a synced `StudyItem` without discarding remote SRS progress.
+    /// Keeps the highest review streak and latest due date, and fills missing stress/gloss/context.
+    /// Returns `true` if a new item was inserted, or `false` if an existing item was merged in place.
+    @discardableResult
+    public func mergeSyncedItem(_ candidate: StudyItem) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        let candidateWordKey = (candidate.lemma ?? candidate.russianText)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        let existingIdx = items.firstIndex { existing in
+            if existing.id == candidate.id { return true }
+            if existing.kind == .word && candidate.kind == .word && !candidateWordKey.isEmpty {
+                let existingKey = (existing.lemma ?? existing.russianText)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                    .lowercased()
+                return existingKey == candidateWordKey
+            }
+            return false
+        }
+        if let idx = existingIdx {
+            let cur = items[idx]
+            let mergedStreak = max(cur.reviewState.streak, candidate.reviewState.streak)
+            let mergedDueAt = max(cur.reviewState.dueAt, candidate.reviewState.dueAt)
+            let mergedStress = (cur.stressedText?.isEmpty == false) ? cur.stressedText : candidate.stressedText
+            let mergedGloss = cur.chineseMeaning.isEmpty ? candidate.chineseMeaning : cur.chineseMeaning
+            let mergedContext = (cur.contextSentence?.isEmpty == false) ? cur.contextSentence : candidate.contextSentence
+            items[idx] = StudyItem(
+                id: cur.id,
+                kind: cur.kind,
+                russianText: cur.russianText,
+                stressedText: mergedStress,
+                lemma: cur.lemma ?? candidate.lemma,
+                chineseMeaning: mergedGloss,
+                contextSentence: mergedContext,
+                sourceArticleID: cur.sourceArticleID ?? candidate.sourceArticleID,
+                sourceArticleTitle: cur.sourceArticleTitle ?? candidate.sourceArticleTitle,
+                createdAt: cur.createdAt,
+                reviewState: ReviewState(dueAt: mergedDueAt, streak: mergedStreak)
+            )
+            persistence.saveItems(items)
+            return false
+        } else {
+            items.insert(candidate, at: 0)
+            persistence.saveItems(items)
+            return true
+        }
+    }
+
     public func removeItems(ids: Set<String>) {
         lock.lock()
         defer { lock.unlock() }

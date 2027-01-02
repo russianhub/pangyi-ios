@@ -79,13 +79,16 @@ public struct WordLookupSheet: View {
                             }
                             #endif
                             copiedStressedWord = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                copiedStressedWord = false
+                            }
                         } label: {
                             Image(systemName: copiedStressedWord ? "checkmark.circle.fill" : "doc.on.doc")
                                 .font(.title3)
                                 .foregroundStyle(copiedStressedWord ? .green : .secondary)
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel("复制俄语词形")
+                        .accessibilityLabel(ru ? "Копировать слово" : "复制俄语词形")
                         if activeEntry != nil {
                             Button {
                                 toggleWordFavorite()
@@ -125,6 +128,7 @@ public struct WordLookupSheet: View {
                         .pickerStyle(.segmented)
                         .labelsHidden()
                         .onChange(of: selectedEntryIndex) {
+                            copiedStressedWord = false
                             syncFavoriteState()
                         }
                     }

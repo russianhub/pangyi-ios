@@ -119,4 +119,73 @@ final class CrossPlatformSyncV2Tests: XCTestCase {
         XCTAssertEqual(reloaded.progress(for: "cet4").masteredWordIDs, Set(["w_1", "w_2"]))
         XCTAssertTrue(reloaded.progress(for: "cet4").reviewWordIDs.contains("w_3"))
     }
+
+    func testApplyRemoteJSONUpdatesExistingWordSRSProgressAndExportsRealGoals() {
+        let suiteName = "pangyi.test.syncv2.srs.\(UUID().uuidString)"
+        let suite = UserDefaults(suiteName: suiteName)!
+        defer { suite.removePersistentDomain(forName: suiteName) }
+
+        AppPreferencesStore.save(
+            AppPreferences(ebbinghausIntensity: .sprint, dailyReviewGoal: 30),
+            defaults: suite
+        )
+
+        let store = StudyRepository(persistence: InMemoryStudyPersistence())
+        let initialDue = Date(timeIntervalSince1970: 20_500 * 86_400.0)
+        store.upsertFavorite(
+            StudyItem(
+                id: "word:привет",
+                kind: .word,
+                russianText: "привет",
+                stressedText: "приве́т",
+                lemma: "привет",
+                chineseMeaning: "你好",
+                reviewState: ReviewState(dueAt: initialDue, streak: 1)
+            )
+        )
+
+        let exported = CrossPlatformSyncV2Engine.exportCurrent(store: store, defaults: suite)
+        XCTAssertEqual(exported.goals.dailyReviewGoal, 30)
+        XCTAssertEqual(exported.goals.ebbinghausIntensity, "SPRINT")
+
+        let remoteSnap = PangyiUnifiedSyncV2(
+            schemaVersion: 2,
+            platform: "android",
+            generatedAtISO: "2099-01-01T00:00:00Z",
+            savedWords: [
+                SyncVocabEntryV2(
+                    id: "android_privet",
+                    lemma: "привет",
+                    stress: "приве́т",
+                    gloss: "你好",
+                    stage: 5,
+                    nextReviewEpochDay: 20_520,
+                    correctCount: 5,
+                    wrongCount: 0,
+                    updatedAtISO: "2099-01-01T00:00:00Z"
+                )
+            ],
+            goals: SyncGoalsV2(
+                dailyReviewGoal: 40,
+                ebbinghausIntensity: "GENTLE",
+                leaderboardScore: 300,
+                updatedAtISO: "2099-01-01T00:00:00Z"
+            )
+        )
+        let raw = CrossPlatformSyncV2Engine.encodeJSON(remoteSnap)
+        let outcome = CrossPlatformSyncV2Engine.applyRemoteJSON(raw, into: store, defaults: suite)
+        XCTAssertNotNil(outcome)
+        XCTAssertEqual(outcome?.addedItemsCount, 0)
+
+        let updated = store.allItems().first(where: { $0.lemma == "привет" })
+        XCTAssertEqual(updated?.reviewState.streak, 5)
+        XCTAssertEqual(
+            Int64(floor((updated?.reviewState.dueAt.timeIntervalSince1970 ?? 0) / 86_400.0)),
+            20_520
+        )
+
+        let syncedPrefs = AppPreferencesStore.load(defaults: suite)
+        XCTAssertEqual(syncedPrefs.dailyReviewGoal, 40)
+        XCTAssertEqual(syncedPrefs.ebbinghausIntensity, .gentle)
+    }
 }
