@@ -405,14 +405,29 @@ final class AccountSessionObservable: ObservableObject {
     }
 
     /// Permanently deletes the current account (cloud + local registry) per App Store Guideline 5.1.1(v).
-    func deleteCurrentAccount() async {
+    /// Never fakes cloud deletion on network failure; surfaces a clear error so the user can retry.
+    @discardableResult
+    func deleteCurrentAccount(ru: Bool = false) async -> Bool {
         let activeToken = session?.token
         let activeUserId = session?.user.id
         isBusy = true
+        errorMessage = nil
         defer { isBusy = false }
 
-        if let activeToken, !activeToken.hasPrefix("local_offline_"), api.isConfigured {
-            try? await api.deleteAccount(token: activeToken)
+        if let cloudToken = ProEntitlementStore.cloudBearerToken(activeToken) {
+            do {
+                try await api.deleteAccount(token: cloudToken)
+            } catch AuthAPIError.service(.authorization) {
+                // Session already revoked/deleted server-side; proceed with local cleanup
+            } catch let authErr as AuthAPIError {
+                errorMessage = authErr.message(ru: ru)
+                return false
+            } catch {
+                errorMessage = ru
+                    ? "Не удалось удалить облачный аккаунт. Проверьте сеть и повторите попытку."
+                    : "云端账号注销失败，请检查网络后重试（账号尚未删除）。"
+                return false
+            }
         }
         if let activeUserId {
             LocalOfflineAccountRegistry.deleteAccount(userId: activeUserId)
@@ -424,6 +439,7 @@ final class AccountSessionObservable: ObservableObject {
         errorMessage = nil
         statusBanner = nil
         NotificationCenter.default.post(name: .pangyiLeaderboardPrivacyDidChange, object: false)
+        return true
     }
 }
 

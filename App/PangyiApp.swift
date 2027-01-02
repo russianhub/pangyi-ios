@@ -146,7 +146,7 @@ struct PangyiApp: App {
             }
             .onChange(of: accountSession.session?.token) { _, newToken in
                 Task {
-                    if let token = newToken, !token.isEmpty {
+                    if let token = ProEntitlementStore.cloudBearerToken(newToken) {
                         await proManager.refreshAll(bearerToken: token)
                     } else {
                         proManager.clearCloudOnLogout()
@@ -156,7 +156,9 @@ struct PangyiApp: App {
             .task {
                 accountSession.recordActivity(.general)
                 await accountSession.refreshMe()
-                await proManager.refreshAll(bearerToken: accountSession.session?.token)
+                await proManager.refreshAll(
+                    bearerToken: ProEntitlementStore.cloudBearerToken(accountSession.session?.token)
+                )
             }
         }
     }
@@ -553,6 +555,7 @@ struct SettingsScreen: View {
                             systemImage: "person.crop.circle.badge.xmark"
                         )
                     }
+                    .disabled(account.isBusy)
                     .confirmationDialog(
                         isRussianUI
                             ? "Удалить аккаунт и все данные рейтинга без возможности восстановления?"
@@ -564,8 +567,14 @@ struct SettingsScreen: View {
                             isRussianUI ? "Подтвердить удаление" : "确认永久注销",
                             role: .destructive
                         ) {
-                            Task { await account.deleteCurrentAccount() }
+                            Task { _ = await account.deleteCurrentAccount(ru: isRussianUI) }
                         }
+                    }
+
+                    if let accountError = account.errorMessage, !accountError.isEmpty {
+                        Label(accountError, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.red)
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
