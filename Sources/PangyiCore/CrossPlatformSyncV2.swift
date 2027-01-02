@@ -641,6 +641,11 @@ public enum CrossPlatformSyncV2Engine {
             + PrepositionCaseWrongStore.load(defaults: defaults)
         )).sorted()
 
+        let appPrefs = AppPreferencesStore.load(defaults: defaults)
+        let todayFocus = focusTracker.todaySeconds()
+        let todayISO = formatter.string(from: now)
+        let focusDaily: [String: Int] = todayFocus > 0 ? [todayISO: todayFocus] : [:]
+
         return PangyiUnifiedSyncV2(
             schemaVersion: 2,
             platform: "ios",
@@ -655,11 +660,16 @@ public enum CrossPlatformSyncV2Engine {
             readingNotes: notes,
             studyHeatmap: heatmap,
             checkInDates: checkInDates,
-            focusDailySeconds: [:],
+            focusDailySeconds: focusDaily,
             focusTotalSeconds: focusTotal,
             unlockedAchievements: extraAchievements,
             recentSearches: recentSearches,
-            goals: SyncGoalsV2(leaderboardScore: score, updatedAtISO: nowISO),
+            goals: SyncGoalsV2(
+                dailyReviewGoal: appPrefs.dailyReviewGoal,
+                ebbinghausIntensity: appPrefs.ebbinghausIntensity.rawValue.uppercased(),
+                leaderboardScore: score,
+                updatedAtISO: nowISO
+            ),
             tombstones: CrossPlatformSyncAuthStore.loadTombstones(defaults: defaults)
         )
     }
@@ -725,9 +735,8 @@ public enum CrossPlatformSyncV2Engine {
         }
         let deletedCount = idsToRemove.count
 
-        let existingWordKeys = Set(store.allItems().filter { $0.kind == .word }.map { ($0.lemma ?? $0.russianText).lowercased() })
         var addedCount = 0
-        for w in merged.savedWords where !existingWordKeys.contains(w.lemma.lowercased()) {
+        for w in merged.savedWords {
             let dueDate = w.nextReviewEpochDay > 0
                 ? Date(timeIntervalSince1970: Double(w.nextReviewEpochDay) * 86_400.0)
                 : Date()
@@ -740,8 +749,9 @@ public enum CrossPlatformSyncV2Engine {
                 chineseMeaning: w.gloss,
                 reviewState: ReviewState(dueAt: dueDate, streak: w.stage)
             )
-            store.upsertFavorite(item)
-            addedCount += 1
+            if store.mergeSyncedItem(item) {
+                addedCount += 1
+            }
         }
 
         let existingSentKeys = Set(store.allItems().filter { $0.kind == .sentence }.map { $0.russianText.lowercased() })
@@ -787,6 +797,21 @@ public enum CrossPlatformSyncV2Engine {
         }
         if !merged.profile.displayName.isEmpty {
             defaults.set(merged.profile.displayName, forKey: "pangyi.cloud.displayName")
+        }
+
+        // Apply remote review goal & intensity when remote goals are explicitly stamped and newer
+        if !remote.goals.updatedAtISO.isEmpty && remote.goals.updatedAtISO >= localSnap.goals.updatedAtISO {
+            var updatedPrefs = AppPreferencesStore.load(defaults: defaults)
+            if (5...100).contains(merged.goals.dailyReviewGoal) {
+                updatedPrefs.dailyReviewGoal = merged.goals.dailyReviewGoal
+            }
+            switch merged.goals.ebbinghausIntensity.uppercased() {
+            case "GENTLE": updatedPrefs.ebbinghausIntensity = .gentle
+            case "STANDARD": updatedPrefs.ebbinghausIntensity = .standard
+            case "SPRINT", "INTENSIVE": updatedPrefs.ebbinghausIntensity = .sprint
+            default: break
+            }
+            AppPreferencesStore.save(updatedPrefs, defaults: defaults)
         }
 
         _ = beforeCount
