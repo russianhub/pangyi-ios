@@ -374,7 +374,7 @@ extension APIClient {
         token: String? = nil,
         body: Data? = nil
     ) async throws -> Data {
-        guard let baseURL else { throw AuthAPIError.service(.unconfigured) }
+        guard isConfigured, let baseURL else { throw AuthAPIError.service(.unconfigured) }
         var components = URLComponents(url: baseURL.appendingPathComponent("v1/\(path)"), resolvingAgainstBaseURL: false)
         if !queryItems.isEmpty {
             components?.queryItems = queryItems
@@ -383,6 +383,7 @@ extension APIClient {
 
         var request = URLRequest(url: url)
         request.httpMethod = method
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 12
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let token, !token.isEmpty {
@@ -430,6 +431,7 @@ extension APIClient {
             switch http.statusCode {
             case 401, 403: throw AuthAPIError.service(.authorization)
             case 400, 413, 422: throw AuthAPIError.service(.invalidInput)
+            case 408, 504, 524: throw AuthAPIError.service(.timeout)
             case 429: throw AuthAPIError.service(.quota)
             case 500...599: throw AuthAPIError.service(.unavailable)
             default: throw AuthAPIError.service(.invalidResponse)

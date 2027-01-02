@@ -61,6 +61,22 @@ final class ServiceTests: XCTestCase {
         }
         XCTAssertFalse(APIClient(baseURL: URL(string: "http://test.invalid")).isConfigured)
         XCTAssertFalse(APIClient(baseURL: URL(string: "https://name:test@test.invalid")).isConfigured)
+        do {
+            _ = try await APIClient(baseURL: URL(string: "http://test.invalid")).loginAccount(identifier: "u", password: "secret")
+            XCTFail("Expected loginAccount on http:// baseURL to fail closed")
+        } catch let err as AuthAPIError {
+            XCTAssertEqual(err, .service(.unconfigured))
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+        do {
+            _ = try await APIClient(baseURL: URL(string: "https://name:test@test.invalid")).loginAccount(identifier: "u", password: "secret")
+            XCTFail("Expected loginAccount on userInfo baseURL to fail closed")
+        } catch let err as AuthAPIError {
+            XCTAssertEqual(err, .service(.unconfigured))
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
     }
 
     func testHTTPAndTransportErrors() async {

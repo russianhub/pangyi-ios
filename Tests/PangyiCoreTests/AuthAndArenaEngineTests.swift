@@ -161,6 +161,16 @@ final class AuthAndArenaEngineTests: XCTestCase {
         XCTAssertEqual(updated?.displayName, "圣彼得堡卡佳")
         XCTAssertEqual(updated?.avatarId, "swan")
         XCTAssertEqual(updated?.isAnonymousOnBoard, true)
+        XCTAssertEqual(updated?.leaderboardPublic, false)
+
+        // Ensure stored password hash uses stretched v2 format (not legacy plain SHA-256)
+        if let rawData = defaults.data(forKey: "pangyi.auth.localAccounts.v1"),
+           let rawString = String(data: rawData, encoding: .utf8) {
+            XCTAssertTrue(rawString.contains("\"v2:"))
+            XCTAssertFalse(rawString.contains("Password123"))
+        } else {
+            XCTFail("Expected local accounts data to exist")
+        }
     }
 
     func testLocalAccountPermanentDeletion() throws {
