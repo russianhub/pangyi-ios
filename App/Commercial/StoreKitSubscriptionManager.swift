@@ -21,6 +21,7 @@ final class ProMembershipManager: ObservableObject {
     private let api: APIClient
     private var localStoreKitEntitlement: UserEntitlementSnapshot?
     private var cloudEntitlement: UserEntitlementSnapshot?
+    private var lastCloudToken: String?
     private var updatesTask: Task<Void, Never>?
 
     var isPro: Bool {
@@ -30,11 +31,19 @@ final class ProMembershipManager: ObservableObject {
     init(api: APIClient) {
         self.api = api
         let cached = ProEntitlementStore.load()
-        self.entitlement = cached
+        let initialCloudToken = ProEntitlementStore.cloudBearerToken(AuthSessionStore.load()?.token)
+        self.lastCloudToken = initialCloudToken
         if cached.source == "app_store" {
             self.localStoreKitEntitlement = cached
-        } else if cached.isPro {
+            self.entitlement = cached
+        } else if cached.isPro, initialCloudToken != nil {
             self.cloudEntitlement = cached
+            self.entitlement = cached
+        } else {
+            self.entitlement = .free
+            if cached.isPro {
+                ProEntitlementStore.clear()
+            }
         }
 
         #if DEBUG
@@ -93,14 +102,21 @@ final class ProMembershipManager: ObservableObject {
             return
         }
         #endif
+        let cloudToken = ProEntitlementStore.cloudBearerToken(bearerToken)
+        if cloudToken != lastCloudToken {
+            lastCloudToken = cloudToken
+            cloudEntitlement = nil
+            recomputeMergedEntitlement()
+        }
         await loadProductsIfNeeded()
-        await refreshStoreKitEntitlements(bearerToken: bearerToken)
-        if let token = bearerToken, !token.isEmpty {
+        await refreshStoreKitEntitlements(bearerToken: cloudToken)
+        if let token = cloudToken {
             await refreshFromServer(bearerToken: token)
         }
     }
 
     func refreshStoreKitEntitlements(bearerToken: String?) async {
+        let cloudToken = ProEntitlementStore.cloudBearerToken(bearerToken)
         var bestLocal: UserEntitlementSnapshot?
         var latestSyncPayload: StoreKitSyncPayload?
 
@@ -148,12 +164,13 @@ final class ProMembershipManager: ObservableObject {
         localStoreKitEntitlement = bestLocal
         recomputeMergedEntitlement()
 
-        if let payload = latestSyncPayload, let token = bearerToken, !token.isEmpty, api.isConfigured {
+        if let payload = latestSyncPayload, let token = cloudToken, api.isConfigured {
             await syncPayloadToCloud(payload, bearerToken: token)
         }
     }
 
     func purchase(_ sku: ProProductID, bearerToken: String?, ru: Bool) async {
+        let cloudToken = ProEntitlementStore.cloudBearerToken(bearerToken)
         errorMessage = nil
         statusBanner = nil
         isPurchasing = true
@@ -177,13 +194,12 @@ final class ProMembershipManager: ObservableObject {
                     errorMessage = ru ? "Не удалось проверить подпись транзакции Apple." : "Apple 交易签名校验未通过，请稍后重试。"
                     return
                 }
-                await handleVerifiedTransaction(transaction, jws: verification.jwsRepresentation, bearerToken: bearerToken)
+                await handleVerifiedTransaction(transaction, jws: verification.jwsRepresentation, bearerToken: cloudToken)
                 await transaction.finish()
                 if sku == .yearly {
                     yearlyIntroEligible = false
                 }
-                let hasAccount = !(bearerToken?.isEmpty ?? true)
-                if hasAccount {
+                if cloudToken != nil {
                     statusBanner = ru ? "Pangyi Pro успешно активирован и синхронизирован!" : "旁译 Pro 已成功开通并同步至云端账号！"
                 } else {
                     statusBanner = ru
@@ -207,6 +223,7 @@ final class ProMembershipManager: ObservableObject {
     }
 
     func restorePurchases(bearerToken: String?, ru: Bool) async {
+        let cloudToken = ProEntitlementStore.cloudBearerToken(bearerToken)
         errorMessage = nil
         statusBanner = nil
         isPurchasing = true
@@ -217,8 +234,8 @@ final class ProMembershipManager: ObservableObject {
         } catch {
             // Continue refreshing local entitlements + cloud state even if AppStore.sync is canceled/unavailable
         }
-        await refreshStoreKitEntitlements(bearerToken: bearerToken)
-        if let token = bearerToken, !token.isEmpty {
+        await refreshStoreKitEntitlements(bearerToken: cloudToken)
+        if let token = cloudToken {
             await refreshFromServer(bearerToken: token)
         }
 
@@ -232,22 +249,30 @@ final class ProMembershipManager: ObservableObject {
     }
 
     func refreshFromServer(bearerToken: String) async {
-        guard api.isConfigured, !bearerToken.isEmpty else { return }
+        guard let token = ProEntitlementStore.cloudBearerToken(bearerToken), api.isConfigured else { return }
+        lastCloudToken = token
         isSyncingCloud = true
         defer { isSyncingCloud = false }
         do {
-            let remote = try await api.fetchEntitlement(bearerToken: bearerToken)
+            let remote = try await api.fetchEntitlement(bearerToken: token)
+            guard lastCloudToken == token else { return }
             cloudEntitlement = remote
             recomputeMergedEntitlement()
         } catch {
-            // Keep offline cached entitlement when unreachable
+            // Keep offline cached entitlement for this same account when unreachable
         }
     }
 
     func redeemCode(_ rawCode: String, bearerToken: String?, ru: Bool) async -> Bool {
         errorMessage = nil
         statusBanner = nil
-        guard let token = bearerToken, !token.isEmpty else {
+        if ProEntitlementStore.isLocalOfflineToken(bearerToken) {
+            errorMessage = ru
+                ? "Вы вошли в локальный офлайн-профиль. Подключитесь к сети и войдите в облачный аккаунт Pangyi для активации кода."
+                : "当前为本机离线通行证模式，兑换官方 Pro 码需要先在联网状态下登录云端旁译账号。"
+            return false
+        }
+        guard let token = ProEntitlementStore.cloudBearerToken(bearerToken) else {
             errorMessage = BillingAPIError.unauthorized.localizedMessage(ru: ru)
             return false
         }
@@ -256,10 +281,12 @@ final class ProMembershipManager: ObservableObject {
             errorMessage = BillingAPIError.invalidCodeFormat.localizedMessage(ru: ru)
             return false
         }
+        lastCloudToken = token
         isSyncingCloud = true
         defer { isSyncingCloud = false }
         do {
             let resp = try await api.redeemProCode(code: rawCode, platform: "ios", bearerToken: token)
+            guard lastCloudToken == token else { return false }
             cloudEntitlement = resp.entitlement
             recomputeMergedEntitlement()
             statusBanner = resp.isLifetime
@@ -276,7 +303,10 @@ final class ProMembershipManager: ObservableObject {
     }
 
     func clearCloudOnLogout() {
+        lastCloudToken = nil
         cloudEntitlement = nil
+        statusBanner = nil
+        errorMessage = nil
         recomputeMergedEntitlement()
     }
 
@@ -297,8 +327,9 @@ final class ProMembershipManager: ObservableObject {
         jws: String,
         bearerToken: String?
     ) async {
+        let cloudToken = ProEntitlementStore.cloudBearerToken(bearerToken)
         if transaction.revocationDate != nil {
-            await refreshStoreKitEntitlements(bearerToken: bearerToken)
+            await refreshStoreKitEntitlements(bearerToken: cloudToken)
             return
         }
         guard let sku = ProProductID(rawValue: transaction.productID) else {
@@ -321,7 +352,7 @@ final class ProMembershipManager: ObservableObject {
         localStoreKitEntitlement = ProEntitlementStore.merge(localStoreKit: localStoreKitEntitlement, cloud: snap)
         recomputeMergedEntitlement()
 
-        if let token = bearerToken, !token.isEmpty, api.isConfigured {
+        if let token = cloudToken, api.isConfigured {
             let envString: String
             if #available(iOS 16.0, *) {
                 envString = transaction.environment == .sandbox ? "sandbox" : "production"
@@ -343,8 +374,13 @@ final class ProMembershipManager: ObservableObject {
     }
 
     private func syncPayloadToCloud(_ payload: StoreKitSyncPayload, bearerToken: String) async {
+        guard let token = ProEntitlementStore.cloudBearerToken(bearerToken) else { return }
+        if lastCloudToken != token {
+            lastCloudToken = token
+        }
         do {
-            let resp = try await api.syncStoreKitTransaction(payload, bearerToken: bearerToken)
+            let resp = try await api.syncStoreKitTransaction(payload, bearerToken: token)
+            guard lastCloudToken == token else { return }
             cloudEntitlement = resp.entitlement
             recomputeMergedEntitlement()
         } catch {

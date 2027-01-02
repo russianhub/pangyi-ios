@@ -437,6 +437,24 @@ public enum ProEntitlementStore {
         defaults.removeObject(forKey: storageKey)
     }
 
+    /// Returns `true` when the token belongs to a local-only offline profile (`local_offline_*`).
+    public static func isLocalOfflineToken(_ raw: String?) -> Bool {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+            return false
+        }
+        return trimmed.hasPrefix("local_offline_")
+    }
+
+    /// Returns a clean Bearer token suitable for cloud billing API calls, or `nil` for guest/offline accounts.
+    public static func cloudBearerToken(_ raw: String?) -> String? {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty,
+              !trimmed.hasPrefix("local_offline_") else {
+            return nil
+        }
+        return trimmed
+    }
+
     private static func preprocessRedeemText(_ raw: String) -> String {
         let zeroWidthRemoved = raw
             .replacingOccurrences(of: "\u{200B}", with: "")

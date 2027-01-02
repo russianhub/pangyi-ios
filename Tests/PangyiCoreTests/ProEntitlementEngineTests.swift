@@ -135,4 +135,14 @@ final class ProEntitlementEngineTests: XCTestCase {
         ProEntitlementStore.clear(from: defaults)
         XCTAssertEqual(ProEntitlementStore.load(from: defaults), .free)
     }
+
+    func testCloudBearerTokenFiltersOfflineAndBlankTokens() {
+        XCTAssertNil(ProEntitlementStore.cloudBearerToken(nil))
+        XCTAssertNil(ProEntitlementStore.cloudBearerToken(""))
+        XCTAssertNil(ProEntitlementStore.cloudBearerToken("   \n "))
+        XCTAssertNil(ProEntitlementStore.cloudBearerToken("local_offline_local_u_abc123"))
+        XCTAssertTrue(ProEntitlementStore.isLocalOfflineToken("local_offline_local_u_abc123"))
+        XCTAssertFalse(ProEntitlementStore.isLocalOfflineToken("py_live_token_123"))
+        XCTAssertEqual(ProEntitlementStore.cloudBearerToken("  py_live_token_123  "), "py_live_token_123")
+    }
 }
