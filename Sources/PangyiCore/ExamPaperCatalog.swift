@@ -658,7 +658,7 @@ public enum ExamLocalPDFStore {
         while cleaned.contains("..") {
             cleaned = cleaned.replacingOccurrences(of: "..", with: "_")
         }
-        cleaned = cleaned.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        cleaned = cleaned.trimmingCharacters(in: CharacterSet(charactersIn: ". _"))
         return cleaned.isEmpty ? "paper" : String(cleaned.prefix(96))
     }
 
