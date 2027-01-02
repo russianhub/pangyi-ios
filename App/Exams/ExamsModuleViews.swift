@@ -786,7 +786,7 @@ struct InteractivePaperExamView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     // 题号 + 考点 + 标记按钮
                     HStack {
-                        Text("第 \(currentIndex + 1) 题 · \(q.topicLabel(ru: ru))")
+                        Text(ru ? "Вопрос №\(currentIndex + 1) · \(q.topicLabel(ru: ru))" : "第 \(currentIndex + 1) 题 · \(q.topicLabel(ru: ru))")
                             .font(.caption.weight(.bold))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
@@ -1245,8 +1245,8 @@ struct OriginalPaperReaderView: View {
                         .multilineTextAlignment(.center)
 
                     HStack(spacing: 16) {
-                        Text("考试时间：\(paper.durationMinutes) 分钟")
-                        Text("满分：\(paper.totalScore) 分")
+                        Text(ru ? "Время: \(paper.durationMinutes) мин" : "考试时间：\(paper.durationMinutes) 分钟")
+                        Text(ru ? "Макс.: \(paper.totalScore) б." : "满分：\(paper.totalScore) 分")
                     }
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.primary)
@@ -1254,7 +1254,7 @@ struct OriginalPaperReaderView: View {
                     // 模拟装订线
                     HStack {
                         Rectangle().fill(Color.secondary.opacity(0.35)).frame(height: 1)
-                        Text("密 封 线 · \(paper.year)")
+                        Text(ru ? "ЛИНИЯ СГИБА · \(paper.year)" : "密 封 线 · \(paper.year)")
                             .font(.caption2.monospaced())
                             .foregroundStyle(.secondary)
                         Rectangle().fill(Color.secondary.opacity(0.35)).frame(height: 1)
@@ -1267,7 +1267,7 @@ struct OriginalPaperReaderView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
 
                     if !paper.applicableProvinces.isEmpty {
-                        Text("适用地区：" + paper.applicableProvinces.joined(separator: "、"))
+                        Text((ru ? "Регионы: " : "适用地区：") + paper.applicableProvinces.joined(separator: ru ? ", " : "、"))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1370,7 +1370,7 @@ struct OriginalPaperReaderView: View {
                                     Text(ru ? sec.titleRu : sec.titleZh)
                                         .font(.subheadline.weight(.semibold))
                                     Spacer()
-                                    Text("\(sec.score) 分 · \(sec.questionCount) 题")
+                                    Text(ru ? "\(sec.score) б. · \(sec.questionCount) вопр." : "\(sec.score) 分 · \(sec.questionCount) 题")
                                         .font(.caption.weight(.semibold).monospacedDigit())
                                         .foregroundStyle(.secondary)
                                 }
@@ -1433,7 +1433,7 @@ struct OriginalPaperReaderView: View {
                             }
 
                             if showAnswers {
-                                Text("【解析】" + q.explanation(ru: ru))
+                                Text((ru ? "[Разбор] " : "【解析】") + q.explanation(ru: ru))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .padding(10)
@@ -1621,17 +1621,28 @@ private enum ExamPaperPDFExporter {
             // Header
             drawText(paper.title(ru: ru), attrs: titleAttrs, spacingAfter: 6)
             drawText(
-                "\(paper.regionDisplay)  |  \(paper.examDateText)  |  \(paper.durationMinutes) 分钟  |  满分 \(paper.totalScore) 分",
+                ru
+                    ? "\(paper.regionDisplay)  |  \(paper.examDateText)  |  \(paper.durationMinutes) мин  |  Макс. \(paper.totalScore) б."
+                    : "\(paper.regionDisplay)  |  \(paper.examDateText)  |  \(paper.durationMinutes) 分钟  |  满分 \(paper.totalScore) 分",
                 attrs: subtitleAttrs,
                 spacingAfter: 6
             )
-            drawText("------------------------------------ 密 封 线 · \(paper.year) ------------------------------------", attrs: subtitleAttrs, spacingAfter: 8)
+            drawText(
+                ru
+                    ? "---------------------------------- ЛИНИЯ СГИБА · \(paper.year) ----------------------------------"
+                    : "------------------------------------ 密 封 线 · \(paper.year) ------------------------------------",
+                attrs: subtitleAttrs,
+                spacingAfter: 8
+            )
             drawText(paper.scoringRuleNote, attrs: subtitleAttrs, spacingAfter: 12)
 
             // Sections overview
             drawText(ru ? "Структура экзамена" : "一、试卷结构与分值分布", attrs: sectionAttrs, spacingAfter: 6)
             for sec in paper.sections {
-                drawText("\(sec.partLabel) \(ru ? sec.titleRu : sec.titleZh)（\(sec.score) 分 / \(sec.questionCount) 题）：\(sec.detailZh)", attrs: bodyAttrs, indent: 8, spacingAfter: 4)
+                let secLine = ru
+                    ? "\(sec.partLabel) \(sec.titleRu) (\(sec.score) б. / \(sec.questionCount) вопр.): \(sec.detailZh)"
+                    : "\(sec.partLabel) \(sec.titleZh)（\(sec.score) 分 / \(sec.questionCount) 题）：\(sec.detailZh)"
+                drawText(secLine, attrs: bodyAttrs, indent: 8, spacingAfter: 4)
             }
             y += 8
 

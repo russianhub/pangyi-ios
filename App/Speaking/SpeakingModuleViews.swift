@@ -219,7 +219,7 @@ struct SpeakingScenarioView: View {
                             HStack(spacing: 6) {
                                 Text(ru ? "Ролевые диалоги и теневой повтор" : "情景口语跟读与角色扮演")
                                     .font(.headline)
-                                Text("6 场景")
+                                Text(ru ? "6 тем" : "6 场景")
                                     .font(.caption2.bold())
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
@@ -1639,11 +1639,11 @@ struct OfflineSpeakingRoleplayDetailView: View {
         let scoreTint: Color = result.scorePercent >= 80 ? .green : (result.scorePercent >= 60 ? .orange : .red)
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("\(result.scorePercent) 分 · \(result.tierTitle(ru: ru))")
+                Text(ru ? "\(result.scorePercent) б. · \(result.tierTitle(ru: ru))" : "\(result.scorePercent) 分 · \(result.tierTitle(ru: ru))")
                     .font(.caption.bold())
                     .foregroundStyle(scoreTint)
                 Spacer()
-                Text("\(result.matchedWordCount)/\(result.totalWordCount) 词命中")
+                Text(ru ? "Совпадений: \(result.matchedWordCount)/\(result.totalWordCount)" : "\(result.matchedWordCount)/\(result.totalWordCount) 词命中")
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
